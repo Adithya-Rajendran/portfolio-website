@@ -1,11 +1,27 @@
 // The opening of the reader that scans a thing in the room and unfolds the frame over it.
 import * as THREE from 'three';
 import { CY, V } from '../kit.js';
+import type { Opening, OpeningKit, ReadSource, Span } from '../types-f4c';
+
+interface Box {
+  mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
+  size: THREE.Vector3;
+  uAt: THREE.IUniform<number>;
+  lo: number;
+  hi: number;
+  reads: boolean;
+  c: THREE.Vector3;
+  x: THREE.Vector3;
+  z: THREE.Vector3;
+  hw: number;
+  hd: number;
+}
+type Fan = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
 const rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
-const SWEEP = [0.25, 1.35], GROW = 0.24, PAD = 0.006;
+const SWEEP: Span = [0.25, 1.35], GROW = 0.24, PAD = 0.006;
 
-export function createScan({ root, anchor, camera, light, ramp, ease }) {
+export function createScan({ root, anchor, camera, light, ramp, ease }: OpeningKit): Opening {
   const uScan = { value: 0 }, uK = { value: 0 }, uSnap = { value: 0 }, uPage = { value: new THREE.Vector2(1, 1) };
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), light(`uniform float uScan, uK, uSnap; uniform vec2 uPage; varying vec2 vUv, vM;
     void main(){
@@ -22,8 +38,8 @@ export function createScan({ root, anchor, camera, light, ramp, ease }) {
     }`, { uScan, uK, uSnap, uPage }, { vertexShader: 'uniform vec2 uPage; varying vec2 vUv, vM; void main(){ vUv = position.xy + 0.5; vM = position.xy*uPage; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }' }));
   sheet.name = 'ScanSheet'; sheet.renderOrder = 7; sheet.visible = false; anchor.add(sheet);
 
-  const uAxis = { value: V(0, 0, 1) }, unit = new THREE.BoxGeometry(1, 1, 1), boxes = [];
-  const boxMat = (half, arm, uAt, fade) => light(`uniform vec3 uHalf, uAxis; uniform float uAt, uK, uSnap, uArm, uFade; varying vec3 vP, vN, vW, vNw;
+  const uAxis = { value: V(0, 0, 1) }, unit = new THREE.BoxGeometry(1, 1, 1), boxes: Box[] = [];
+  const boxMat = (half: THREE.Vector3, arm: number, uAt: THREE.IUniform<number>, fade: number) => light(`uniform vec3 uHalf, uAxis; uniform float uAt, uK, uSnap, uArm, uFade; varying vec3 vP, vN, vW, vNw;
     void main(){
       if (vN.y < -0.5) discard;
       vec3 d = uHalf - abs(vP) + abs(vN)*1e3;
@@ -41,8 +57,8 @@ export function createScan({ root, anchor, camera, light, ramp, ease }) {
 
   const uGain = { value: 1 }, fanMat = light(`uniform float uK, uGain; varying vec2 vUv;
     void main(){ float x = (vUv.x - 0.5)/max(vUv.y, 0.02) + 0.5, ray = 0.6 + 0.4*sin(x*90.0);
-      gl_FragColor = vec4(${CY}*pow(vUv.y, 1.6)*ray*0.42*uGain*uK, 1.0); }`, { uK, uGain }, { depthTest: false }), fans = [];
-  const fanAt = (i) => {
+      gl_FragColor = vec4(${CY}*pow(vUv.y, 1.6)*ray*0.42*uGain*uK, 1.0); }`, { uK, uGain }, { depthTest: false }), fans: Fan[] = [];
+  const fanAt = (i: number): Fan => {
     while (fans.length <= i) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0.5, 0, 0, 1, 1, 1]), 2));
@@ -53,10 +69,10 @@ export function createScan({ root, anchor, camera, light, ramp, ease }) {
   fanAt(0);
   const _a = V(), _b = V(), _e = V(), _p = V(), _q = V();
   const eye = () => _e.copy(camera.position).addScaledVector(camera.getWorldDirection(_b), 0.5).addScaledVector(_a.copy(UP).applyQuaternion(camera.quaternion), -0.56 * Math.tan(rad(camera.fov / 2)));
-  const aim = (f, p, q) => { const a = f.geometry.attributes.position; a.setXYZ(0, ...eye().toArray()); a.setXYZ(1, ...p.toArray()); a.setXYZ(2, ...q.toArray()); a.needsUpdate = true; f.visible = true; };
+  const aim = (f: Fan, p: THREE.Vector3, q: THREE.Vector3) => { const a = f.geometry.attributes.position; a.setXYZ(0, ...eye().toArray()); a.setXYZ(1, ...p.toArray()); a.setXYZ(2, ...q.toArray()); a.needsUpdate = true; f.visible = true; };
 
-  function chord(b, at, p, q) {
-    const { c, x, z, hw, hd } = b, nx = x.dot(uAxis.value), nz = z.dot(uAxis.value), k = at - c.dot(uAxis.value), ends = [];
+  function chord(b: Box, at: number, p: THREE.Vector3, q: THREE.Vector3): boolean {
+    const { c, x, z, hw, hd } = b, nx = x.dot(uAxis.value), nz = z.dot(uAxis.value), k = at - c.dot(uAxis.value), ends: [number, number][] = [];
     if (Math.abs(nz) > 1e-4) for (const a of [-hw, hw]) { const v = (k - a * nx) / nz; if (Math.abs(v) <= hd) ends.push([a, v]); }
     if (Math.abs(nx) > 1e-4) for (const v of [-hd, hd]) { const a = (k - v * nz) / nx; if (Math.abs(a) < hw) ends.push([a, v]); }
     if (ends.length < 2) return false;
@@ -66,7 +82,7 @@ export function createScan({ root, anchor, camera, light, ramp, ease }) {
     asks: true, word: 'scanning', from: 0,
     quiet: () => boxes.length > 0,
     ACT: SWEEP, UNFOLD: [1.15, 1.95], REVEAL: [1.75, 2.65],
-    lay(s) {
+    lay(s: ReadSource | null) {
       for (const b of boxes) { b.mesh.removeFromParent(); b.mesh.material.dispose(); } boxes.length = 0;
       uK.value = 0;
       if (!s) return;

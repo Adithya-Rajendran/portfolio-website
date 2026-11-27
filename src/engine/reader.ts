@@ -1,37 +1,57 @@
 // The reader: the READ glyph and the frame that opens what can be read in the rooms.
 import * as THREE from 'three';
 import { GLOW, CY, V, uTime } from './kit.js';
-import { createScan } from './opening/scan.js';
-import { createReceive } from './opening/receive.js';
-import { createUnfold } from './opening/unfold.js';
+import { createScan } from './opening/scan.ts';
+import { createReceive } from './opening/receive.ts';
+import { createUnfold } from './opening/unfold.ts';
+import type { Pick, ReaderState } from './types.ts';
+import type { Light, Opening, ReadSource, Reader, ReaderOptions, Span } from './types-f4c';
+
+interface Placing {
+  p: THREE.Vector3;
+  q: THREE.Quaternion;
+  s: THREE.Vector3;
+  veil?: number;
+  grown?: number;
+}
+
+function must<T>(v: T | null | undefined, what: string): T {
+  if (v == null) throw new Error(`the reader has no ${what}`);
+  return v;
+}
+function part(root: ParentNode, selector: string): HTMLElement {
+  const el = root.querySelector(selector);
+  if (!(el instanceof HTMLElement)) throw new Error(`the reader has no ${selector}`);
+  return el;
+}
 
 const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif', rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ramp = (t, [a, b]) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const ease = (u, to, k) => { u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * k; return u.value; };
+const ramp = (t: number, [a, b]: Span): number => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const ease = (u: THREE.IUniform<number>, to: number, k: number): number => { u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * k; return u.value; };
 const VEIL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
-function glyphTex(word) {
-  const cv = Object.assign(document.createElement('canvas'), { width: 768, height: 256 }), c = cv.getContext('2d');
+function glyphTex(word: string): THREE.CanvasTexture {
+  const cv = Object.assign(document.createElement('canvas'), { width: 768, height: 256 }), c = must(cv.getContext('2d'), '2D canvas');
   c.fillStyle = '#000'; c.fillRect(0, 0, 768, 256); c.lineCap = 'square';
   c.strokeStyle = '#0f0'; c.lineWidth = 7;
   for (const [x, sx] of [[40, 1], [728, -1]]) for (const [y, sy] of [[40, 1], [216, -1]]) { c.beginPath(); c.moveTo(x + sx * 46, y); c.lineTo(x, y); c.lineTo(x, y + sy * 46); c.stroke(); }
   c.strokeStyle = '#00f'; c.lineWidth = 3; c.strokeRect(64, 64, 640, 128);
-  const gap = word.length > 5 ? 0.21 : 0.52, fit = (px) => { c.font = `600 ${px}px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = `${Math.round(px * gap)}px`; return c.measureText(word).width; };
+  const gap = word.length > 5 ? 0.21 : 0.52, fit = (px: number) => { c.font = `600 ${px}px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = `${Math.round(px * gap)}px`; return c.measureText(word).width; };
   let px = 100; const wide = fit(px); if (wide > 590) fit(px = Math.floor(px * 590 / wide));
   c.fillStyle = '#f00'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 384 + Math.round(px * gap) / 2, 133);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
 }
-const light = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ ...GLOW, side: THREE.DoubleSide, uniforms,
+const light: Light = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ ...GLOW, side: THREE.DoubleSide, uniforms,
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }', fragmentShader, ...extra });
 
-const articles = new Map(), HERE = location.pathname;
-const pathOf = (url) => url.split('#')[0];
+const articles = new Map<string, Element>(), HERE = location.pathname;
+const pathOf = (url: string) => url.split('#')[0];
 
-export function createReader({ scene, camera, text, onLink, onShown, clearance }) {
+export function createReader({ scene, camera, text, onLink, onShown, clearance }: ReaderOptions): Reader {
   const root = new THREE.Group(); root.name = 'Reader'; scene.add(root);
 
-  const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map(), word = (w) => words.get(w) ?? words.set(w, glyphTex(w)).get(w), tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
+  const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map<string, THREE.CanvasTexture>(), word = (w: string): THREE.CanvasTexture => { let t = words.get(w); if (!t) { t = glyphTex(w); words.set(w, t); } return t; }, tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
   const glyph = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), light(`uniform sampler2D tA, tB; uniform float uShow, uWord, uHover, uProgress; varying vec2 vUv;
     void main(){
       float open = smoothstep(0.0, 1.0, uShow), w = abs(vUv.x - 0.5)*2.0;
@@ -48,9 +68,9 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   glyph.name = 'ReadGlyph'; glyph.renderOrder = 20; glyph.frustumCulled = false; root.add(glyph);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ visible: false })); glyph.add(hit);
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let pointer = null, asked = -1, over = false;
-  const onPointer = (e) => { pointer = e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement) ? null : [e.clientX, e.clientY]; };
-  const onOut = (e) => { if (!e.relatedTarget) pointer = null; };
+  let pointer: [number, number] | null = null, asked = -1, over = false;
+  const onPointer = (e: PointerEvent) => { pointer = e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement) ? null : [e.clientX, e.clientY]; };
+  const onOut = (e: PointerEvent) => { if (!e.relatedTarget) pointer = null; };
   addEventListener('pointermove', onPointer, { passive: true }); document.addEventListener('pointerout', onOut);
 
   const anchor = new THREE.Object3D(); anchor.name = 'ReadAnchor';
@@ -84,8 +104,9 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
       gl_FragColor = vec4(${CY}*s*rise*side*pow(1.0 - vUv.y, 1.3)*0.5*uK, 1.0); }`, { uK: uBeam, uFlow }));
   beam.name = 'ReadBeam'; beam.frustumCulled = false; beam.renderOrder = 7; root.add(beam);
 
-  const ways = (() => { const kit = { root, anchor, camera, panel, light, ramp, ease, still, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead, uVeil, uGrown }; return { scan: createScan(kit), unfold: createUnfold(kit), receive: createReceive(kit) }; })();
-  let way = ways.scan;
+  const ways: Record<string, Opening> = (() => { const kit = { root, anchor, camera, panel, light, ramp, ease, still, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead, uVeil, uGrown }; return { scan: createScan(kit), unfold: createUnfold(kit), receive: createReceive(kit) }; })();
+  const scan = must(ways.scan, 'scan way');
+  let way = scan;
 
   const host = Object.assign(document.createElement('div'), { id: 'reader', hidden: true });
   host.setAttribute('role', 'region'); host.setAttribute('aria-label', text.label);
@@ -93,9 +114,9 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     <nav class="reader-rail" aria-label="${text.contents}"><p>${text.contents}</p><ol></ol></nav>
     <div class="reader-scroll" tabindex="0"></div><div class="reader-progress"><i></i></div>`;
   document.body.append(host);
-  const headEl = host.querySelector('.reader-head'), scroll = host.querySelector('.reader-scroll'), rail = host.querySelector('.reader-rail ol'), bar = host.querySelector('.reader-progress i');
-  async function article(path) {
-    if (articles.has(path)) return articles.get(path);
+  const headEl = part(host, '.reader-head'), scroll = part(host, '.reader-scroll'), rail = part(host, '.reader-rail ol'), bar = part(host, '.reader-progress i');
+  async function article(path: string): Promise<Element> {
+    const known = articles.get(path); if (known) return known;
     let el = path === HERE ? document.querySelector('#page article.post, #page section.post-list') : null;
     if (!el) {
       const r = await fetch(path.slice(1)); if (!r.ok) throw new Error(`${path}: ${r.status}`);
@@ -105,16 +126,16 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     }
     for (const pre of el.querySelectorAll('pre')) {
       const b = Object.assign(document.createElement('button'), { className: 'copy', type: 'button', textContent: text.copy }); b.setAttribute('aria-label', text.copyCode); b.setAttribute('aria-live', 'polite'); pre.before(b);
-      b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.textContent); b.textContent = text.copied; setTimeout(() => { b.textContent = text.copy; }, 1600); } catch { } });
+      b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.textContent ?? ''); b.textContent = text.copied; setTimeout(() => { b.textContent = text.copy; }, 1600); } catch { } });
     }
     articles.set(path, el); return el;
   }
-  let heads = [], goTo = null;
-  function show(el) {
+  let heads: Element[] = [], goTo: string | null = null;
+  function show(el: Element) {
     scroll.replaceChildren(el);
     const title = el.querySelector('h1')?.textContent ?? '';
-    host.querySelector('.reader-title').textContent = title.toUpperCase() === text.mark?.toUpperCase() ? '' : title;
-    heads = [...el.querySelectorAll('.post-body h2[id], section.entry[id] > h2')].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentNode.id}-title` })));
+    part(host, '.reader-title').textContent = title.toUpperCase() === text.mark?.toUpperCase() ? '' : title;
+    heads = [...el.querySelectorAll('.post-body h2[id], section.entry[id] > h2')].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentElement?.id}-title` })));
     rail.replaceChildren(...heads.map((h) => { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: `#${h.id}`, textContent: h.textContent }); li.append(a); return li; }));
     host.classList.toggle('plain', !heads.length);
     progress(); onShown?.();
@@ -122,11 +143,11 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   function progress() {
     const max = scroll.scrollHeight - scroll.clientHeight; bar.style.transform = `scaleX(${max > 0 ? scroll.scrollTop / max : 1})`;
     const y = scroll.getBoundingClientRect().top + 90; let now = -1; heads.forEach((h, i) => { if (h.getBoundingClientRect().top < y) now = i; });
-    [...rail.children].forEach((li, i) => { if (i === now) li.firstChild.setAttribute('aria-current', 'location'); else li.firstChild.removeAttribute('aria-current'); });
+    [...rail.children].forEach((li, i) => { if (i === now) li.firstElementChild?.setAttribute('aria-current', 'location'); else li.firstElementChild?.removeAttribute('aria-current'); });
   }
   scroll.addEventListener('scroll', progress, { passive: true });
   host.addEventListener('click', (e) => {
-    const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
+    const a = e.target instanceof Element ? e.target.closest('a') : null; if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
     const href = a.getAttribute('href') || '';
     if (/^\/(blog\/files|resume)\//.test(href)) { a.target = '_blank'; a.rel = 'noopener'; return; }
     if (href.startsWith('#')) { e.preventDefault(); scroll.querySelector(`#${CSS.escape(href.slice(1))}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); }
@@ -135,13 +156,13 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
 
   let placed = '';
   const px = { w: 800, h: 500, top: 76 }, pose = { pos: V(), tgt: V() }, rest = { p: V(), q: new THREE.Quaternion(), s: V(1, 1, 1) }, _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _v = V(), _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0);
-  let offer = null, offeredBy = null, src = null, laid = null;
+  let offer: (() => ReadSource | null) | null = null, offeredBy: Pick | null = null, src: ReadSource | null = null, laid: ReadSource | null = null;
   const current = () => src ?? offer?.() ?? null;
-  function lay(s) {
+  function lay(s: ReadSource | null) {
     if (s === laid) return; laid = s; anchor.removeFromParent();
     if (s) {
-      (s.sheet.parent ?? root).add(anchor); anchor.position.copy(s.sheet.position); anchor.quaternion.copy(s.sheet.quaternion); anchor.scale.set(...s.sheet.size, 1); anchor.updateMatrixWorld(true);
-      way = ways[s.how] ?? ways.scan; tA.value = word(s.word ?? text.read); tB.value = word(text[way.word] ?? text.scanning);
+      (s.sheet.parent ?? root).add(anchor); anchor.position.copy(s.sheet.position); anchor.quaternion.copy(s.sheet.quaternion); anchor.scale.set(s.sheet.size[0], s.sheet.size[1], 1); anchor.updateMatrixWorld(true);
+      way = ways[s.how ?? 'scan'] ?? scan; tA.value = word(s.word ?? text.read); tB.value = word((way.word === null ? undefined : text[way.word]) ?? text.scanning);
     }
     for (const w of Object.values(ways)) w.lay(s && w === way ? s : null);
   }
@@ -170,7 +191,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     host.style.transform = placed = rest ? `translate(${Math.round(e[12] / w)}px, ${Math.round(e[13] / w)}px)` : `matrix3d(${Array.from(e, (x) => +x.toFixed(6)).join(',')})`;
   }
 
-  let state = 'closed', t0 = 0, folding = 0, ready = false, shut = null;
+  let state: ReaderState = 'closed', t0 = 0, folding = 0, ready = false, shut: Placing | null = null;
   function read() {
     const s = offer?.(); if (!s || state !== 'closed') return false;
     src = s; state = 'scanning'; t0 = uTime.value - (still ? 9 : 0); ready = false; folding = 0; shut = null; lay(s); way.start?.();
@@ -178,7 +199,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (id) goTo = id;
     article(path).then((el) => { if (mine()) show(el); }, (err) => {
       console.error(err); if (!mine()) return;
-      heads = []; rail.replaceChildren(); host.querySelector('.reader-title').textContent = '';
+      heads = []; rail.replaceChildren(); part(host, '.reader-title').textContent = '';
       scroll.replaceChildren(Object.assign(document.createElement('p'), { className: 'reader-error', textContent: text.failed }));
     }).finally(() => { if (mine()) ready = true; });
     return true;
@@ -187,14 +208,14 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (state === 'closed') return;
     if (state === 'scanning' && way.shape && panel.visible) shut = { p: panel.position.clone(), q: panel.quaternion.clone(), s: panel.scale.clone(), veil: uVeil.value, grown: uGrown.value };
     state = 'closed'; src = null; folding = uTime.value; host.hidden = true; host.classList.remove('open');
-    if (host.contains(document.activeElement)) document.activeElement.blur();
+    const focus = document.activeElement; if ((focus instanceof HTMLElement || focus instanceof SVGElement || focus instanceof MathMLElement) && host.contains(focus)) focus.blur();
   }
-  host.querySelector('.reader-close').addEventListener('click', () => onLink(null));
+  part(host, '.reader-close').addEventListener('click', () => onLink(null));
   const onResize = () => { if (state !== 'closed') layout(); };
   addEventListener('resize', onResize);
 
   let last = 0;
-  function update(t) {
+  function update(t: number) {
     const on = state !== 'closed', s = current(), can = !!s, dt = clamp(t - last, 0, 0.1); last = t; lay(s);
     const w = way, hold = w.ACT[0] + 0.72 * (w.ACT[1] - w.ACT[0]);
     if (state === 'scanning' && w.waits && !ready && !still && t - t0 > hold) t0 = t - hold;
@@ -222,7 +243,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (on) uFrom.value = w.from;
     uOpen.value = open; uReveal.value = on ? ramp(T, w.REVEAL) : 0; panel.visible = open > 0.002;
     if (panel.visible) {
-      const at = !on && shut || rest;
+      const at: Placing = !on && shut || rest;
       panel.position.copy(at.p); panel.quaternion.copy(at.q); panel.scale.copy(at.s); uVeil.value = at.veil ?? 1; uGrown.value = at.grown ?? 1;
       if (on) w.shape?.(T); panel.updateMatrixWorld();
     } else shut = null;

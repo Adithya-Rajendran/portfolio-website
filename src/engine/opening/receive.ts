@@ -1,20 +1,22 @@
 // The opening of the reader that the visitor's display receives, for what has nothing of its own in the room.
 import * as THREE from 'three';
 import { CY, GOLD } from '../kit.js';
+import type { Opening, OpeningKit, Span } from '../types-f4c';
 
 const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
-const ACT = [0.3, 1.5];
+const ACT: Span = [0.3, 1.5];
 
-function labelTex(a, b) {
+function labelTex(a: string, b: string): { tex: THREE.CanvasTexture; skip: number } {
   const cv = Object.assign(document.createElement('canvas'), { width: 1024, height: 64 }), c = cv.getContext('2d');
+  if (!c) throw new Error('no 2D canvas');
   c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 64); c.font = `500 22px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = '7px'; c.textBaseline = 'middle';
   const skip = c.measureText(b).width + (b ? 30 : 0);
   c.fillStyle = '#0f0'; c.fillText(b, 0, 33); c.fillStyle = '#f00'; c.fillText(a, skip, 33);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.userData.skip = skip / 2; return t;
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.userData.skip = skip / 2; return { tex: t, skip: skip / 2 };
 }
 
-export function createReceive({ panel, light, ramp, ease, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead }) {
-  const uGot = { value: 0 }, uK = { value: 0 }, tex = labelTex(text.receiving ?? '', (text.mark ?? '').toUpperCase()), uSkip = { value: tex.userData.skip };
+export function createReceive({ panel, light, ramp, ease, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead }: OpeningKit): Opening {
+  const uGot = { value: 0 }, uK = { value: 0 }, { tex, skip } = labelTex(text.receiving ?? '', (text.mark ?? '').toUpperCase()), uSkip = { value: skip };
   const flow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), light(`uniform sampler2D tLabel; uniform vec2 uSize; uniform float uGot, uK, uOpen, uFrom, uReveal, uHead, uPhone, uSkip; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1)))*43758.5453); }
     void main(){

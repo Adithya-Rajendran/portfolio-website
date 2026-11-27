@@ -20,18 +20,6 @@ src/engine/post.js	TS2339	Property 'grain' does not exist on type '{}'.
 src/engine/post.js	TS2339	Property 'saturation' does not exist on type '{}'.
 src/engine/post.js	TS2339	Property 'threshold' does not exist on type '{}'.
 src/engine/post.js	TS2339	Property 'vignette' does not exist on type '{}'.
-src/engine/reader.js	TS2339	Property 'blur' does not exist on type 'Element'.
-src/engine/reader.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
-src/engine/reader.js	TS2339	Property 'focus' does not exist on type 'Element'.
-src/engine/reader.js	TS2339	Property 'offsetHeight' does not exist on type 'Element'.
-src/engine/reader.js	TS2339	Property 'removeAttribute' does not exist on type 'ChildNode'.
-src/engine/reader.js	TS2339	Property 'setAttribute' does not exist on type 'ChildNode'.
-src/engine/reader.js	TS2339	Property 'style' does not exist on type 'Element'.
-src/engine/reader.js	TS2345	Argument of type 'number[]' is not assignable to parameter of type '[any, any]'.
-src/engine/reader.js	TS2345	Argument of type 'number[]' is not assignable to parameter of type '[any, any]'.
-src/engine/reader.js	TS2345	Argument of type 'number[]' is not assignable to parameter of type '[any, any]'.
-src/engine/reader.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
-src/engine/reader.js	TS2561	Object literal may only specify known properties, but 't' does not exist in type '{ T: any; on: any; }'. Did you mean to write 'T'?
 src/engine/room.js	TS2339	Property 'boundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'computeBoundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'geometry' does not exist on type 'Object3D<Object3DEventMap>'.
