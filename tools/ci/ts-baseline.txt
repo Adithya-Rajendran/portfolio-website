@@ -12,14 +12,6 @@ src/engine/hologram.js	TS2339	Property 'halo' does not exist on type 'Group<Obje
 src/engine/hologram.js	TS2339	Property 'halo' does not exist on type 'Group<Object3DEventMap>'.
 src/engine/hologram.js	TS2339	Property 'halo' does not exist on type 'Group<Object3DEventMap>'.
 src/engine/hologram.js	TS2339	Property 'halo' does not exist on type 'Group<Object3DEventMap>'.
-src/engine/kit.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
-src/engine/post.js	TS2339	Property 'bloom' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'contrast' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'exposure' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'grain' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'saturation' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'threshold' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'vignette' does not exist on type '{}'.
 src/engine/reader.js	TS2339	Property 'blur' does not exist on type 'Element'.
 src/engine/reader.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 src/engine/reader.js	TS2339	Property 'focus' does not exist on type 'Element'.

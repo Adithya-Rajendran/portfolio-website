@@ -1,8 +1,8 @@
 // The window sunlight shadow for the live objects of a room.
 import * as THREE from 'three';
-import { uMirror, DSCALE } from './kit.js';
+import { uMirror, DSCALE } from './kit.ts';
 
-export const windowShadow = (unit,size) => `float windowVisibility(vec3 W,vec3 N,float nl){
+export const windowShadow = (unit: number, size: number) => `float windowVisibility(vec3 W,vec3 N,float nl){
   const float unit=${unit.toFixed(8)}, halfWidth=${(unit*size*.5).toFixed(6)};
   const int resolution=${Math.max(1,Math.floor(size))};
   vec3 face=cross(dFdx(W),dFdy(W)); float len2=dot(face,face);
@@ -22,8 +22,9 @@ export const windowShadow = (unit,size) => `float windowVisibility(vec3 W,vec3 N
   return open/9.;
 }`;
 
-export function receiveWindowSun(root, uniforms, visibility) {
-  const materials=new Set(); root.traverse(o=>{if(o.material?.isMeshStandardMaterial) materials.add(o.material);});
+export function receiveWindowSun(root: THREE.Object3D, uniforms: Record<string, THREE.IUniform>, visibility: string) {
+  const materials=new Set<THREE.MeshStandardMaterial>();
+  root.traverse(o=>{const m='material' in o ? o.material : undefined; if(m instanceof THREE.MeshStandardMaterial) materials.add(m);});
   for(const m of materials){
     if(m.transparent){ m.blending=THREE.CustomBlending; m.blendSrc=THREE.SrcAlphaFactor; m.blendDst=THREE.OneMinusSrcAlphaFactor;
       m.blendSrcAlpha=THREE.ZeroFactor; m.blendDstAlpha=THREE.OneFactor; }

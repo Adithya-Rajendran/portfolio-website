@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { params } from './dev.js';
 export const Q = params();
 export const SKIP = new Set((Q.get('skip') || '').split(','));
-export const num = (k, d) => (Q.has(k) && !Number.isNaN(parseFloat(Q.get(k))) ? parseFloat(Q.get(k)) : d);
+export const num = (k: string, d: number): number => (Q.has(k) && !Number.isNaN(parseFloat(Q.get(k) ?? '')) ? parseFloat(Q.get(k) ?? '') : d);
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-export const B = (v) => V(v[0], v[2], -v[1]);
+export const B = (v: ArrayLike<number>) => V(v[0], v[2], -v[1]);
 
 export const uTime = { value: 0 }, uPx = { value: 1000 }, uMirror = { value: 0 };
 
@@ -16,33 +16,34 @@ const VERT_UV = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projecti
 export const VERT_XZ = `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 export const CY = 'vec3(0.2, 0.78, 1.0)', GOLD = 'vec3(1.0, 0.6, 0.2)';
 export let DSCALE = 1, DIST = '';
-export function setDistanceScale(k) { DSCALE = k; DIST = `gl_FragColor.a = uMirror > 0.5 ? distance(vW, cameraPosition)*${k.toFixed(2)} : 1.0;`; }
+export function setDistanceScale(k: number) { DSCALE = k; DIST = `gl_FragColor.a = uMirror > 0.5 ? distance(vW, cameraPosition)*${k.toFixed(2)} : 1.0;`; }
 
-export const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
+export const ADD: THREE.MaterialParameters = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
   blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-export const GLOW = { transparent: true, depthWrite: false, ...ADD };
+export const GLOW: THREE.MaterialParameters = { transparent: true, depthWrite: false, ...ADD };
 export const cy = (k = 1) => new THREE.Color(0.2 * k, 0.78 * k, k), gold = (k = 1) => new THREE.Color(k, 0.6 * k, 0.2 * k);
-export const lineMat = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, opacity, ...GLOW });
-export const glow = (color) => new THREE.MeshBasicMaterial({ color, ...GLOW });
-export const glsl = (fragmentShader, uniforms = {}, extra = {}) =>
+export const lineMat = (color: THREE.ColorRepresentation, opacity = 1) => new THREE.LineBasicMaterial({ color, opacity, ...GLOW });
+export const glow = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color, ...GLOW });
+export const glsl = (fragmentShader: string, uniforms: Record<string, THREE.IUniform> = {}, extra: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ ...GLOW, vertexShader: VERT_UV, fragmentShader, uniforms, ...extra });
 
-export function cloud(position, material, attrs = {}) {
+export function cloud<M extends THREE.Material>(position: ArrayLike<number>, material: M, attrs: Record<string, ArrayLike<number>> = {}): THREE.Points<THREE.BufferGeometry, M> {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   for (const [k, a] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 1));
   const p = new THREE.Points(g, material); p.frustumCulled = false; return p;
 }
 
 const FONT = '"Helvetica Neue", "Segoe UI", Arial, sans-serif';
-function sprite(w, h, anchor, draw) {
+function sprite(w: number, h: number, anchor: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = cv.getContext('2d');
+  if (!c) throw new Error('no 2D context for a sprite');
   c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '5px';
   draw(c);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5), ...GLOW }));
   s.center.set(anchor, 0.5); return s;
 }
-export function label([title, sub], color = '#bfefff', width = 0.78) {
+export function label([title, sub]: readonly string[], color = '#bfefff', width = 0.78) {
   const s = sprite(512, 128, 0, (c) => {
     c.fillStyle = color; c.font = `600 40px ${FONT}`; c.fillText(title, 14, 44);
     c.globalAlpha = 0.8; c.fillRect(14, 74, Math.min(484, c.measureText(title).width), 2);
@@ -50,7 +51,7 @@ export function label([title, sub], color = '#bfefff', width = 0.78) {
   });
   s.scale.set(width, width / 4, 1); return s;
 }
-export function sheet({ title, rows, accent = -1 }, color = '#bfefff', width = 1.15, pane = 0) {
+export function sheet({ title, rows, accent = -1 }: { title: string; rows: readonly (readonly string[])[]; accent?: number }, color = '#bfefff', width = 1.15, pane = 0) {
   const h = 74 + rows.length * 45, m = pane ? 24 : 0, W = 512 + 2 * m, H = h + 2 * m;
   const s = sprite(W, H, (W - m) / W, (c) => {
     if (pane) {
@@ -71,19 +72,34 @@ export function sheet({ title, rows, accent = -1 }, color = '#bfefff', width = 1
   });
   if (pane) Object.assign(s.material, { blendDst: THREE.OneMinusSrcAlphaFactor });
   s.material.depthTest = false; s.renderOrder = 10; s.userData.pane = pane;
-  s.userData.size = [width * W / 512, width * H / 512]; s.scale.set(...s.userData.size, 1); return s;
+  const size: [number, number] = [width * W / 512, width * H / 512];
+  s.userData.size = size; s.scale.set(size[0], size[1], 1); return s;
 }
 
-export const spring = (rate) => ({ x: 0, to: 0, step() { this.x += (this.to - this.x) * rate; return this.x * this.x * (3 - 2 * this.x); } });
+export const spring = (rate: number) => ({ x: 0, to: 0, step() { this.x += (this.to - this.x) * rate; return this.x * this.x * (3 - 2 * this.x); } });
 
-export function dispose(scene) {
+const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
+const isTexture = (v: unknown): v is THREE.Texture => isObject(v) && 'isTexture' in v && !!v.isTexture;
+const canDispose = (v: unknown): v is { dispose(): void } => isObject(v) && 'dispose' in v && typeof v.dispose === 'function';
+const field = (v: object, key: string): unknown => (key in v ? Reflect.get(v, key) : undefined);
+
+function close(image: unknown) {
+  if (isObject(image) && 'close' in image && typeof image.close === 'function') image.close();
+}
+
+export function dispose(scene: THREE.Object3D) {
   scene.traverse((o) => {
-    o.geometry?.dispose();
-    for (const m of [].concat(o.material || [])) {
-      for (const t of [m.map, ...Object.values(m.uniforms || {}).map((u) => u.value)]) {
-        if (t?.isTexture && !t.isRenderTargetTexture) { t.dispose(); t.image?.close?.(); }
+    const geometry = field(o, 'geometry'), material = field(o, 'material');
+    if (canDispose(geometry)) geometry.dispose();
+    const materials: unknown[] = Array.isArray(material) ? material : material ? [material] : [];
+    for (const m of materials) {
+      if (!isObject(m)) continue;
+      const uniforms = field(m, 'uniforms');
+      const values = isObject(uniforms) ? Object.values(uniforms).map((u: unknown) => (isObject(u) ? field(u, 'value') : undefined)) : [];
+      for (const t of [field(m, 'map'), ...values]) {
+        if (isTexture(t) && !t.isRenderTargetTexture) { t.dispose(); close(t.image); }
       }
-      m.dispose();
+      if (canDispose(m)) m.dispose();
     }
   });
 }

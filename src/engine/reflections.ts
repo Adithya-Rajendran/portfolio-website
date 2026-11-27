@@ -1,6 +1,7 @@
 // The radiance probe of each room, the live specular lighting and the chart reflection.
 import * as THREE from 'three';
-import {uPx} from './kit.js';
+import {uPx} from './kit.ts';
+import type { Mirror } from './mirror.ts';
 
 export const probePars = `
   uniform highp sampler2DArray tRoomSpec;
@@ -34,7 +35,7 @@ export const probePars = `
     return f*(a2*vis/max(1.e-9,d*d))*uSpecGain;
   }`;
 
-export function liveSpecPars({ probes, sky, live, lights, grid = 0 }) {
+export function liveSpecPars({ probes, sky, live, lights, grid = 0 }: { probes: number; sky: boolean; live: boolean; lights: number; grid?: number }) {
   const P = Math.max(1, probes), NL = lights;
   return `
   #define PROBES ${P}
@@ -119,7 +120,7 @@ export function liveSpecPars({ probes, sky, live, lights, grid = 0 }) {
 `;
 }
 
-export function probeEnvironment(renderer, u, probe) {
+export function probeEnvironment(renderer: THREE.WebGLRenderer, u: Record<string, THREE.IUniform>, probe: { width: number; height: number }) {
   const raw = new THREE.WebGLRenderTarget(probe.width,probe.height,{type:THREE.HalfFloatType,depthBuffer:false});
   raw.texture.mapping=THREE.EquirectangularReflectionMapping; raw.texture.wrapS=THREE.RepeatWrapping;
   const sc=new THREE.Scene(), mat=new THREE.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
@@ -134,7 +135,7 @@ export function probeEnvironment(renderer, u, probe) {
 }
 
 const direction = new THREE.Vector3(), up = new THREE.Vector3();
-export function reflectEye(eye, reflected, height, vp) {
+export function reflectEye(eye: THREE.Camera, reflected: THREE.Camera, height: number, vp: THREE.Matrix4) {
   eye.updateMatrixWorld(); eye.getWorldDirection(direction).add(eye.position);
   up.set(0,1,0).applyQuaternion(eye.quaternion); up.y *= -1;
   reflected.up.copy(up); reflected.position.copy(eye.position); reflected.position.y = 2*height-eye.position.y;
@@ -156,13 +157,13 @@ export const chartParsLive = `uniform sampler2D tChart; uniform mat4 uChartVP; u
     vec4 q=uChartVP*vec4(W,1.); vec2 uv=q.xy/q.w*.5+.5;
     return textureLod(tChart,uv,log2(1.+r*r*float(textureSize(tChart,0).y)*.18)).rgb*E;
   }`;
-export function chartReflection(center, radius, mirror) {
+export function chartReflection(center: THREE.Vector3, radius: number, mirror: Pick<Mirror, 'rt' | 'size' | 'pxPerRad'>) {
   const rt = new THREE.WebGLRenderTarget(4,4,{type:mirror.rt.texture.type,depthBuffer:false,
     generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
   const cam = new THREE.PerspectiveCamera(), vp = new THREE.Matrix4(), black = new THREE.Color(0);
   const h = center.y+.004; cam.layers.set(2);
   return { uniforms:{tChart:{value:rt.texture},uChartVP:{value:vp},uChart:{value:new THREE.Vector4(center.x,h,center.z,radius-.25)}},
-    draw(renderer,scene,eye){
+    draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.Camera){
       const k=Math.min(.62,640/mirror.size.x,440/mirror.size.y), w=Math.max(4,Math.round(mirror.size.x*k)), hpx=Math.max(4,Math.round(mirror.size.y*k));
       rt.setSize(w,hpx); reflectEye(eye,cam,h,vp);
       const bg=scene.background,px=uPx.value; scene.background=black; uPx.value=mirror.pxPerRad.value*hpx/mirror.size.y;
