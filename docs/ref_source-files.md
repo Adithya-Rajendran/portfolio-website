@@ -44,7 +44,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
 | `src/engine/room.js` | The loader that makes a room from its packed files. |
-| `src/engine/screens.js`, `src/engine/hologram.js`, `src/engine/routemap.js` | The wall screens, the hologram and the route map. |
+| `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.js` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
 | `src/engine/comms.js` | The links of Comms. |
