@@ -47,7 +47,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/screens.js`, `src/engine/hologram.js`, `src/engine/routemap.js` | The wall screens, the hologram and the route map. |
 | `src/engine/post.js` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
-| `src/engine/comms.js` | The links of Comms. |
+| `src/engine/comms.ts` | The links of Comms. |
 | `src/engine/kit.js` | The functions that the other scripts share. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |

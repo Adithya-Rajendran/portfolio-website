@@ -8,9 +8,9 @@ import { Q, SKIP, num, B, V, VERT, DIST, DSCALE, ADD, GLOW, uTime, uPx, uMirror,
 import { createScreens } from './screens.js';
 import { createHologram } from './hologram.js';
 import { createRouteMap } from './routemap.js';
-import { createDrone } from './drone.js';
+import { createDrone } from './drone.ts';
 import { createReader } from './reader.js';
-import { createComms } from './comms.js';
+import { createComms } from './comms.ts';
 import { probePars, chartPars, chartParsLive, chartReflection, probeEnvironment, liveSpecPars } from './reflections.js';
 import { windowShadow, receiveWindowSun } from './sunlight.js';
 import { smallKTX2 } from './ktx2small.js';
