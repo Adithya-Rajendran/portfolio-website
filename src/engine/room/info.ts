@@ -23,6 +23,7 @@ export type SceneInfo = {
   v?: number; fov?: number; exposure?: number;
   cam: Vec; tgt: Vec; close?: Vec; close_tgt?: Vec; sun?: Vec;
   portal?: Vec; portal_r?: number; backdrop_fov?: number; y0?: number;
+  shafts?: { density?: number; dust?: number };
   hdr_range: number; em_range?: number;
   em: Record<string, { color: [number, number, number]; strength: number }>;
   groups?: string[];

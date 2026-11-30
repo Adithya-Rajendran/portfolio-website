@@ -917,3 +917,65 @@ test('the time of a hold is set when it is first saved and does not move later i
   assert.equal(gov.savedMode(100).at, 100);
   assert.equal(gov.savedMode(200).at, 100);
 });
+
+function runFx(gov, cost, ms) {
+  const flips = [], changes = [];
+  let fx = gov.fx;
+  for (let t = 0; t < ms;) {
+    const gpu = cost(gov), dtMs = gpu > 16.67 ? 33.33 : 16.67;
+    t += dtMs;
+    if (gov.update(dtMs, gpu)) changes.push({ t: Math.round(t), tier: gov.tier, scale: gov.scale, fx: gov.fx });
+    if (gov.fx !== fx) { fx = gov.fx; flips.push({ t: Math.round(t), fx }); }
+  }
+  return { flips, changes };
+}
+
+test('the lighting effects go off only when tier 1 at the lowest scale is still over the limit, once', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600 });
+  const { flips, changes } = runFx(gov, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 600000);
+  assert.deepEqual(flips.map((f) => f.fx), [false]);
+  assert.equal(gov.scale, 0.5);
+  assert.equal(changes.filter((c) => c.t > 60000).length, 0, JSON.stringify(changes));
+});
+
+test('the lighting effects come back once with headroom and stay off for the visit when they overload again', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600 });
+  const { flips, changes } = runFx(gov, (g) => (g.fx ? 18 : 5), 600000);
+  assert.deepEqual(flips.map((f) => f.fx), [false, true, false]);
+  assert.equal(gov.fx, false);
+  assert.equal(gov.fxHeld, true);
+  assert.equal(changes.filter((c) => c.t > 300000).length, 0, JSON.stringify(changes));
+});
+
+test('the lighting effects stay on at tier 0 and in a room that fits, and a pin keeps them as they are', () => {
+  const fits = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  fits.reset({ tier: 0, scale: 1, warm: 600 });
+  assert.deepEqual(runFx(fits, () => 9, 120000).flips, []);
+  assert.equal(fits.tier, 0);
+  const pinned = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
+  pinned.reset({ tier: 1, scale: 0.5, warm: 600 });
+  assert.deepEqual(runFx(pinned, (g) => (g.fx ? 30 : 5), 120000).flips, []);
+  assert.equal(pinned.fx, true);
+});
+
+test('a held tier 1 mode keeps the lighting effects off for the room, and an unheld mode does not', () => {
+  const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600, held: true, heldAt: 1000 });
+  runFx(gov, (g) => (g.fx ? 18 : 5), 600000);
+  const mode = gov.savedMode(2000);
+  assert.equal(mode.fx, false);
+  assert.ok(saveRoomMode(storage, 'lobby', mode));
+  const back = loadRoomMode(storage, 'lobby', { now: 3000 });
+  assert.equal(back.fx, false);
+  const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  next.reset({ tier: back.tier, scale: back.scale, held: true, heldAt: back.at, fx: back.fx !== false });
+  assert.equal(next.fx, false);
+  next.reset({ tier: 1, scale: 1, held: false, fx: false });
+  assert.equal(next.fx, true);
+  assert.ok(saveRoomMode(storage, 'about', { tier: 1, scale: 1, fx: false }));
+  assert.equal(loadRoomMode(storage, 'about', { now: 3000 }).fx, undefined);
+});
+

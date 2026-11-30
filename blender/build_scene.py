@@ -1080,7 +1080,7 @@ scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 scene.view_settings.exposure = 0.0
 light_level(2)
-scene['lobby'] = dict(cam=list(CAM_POS), tgt=list(CAM_TGT), fov=50.0, dais=list(DAIS), portal=list(PORTAL_C), portal_r=PORTAL_R,
+scene['lobby'] = dict(shafts=dict(density=1.4, dust=0.5), cam=list(CAM_POS), tgt=list(CAM_TGT), fov=50.0, dais=list(DAIS), portal=list(PORTAL_C), portal_r=PORTAL_R,
                       sun=list(SUN_DIR), floor=dict(ior=FLOOR_IOR, rough=list(FLOOR_ROUGH), tile=FX / 4.0, noise=0.55), holo=list(DAIS + Vector((0, 0, HOLO_Z))), floor_half=FX, y0=Y0, y1=Y1,
                       chand=dict(pivot=[DAIS.x, DAIS.y], center=list(CH_C)), doors=DOORS, room='lobby',
                       screens=[f'FX_screen_{side_grp(s)}{bi}' for s in (1, -1) for bi, k in enumerate(PROGRAM[s]) if k == 'screen'],

@@ -6,11 +6,12 @@ import { bakedMat, EARTH, type Look } from './materials.ts';
 import type { SceneInfo } from './info.ts';
 
 export interface Light { CAM: THREE.Vector3; SUN: THREE.Vector3; sunNow: THREE.Vector3; PORTAL: THREE.Vector3 }
-export interface Sky { sky: THREE.Group; AXIS: THREE.Vector3; frame: THREE.Matrix3 | null }
+export interface Sky { sky: THREE.Group; AXIS: THREE.Vector3; frame: THREE.Matrix3 | null; cone: THREE.Mesh | null; beams: { value: number } }
 
 export function buildSky(k: Look, scene: THREE.Scene, hidden: THREE.Object3D[], { CAM, SUN, sunNow, PORTAL }: Light): Sky {
   const { info, LIVE, SPUN, skyTex, skyU } = k;
-  let frame: THREE.Matrix3 | null = null;
+  let frame: THREE.Matrix3 | null = null, cone: THREE.Mesh | null = null;
+  const beams = { value: 0 };
   const sky = new THREE.Group(), AXIS = SPUN ? B(SPUN.axis).normalize() : PORTAL.clone().sub(CAM).normalize(); scene.add(sky);
   if (info.portal && skyTex) {
     const D = 900, dir = AXIS.clone(), size = 2 * D * tanHalf(info.backdrop_fov || 80);
@@ -35,15 +36,15 @@ export function buildSky(k: Look, scene: THREE.Scene, hidden: THREE.Object3D[], 
   if (info.portal_r && !SKIP.has('shaft')) {
     const R = info.portal_r * 0.86, lo = V(-10.5, 0, PORTAL.z), hi = V(10.5, 12.8, -(info.y0 ?? -7));
     const g = new THREE.BoxGeometry(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z); g.translate((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
-    const shaft = new THREE.Mesh(g, shaftMat(PORTAL, sunNow, R, lo, hi));
-    shaft.frustumCulled = false; shaft.renderOrder = 4; scene.add(shaft);
+    cone = new THREE.Mesh(g, shaftMat(PORTAL, sunNow, R, lo, hi));
+    cone.frustumCulled = false; cone.renderOrder = 4; scene.add(cone);
   }
   if (!SKIP.has('dust')) {
     const { pos, seed } = dustPoints();
-    const dust = cloud(pos, dustMat(info, sunNow, PORTAL), { seed });
+    const dust = cloud(pos, dustMat(k, sunNow, PORTAL, AXIS, beams), { seed });
     scene.add(dust); hidden.push(dust);
   }
-  return { sky, AXIS, frame };
+  return { sky, AXIS, frame, cone, beams };
 }
 
 function sunMat(LIVE: boolean, sunNow: THREE.Vector3) {
@@ -101,16 +102,23 @@ function shaftMat(PORTAL: THREE.Vector3, sunNow: THREE.Vector3, R: number, lo: T
   });
 }
 
-function dustMat(info: SceneInfo, sunNow: THREE.Vector3, PORTAL: THREE.Vector3) {
+function dustMat(k: Look, sunNow: THREE.Vector3, PORTAL: THREE.Vector3, AXIS: THREE.Vector3, beams: { value: number }) {
+  const { info, shadow, uSunVP } = k, glint = info.shafts?.dust ?? 0.5;
   return new THREE.ShaderMaterial({
-      ...GLOW, uniforms: { uTime, uPx, uSun: { value: sunNow }, uPortal: { value: PORTAL }, uPR: { value: (info.portal_r || 1) * 0.86 } },
-      vertexShader: `attribute float seed; uniform float uTime, uPx, uPR; uniform vec3 uSun, uPortal; varying vec3 vC;
+      ...GLOW, uniforms: { uTime, uPx, uSun: { value: sunNow }, uPortal: { value: PORTAL }, uPR: { value: (info.portal_r || 1) * 0.86 },
+        uAxis: { value: AXIS }, uSunVP, tShadow: { value: shadow?.rt.depthTexture ?? null }, uBeams: beams },
+      vertexShader: `attribute float seed; uniform float uTime, uPx, uPR, uBeams; uniform vec3 uSun, uPortal, uAxis; uniform mat4 uSunVP; uniform sampler2D tShadow; varying vec3 vC;
         void main(){ vec3 p = position; float t = uTime*0.12;
           p.x += sin(t + seed)*0.5; p.y += sin(t*0.7 + seed*1.7)*0.4; p.z += cos(t*0.9 + seed*0.6)*0.5;
           vec4 mv = modelViewMatrix*vec4(p, 1.0); gl_Position = projectionMatrix*mv;
           float px = (0.010 + 0.008*fract(seed))*uPx/max(-mv.z, 0.01); gl_PointSize = max(px, 1.6);
           vec3 q = p - uPortal; float along = -dot(q, uSun), off = length(q + uSun*along);
           float lit = (1.0 - smoothstep(uPR*0.8, uPR, off))*step(0.0, along);
+          if (uBeams > 0.5) {
+            vec3 w = (modelMatrix*vec4(p, 1.0)).xyz, sp = (uSunVP*vec4(w, 1.0)).xyz*0.5 + 0.5;
+            bool box = all(greaterThan(sp, vec3(0.0))) && all(lessThan(sp, vec3(1.0)));
+            lit = box && dot(uPortal - w, uAxis) > 0.0 ? step(sp.z - 0.002, texture2D(tShadow, sp.xy).r)*${(1 + glint).toFixed(3)} : 0.0;
+          }
           vC = mix(vec3(0.75,0.88,1.0)*0.1, vec3(1.0,0.82,0.62)*1.3, lit)*(0.25 + 0.5*fract(seed*7.3))*smoothstep(0.6, 3.0, -mv.z)*min(1.0, px*px/2.56); }`,
       fragmentShader: `varying vec3 vC; void main(){ float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vC*a*a, 1.0); }`,
   });

@@ -1,6 +1,7 @@
 // createStation: the renderer, the camera, the frame loop, the governor and the open room, behind the Station boundary.
 import * as THREE from 'three';
-import { Post } from './post.ts';
+import { Post, postFormat } from './post.ts';
+import { Lighting, askedEffects, type FxLevel } from './lighting.ts';
 import { Governor, loadRoomMode, saveRoomMode } from './governor.ts';
 import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from './kit/index.ts';
 import { reducedMotion, smooth01 } from './kit/motion.ts';
@@ -17,7 +18,7 @@ import { store, polled } from './readable.ts';
 import type { Content, ContactInfo, Focused, Pick, PickId, PickKind, PointerHow, ReaderInfo, Rect, Room, RoomId, RoomStatus,
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
-type Saved = { tier: number; scale: number; held?: boolean; at?: number | null } | null;
+type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; fx?: boolean } | null;
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
@@ -32,20 +33,26 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
   setDistanceScale(HDR_OK ? 1 : 0.01);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000), maxAniso = renderer.capabilities.getMaxAnisotropy();
   const mirror = createMirror(HDR_OK);
-  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
+  const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, FLOAT), asked) : null;
+  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
+  lighting?.use(camera);
   let room: Room | null = null, busy = false, active = true, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
   const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
   const PINNED_SCALE = Q.has('scale') ? num('scale', 1) : null;
-  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has });
+  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx') });
   let tier = -1, reflScale = REFL_SCALE;
   function setTier(t: number) {
-    if (t === tier) return; tier = t;
-    post.setMSAA(t ? 0 : 4); post.setFXAA(!!t);
-    mirror.rt.samples = t ? 0 : 4; mirror.rt.dispose();
-    reflScale = t ? Math.min(1, REFL_SCALE * 1.3) : REFL_SCALE; mirror.minLod.value = t ? 0.8 : 0;
+    if (t !== tier) {
+      tier = t;
+      post.setMSAA(t ? 0 : 4); post.setFXAA(!!t);
+      mirror.rt.samples = t ? 0 : 4; mirror.rt.dispose();
+      reflScale = t ? Math.min(1, REFL_SCALE * 1.3) : REFL_SCALE; mirror.minLod.value = t ? 0.8 : 0;
+    }
+    const level: FxLevel = !gov.fx ? 'off' : t ? 'cheap' : 'full';
+    if (lighting && lighting.level !== level) lighting.setLevel(level, post);
   }
   setTier(PINNED_TIER);
   function applyScale() {
@@ -71,7 +78,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     r.capture?.(renderer);
     r.chart?.draw(renderer, r.scene, camera);
     if (!SKIP.has('mirror')) renderMirror(renderer, mirror, r, camera);
+    lighting?.prepass(renderer, r.scene, post);
+    const showCone = lighting?.hideCone();
     renderer.setRenderTarget(post.scene); renderer.render(r.scene, camera);
+    showCone?.();
     post.render(t, SKIP.has('bloom'));
   }
   function brightness(n: number) {
@@ -154,7 +164,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     const label = content.rooms[id].loading;
     busy = true; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
-    if (room) { await sleep(500); room.dispose(); room = null; seen = null; }
+    if (room) { await sleep(500); room.dispose(); room = null; seen = null; lighting?.setRoom(null, post); }
     roomState.set({ id: null, status: 'loading', progress: 0, label });
     let next: Room;
     try {
@@ -173,8 +183,9 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     const remembered = loadRoomMode(safeStorage(), id, asked) as Saved;
     const startTier = TIER_PINNED ? PINNED_TIER : (remembered ? remembered.tier : 0);
     const startScale = PINNED_SCALE != null ? PINNED_SCALE : (remembered ? remembered.scale : gov.max);
-    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null });
+    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false });
     setTier(gov.tier);
+    lighting?.setRoom(room.light, post);
     post.setExposure(room.exposure); resize(); timer.reset();
     tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
     busy = false;
@@ -277,7 +288,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
       if (Q.has('focus')) setTimeout(() => setFocus(room?.picks[num('focus', 0)] ?? null), 300);
       frame();
     },
-    dispose() { cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; renderer.dispose(); },
+    dispose() { cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); renderer.dispose(); },
     enter,
     room: roomState,
     reads: (url) => !!room?.reads(url),
@@ -351,7 +362,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
       ready: () => intro,
       volumes: () => (room?.volumes ?? []).map(({ slug, title }) => ({ slug, title })),
       held: () => room?.volumes?.[room.heldVolume()]?.slug ?? null,
-      mode: () => ({ room: room?.id, hdr: HDR_OK, tier, msaa: post.msaa, scale: +gov.scale.toFixed(2), size: `${post.scene.width}x${post.scene.height}`, mirror: `${mirror.size.x}x${mirror.size.y}` }),
+      mode: () => ({ room: room?.id, hdr: HDR_OK, tier, msaa: post.msaa, scale: +gov.scale.toFixed(2), size: `${post.scene.width}x${post.scene.height}`, mirror: `${mirror.size.x}x${mirror.size.y}`, fx: lighting?.level ?? 'off' }),
       ...(Q.has('lightcheck') && { lightFrame(eye: [number, number, number], at: [number, number, number], t: number) {
         camera.position.fromArray(eye); camera.lookAt(...at); camera.updateMatrixWorld(true);
         uTime.value = t; room!.update(t); draw(t);

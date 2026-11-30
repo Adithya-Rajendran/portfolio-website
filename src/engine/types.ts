@@ -273,6 +273,19 @@ export interface RawContact {
   linkRect(index: number): [number, number, number, number] | null;
 }
 
+export interface RoomLight {
+  shadow: THREE.Texture;
+  sunVP: THREE.Matrix4;
+  sunE: THREE.Vector3;
+  sun: THREE.Vector3;
+  portal: THREE.Vector3;
+  axis: THREE.Vector3;
+  density: number;
+  dust: number;
+  cone: THREE.Object3D | null;
+  beams: { value: number };
+}
+
 export interface Room {
   id: RoomId;
   info: RoomInfo;
@@ -297,6 +310,7 @@ export interface Room {
   read(url: string, fly: boolean): Promise<Pick | null>;
   prepass: ((renderer: THREE.WebGLRenderer) => void) | null;
   capture: ((renderer: THREE.WebGLRenderer) => void) | null;
+  light: RoomLight | null;
   update(t: number): void;
   dispose(): void;
 }
@@ -309,6 +323,7 @@ export interface Mode {
   scale: number;
   size: string;
   mirror: string;
+  fx: 'full' | 'cheap' | 'off';
 }
 
 export interface StationDebug {

@@ -314,7 +314,7 @@ co.location = CAM_POS; co.rotation_euler = (CAM_TGT - CAM_POS).to_track_quat('-Z
 scene.render.engine = 'CYCLES'
 scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'
 light_level(3)
-scene['lobby'] = dict(room='writing', exposure=1.3, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
+scene['lobby'] = dict(shafts=dict(density=0.7, dust=0.5), room='writing', exposure=1.3, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
                       doors=DOORS, screens=SCREENS,
                       terminal=dict(screen='FX_screen0', pos=[0.0, -1.05, 1.55], tgt=[0.0, 1.5, 1.3]),
                       drone=dict(dock=list(CR + Vector((0, 0, 0.27))), deliver=[0.0, 0.5, 1.6], slots=SLOTS),

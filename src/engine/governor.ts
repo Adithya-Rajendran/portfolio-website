@@ -16,10 +16,10 @@ export function storageKey(roomId: string) {
 
 export const HELD_MS = 7 * 24 * 3600 * 1000;
 
-export interface GovernorOptions { min?: number; max?: number; target?: number; pinned?: number | null; tierPinned?: boolean; tier?: number; scale?: number | null; hasGpuTimer?: boolean }
-export interface ResetOptions { tier?: number; scale?: number | null; warm?: number; held?: boolean; heldAt?: number | null }
-export interface RoomMode { tier: number; scale: number; held?: true; at?: number }
-export interface SavedRoomMode { tier?: number; scale?: number; held?: boolean; at?: number | null; bake?: unknown }
+export interface GovernorOptions { min?: number; max?: number; target?: number; pinned?: number | null; tierPinned?: boolean; tier?: number; scale?: number | null; hasGpuTimer?: boolean; fxPinned?: boolean }
+export interface ResetOptions { tier?: number; scale?: number | null; warm?: number; held?: boolean; heldAt?: number | null; fx?: boolean }
+export interface RoomMode { tier: number; scale: number; held?: true; at?: number; fx?: false }
+export interface SavedRoomMode { tier?: number; scale?: number; held?: boolean; at?: number | null; bake?: unknown; fx?: boolean }
 type Storing = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function loadRoomMode(storage: Pick<Storing, 'getItem'> | null | undefined, roomId: string | null | undefined,
@@ -36,7 +36,8 @@ export function loadRoomMode(storage: Pick<Storing, 'getItem'> | null | undefine
     if (scale < min || scale > max) return null;
     const held = 'held' in data && data.held === true && typeof at === 'number' && Number.isFinite(at) && at <= now && now - at <= HELD_MS
       && (bake === undefined || ('bake' in data ? data.bake : undefined) === bake);
-    return held ? { tier, scale, held: true, at } : { tier: 0, scale };
+    const fxOff = held && 'fx' in data && data.fx === false;
+    return held ? { tier, scale, held: true, at, ...(fxOff && { fx: false }) } : { tier: 0, scale };
   } catch {
     return null;
   }
@@ -49,7 +50,7 @@ export function saveRoomMode(storage: Pick<Storing, 'setItem'> | null | undefine
   if (tier === null || typeof mode.scale !== 'number' || !Number.isFinite(mode.scale)) return false;
   const scale = Math.round(clamp(mode.scale, min, max) * 10000) / 10000;
   try {
-    const held = mode.held === true && Number.isFinite(mode.at) ? { held: true, at: mode.at, ...(mode.bake !== undefined && { bake: mode.bake }) } : {};
+    const held = mode.held === true && Number.isFinite(mode.at) ? { held: true, at: mode.at, ...(mode.bake !== undefined && { bake: mode.bake }), ...(mode.fx === false && { fx: false }) } : {};
     storage.setItem(storageKey(roomId), JSON.stringify({ v: 1, tier, scale, ...held }));
     return true;
   } catch {
@@ -124,6 +125,12 @@ export class Governor {
   _hadHitch = false;
   _gpuSamples: number[] = [];
   warm = 0;
+  fx = true;
+  fxPinned: boolean;
+  fxHeld = false;
+  fxCost = 1.12;
+  _fxTried = false;
+  _fxProbeMs = 0;
 
   constructor({
     min = 0.5,
@@ -134,7 +141,9 @@ export class Governor {
     tier = 0,
     scale = null,
     hasGpuTimer = false,
+    fxPinned = false,
   }: GovernorOptions = {}) {
+    this.fxPinned = fxPinned;
     this.min = min;
     this.max = max;
     this.target = target;
@@ -231,7 +240,11 @@ export class Governor {
     this._resetWindow();
   }
 
-  reset({ tier = 0, scale = this.max, warm = 250, held = false, heldAt = null }: ResetOptions = {}) {
+  reset({ tier = 0, scale = this.max, warm = 250, held = false, heldAt = null, fx = true }: ResetOptions = {}) {
+    if (!this.fxPinned) this.fx = fx || !held;
+    this.fxHeld = !this.fx;
+    this._fxTried = false;
+    this._fxProbeMs = 0;
     if (!this.tierPinned) this.tier = tier ? 1 : 0;
     if (!this.scalePinned) this.scale = clamp(scale ?? this.max, this.min, this.max);
     this.downgradeCool = 0;
@@ -260,7 +273,7 @@ export class Governor {
     const tier = this.tierHeld ? this.tier : Math.min(this.tier, this._startTier);
     if (!this.tierHeld || tier !== 1) return { tier, scale: this.scale };
     this.heldAt ??= now;
-    return { tier, scale: this.scale, held: true, at: this.heldAt };
+    return { tier, scale: this.scale, held: true, at: this.heldAt, ...(this.fxHeld && !this.fx && { fx: false }) };
   }
 
   _uploadSkip(dtMs: number, upload: boolean) {
@@ -416,6 +429,10 @@ export class Governor {
           }
         }
         changed = true;
+      } else if (this.tier === 1 && this.fx && !this.fxPinned && (this.scale <= this.min + 1e-4 || this.scalePinned)) {
+        this.fx = false;
+        if (this._fxTried) this.fxHeld = true;
+        changed = true;
       } else if (!this.scalePinned && nextScale < this.scale - 1e-4) {
         this.scale = nextScale;
         changed = true;
@@ -494,6 +511,16 @@ export class Governor {
         return this._changed(this.gpuUpCoolMs);
       }
       return false;
+    }
+
+    if (!this.fx) {
+      if (this.fxPinned || this.fxHeld || g * this.fxCost >= this.gpuFast) { this._fxProbeMs = 0; return false; }
+      this._fxProbeMs += this.fitMs;
+      if (this._fxProbeMs < this.tierProbeMs) return false;
+      this.fx = true;
+      this._fxTried = true;
+      this._fxProbeMs = 0;
+      return this._changed(this.gpuUpCoolMs);
     }
 
     if (this.tier === 1 && !this.tierPinned && !this.tierHeld && this.scale >= this.max
