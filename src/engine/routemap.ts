@@ -5,18 +5,37 @@ import { createTurn } from './turn.js';
 
 export { TURN } from './turn.js';
 
+type Seed = [number, number, number];
+type Model = THREE.Group & { tick(t: number): void };
+
+export interface RouteStop {
+  model: string;
+  title: string | number;
+  sub: string;
+  specs: [string, string][];
+  url?: string;
+}
+
+export interface RouteMapOptions {
+  scene: THREE.Object3D;
+  center: THREE.Vector3;
+  stops: RouteStop[];
+  radius?: number;
+  gain?: number;
+}
+
 const UP = new THREE.Vector3(0, 1, 0), STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CYAN = new THREE.Color(0.35, 1.3, 1.9), DIM = new THREE.Color(0.16, 0.55, 0.85), AMBER = new THREE.Color(2.0, 1.25, 0.5), TAU = 6.2832;
-const wire = (geo, col = CYAN, op = 0.75) => new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), lineMat(col, op));
-const path = (pts, col = CYAN, op = 0.8) => new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(col, op));
-const pairs = (pts, col = CYAN, op = 0.8) => new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat(col, op));
-const solid = (geo, col) => new THREE.Mesh(geo, glow(col));
-const dots = (arr, col, size = 0.022) => cloud(arr, new THREE.PointsMaterial({ color: col, size, ...GLOW }));
-const circle = (r, n = 64, y = 0) => Array.from({ length: n + 1 }, (_, i) => V(Math.cos(i / n * TAU) * r, y, Math.sin(i / n * TAU) * r));
-const at = (o, set) => { set(o); return o; };
+const wire = (geo: THREE.BufferGeometry, col = CYAN, op = 0.75) => new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), lineMat(col, op));
+const path = (pts: THREE.Vector3[], col = CYAN, op = 0.8) => new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(col, op));
+const pairs = (pts: THREE.Vector3[], col = CYAN, op = 0.8) => new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat(col, op));
+const solid = (geo: THREE.BufferGeometry, col: THREE.Color) => new THREE.Mesh(geo, glow(col));
+const dots = (arr: number[] | Float32Array, col: THREE.Color, size = 0.022) => cloud(arr, new THREE.PointsMaterial({ color: col, size, ...GLOW }));
+const circle = (r: number, n = 64, y = 0) => Array.from({ length: n + 1 }, (_, i) => V(Math.cos(i / n * TAU) * r, y, Math.sin(i / n * TAU) * r));
+const at = <T>(o: T, set: (o: T) => void): T => { set(o); return o; };
 
-const MODELS = {
+const MODELS: Record<string, () => Model> = {
   elevator() {
     const o = new THREE.Group(), g = new THREE.Group(), planet = new THREE.Group(), climber = solid(new THREE.SphereGeometry(0.028, 10, 8), AMBER);
     planet.add(wire(new THREE.IcosahedronGeometry(0.42, 2), DIM, 0.45), solid(new THREE.SphereGeometry(0.4, 24, 16), new THREE.Color(0.01, 0.05, 0.09)), path(circle(0.425), CYAN, 0.9));
@@ -26,8 +45,7 @@ const MODELS = {
       at(path(circle(0.15, 32), CYAN, 0.8), (p) => { p.rotation.z = Math.PI / 2; p.position.x = 1.05; }),
       at(wire(new THREE.BoxGeometry(0.12, 0.09, 0.09), AMBER, 1), (p) => { p.position.x = 1.62; }));
     g.rotation.z = -0.5; g.position.set(-0.45, -0.1, 0); o.add(g);
-    o.tick = (t) => { planet.rotation.y = t * 0.25; climber.position.x = 0.45 + ((t * 0.1) % 1) * 1.12; };
-    return o;
+    return Object.assign(o, { tick: (t: number) => { planet.rotation.y = t * 0.25; climber.position.x = 0.45 + ((t * 0.1) % 1) * 1.12; } });
   },
   torus() {
     const o = new THREE.Group(), wheel = new THREE.Group(), mirror = new THREE.Group(), spokes = [], rays = [];
@@ -39,8 +57,7 @@ const MODELS = {
     mirror.add(path(circle(0.72, 64), DIM, 0.8), path(circle(0.3, 32), DIM, 0.6), pairs(rays, DIM, 0.35));
     mirror.position.y = 0.5; mirror.rotation.x = 0.35;
     o.add(wheel, mirror, path([V(0, -0.45, 0), V(0, 0.5, 0)], CYAN, 0.6)); o.rotation.set(0.5, 0, 0.3);
-    o.tick = (t) => { wheel.rotation.y = t * 0.6; };
-    return o;
+    return Object.assign(o, { tick: (t: number) => { wheel.rotation.y = t * 0.6; } });
   },
   cylinders() {
     const o = new THREE.Group(), cyls = [-1, 1].map((d) => {
@@ -54,34 +71,32 @@ const MODELS = {
       o.add(c); return c;
     });
     o.add(pairs([V(-0.5, 0, -0.3), V(-0.5, 0, 0.3), V(0.5, 0, -0.3), V(0.5, 0, 0.3), V(-0.5, 0, -0.3), V(0.5, 0, 0.3)], DIM, 0.6)); o.rotation.set(0.25, 0.6, 0.2);
-    o.tick = (t) => { cyls[0].rotation.x = t * 0.5; cyls[1].rotation.x = -t * 0.5; };
-    return o;
+    return Object.assign(o, { tick: (t: number) => { cyls[0].rotation.x = t * 0.5; cyls[1].rotation.x = -t * 0.5; } });
   },
   ramjet() {
-    const o = new THREE.Group(), R = (x) => 0.1 + 0.62 * Math.pow(Math.max(0, x - 0.1) / 0.85, 1.6);
+    const o = new THREE.Group(), R = (x: number) => 0.1 + 0.62 * Math.pow(Math.max(0, x - 0.1) / 0.85, 1.6);
     for (const x of [0.2, 0.4, 0.6, 0.8, 0.95]) o.add(at(path(circle(R(x), 48), DIM, 0.35 + x * 0.4), (p) => { p.rotation.z = Math.PI / 2; p.position.x = x; }));
     for (let i = 0; i < 8; i++) {
       const c = Math.cos(i / 8 * TAU), s = Math.sin(i / 8 * TAU);
       o.add(path(Array.from({ length: 12 }, (_, k) => { const x = 0.1 + k / 11 * 0.85; return V(x, c * R(x), s * R(x)); }), DIM, 0.4));
     }
     const hab = at(wire(new THREE.TorusGeometry(0.13, 0.03, 6, 20), CYAN, 0.8), (p) => { p.rotation.y = Math.PI / 2; p.position.x = -0.12; });
-    const stream = (n, col, size) => { const p = dots(new Float32Array(n * 3), col, size); p.seed = Array.from({ length: n }, () => [Math.random(), Math.random() * TAU, Math.random()]); return p; };
+    const stream = (n: number, col: THREE.Color, size: number) => Object.assign(dots(new Float32Array(n * 3), col, size), { seed: Array.from({ length: n }, (): Seed => [Math.random(), Math.random() * TAU, Math.random()]) });
     const gas = stream(70, new THREE.Color(0.5, 1.4, 2.0), 0.016), exhaust = stream(40, new THREE.Color(2.4, 1.5, 0.6), 0.024);
     o.add(hab, gas, exhaust, path([V(-0.85, 0, 0), V(0.12, 0, 0)], CYAN, 1),
       at(wire(new THREE.ConeGeometry(0.12, 0.2, 10, 1, true), AMBER, 0.9), (p) => { p.rotation.z = -Math.PI / 2; p.position.x = -0.85; }));
     for (const z of [-0.09, 0.09]) o.add(at(wire(new THREE.SphereGeometry(0.075, 8, 6), AMBER, 0.7), (p) => p.position.set(-0.45, 0, z)));
     o.rotation.set(0.15, -0.5, 0.25);
-    const flow = (cloudOf, place) => { const a = cloudOf.geometry.attributes.position; cloudOf.seed.forEach((s, i) => a.setXYZ(i, ...place(...s))); a.needsUpdate = true; };
-    o.tick = (t) => {
+    const flow = (cloudOf: ReturnType<typeof stream>, place: (p: number, a: number, r: number) => Seed) => { const a = cloudOf.geometry.attributes.position; cloudOf.seed.forEach((s, i) => a.setXYZ(i, ...place(...s))); a.needsUpdate = true; };
+    return Object.assign(o, { tick: (t: number) => {
       flow(gas, (p, a, r) => { const x = 1.0 - ((p + t * 0.22) % 1) * 0.9, rr = R(x) * (0.2 + 0.8 * r); return [x, Math.cos(a) * rr, Math.sin(a) * rr]; });
       flow(exhaust, (p, a, r) => { const u = (p + t * 0.6) % 1, rr = r * 0.1 * (1 + u); return [-0.95 - u * 0.75, Math.cos(a) * rr, Math.sin(a) * rr]; });
       hab.rotation.x = t * 0.8;
-    };
-    return o;
+    } });
   },
   dyson() {
-    const o = new THREE.Group(), hexes = new THREE.Group(), jitter = (k) => (Math.random() - 0.5) * k;
-    const rings = [[0.42, 110, 0.0, 0.5], [0.6, 150, 1.0, -0.33], [0.8, 190, -0.7, 0.22]].map(([r, n, tilt, speed]) => {
+    const o = new THREE.Group(), hexes = new THREE.Group(), jitter = (k: number) => (Math.random() - 0.5) * k;
+    const rings = [[0.42, 110, 0.0, 0.5], [0.6, 150, 1.0, -0.33], [0.8, 190, -0.7, 0.22]].map(([r, n, tilt, speed]): [THREE.Group, number] => {
       const swarm = Array.from({ length: n }, (_, i) => { const a = i / n * TAU + Math.random() * 0.03, rr = r + jitter(0.05); return [Math.cos(a) * rr, jitter(0.07), Math.sin(a) * (r + jitter(0.05))]; });
       const h = new THREE.Group(), turn = new THREE.Group(); h.rotation.x = tilt; h.add(turn); turn.add(dots(swarm.flat(), CYAN, 0.02), path(circle(r, 96), DIM, 0.25)); o.add(h);
       return [turn, speed];
@@ -91,13 +106,12 @@ const MODELS = {
       hexes.add(at(path(circle(0.075, 6), AMBER, 0.8), (h) => { h.position.copy(d).multiplyScalar(0.52); h.quaternion.setFromUnitVectors(V(0, 1, 0), d); }));
     }
     o.add(hexes, solid(new THREE.SphereGeometry(0.15, 20, 14), new THREE.Color(3.0, 1.9, 0.7)), wire(new THREE.IcosahedronGeometry(0.21, 1), AMBER, 0.6)); o.rotation.set(0.35, 0, 0.2);
-    o.tick = (t) => { for (const [turn, speed] of rings) turn.rotation.y = t * speed; hexes.rotation.y = t * 0.12; };
-    return o;
+    return Object.assign(o, { tick: (t: number) => { for (const [turn, speed] of rings) turn.rotation.y = t * speed; hexes.rotation.y = t * 0.12; } });
   },
   warp() {
-    const o = new THREE.Group(), grid = [];
+    const o = new THREE.Group(), grid: THREE.Vector3[] = [];
     const rings = [-0.26, 0.26].map((x) => at(wire(new THREE.TorusGeometry(0.34, 0.045, 6, 32), AMBER, 0.7), (r) => { r.rotation.y = Math.PI / 2; r.position.x = x; }));
-    const bump = (x, z) => -0.42 + 0.26 * (Math.exp(-((x - 0.55) ** 2 + z * z) * 5) - Math.exp(-((x + 0.55) ** 2 + z * z) * 5));
+    const bump = (x: number, z: number) => -0.42 + 0.26 * (Math.exp(-((x - 0.55) ** 2 + z * z) * 5) - Math.exp(-((x + 0.55) ** 2 + z * z) * 5));
     for (let i = -6; i <= 6; i++) for (let k = 0; k < 24; k++) {
       const c = i * 0.17, a = -1.02 + k * 0.085, b = a + 0.085;
       grid.push(V(a, bump(a, c), c), V(b, bump(b, c), c), V(c, bump(c, a), a), V(c, bump(c, b), b));
@@ -105,12 +119,11 @@ const MODELS = {
     o.add(...rings, pairs(grid, DIM, 0.5), at(wire(new THREE.OctahedronGeometry(0.11, 1), AMBER, 0.9), (h) => h.scale.set(3.4, 1, 1)),
       pairs([V(-0.26, 0.3, 0), V(-0.1, 0.06, 0), V(-0.26, -0.3, 0), V(-0.1, -0.06, 0), V(0.26, 0.3, 0), V(0.1, 0.06, 0), V(0.26, -0.3, 0), V(0.1, -0.06, 0)], AMBER, 0.6));
     o.rotation.set(0.3, -0.7, 0.1);
-    o.tick = (t) => rings.forEach((r, i) => { r.rotation.x = t * (i ? 1.4 : -1.4); r.scale.setScalar(1 + 0.05 * Math.sin(t * 4 + i * 3.14)); });
-    return o;
+    return Object.assign(o, { tick: (t: number) => rings.forEach((r, i) => { r.rotation.x = t * (i ? 1.4 : -1.4); r.scale.setScalar(1 + 0.05 * Math.sin(t * 4 + i * 3.14)); }) });
   },
 };
 
-export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 }) {
+export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 }: RouteMapOptions) {
   const root = new THREE.Group(); root.position.copy(center); scene.add(root);
   const U = { uTime, uPx, uGain: { value: gain }, uTrain: { value: 0 } }, N = stops.length;
   const P = stops.map((_, i) => { const t = N > 1 ? i / (N - 1) : 1, a = -2.5 + t * 5.4, r = radius * (0.78 - 0.3 * t); return V(Math.cos(a) * r, 0.75 + t * 3.0 + 0.25 * Math.sin(t * 9.0), -Math.sin(a) * r); });
@@ -119,12 +132,12 @@ export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 
 
   const FAINT = '0.13', SPIN = '0.16';
   const R = 0.085, PITCH = 0.62, PER_TURN = 10, GROOVE = 0.78 * Math.PI, SEG = 520, SIDES = 5;
-  const LEN = curve.getLength(), TURNS = LEN / PITCH, pos = [], nor = [], aT = [], aK = [], aC = [], aAx = [], idx = [], p = V(), tan = V(), n = V(), b = V();
-  const on = (t, phase) => {
+  const LEN = curve.getLength(), TURNS = LEN / PITCH, pos: number[] = [], nor: number[] = [], aT: number[] = [], aK: number[] = [], aC: number[] = [], aAx: number[] = [], idx: number[] = [], p = V(), tan = V(), n = V(), b = V();
+  const on = (t: number, phase: number) => {
     curve.getPoint(t, p); curve.getTangent(t, tan); n.crossVectors(tan, V(0, 1, 0)).normalize(); b.crossVectors(n, tan);
     const a = t * TURNS * TAU + phase; return p.clone().addScaledVector(n, Math.cos(a) * R).addScaledVector(b, Math.sin(a) * R);
   };
-  function tube(pts, ts, r, kind) {
+  function tube(pts: THREE.Vector3[], ts: number[], r: number, kind: number) {
     const base = pos.length / 3, u = V(), v = V(), dir = V();
     pts.forEach((q, i) => {
       dir.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
@@ -144,7 +157,8 @@ export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 
     tube([a, mid], [t, t], 0.004, 2 + flip); tube([mid, c], [t, t], 0.004, 3 - flip);
   }
   const helix = new THREE.BufferGeometry(); helix.setIndex(idx);
-  for (const [name, arr, size] of [['position', pos, 3], ['normal', nor, 3], ['aT', aT, 1], ['aK', aK, 1], ['aC', aC, 3], ['aAx', aAx, 3]]) helix.setAttribute(name, new THREE.Float32BufferAttribute(arr, size));
+  const attrs: [string, number[], number][] = [['position', pos, 3], ['normal', nor, 3], ['aT', aT, 1], ['aK', aK, 1], ['aC', aC, 3], ['aAx', aAx, 3]];
+  for (const [name, arr, size] of attrs) helix.setAttribute(name, new THREE.Float32BufferAttribute(arr, size));
   const track = new THREE.Mesh(helix, glsl(`uniform float uTime, uGain, uTrain, uLen; uniform vec2 uEnds; varying float vT, vK, vFace;
     void main(){
       float s = vT*uLen, strand = step(vK, 1.5);
@@ -177,7 +191,7 @@ export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 
     grp.add(holder, tag, page, drop, path(circle(0.17, 48), col, 0.9), path(circle(0.21, 48), DIM, 0.5), path([V(0, 0.02, 0), V(0, 0.36, 0)], col, 0.6),
       solid(new THREE.SphereGeometry(0.03, 10, 8), col), at(solid(new THREE.RingGeometry(0.16, 0.18, 48).rotateX(-Math.PI / 2), pale), (f) => { f.position.y = floor; }));
     const open = spring(0.08);
-    return { grp, holder, model, tag, page, open, size: now ? 0.62 : 0.5, t: (i + 1) / (N + 1), setExpanded: (v) => { open.to = +v; } };
+    return { grp, holder, model, tag, page, open, size: now ? 0.62 : 0.5, t: (i + 1) / (N + 1), setExpanded: (v: boolean) => { open.to = +v; } };
   });
 
   const dial = new THREE.Mesh(new THREE.RingGeometry(0.66, radius - 0.08, 160, 1).rotateX(-Math.PI / 2), glsl(`uniform float uTime, uGain, uR; varying vec2 vP;
@@ -203,18 +217,18 @@ export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 
   const train = solid(new THREE.SphereGeometry(0.05, 12, 8), new THREE.Color(3.0, 2.4, 1.6));
   const spin = new THREE.Group(); spin.add(track, train);
   root.add(spin, dial, stars, cone);
-  root.traverse(o => { if(o!==dial && !o.isSprite && (o.isMesh || o.isLine || o.isPoints)) o.layers.enable(2); });
+  root.traverse((o) => { if (o !== dial && !(o instanceof THREE.Sprite) && (o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points)) o.layers.enable(2); });
 
-  let last = null;
+  let last: number | null = null;
   const { turn, face, advance, homeAngle } = createTurn({ points: P, center, still: STILL });
-  const home = (i) => P[i].clone().applyAxisAngle(UP, homeAngle(i)).add(center);
-  function turning(dt) {
+  const home = (i: number) => P[i].clone().applyAxisAngle(UP, homeAngle(i)).add(center);
+  function turning(dt: number) {
     advance(dt);
     spin.rotation.y = turn.angle();
     stations.forEach((s, i) => s.grp.position.copy(P[i]).applyAxisAngle(UP, turn.angle()));
   }
 
-  function update(t) {
+  function update(t: number) {
     turning(last === null ? 0 : Math.min(0.05, Math.max(0, t - last))); last = t;
     const u = Math.min((t * 0.06) % 1.25, 1), where = T0 + (T1 - T0) * u * u * (3 - 2 * u), anyOpen = stations.some((s) => s.open.to);
     U.uTrain.value = where; curve.getPoint(where, train.position);
