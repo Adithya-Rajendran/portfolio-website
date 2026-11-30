@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { SKIP, num, V, B, GLOW, uTime, uPx, uMirror, cloud } from '../kit/index.ts';
 import { tanHalf } from '../kit/view.ts';
 import { bakedMat, EARTH, type Look } from './materials.ts';
-import { stormPoints, dustPoints } from './room.js';
 import type { SceneInfo } from './info.ts';
 
 export interface Light { CAM: THREE.Vector3; SUN: THREE.Vector3; sunNow: THREE.Vector3; PORTAL: THREE.Vector3 }
@@ -115,4 +114,21 @@ function dustMat(info: SceneInfo, sunNow: THREE.Vector3, PORTAL: THREE.Vector3) 
           vC = mix(vec3(0.75,0.88,1.0)*0.1, vec3(1.0,0.82,0.62)*1.3, lit)*(0.25 + 0.5*fract(seed*7.3))*smoothstep(0.6, 3.0, -mv.z)*min(1.0, px*px/2.56); }`,
       fragmentShader: `varying vec3 vC; void main(){ float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vC*a*a, 1.0); }`,
   });
+}
+
+function stormPoints(earth: NonNullable<SceneInfo['earth']>, SUN: THREE.Vector3, CAM: THREE.Vector3) {
+  const C = B(earth.c), U = B(earth.u).normalize(), pos: number[] = [], seed: number[] = [];
+  const across = V().crossVectors(U, SUN).normalize(), sunward = SUN.clone().addScaledVector(U, -SUN.dot(U)).normalize(), jit = () => (Math.random() - 0.5) * 0.035;
+  for (const [a, b, n] of [[-0.09, -0.16, 7], [0.07, -0.21, 6], [-0.2, -0.1, 5], [0.16, -0.13, 6], [0.0, -0.27, 5]]) {
+    for (let i = 0; i < n; i++) {
+      const p = U.clone().addScaledVector(across, a + jit()).addScaledVector(sunward, b + jit()).normalize().multiplyScalar(earth.r * 1.002).add(C).sub(CAM).setLength(870);
+      pos.push(p.x, p.y, p.z); seed.push(a * 91.7 + b * 37.3 + Math.random() * 0.3);
+    }
+  }
+  return { pos, seed };
+}
+
+function dustPoints() {
+  const N = 1200, rnd = Math.random, pos = Array.from({ length: N }, () => [(rnd() - 0.5) * 13, rnd() * 9 + 0.2, 4 - rnd() * 30]).flat();
+  return { pos, seed: Array.from({ length: N }, () => rnd() * 100) };
 }
