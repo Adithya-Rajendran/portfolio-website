@@ -226,7 +226,7 @@ export class Lighting implements PostEffects {
     uCam: uni(new THREE.Vector3()), uSunDir: uni(new THREE.Vector3()), uSunE: uni(new THREE.Vector3()), uPortal: uni(new THREE.Vector3()), uAxis: uni(new THREE.Vector3()),
     uK: uni(0.0008), uMax: uni(40), uBias: uni(0.002), uSteps: uni(32), uTime, uDust: uni(0.5), uReach: uni(6),
   };
-  private readonly blur = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(24), uEdge: uni(1.5 * num('edgek', 1)) };
+  private readonly blur = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(24), uEdge: uni(2.5 * num('edgek', 1)) };
   private readonly sunAt = new THREE.Vector4();
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
   private readonly up = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), gain: uni(0.92) };
@@ -276,7 +276,7 @@ export class Lighting implements PostEffects {
 
   setRoom(room: RoomLight | null, post: Post) {
     this.room = room;
-    if (room) { this.sh.uK.value = 0.0016 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
+    if (room) { this.sh.uK.value = 0.0026 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
     this.apply(post);
   }
 
