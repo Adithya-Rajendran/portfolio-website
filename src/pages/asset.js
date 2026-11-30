@@ -1,7 +1,7 @@
 // The asset bench: one live-drawn asset alone under a plain studio light.
 import * as THREE from 'three';
 import { setDistanceScale, uTime, V } from '../engine/kit.js';
-import { createDrone } from '../engine/drone.js';
+import { createDrone } from '../engine/drone.ts';
 import { loadSite } from '../content/load.js';
 import { params } from '../engine/dev.js';
 
