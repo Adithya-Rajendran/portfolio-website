@@ -1,12 +1,3 @@
-src/engine/governor.js	TS2339	Property 'bake' does not exist on type '{ max?: number; min?: number; now?: number; }'.
-src/engine/kit.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
-src/engine/post.js	TS2339	Property 'bloom' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'contrast' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'exposure' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'grain' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'saturation' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'threshold' does not exist on type '{}'.
-src/engine/post.js	TS2339	Property 'vignette' does not exist on type '{}'.
 src/engine/room.js	TS2339	Property 'boundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'computeBoundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'geometry' does not exist on type 'Object3D<Object3DEventMap>'.
