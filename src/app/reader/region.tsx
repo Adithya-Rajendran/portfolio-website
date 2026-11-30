@@ -1,4 +1,4 @@
-// The reader region: it loads the reader's frame when the first reading starts.
+// The reader region: it loads the reader's frame when the first reading starts, or at once on the page of an article.
 import type { Component } from 'solid-js';
 import { createSignal, onSettled } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
@@ -14,7 +14,7 @@ export function ReaderRegion(): JSX.Element {
       asked = true;
       import('./Reader.tsx').then((m) => setFrame(() => m.Reader), (e) => console.error('The reader did not load: ' + (e instanceof Error ? e.message : String(e))));
     };
-    want(station.reader.get().state !== 'closed');
+    want(station.reader.get().state !== 'closed' || document.documentElement.classList.contains('reading'));
     return station.reader.subscribe((info) => want(info.state !== 'closed'));
   });
   return <Dynamic component={frame()} />;

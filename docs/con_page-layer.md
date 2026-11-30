@@ -32,6 +32,7 @@ The components receive the `Station` and the accessors from `StationContext`.
 ## The reader region
 
 `src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the reader opens for the first time.
+On the page of an article, it loads the frame at the start.
 The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
 A bar under the article shows the part of the article above the view.
 
