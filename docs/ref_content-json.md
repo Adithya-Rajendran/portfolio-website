@@ -9,7 +9,7 @@ This reference gives the keys of `public/content.json` that the tests read.
 
 - `rooms.<id>.sub` is `[]` in all rooms except two: the Atrium has `["{name}  ·  {headline}"]` and the Lounge has `["{headline}  ·  {location}"]`.
 - `src/content/site.js` fills the two `sub` lines from `profile.json`. It removes a line when it cannot fill a field in it. Without a profile, both are `[]`.
-- `src/legacy-shell/shell.js` hides `.sub` when it has no lines. There is no other line of explanation under the headline of a room.
+- `src/app/components/Hero.tsx` hides `.sub` when it has no lines. There is no other line of explanation under the headline of a room.
 - `rooms.projects.screens.inspect` and `rooms.experience.screens.inspect` are `false`, and their cards have no `cta`. The wall screens of these rooms are not picks, not on the tour and not sources.
 - `reader.receiving` (`RECEIVING`) is the word of the receive way. `reader.scanning` is the word of the glyph during the scan of a flat thing.
 - `display` holds the words of the display: the verbs `read`, `inspect`, `open`, `write`, `enter`, `stops`, `sealed` and `choose`, the names `catalogue` and `exhibit`, and `hint`.

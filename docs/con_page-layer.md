@@ -1,7 +1,7 @@
 ---
 type: concept
 title: The page layer
-depends: [docs/ref_station.md]
+depends: [docs/ref_station.md, docs/con_display.md]
 ---
 # The page layer
 
@@ -13,7 +13,7 @@ It uses only the `Station` of the engine. See [the Station of the engine](ref_st
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list is empty, so the legacy shell draws all regions.
+The list has the region `hud`, so Solid draws the head-up display and the legacy shell draws the other regions.
 
 ## Start
 
@@ -21,6 +21,9 @@ The list is empty, so the legacy shell draws all regions.
 On a host that is not a DEV host, the page does not use the query `ui=demo`.
 After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
 That function gives the `Station` to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
+The legacy shell also gives the words of the rooms and three of its functions: `enter`, `readPost` and `urlFor`.
+`src/app/state/page.ts` gives these to the components in `PageContext`.
+The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
 
 ## The values of the Station
 
@@ -28,6 +31,17 @@ That function gives the `Station` to `mount()` of `src/app/main.tsx`, which draw
 Each accessor follows the changes of its value, so the page layer does not read the engine again and again.
 A clock gives the time each 500 ms for the live values of the rooms.
 The components receive the `Station` and the accessors from `StationContext`.
+
+## The head-up display
+
+`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the brand, the nav, the hero and the foot.
+`#hud` has the class `hidden` while no room is ready, and the class `inspecting` while a thing is in focus.
+
+- `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
+- `Nav` also draws the camera view as a segmented control of UI SDK, with the items `WIDE` and the close view of the room.
+- `Hero` draws the kicker, the headline, the lines with live values and the button of the room.
+- `Facts` draws the facts of the room, and `Hint` draws the hint. See [the display of the visitor](con_display.md#the-hint).
+- The components write the words of the data as text, and never as HTML.
 
 ## UI SDK
 

@@ -1,4 +1,4 @@
-// The hint of the head-up display: the words for a pointer or for touch, the words of the room until the visitor turns its map, and the general words until the first inspection.
+// The hint of the head-up display: the words for a pointer or for touch, of the room or of the station.
 import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, onSettled } from 'solid-js';
 import type { RoomId } from '../../engine/types.ts';
