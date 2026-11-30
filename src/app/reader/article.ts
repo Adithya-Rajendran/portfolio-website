@@ -1,5 +1,5 @@
 // The article that the reader shows for a path: the page's own article for the first path, else the article of the page that the reader fetches.
-const FIRST = location.pathname;
+import { FIRST_PATH as FIRST } from './port.ts';
 const known = new Map<string, Promise<Element>>();
 
 async function fetchArticle(path: string): Promise<Element> {

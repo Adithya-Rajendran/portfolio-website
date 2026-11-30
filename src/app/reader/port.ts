@@ -1,9 +1,11 @@
-// The port between the legacy shell and the reader region: the links of the article for the addresses, and the headings for the reader.
+// The port between the legacy shell and the reader region: the first path, the links of the article for the addresses, and the headings.
 export type Follow = (href: string | null) => boolean | void;
 
 export interface ReaderView {
   jump(anchor: string): void;
 }
+
+export const FIRST_PATH = location.pathname;
 
 let follow: Follow = () => false;
 let view: ReaderView | null = null;
