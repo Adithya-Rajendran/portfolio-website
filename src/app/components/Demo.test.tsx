@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, onCleanup } from 'solid-js';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
 import { captureArtifact, expectDiagnostic, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import { StationContext, stationState } from '../state/station.ts';
@@ -64,16 +64,19 @@ describe('Demo', () => {
     expectNoSilentHolds(artifact);
   });
 
-  it('has a diagnostics gate that sees a read outside a tracking scope', async () => {
+  it('has a diagnostics gate that sees a cleanup without an owner and a read outside a tracking scope', async () => {
+    const [count] = createSignal(0);
+    function Frozen() {
+      // eslint-disable-next-line solid/reactivity
+      const once = count();
+      return <p>{once}</p>;
+    }
     const { artifact } = await captureArtifact(async () => {
-      render(() => {
-        const [count] = createSignal(0);
-        // eslint-disable-next-line solid/reactivity
-        const once = count();
-        return <p>{once}</p>;
-      });
+      onCleanup(() => {});
+      render(() => <Frozen />);
       await settle();
     }, { scenario: 'gate check' });
+    expectDiagnostic(artifact, 'NO_OWNER_CLEANUP');
     expectDiagnostic(artifact, 'STRICT_READ_UNTRACKED');
   });
 });
