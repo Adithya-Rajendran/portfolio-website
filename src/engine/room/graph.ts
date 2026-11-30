@@ -1,0 +1,81 @@
+// The room's scene graph: a material on each mesh of the baked model, the depth pass, the turning parts, the live reflection camera and the room's things.
+import * as THREE from 'three';
+import { SKIP, num, B, V } from '../kit/index.ts';
+import { createHologram } from '../hologram.ts';
+import { createRouteMap } from '../routemap.ts';
+import { createDrone } from '../drone.ts';
+import { createComms } from '../comms.ts';
+import { receiveWindowSun } from '../sunlight.ts';
+import type { Screens } from '../screens.ts';
+import type { Book } from '../types-f4d.d.ts';
+import { bakedMat, floorMat, flatMat, zMats, type Look } from './materials.ts';
+import { buildLampGrid, lampsForMesh } from './lamps.ts';
+import type { RoomWords } from './info.ts';
+
+export interface ScreenMesh { mesh: THREE.Mesh; screen: number }
+export interface Model { screenMeshes: ScreenMesh[]; pivots: Map<number, THREE.Group>; liveCam: THREE.CubeCamera | null }
+
+const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+
+export function dressModel(id: string, k: Look, model: THREE.Group, scene: THREE.Scene, screens: Screens, glass: THREE.ShaderMaterial, floors: THREE.Object3D[], hidden: THREE.Object3D[]): Model {
+  const { info, polished, LAMPS, LAMP_DATA, LIVE, probe, liveRT, liveU, LIVE_LAYER } = k;
+  const screenMeshes: ScreenMesh[] = [], movers: THREE.Mesh[] = [], baked: [THREE.Mesh, THREE.ShaderMaterial][] = [], pivots = new Map<number, THREE.Group>(), SPIN = info.chand?.spin || {};
+  const spinOf = (grp: string | undefined, em: string | undefined) => (grp !== undefined ? SPIN[grp] : undefined) ?? (em !== undefined ? SPIN[em] : undefined);
+  scene.add(model);
+  model.updateMatrixWorld(true);
+  k.setLampGrid(buildLampGrid(LAMP_DATA, LIVE && !!probe, scene, new THREE.Box3().setFromObject(model)));
+  const meshLamps = (o: THREE.Mesh, floor: boolean) => { const l = lampsForMesh(LAMP_DATA, o, floor); o.userData.lamps = l.map((x) => LAMPS.indexOf(x)); return k.lampGrid() && l.length ? LAMPS : l; };
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const u = o.userData = { ...o.parent?.userData, ...o.userData };
+    const grp = str(u.grp), em = str(u.em), fx = str(u.fx);
+    if (grp !== undefined && polished.has(grp) && o.geometry.getAttribute('color')?.itemSize !== 4) throw new Error(`${id}/${grp}: missing packed specular colour/roughness`);
+    if (grp?.startsWith('floor')) { const m = floorMat(k, k.tex.bake(grp, 2), grp, meshLamps(o, true)); o.material = m; baked.push([o, m]); floors.push(o); }
+    else if (grp) { const m = bakedMat(k, k.tex.bake(grp, 4), grp, 1, meshLamps(o, false)); o.material = m; baked.push([o, m]); }
+    else if (em === 'static') o.material = k.strip;
+    else if (em) {
+      const { color: c, strength } = info.em[em], s = Math.min(strength, info.em_range || 8);
+      o.material = flatMat(new THREE.Color(c[0] * s, c[1] * s, c[2] * s));
+    } else if (fx === 'screen') {
+      const screen = Math.max(0, (info.screens || []).indexOf(str(u.name) ?? '')) % screens.materials.length;
+      o.userData.screen = screen;
+      o.material = screens.materials[screen]; screenMeshes.push({ mesh: o, screen });
+    } else if (fx === 'glass') { o.material = glass; o.renderOrder = 5; hidden.push(o); }
+    o.frustumCulled = false; o.matrixAutoUpdate = false; o.updateMatrix();
+    if (grp) o.layers.enable(1);
+    if (spinOf(grp, em)) movers.push(o);
+  });
+  if (!SKIP.has('zpre')) {
+    const zMat = zMats();
+    for (const [o, m] of baked) { const z = new THREE.Mesh(o.geometry, zMat[+(m.side === THREE.DoubleSide)]); z.renderOrder = -1; z.frustumCulled = false; o.add(z); }
+  }
+  const pivot = info.chand?.pivot;
+  for (const o of movers) {
+    const turn = spinOf(str(o.userData.grp), str(o.userData.em));
+    if (turn === undefined || !pivot) continue;
+    let g = pivots.get(turn);
+    if (!g) { g = new THREE.Group(); pivots.set(turn, g); g.position.set(pivot[0], 0, -pivot[1]); scene.add(g); g.updateMatrixWorld(); }
+    g.attach(o); o.updateMatrix();
+  }
+  let liveCam: THREE.CubeCamera | null = null;
+  if (liveRT && liveU) {
+    liveCam = new THREE.CubeCamera(0.05, 80, liveRT); liveCam.position.copy(liveU.uLiveEye.value);
+    for (const c of liveCam.children) c.layers.set(LIVE_LAYER);
+    for (const o of movers) o.layers.enable(LIVE_LAYER);
+    scene.add(liveCam);
+  }
+  return { screenMeshes, pivots, liveCam };
+}
+
+export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, volumes: Book[], base: string, { SUN, PORTAL, AXIS }: { SUN: THREE.Vector3; PORTAL: THREE.Vector3; AXIS: THREE.Vector3 }) {
+  const { info, probe, shadow, uSunVP, uSunDir, uSunE, visibility } = k;
+  const sunlit = (root: THREE.Object3D) => { if (probe && shadow && !SKIP.has('sunlight')) receiveWindowSun(root,{uSunVP,uSunDir,uSunE,tShadow:{value:shadow.rt.depthTexture}},visibility); };
+  const hologram = info.holo && text.hologram && !SKIP.has('holo')
+    ? await createHologram({ scene, position: B(info.holo).add(V(0, 0.1, 0)), sunDir: SUN, text: text.hologram, base, ver: `?v=${info.v || 0}`, radius: 0.74, gain: num('holo', 2.0) }) : null;
+  const drone = info.drone ? createDrone({ scene, dock: B(info.drone.dock), deliver: B(info.drone.deliver), slots: info.drone.slots.map(B), volumes }) : null;
+  if (drone) sunlit(drone.root);
+  const routeMap = info.map && text.stations?.length ? createRouteMap({ scene, center: B(info.map.c), stops: text.stations, radius: info.map.r, gain: num('map', 1.6) }) : null;
+  const comms = info.comms && text.comms ? createComms({ scene, center: B(info.comms.c), facing: B(info.comms.facing).setY(0).normalize(), text: text.comms, window: PORTAL, out: AXIS }) : null;
+  if (comms) sunlit(comms.drone);
+  return { hologram, drone, routeMap, comms };
+}
