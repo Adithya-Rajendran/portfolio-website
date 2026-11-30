@@ -46,6 +46,7 @@ For this reason, the cache rule of `/app/*` is `immutable`. See [the cache rules
 `pnpm dev` writes the pages into `public/` with `tools/site.py --shell index.html --out public`.
 Then it starts the server of Vite, which serves `index.html`, `src/` and `public/`.
 These pages load `/src/main.js` from the server of Vite, so a change to a script shows after a new load of the page.
+For a path with no file, the server of Vite sends the status 404, as the published site does.
 The server of Vite shows the review pages at `/src/pages/blueprint.html` and `/src/pages/asset.html`.
 
 On the server of Vite and on each DEV host, `src/legacy-shell/shell.js` also sets `window.__modules` for the tests. See [the test hooks](ref_test-hooks.md#modules-for-the-tests).
