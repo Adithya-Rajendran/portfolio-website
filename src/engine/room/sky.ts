@@ -117,7 +117,7 @@ function dustMat(k: Look, sunNow: THREE.Vector3, PORTAL: THREE.Vector3, AXIS: TH
           if (uBeams > 0.5) {
             vec3 w = (modelMatrix*vec4(p, 1.0)).xyz, sp = (uSunVP*vec4(w, 1.0)).xyz*0.5 + 0.5;
             bool box = all(greaterThan(sp, vec3(0.0))) && all(lessThan(sp, vec3(1.0)));
-            lit = box && dot(uPortal - w, uAxis) > 0.0 ? step(sp.z - 0.002, texture2D(tShadow, sp.xy).r)*${(1 + glint).toFixed(3)} : 0.0;
+            lit = box && dot(uPortal - w, uAxis) > 0.0 ? step(sp.z - 0.002, texture2D(tShadow, sp.xy).r)*${(1 + 3 * glint).toFixed(3)} : 0.0;
           }
           vC = mix(vec3(0.75,0.88,1.0)*0.1, vec3(1.0,0.82,0.62)*1.3, lit)*(0.25 + 0.5*fract(seed*7.3))*smoothstep(0.6, 3.0, -mv.z)*min(1.0, px*px/2.56); }`,
       fragmentShader: `varying vec3 vC; void main(){ float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vC*a*a, 1.0); }`,

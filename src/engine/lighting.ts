@@ -131,7 +131,7 @@ const SHAFT = `uniform sampler2D tDepth, tShadow; uniform highp sampler3D tNoise
     gl_FragColor = vec4(uSunE*(3.14159*uK*acc*mix(0.0796, hg, 0.9)), -v.z);
   }`;
 
-const RAYS = `uniform sampler2D t; uniform vec2 px, uSunUv; uniform float uRays, uLen, uDecay, uTaps; varying vec2 vUv;
+const RAYS = `uniform sampler2D t; uniform vec2 px, uSunUv; uniform float uRays, uLen, uDecay, uTaps, uEdge; varying vec2 vUv;
   float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main(){
     vec4 m = texture2D(t, vUv); vec3 c = m.rgb*4.0; float w = 4.0;
@@ -148,7 +148,10 @@ const RAYS = `uniform sampler2D t; uniform vec2 px, uSunUv; uniform float uRays,
         vec2 uv = clamp(vUv + dv*(float(i) + j), vec2(0.0), vec2(1.0));
         r += texture2D(t, uv).rgb*k; kw += k; k *= uDecay;
       }
+      vec2 across = normalize(vec2(-dv.y, dv.x) + 1e-6)*px*6.0; vec3 side = vec3(0.0);
+      for (int i = 1; i <= 3; i++) side += texture2D(t, vUv + across*float(i)).rgb + texture2D(t, vUv - across*float(i)).rgb;
       c = mix(c, max(c, r/kw), uRays);
+      c = max(c + uEdge*(c - side/6.0), c*0.25);
     }
     gl_FragColor = vec4(c, m.a);
   }`;
@@ -223,7 +226,7 @@ export class Lighting implements PostEffects {
     uCam: uni(new THREE.Vector3()), uSunDir: uni(new THREE.Vector3()), uSunE: uni(new THREE.Vector3()), uPortal: uni(new THREE.Vector3()), uAxis: uni(new THREE.Vector3()),
     uK: uni(0.0008), uMax: uni(40), uBias: uni(0.002), uSteps: uni(32), uTime, uDust: uni(0.5), uReach: uni(6),
   };
-  private readonly blur = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(24) };
+  private readonly blur = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(24), uEdge: uni(1.5 * num('edgek', 1)) };
   private readonly sunAt = new THREE.Vector4();
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
   private readonly up = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), gain: uni(0.92) };
