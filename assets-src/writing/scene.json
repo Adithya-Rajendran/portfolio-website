@@ -478,6 +478,7 @@
  ],
  "shafts": {
   "density": 0.7,
-  "dust": 0.5
+  "dust": 0.5,
+  "reach": 6
  }
 }

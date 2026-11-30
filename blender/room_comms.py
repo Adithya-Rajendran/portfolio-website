@@ -122,7 +122,7 @@ scene.render.engine = 'CYCLES'
 scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'
 light_level(2)
 facing = (CAM_POS - (TERM + Vector((0, 0, FIELD_Z)))); facing.z = 0; facing.normalize()
-scene['lobby'] = dict(shafts=dict(density=0.6, dust=0.5), room='comms', exposure=1.3, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
+scene['lobby'] = dict(shafts=dict(density=0.35, dust=0.5, reach=4), room='comms', exposure=1.3, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
                       doors=DOORS, screens=['FX_screen0', 'FX_screen1'],
                       comms=dict(c=list(TERM + Vector((0, 0, FIELD_Z))), facing=list(facing)),
                       portal=list(PORTAL_C), sun=list(SUN_DIR), backdrop_fov=100,

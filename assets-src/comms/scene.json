@@ -277,7 +277,8 @@
  },
  "lights": [],
  "shafts": {
-  "density": 0.6,
-  "dust": 0.5
+  "density": 0.35,
+  "dust": 0.5,
+  "reach": 4
  }
 }
