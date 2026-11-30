@@ -30,8 +30,9 @@ const HOOK = () => {
   window.requestAnimationFrame = (cb) => raf((t) => { cb(t); if (!window.__measuring) ctx2?.readPixels(0, 0, 1, 1, ctx2.RGBA, ctx2.UNSIGNED_BYTE, px); });
   window.__gpumem = () => ({ mb: +(total / 2 ** 20).toFixed(1), peak_mb: +(peak / 2 ** 20).toFixed(1), objects: [...bytes.values()].filter(Boolean).length, formats: [...(window.__fmts || [])].map((f) => '0x' + f.toString(16)).join(' ') });
 };
-const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
-const done = deadline('bench', 180000 + +runs * (+secs * 3000 + 60000), () => b.close());
+let b;
+const done = deadline('bench', 180000 + +runs * (+secs * 3000 + 60000), () => b?.close());
+b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
 for (let run = 0; run < +runs; run++) {
   const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });

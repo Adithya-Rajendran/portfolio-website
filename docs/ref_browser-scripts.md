@@ -62,12 +62,12 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 
 | Rule | What the scripts do |
 |---|---|
-| Pin | The query of the page must pin the governor with `tier=0` or `tier=1`, and with `scale=1`, for example `/?shot=hero&tier=0&scale=1`. |
+| Pin | The query of the page must pin `tier` and `scale` of the governor, for example `/?shot=hero&tier=0&scale=1`. |
 | Page without a pin | The script stops at once with the exit code 1, and its message names `tier` and `scale`. |
 | No sample | The script stops with the exit code 1 when no GPU result comes. |
-| Deadline | After 180 seconds and 3 seconds for each second of measure, the script stops the browser and ends with the exit code 3. |
+| Deadline | The clock starts with the script. After 180 seconds and 3 seconds for each second of measure, the script stops the browser and ends with the exit code 3. |
 | Deadline of `bench.mjs` | The time is 180 seconds, and 60 seconds and 3 seconds for each second of measure, for each run. |
-| Variable | `MEASURE_TIMEOUT_S` sets the deadline in seconds. |
+| Variable | `MEASURE_TIMEOUT_S` sets the deadline in seconds. The `pw` function of `tools/ci/run.sh` sends it to the container. |
 
 - `measure-guard.mjs` holds the pin check and the deadline that both scripts use.
 - `tools/test_measure_guard.mjs` tests them without a browser, with `measure-hang.mjs` as a script that does not stop.

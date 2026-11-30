@@ -172,7 +172,7 @@ pw_for() {
     assets_mount=(-v "$assets_dir":/site/assets:ro)
   fi
   docker run --rm ${CI_CONTAINER_NAME:+--name "$CI_CONTAINER_NAME"} --ipc=host "${dev[@]}" \
-    -e ORIGIN=http://127.0.0.1:8080 -e SETUP -e UNTIL \
+    -e ORIGIN=http://127.0.0.1:8080 -e SETUP -e UNTIL -e MEASURE_TIMEOUT_S \
     -v "$ROOT/tools/docker":/work:ro \
     -v "$(site_dir_for "$site_src")":/site:ro \
     "${assets_mount[@]}" \
