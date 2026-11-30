@@ -70,8 +70,8 @@ export function Reader(): JSX.Element {
       b.textContent = words.copied;
       note(notes, words.copied, COPIED_MS);
       setTimeout(() => { b.textContent = words.copy; }, COPIED_MS);
-    } catch (e) {
-      console.warn('The code was not copied: ' + (e instanceof Error ? e.message : String(e)));
+    } catch {
+      b.textContent = words.copy;
     }
   }
 
