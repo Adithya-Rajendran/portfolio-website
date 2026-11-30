@@ -1,6 +1,7 @@
 // The opening of the reader that scans a thing in the room and unfolds the frame over it.
 import * as THREE from 'three';
-import { CY, V } from '../kit.js';
+import { CY, V } from '../kit/index.ts';
+import { tanHalf } from '../kit/view.ts';
 import type { Opening, OpeningKit, ReadSource, Span } from '../types-f4c.d.ts';
 
 interface Box {
@@ -18,7 +19,7 @@ interface Box {
 }
 type Fan = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-const rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
+const clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const SWEEP: Span = [0.25, 1.35], GROW = 0.24, PAD = 0.006;
 
 export function createScan({ root, anchor, camera, light, ramp, ease }: OpeningKit): Opening {
@@ -68,7 +69,7 @@ export function createScan({ root, anchor, camera, light, ramp, ease }: OpeningK
   };
   fanAt(0);
   const _a = V(), _b = V(), _e = V(), _p = V(), _q = V();
-  const eye = () => _e.copy(camera.position).addScaledVector(camera.getWorldDirection(_b), 0.5).addScaledVector(_a.copy(UP).applyQuaternion(camera.quaternion), -0.56 * Math.tan(rad(camera.fov / 2)));
+  const eye = () => _e.copy(camera.position).addScaledVector(camera.getWorldDirection(_b), 0.5).addScaledVector(_a.copy(UP).applyQuaternion(camera.quaternion), -0.56 * tanHalf(camera.fov));
   const aim = (f: Fan, p: THREE.Vector3, q: THREE.Vector3) => { const a = f.geometry.attributes.position; a.setXYZ(0, ...eye().toArray()); a.setXYZ(1, ...p.toArray()); a.setXYZ(2, ...q.toArray()); a.needsUpdate = true; f.visible = true; };
 
   function chord(b: Box, at: number, p: THREE.Vector3, q: THREE.Vector3): boolean {

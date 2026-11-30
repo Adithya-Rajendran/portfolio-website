@@ -1,6 +1,6 @@
 // The radiance probe of each room, the live specular lighting and the chart reflection.
 import * as THREE from 'three';
-import {uPx} from './kit.ts';
+import {uPx} from './kit/index.ts';
 import type { Mirror } from './mirror.ts';
 
 export const probePars = `

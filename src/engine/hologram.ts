@@ -1,6 +1,6 @@
 // The holographic mission display above the dais: Earth, the orbit of the station and their labels.
 import * as THREE from 'three';
-import { GLOW, VERT_XZ, CY, GOLD, V, cy, gold, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit.js';
+import { GLOW, VERT_XZ, CY, GOLD, V, cy, gold, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit/index.ts';
 
 interface Pixels {
   d: Uint8ClampedArray;

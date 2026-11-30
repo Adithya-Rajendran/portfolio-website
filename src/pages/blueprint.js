@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { params } from '../engine/dev.js';
+import { smooth01 } from '../engine/kit/motion.ts';
+import { aimRay } from '../engine/kit/view.ts';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -148,7 +150,7 @@ document.getElementById('roof').addEventListener('click', (e) => { showRoof = !s
 const ray = new THREE.Raycaster(); let down = null;
 canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener('click', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera); const h = ray.intersectObjects(picks, false)[0]; if (h) select(h.object.userData.room); });
+  aimRay(ray, camera, e.clientX, e.clientY, innerWidth, innerHeight); const h = ray.intersectObjects(picks, false)[0]; if (h) select(h.object.userData.room); });
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth + SIDE, innerHeight, 0, 0, innerWidth, innerHeight); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -159,7 +161,7 @@ if (q.has('roof')) document.getElementById('roof').click();
 
 const v = V(0, 0, 0);
 function frame() {
-  if (fly) { fly.k = Math.min(1, fly.k + 0.022); const e = fly.k * fly.k * (3 - 2 * fly.k); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k === 1) fly = null; }
+  if (fly) { fly.k = Math.min(1, fly.k + 0.022); const e = smooth01(fly.k); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k === 1) fly = null; }
   controls.update();
   const far = camera.position.distanceTo(controls.target) > 460;
   station.visible = far;
