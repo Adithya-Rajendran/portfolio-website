@@ -1,4 +1,3 @@
-src/engine/governor.js	TS2339	Property 'bake' does not exist on type '{ max?: number; min?: number; now?: number; }'.
 src/engine/room.js	TS2339	Property 'boundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'computeBoundingSphere' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'geometry' does not exist on type 'Object3D<Object3DEventMap>'.

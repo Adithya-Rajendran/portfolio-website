@@ -142,4 +142,4 @@ export class Post {
   dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); }
 }
 
-export { Governor } from './governor.js';
+export { Governor } from './governor.ts';
