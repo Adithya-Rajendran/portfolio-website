@@ -2,28 +2,55 @@
 import * as THREE from 'three';
 import { GLOW, VERT_XZ, CY, GOLD, V, cy, gold, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit.js';
 
-const maps = {};
-const pixels = (src) => (maps[src] ??= (async () => {
+interface Pixels {
+  d: Uint8ClampedArray;
+  w: number;
+  h: number;
+}
+
+export interface HologramText {
+  station: [string, string];
+  destination: [string, string];
+  relay: [string, string];
+  moon: [string, string];
+  cities: [string, number, number][];
+  panel: { title: string; rows: [string, string][] };
+}
+
+export interface HologramOptions {
+  scene: THREE.Object3D;
+  position: THREE.Vector3;
+  sunDir: THREE.Vector3;
+  text: HologramText;
+  base: string;
+  ver?: string;
+  lensY?: number;
+  gain?: number;
+  radius?: number;
+}
+
+const maps: Record<string, Promise<Pixels>> = {};
+const pixels = (src: string): Promise<Pixels> => (maps[src] ??= (async () => {
   const img = new Image(); img.src = src; await img.decode();
   const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
-  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) throw new Error('A hologram map has no 2D context.'); cx.drawImage(img, 0, 0);
   return { d: cx.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
 })());
-const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export async function createHologram({ scene, position, sunDir, text, base, ver = '', lensY = 0.52, gain = 1.5, radius = 0.62 }) {
+export async function createHologram({ scene, position, sunDir, text, base, ver = '', lensY = 0.52, gain = 1.5, radius = 0.62 }: HologramOptions) {
   const R = radius, K = R / 0.62, DEG = Math.PI / 180;
   const root = new THREE.Group(); root.position.copy(position); scene.add(root);
   const U = { uTime, uPx, uSun: { value: sunDir }, uScan: { value: 0 }, uGain: { value: 1 } };
-  const ll = (lat, lon, r = R) => V(r * Math.cos(lat) * Math.cos(lon), r * Math.sin(lat), -r * Math.cos(lat) * Math.sin(lon));
+  const ll = (lat: number, lon: number, r = R) => V(r * Math.cos(lat) * Math.cos(lon), r * Math.sin(lat), -r * Math.cos(lat) * Math.sin(lon));
 
   const tilt = new THREE.Group(); tilt.rotation.z = 0.41; root.add(tilt);
   const spin = new THREE.Group(); tilt.add(spin);
   {
     const [land, city] = await Promise.all([pixels(`${base}/tex/landmask.png${ver}`), pixels(`${base}/tex/citylights.png${ver}`)]);
-    const P = [], kind = [], seed = [];
-    const isLand = (x, y) => land.d[(Math.min(land.h - 1, Math.max(0, y)) * land.w + ((x + land.w) % land.w)) * 4] > 127;
-    const add = (v, k, i) => { P.push(v.x, v.y, v.z); kind.push(k); seed.push(i); };
+    const P: number[] = [], kind: number[] = [], seed: number[] = [];
+    const isLand = (x: number, y: number) => land.d[(Math.min(land.h - 1, Math.max(0, y)) * land.w + ((x + land.w) % land.w)) * 4] > 127;
+    const add = (v: THREE.Vector3, k: number, i: number) => { P.push(v.x, v.y, v.z); kind.push(k); seed.push(i); };
     for (let y = 0; y < land.h; y++) {
       const lat = (0.5 - (y + 0.5) / land.h) * Math.PI; if (Math.abs(lat) > 1.45) continue;
       for (let x = 0; x < land.w; x++) {
@@ -69,7 +96,7 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
     }), { aKind: kind, aI: seed }));
   }
   {
-    const p = [];
+    const p: THREE.Vector3[] = [];
     for (let la = -60; la <= 60; la += 30) for (let i = 0; i < 96; i++) p.push(ll(la * DEG, i / 96 * 6.2832), ll(la * DEG, (i + 1) / 96 * 6.2832));
     for (let lo = 0; lo < 360; lo += 30) for (let i = 0; i < 48; i++) p.push(ll((i / 48 - 0.5) * Math.PI, lo * DEG), ll(((i + 1) / 48 - 0.5) * Math.PI, lo * DEG));
     spin.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p), lineMat(cy(0.9), 0.1)));
@@ -91,13 +118,13 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
       gl_FragColor = vec4(${CY}*a*uGain, 1.0); }`, U, { vertexShader: VERT_XZ, side: THREE.DoubleSide }));
   root.add(scanDisc);
 
-  const ringGeo = (r, tube) => new THREE.TorusGeometry(r, tube, 6, 220).rotateX(Math.PI / 2);
-  const trailMat = (color, dots) => glsl(`uniform float uPhase, uGain; uniform vec3 uColor; varying vec2 vUv;
+  const ringGeo = (r: number, tube: number) => new THREE.TorusGeometry(r, tube, 6, 220).rotateX(Math.PI / 2);
+  const trailMat = (color: THREE.Color, dots: boolean) => glsl(`uniform float uPhase, uGain; uniform vec3 uColor; varying vec2 vUv;
     void main(){ float d = fract(uPhase - vUv.x);
       float b = 0.2 + 1.9*exp(-d*9.0); ${dots ? 'b *= step(0.5, fract(vUv.x*150.0));' : ''}
       gl_FragColor = vec4(uColor*b*uGain, 1.0); }`, { uPhase: { value: 0 }, uColor: { value: color }, uGain: U.uGain });
-  const marker = (r, color) => {
-    const g = new THREE.Group(); g.halo = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.OctahedronGeometry(r * 2.4)), lineMat(color, 0.7));
+  const marker = (r: number, color: THREE.Color) => {
+    const g = Object.assign(new THREE.Group(), { halo: new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.OctahedronGeometry(r * 2.4)), lineMat(color, 0.7)) });
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(r), glow(color)), g.halo); return g;
   };
   const orbit = new THREE.Group(); orbit.rotation.set(0.45, 0, 0); root.add(orbit);
@@ -150,14 +177,14 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
   });
   root.add(cone, motes, ...dials);
 
-  const details = [];
-  const detail = (parent, ...children) => {
+  const details: THREE.Group[] = [];
+  const detail = (parent: THREE.Object3D, ...children: THREE.Object3D[]) => {
     const g = new THREE.Group(); g.scale.setScalar(1e-4); g.visible = false; parent.add(g); details.push(g);
     if (children.length) g.add(...children);
     return g;
   };
   {
-    const leaders = [], cities = detail(spin);
+    const leaders: THREE.Vector3[] = [], cities = detail(spin);
     for (const [name, lat, lon] of text.cities) {
       const a = ll(lat * DEG, lon * DEG, R * 1.01), b = ll(lat * DEG, lon * DEG, R * 1.2); leaders.push(a, b);
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), glow(gold(2.4))); dot.position.copy(a);
@@ -174,7 +201,7 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
   detail(root, sheet(text.panel)).position.set(-R * 1.75, R * 0.55, 0.2);
 
   const open = spring(0.07), baseY = root.position.y;
-  function update(t) {
+  function update(t: number) {
     if (Math.abs(open.to - open.x) > 1e-3) {
       const k = open.step();
       root.scale.setScalar(1 + 0.55 * k); root.position.y = baseY + 0.55 * k;
@@ -194,5 +221,5 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
     ark.position.copy(way.getPoint((t * 0.045) % 1)); ark.halo.rotation.x = t * 1.3; ark.halo.scale.setScalar(1 + 0.3 * Math.sin(t * 5));
     dials[0].rotation.y = t * 0.05; dials[1].rotation.y = -t * 0.025; dials[2].rotation.y = t * 0.11;
   }
-  return { root, update, setExpanded: (v) => { open.to = +v; } };
+  return { root, update, setExpanded: (v: boolean) => { open.to = +v; } };
 }
