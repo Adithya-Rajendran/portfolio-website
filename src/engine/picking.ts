@@ -1,9 +1,10 @@
 // Picking: the pick under a point of the screen, the rectangle of a pick on the screen and the order of the tour.
 import * as THREE from 'three';
+import { aimRay } from './kit/view.ts';
 import type { Pick, Rect } from './types.ts';
 
 const PAD = 6, EDGE = 8, MOST = 0.6;
-const _v = new THREE.Vector3(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const _v = new THREE.Vector3(), ray = new THREE.Raycaster();
 
 export interface Hit {
   pick: Pick;
@@ -11,7 +12,7 @@ export interface Hit {
 }
 
 export function pickHit(picks: Pick[], camera: THREE.Camera, x: number, y: number, W: number, H: number): Hit | null {
-  ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1); ray.setFromCamera(ndc, camera);
+  aimRay(ray, camera, x, y, W, H);
   const live = picks.filter((p) => !p.live || p.live()), of = (h: THREE.Intersection) => live.find((p) => p.mesh === h.object)!;
   const hits = ray.intersectObjects(live.map((p) => p.mesh), false), hit = hits.find((h) => of(h).reads) ?? hits[0];
   return hit ? { pick: of(hit), hit } : null;

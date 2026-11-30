@@ -1,6 +1,6 @@
 // The window sunlight shadow for the live objects of a room.
 import * as THREE from 'three';
-import { uMirror, DSCALE } from './kit.ts';
+import { uMirror, DSCALE } from './kit/index.ts';
 
 export const windowShadow = (unit: number, size: number) => `float windowVisibility(vec3 W,vec3 N,float nl){
   const float unit=${unit.toFixed(8)}, halfWidth=${(unit*size*.5).toFixed(6)};

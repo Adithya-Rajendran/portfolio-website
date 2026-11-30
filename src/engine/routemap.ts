@@ -1,6 +1,7 @@
 // The route map above the navigation table: a strand of DNA with a station at each stop.
 import * as THREE from 'three';
-import { GLOW, VERT_XZ, CY, GOLD, V, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit.js';
+import { GLOW, VERT_XZ, CY, GOLD, V, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit/index.ts';
+import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { createTurn } from './turn.js';
 
 export { TURN } from './turn.js';
@@ -24,7 +25,7 @@ export interface RouteMapOptions {
   gain?: number;
 }
 
-const UP = new THREE.Vector3(0, 1, 0), STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const UP = new THREE.Vector3(0, 1, 0), STILL = reducedMotion();
 
 const CYAN = new THREE.Color(0.35, 1.3, 1.9), DIM = new THREE.Color(0.16, 0.55, 0.85), AMBER = new THREE.Color(2.0, 1.25, 0.5), TAU = 6.2832;
 const wire = (geo: THREE.BufferGeometry, col = CYAN, op = 0.75) => new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), lineMat(col, op));
@@ -230,7 +231,7 @@ export function createRouteMap({ scene, center, stops, radius = 3.1, gain = 1.6 
 
   function update(t: number) {
     turning(last === null ? 0 : Math.min(0.05, Math.max(0, t - last))); last = t;
-    const u = Math.min((t * 0.06) % 1.25, 1), where = T0 + (T1 - T0) * u * u * (3 - 2 * u), anyOpen = stations.some((s) => s.open.to);
+    const u = Math.min((t * 0.06) % 1.25, 1), where = T0 + (T1 - T0) * smooth01(u), anyOpen = stations.some((s) => s.open.to);
     U.uTrain.value = where; curve.getPoint(where, train.position);
     for (const s of stations) {
       const k = s.open.step(), calling = Math.exp(-Math.pow((where - s.t) * 28.0, 2));

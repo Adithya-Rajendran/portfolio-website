@@ -1,6 +1,8 @@
 // The Library's drone, its cradle and the book that it brings to the reader.
 import * as THREE from 'three';
-import { GLOW, V, glow } from './kit.js';
+import { GLOW, V, glow } from './kit/index.ts';
+import { SANS_LABEL as SANS, SERIF, canvas2d, canvasTexture, ellipsize, spacing, wrap } from './kit/canvas.ts';
+import { smooth01 } from './kit/motion.ts';
 import type { Book, Drone, DroneOptions } from './types-f4d.d.ts';
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -9,30 +11,26 @@ type Leg = { p: THREE.Vector3 | undefined; done: (() => void) | null | undefined
 type Flight = Leg & { p: THREE.Vector3; from: THREE.Vector3; T: number; rise: number; k: number; hold: number };
 
 const SPEED = 7, LEG = 0.45, AT_SHELF = 0.3, STOW = 0.9, TRAY = 7, LEAF = 5.5, OVER = 0.7;
-const settle = (rate: number): Settle => ({ x: 0, to: 0, step(dt) { this.x += (this.to - this.x) * (1 - Math.exp(-rate * dt)); return this.x * this.x * (3 - 2 * this.x); } });
-const TAU = 6.2832, PI = Math.PI, ease = (x: number) => x * x * (3 - 2 * x), turnTo = (a: number, b: number) => ((b - a + PI) % TAU + TAU) % TAU - PI;
+const settle = (rate: number): Settle => ({ x: 0, to: 0, step(dt) { this.x += (this.to - this.x) * (1 - Math.exp(-rate * dt)); return smooth01(this.x); } });
+const TAU = 6.2832, PI = Math.PI, turnTo = (a: number, b: number) => ((b - a + PI) % TAU + TAU) % TAU - PI;
 const std = (color: THREE.ColorRepresentation, metalness: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
 const LEATHER = [[0.3, 0.05, 0.04], [0.04, 0.1, 0.2], [0.07, 0.17, 0.1], [0.33, 0.15, 0.04], [0.16, 0.07, 0.13], [0.1, 0.1, 0.11]];
 
 function canvasTex(w: number, h: number, draw: Draw) {
-  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = cv.getContext('2d'); if (!c) throw new Error('no 2D canvas'); draw(c, w, h);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const c = canvas2d(w, h); draw(c, w, h);
+  return canvasTexture(c.canvas, { srgb: true, anisotropy: 8 });
 }
-const SERIF = 'Georgia, "Times New Roman", serif', SANS = '"Helvetica Neue", "Segoe UI", Arial, sans-serif', INK = '#2a1c12', RULE = '#8a5a22';
+const INK = '#2a1c12', RULE = '#8a5a22';
 function paper(c: CanvasRenderingContext2D, w: number, h: number, gutter: number) {
   c.fillStyle = '#e9dfc8'; c.fillRect(0, 0, w, h);
   const g = c.createLinearGradient(gutter < 0 ? 0 : w, 0, gutter < 0 ? w * 0.22 : w * 0.78, 0); g.addColorStop(0, 'rgba(60,40,20,0.45)'); g.addColorStop(1, 'rgba(60,40,20,0)');
   c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = RULE; c.lineWidth = 2; c.strokeRect(54, 54, w - 108, h - 108); c.textBaseline = 'alphabetic';
 }
-const spaced = (c: CanvasRenderingContext2D, px: number) => { if ('letterSpacing' in c) c.letterSpacing = `${px}px`; };
-function fit(c: CanvasRenderingContext2D, text: string, width: number) { if (c.measureText(text).width <= width) return text; while (text.length > 1 && c.measureText(text + '…').width > width) text = text.slice(0, -1); return text.trimEnd() + '…'; }
 function lines(c: CanvasRenderingContext2D, text: string, width: number, max: number) {
-  const out: string[] = []; let line = '';
-  for (const word of text.split(' ')) { if (c.measureText(line + word).width > width && line) { out.push(line.trim()); line = ''; } line += word + ' '; }
-  out.push(line.trim()); return out.length > max ? [...out.slice(0, max - 1), fit(c, out.slice(max - 1).join(' '), width)] : out;
+  const out = wrap(c, text, width); return out.length > max ? [...out.slice(0, max - 1), ellipsize(c, out.slice(max - 1).join(' '), width)] : out;
 }
 const leftPage = (v: Book) => canvasTex(768, 1064, (c, w, h) => {
-  paper(c, w, h, 1); c.fillStyle = RULE; c.font = `600 28px ${SANS}`; spaced(c, 6); c.fillText(`${v.date}  ·  ${v.minutes} min`.toUpperCase(), 96, 160); spaced(c, 0);
+  paper(c, w, h, 1); c.fillStyle = RULE; c.font = `600 28px ${SANS}`; spacing(c, 6); c.fillText(`${v.date}  ·  ${v.minutes} min`.toUpperCase(), 96, 160); spacing(c, 0);
   let size = 96, t: string[]; do { c.font = `400 ${size}px ${SERIF}`; t = lines(c, v.title, w - 190, 9); } while (t.length > 4 && (size -= 10) >= 56);
   c.fillStyle = INK; let y = 190 + size; for (const l of t.slice(0, 5)) { c.fillText(l, 96, y); y += size * 1.12; }
   c.fillStyle = RULE; c.fillRect(96, y - size * 0.55, 120, 3); c.fillStyle = INK; c.font = `italic 400 38px ${SERIF}`; y += 34;
@@ -40,20 +38,20 @@ const leftPage = (v: Book) => canvasTex(768, 1064, (c, w, h) => {
   c.font = `400 30px ${SERIF}`; c.textAlign = 'center'; c.fillStyle = RULE; c.fillText('❦', w / 2, h - 110);
 });
 const rightPage = (v: Book) => canvasTex(768, 1064, (c, w, h) => {
-  paper(c, w, h, -1); c.fillStyle = RULE; c.font = `600 34px ${SANS}`; spaced(c, 8); c.fillText('INDEX', 96, 160); spaced(c, 0);
+  paper(c, w, h, -1); c.fillStyle = RULE; c.font = `600 34px ${SANS}`; spacing(c, 8); c.fillText('INDEX', 96, 160); spacing(c, 0);
   const parts = v.sections.filter((x) => x.level === 2), n = Math.min(parts.length, 9), step = Math.min(92, 700 / Math.max(n, 1));
   parts.slice(0, n).forEach((x, i) => {
-    const y = 250 + i * step; c.fillStyle = INK; c.font = `400 ${step > 80 ? 40 : 36}px ${SERIF}`; c.fillText(fit(c, i === n - 1 && parts.length > n ? 'and more' : x.title, w - 192), 96, y);
+    const y = 250 + i * step; c.fillStyle = INK; c.font = `400 ${step > 80 ? 40 : 36}px ${SERIF}`; c.fillText(ellipsize(c, i === n - 1 && parts.length > n ? 'and more' : x.title, w - 192), 96, y);
     c.fillStyle = 'rgba(138,90,34,0.5)'; c.fillRect(96, y + 22, w - 192, 2);
   });
-  c.fillStyle = RULE; c.font = `600 22px ${SANS}`; spaced(c, 4); c.fillText(fit(c, v.tags.join('  ·  ').toUpperCase(), w - 192), 96, h - 104); spaced(c, 0);
+  c.fillStyle = RULE; c.font = `600 22px ${SANS}`; spacing(c, 4); c.fillText(ellipsize(c, v.tags.join('  ·  ').toUpperCase(), w - 192), 96, h - 104); spacing(c, 0);
 });
 const edges = canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#d9cfb6'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 3) { const h_ = ((Math.sin(y * 12.9898) * 43758.5453) % 1 + 1) % 1; c.fillStyle = `rgba(90,70,40,${0.12 + 0.25 * h_})`; c.fillRect(0, y, w, 1); } });
 const gilt = (v: Book) => canvasTex(512, 720, (c, w, h) => {
   c.strokeStyle = c.fillStyle = '#e2b866'; c.lineWidth = 5; c.strokeRect(34, 34, w - 68, h - 68); c.lineWidth = 2; c.strokeRect(50, 50, w - 100, h - 100);
   c.textAlign = 'center'; c.font = `400 44px ${SERIF}`; const t = lines(c, v.title, w - 150, 5); let y = 300 - t.length * 27;
   for (const l of t) { c.fillText(l, w / 2, y); y += 54; }
-  c.fillRect(w / 2 - 60, y - 16, 120, 3); c.font = `600 22px ${SANS}`; spaced(c, 10); c.fillText('ARCADIA', w / 2 + 5, y + 36); spaced(c, 0);
+  c.fillRect(w / 2 - 60, y - 16, 120, 3); c.font = `600 22px ${SANS}`; spacing(c, 10); c.fillText('ARCADIA', w / 2 + 5, y + 36); spacing(c, 0);
   c.beginPath(); c.arc(w / 2, 580, 30, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(w / 2, 580, 48, 14, -0.4, 0, TAU); c.stroke();
 });
 
@@ -163,8 +161,8 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
       leg = { ...l, p, from, T: d > 0.01 ? LEG + d / SPEED : 0, rise: Math.max(0.2, deliver.y + OVER - (from.y + p.y) / 2) * Math.min(1, Math.hypot(p.x - from.x, p.z - from.z) / 3), k: 0, hold: l.wait }; }
     const before = hover.clone();
     if (leg) {
-      const k = leg.k = leg.T ? Math.min(1, leg.k + dt / leg.T) : 1, across = ease(Math.min(1, Math.max(0, (k - 0.07) / 0.86)));
-      hover.lerpVectors(leg.from, leg.p, across); hover.y = leg.from.y + (leg.p.y - leg.from.y) * ease(k) + leg.rise * Math.max(0, Math.sin(PI * k)) ** 0.7;
+      const k = leg.k = leg.T ? Math.min(1, leg.k + dt / leg.T) : 1, across = smooth01(Math.min(1, Math.max(0, (k - 0.07) / 0.86)));
+      hover.lerpVectors(leg.from, leg.p, across); hover.y = leg.from.y + (leg.p.y - leg.from.y) * smooth01(k) + leg.rise * Math.max(0, Math.sin(PI * k)) ** 0.7;
       if (k === 1 && (leg.hold -= dt) <= 0) { leg.done?.(); leg = null; }
     }
     const flying = !!leg || legs.length > 0 || hover.distanceTo(dock) > 0.02;

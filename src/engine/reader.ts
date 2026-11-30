@@ -1,6 +1,9 @@
 // The reader: the READ glyph and the frame that opens what can be read in the rooms.
 import * as THREE from 'three';
-import { GLOW, CY, V, uTime } from './kit.js';
+import { GLOW, CY, V, VERT_UV, uTime } from './kit/index.ts';
+import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
+import { reducedMotion, smoothstep } from './kit/motion.ts';
+import { aimRay, tanHalf } from './kit/view.ts';
 import { createScan } from './opening/scan.ts';
 import { createReceive } from './opening/receive.ts';
 import { createUnfold } from './opening/unfold.ts';
@@ -25,25 +28,25 @@ function part(root: ParentNode, selector: string): HTMLElement {
   return el;
 }
 
-const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif', rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ramp = (t: number, [a, b]: Span): number => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const clamp = THREE.MathUtils.clamp;
+const still = reducedMotion();
+const ramp = (t: number, [a, b]: Span): number => smoothstep(a, b, t);
 const ease = (u: THREE.IUniform<number>, to: number, k: number): number => { u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * k; return u.value; };
 const VEIL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 function glyphTex(word: string): THREE.CanvasTexture {
-  const cv = Object.assign(document.createElement('canvas'), { width: 768, height: 256 }), c = must(cv.getContext('2d'), '2D canvas');
+  const c = canvas2d(768, 256);
   c.fillStyle = '#000'; c.fillRect(0, 0, 768, 256); c.lineCap = 'square';
   c.strokeStyle = '#0f0'; c.lineWidth = 7;
   for (const [x, sx] of [[40, 1], [728, -1]]) for (const [y, sy] of [[40, 1], [216, -1]]) { c.beginPath(); c.moveTo(x + sx * 46, y); c.lineTo(x, y); c.lineTo(x, y + sy * 46); c.stroke(); }
   c.strokeStyle = '#00f'; c.lineWidth = 3; c.strokeRect(64, 64, 640, 128);
-  const gap = word.length > 5 ? 0.21 : 0.52, fit = (px: number) => { c.font = `600 ${px}px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = `${Math.round(px * gap)}px`; return c.measureText(word).width; };
+  const gap = word.length > 5 ? 0.21 : 0.52, fit = (px: number) => { c.font = `600 ${px}px ${SANS}`; spacing(c, Math.round(px * gap)); return c.measureText(word).width; };
   let px = 100; const wide = fit(px); if (wide > 590) fit(px = Math.floor(px * 590 / wide));
   c.fillStyle = '#f00'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 384 + Math.round(px * gap) / 2, 133);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return t;
+  return canvasTexture(c.canvas, { anisotropy: 8 });
 }
 const light: Light = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ ...GLOW, side: THREE.DoubleSide, uniforms,
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }', fragmentShader, ...extra });
+  vertexShader: VERT_UV, fragmentShader, ...extra });
 
 const articles = new Map<string, Element>(), HERE = location.pathname;
 const pathOf = (url: string) => url.split('#')[0];
@@ -67,7 +70,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     }`, { tA, tB, uShow, uWord, uHover, uProgress }, { ...VEIL, depthTest: false }));
   glyph.name = 'ReadGlyph'; glyph.renderOrder = 20; glyph.frustumCulled = false; root.add(glyph);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ visible: false })); glyph.add(hit);
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const ray = new THREE.Raycaster();
   let pointer: [number, number] | null = null, asked = -1, over = false;
   const onPointer = (e: PointerEvent) => { pointer = e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement) ? null : [e.clientX, e.clientY]; };
   const onOut = (e: PointerEvent) => { if (!e.relatedTarget) pointer = null; };
@@ -80,7 +83,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   const uVeil = { value: 1 }, uGrown = { value: 1 };
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ ...VEIL, depthTest: false, side: THREE.DoubleSide,
     uniforms: { uOpen, uFrom, uReveal, uSize, uVeil, uGrown },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }',
+    vertexShader: VERT_UV,
     fragmentShader: `uniform float uOpen, uFrom, uReveal, uVeil, uGrown; uniform vec2 uSize; varying vec2 vUv;
       void main(){
         float lo = uFrom*(1.0 - uOpen), hi = lo + uOpen;
@@ -168,7 +171,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   }
   function layout() {
     const s = current(); if (!s) return pose;
-    const W = innerWidth, H = innerHeight, phone = W < 720, tan = Math.tan(rad(camera.fov / 2)), bottom = phone ? 132 : 130, facing = s.facing;
+    const W = innerWidth, H = innerHeight, phone = W < 720, tan = tanHalf(camera.fov), bottom = phone ? 132 : 130, facing = s.facing;
     px.top = phone ? 58 : 76; px.w = Math.round(Math.min(1040, W - (phone ? 12 : 80))); px.h = Math.round(H - px.top - bottom);
     const span = s.span ?? Math.min(0.6, s.sheet.size[0]), k = span / Math.min(clamp(H * 0.4, 220, 480), W * 0.6), d = k * H / (2 * tan);
     const foot = s.foot(), at = foot.clone().addScaledVector(facing, 0.22), eyeY = foot.y + (H / 2 - bottom * 0.45) * k;
@@ -225,7 +228,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (glyph.visible) { ease(uWord, on && !w.quiet?.() ? 1 : 0, 0.25); uProgress.value = on ? ramp(T, w.ACT) : uWord.value > 0 ? uProgress.value : 0; }
     else { uWord.value = on && !w.quiet?.() ? 1 : 0; uProgress.value = 0; }
     if (glyph.visible) {
-      const tan = Math.tan(rad(camera.fov / 2)), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
+      const tan = tanHalf(camera.fov), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
       anchor.localToWorld(_v.set(0, -0.5, 0)); _c.copy(_v).sub(camera.position);
       const depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / innerHeight, gw = clamp(innerWidth * 0.2, 104, 168) * m, h = gw / 3;
       const x = (_v.clone().project(camera).x * 0.5 + 0.5) * innerWidth, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
@@ -234,7 +237,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     }
     if (!(glyph.visible && pointer && state === 'closed')) over = false;
     else if (t - asked > 0.08 || t < asked) {
-      asked = t; ndc.set(pointer[0] / innerWidth * 2 - 1, -pointer[1] / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera); glyph.updateMatrixWorld(true);
+      asked = t; aimRay(ray, camera, pointer[0], pointer[1], innerWidth, innerHeight); glyph.updateMatrixWorld(true);
       over = ray.intersectObject(hit, false).length > 0;
     }
     uHover.value = still ? +over : clamp(uHover.value + (over ? dt : -dt) / 0.18, 0, 1);

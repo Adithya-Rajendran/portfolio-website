@@ -1,11 +1,13 @@
 // createStation: the renderer, the camera, the frame loop, the governor and the open room, behind the Station boundary.
 import * as THREE from 'three';
-import { Post, Governor } from './post.js';
-import { loadRoomMode, saveRoomMode } from './governor.js';
-import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from './kit.js';
+import { Post } from './post.ts';
+import { Governor, loadRoomMode, saveRoomMode } from './governor.ts';
+import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from './kit/index.ts';
+import { reducedMotion, smooth01 } from './kit/motion.ts';
+import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room.js';
 import { TURN } from './turn.js';
-import { windowShadow } from './sunlight.js';
+import { windowShadow } from './sunlight.ts';
 import { DEV } from './dev.js';
 import { GL_ATTRS } from './context.js';
 import { createGpuTimer } from './gpu-timer.ts';
@@ -16,14 +18,6 @@ import type { Content, ContactInfo, Focused, Pick, PickId, PickKind, PointerHow,
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
 type Saved = { tier: number; scale: number; held?: boolean; at?: number | null } | null;
-type Gov = {
-  min: number; max: number; scale: number; tier: number; warm: number; settledMs: number; excluded: boolean; allPinned: boolean; scalePinned: boolean;
-  update(dtMs: number, gpu: number[] | null, upload: boolean): boolean; rest(ms: number): void; reset(options: object): void; savedMode(now: number): object;
-};
-type PostPass = {
-  scene: THREE.WebGLRenderTarget; msaa: number;
-  setMSAA(n: number): void; setFXAA(on: boolean): void; setSize(w: number, h: number): void; setExposure(e: number): void; render(t: number, noBloom: boolean): void;
-};
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
@@ -39,13 +33,13 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000), maxAniso = renderer.capabilities.getMaxAnisotropy();
   const mirror = createMirror(HDR_OK);
   const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
-    bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } }) as unknown as PostPass;
+    bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   let room: Room | null = null, busy = false, active = true, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
   const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
   const PINNED_SCALE = Q.has('scale') ? num('scale', 1) : null;
-  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has }) as unknown as Gov;
+  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has });
   let tier = -1, reflScale = REFL_SCALE;
   function setTier(t: number) {
     if (t === tier) return; tier = t;
@@ -55,15 +49,15 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
   }
   setTier(PINNED_TIER);
   function applyScale() {
-    const cw = canvas.width, ch = canvas.height, s = gov.scale, tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const cw = canvas.width, ch = canvas.height, s = gov.scale, tan = tanHalf(camera.fov);
     const rw = Math.max(8, Math.round(cw * s * reflScale)), rh = Math.max(8, Math.round(ch * s * reflScale));
     post.setSize(cw * s, ch * s); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
-    mirror.pxPerRad.value = rh / (2 * tanHalf); uPx.value = post.scene.height / (2 * tanHalf);
+    mirror.pxPerRad.value = rh / (2 * tan); uPx.value = post.scene.height / (2 * tan);
   }
   function resize() {
     renderer.setPixelRatio(Math.min(DPR, num('dpr', 2))); renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    const base = Math.tan(THREE.MathUtils.degToRad((room?.info.fov ?? 50) / 2));
+    const base = tanHalf(room?.info.fov ?? 50);
     camera.fov = Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(base * Math.max(1, (16 / 9) / camera.aspect))));
     camera.updateProjectionMatrix(); applyScale();
     if (focus.pick) focus.to = focus.pick.pose();
@@ -88,7 +82,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
   const series: number[] = [];
 
   const mouse = new THREE.Vector2(), smooth = new THREE.Vector2(), _hero = V(), _close = V(), _look = V(), _p = V();
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, PINNED = Q.has('shot') || still;
+  const still = reducedMotion(), PINNED = Q.has('shot') || still;
   const HOLD = num('hold', 1.2), TRAVEL = num('travel', 5.5);
   const SHOT = ({ hero: 0, close: 1 } as Record<string, number>)[Q.get('shot') ?? ''] ?? num('shot', 0);
   let view = 1, viewTarget = 1, navTouched = false, intro = 0, t0 = 0;
@@ -237,7 +231,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     camera.position.y += Math.sin(Math.PI * e) * room.arc;
     _look.set(TGT.x + smooth.x * 0.8, TGT.y - smooth.y * 0.55, TGT.z).lerp(_p.set(CLOSE_TGT.x + smooth.x * 0.6, CLOSE_TGT.y - smooth.y * 0.4, CLOSE_TGT.z), e);
     focus.f = Math.min(1, focus.f + dt / 1.4);
-    const glide = focus.f * focus.f * (3 - 2 * focus.f);
+    const glide = smooth01(focus.f);
     if (focus.to) {
       focus.dest.copy(focus.to.pos); if (!focus.pick!.steady) { focus.dest.x += smooth.x * 0.1; focus.dest.y -= smooth.y * 0.06; }
       camera.position.lerpVectors(focus.from.pos, focus.dest, glide); _look.lerpVectors(focus.from.tgt, focus.to.tgt, glide);

@@ -1,5 +1,6 @@
 // The route map's turn: the angle of the strand and its coasting, settling and easing between the stops.
 import * as THREE from 'three';
+import { tanHalf } from './kit/view.ts';
 
 export const TURN = {
   REACH: 2.0,
@@ -54,7 +55,7 @@ export function createTurn({ points, center, still = false }) {
     nudge(r) { turn.drag(turn.grab() + r); turn.release(0); },
     grip(camera, height) {
       const d = camera.position.distanceTo(new THREE.Vector3(Math.sin(ahead) * TURN.REACH, midY, Math.cos(ahead) * TURN.REACH).add(center));
-      return TURN.REACH * height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(d, 0.5));
+      return TURN.REACH * height / (2 * tanHalf(camera.fov) * Math.max(d, 0.5));
     },
   };
   function advance(dt) {

@@ -1,7 +1,9 @@
 // Shared pieces: URL switches, shared uniforms, GLSL snippets and the small builders every effect uses.
 import * as THREE from 'three';
 
-import { params } from './dev.js';
+import { params } from '../dev.js';
+import { SANS_LABEL, canvas2d, canvasTexture, spacing } from './canvas.ts';
+import { smooth01 } from './motion.ts';
 export const Q = params();
 export const SKIP = new Set((Q.get('skip') || '').split(','));
 export const num = (k: string, d: number): number => (Q.has(k) && !Number.isNaN(parseFloat(Q.get(k) ?? '')) ? parseFloat(Q.get(k) ?? '') : d);
@@ -12,7 +14,8 @@ export const uTime = { value: 0 }, uPx = { value: 1000 }, uMirror = { value: 0 }
 
 export const VERT = `varying vec2 vUv; varying vec3 vW;
   void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
-const VERT_UV = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+export const VERT_UV = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+export const VERT_CLIP = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 export const VERT_XZ = `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
 export const CY = 'vec3(0.2, 0.78, 1.0)', GOLD = 'vec3(1.0, 0.6, 0.2)';
 export let DSCALE = 1, DIST = '';
@@ -33,22 +36,20 @@ export function cloud<M extends THREE.Material>(position: ArrayLike<number>, mat
   const p = new THREE.Points(g, material); p.frustumCulled = false; return p;
 }
 
-const FONT = '"Helvetica Neue", "Segoe UI", Arial, sans-serif';
 function sprite(w: number, h: number, anchor: number, draw: (c: CanvasRenderingContext2D) => void) {
-  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = cv.getContext('2d');
-  if (!c) throw new Error('no 2D context for a sprite');
-  c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '5px';
+  const c = canvas2d(w, h);
+  c.textBaseline = 'middle'; spacing(c, 5);
   draw(c);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = canvasTexture(c.canvas, { srgb: true });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5), ...GLOW }));
   s.center.set(anchor, 0.5); return s;
 }
 export function label([first, second]: readonly (string | number)[], color = '#bfefff', width = 0.78) {
   const title = String(first), sub = String(second);
   const s = sprite(512, 128, 0, (c) => {
-    c.fillStyle = color; c.font = `600 40px ${FONT}`; c.fillText(title, 14, 44);
+    c.fillStyle = color; c.font = `600 40px ${SANS_LABEL}`; c.fillText(title, 14, 44);
     c.globalAlpha = 0.8; c.fillRect(14, 74, Math.min(484, c.measureText(title).width), 2);
-    c.globalAlpha = 0.75; c.font = `500 24px ${FONT}`; c.fillText(sub, 14, 100);
+    c.globalAlpha = 0.75; c.font = `500 24px ${SANS_LABEL}`; c.fillText(sub, 14, 100);
   });
   s.scale.set(width, width / 4, 1); return s;
 }
@@ -61,12 +62,12 @@ export function sheet({ title, rows, accent = -1 }: { title: string; rows: reado
       c.strokeStyle = color; c.globalAlpha = 0.22; c.lineWidth = 1; c.strokeRect(9.5, 9.5, W - 19, H - 19); c.globalAlpha = 1;
       c.translate(m, m);
     }
-    c.fillStyle = color; c.font = `600 30px ${FONT}`; c.fillText(title, 16, 30); c.fillRect(16, 54, 480, 2);
+    c.fillStyle = color; c.font = `600 30px ${SANS_LABEL}`; c.fillText(title, 16, 30); c.fillRect(16, 54, 480, 2);
     rows.forEach(([k, v], i) => {
       const y = 96 + i * 45;
-      c.fillStyle = color; c.globalAlpha = 0.6; c.textAlign = 'left'; c.font = `500 20px ${FONT}`; c.fillText(k, 16, y);
+      c.fillStyle = color; c.globalAlpha = 0.6; c.textAlign = 'left'; c.font = `500 20px ${SANS_LABEL}`; c.fillText(k, 16, y);
       const room = 480 - c.measureText(k).width - 18; let px = 24;
-      c.font = `500 ${px}px ${FONT}`; while (px > 15 && c.measureText(v).width > room) c.font = `500 ${--px}px ${FONT}`;
+      c.font = `500 ${px}px ${SANS_LABEL}`; while (px > 15 && c.measureText(v).width > room) c.font = `500 ${--px}px ${SANS_LABEL}`;
       c.globalAlpha = 0.25; c.fillRect(16, y + 22, 480, 1);
       c.globalAlpha = 1; c.textAlign = 'right'; c.fillStyle = i === accent ? '#ffd9a8' : color; c.fillText(v, 496, y);
     });
@@ -77,7 +78,7 @@ export function sheet({ title, rows, accent = -1 }: { title: string; rows: reado
   s.userData.size = size; s.scale.set(size[0], size[1], 1); return s;
 }
 
-export const spring = (rate: number) => ({ x: 0, to: 0, step() { this.x += (this.to - this.x) * rate; return this.x * this.x * (3 - 2 * this.x); } });
+export const spring = (rate: number) => ({ x: 0, to: 0, step() { this.x += (this.to - this.x) * rate; return smooth01(this.x); } });
 
 const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
 const isTexture = (v: unknown): v is THREE.Texture => isObject(v) && 'isTexture' in v && !!v.isTexture;

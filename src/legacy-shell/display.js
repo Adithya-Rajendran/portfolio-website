@@ -1,4 +1,6 @@
 // The visitor's display: the lock, the cue, the caption of the bar and the hint, placed from the rectangles of the station.
+import { reducedMotion } from '../engine/kit/motion.ts';
+
 const EDGE = 8, GAP = 6;
 const CLEAR = 20;
 const box4 = (r) => (r ? [r.x, r.y, r.width, r.height] : null);
@@ -6,7 +8,7 @@ const box4 = (r) => (r ? [r.x, r.y, r.width, r.height] : null);
 export function createDisplay({ station, words, choose }) {
   const $ = (s) => document.querySelector(s), lock = $('#lock'), box = lock.querySelector('.lock-box'), tag = lock.querySelector('.lock-tag');
   const nameEl = tag.querySelector('.lock-name'), verbEl = tag.querySelector('.lock-verb'), named = $('#named');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = reducedMotion();
   let kind = matchMedia('(hover: none)').matches ? 'touch' : 'pointer', inspected = false;
   let on = null, rect = null, size = [0, 0], going = 0;
   const words_ = [$('#hud .hero'), $('#hud > footer')]; let behind = [];
