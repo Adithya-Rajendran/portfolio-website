@@ -43,7 +43,17 @@ The Blender scripts make the `.blend` files.
 | `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine and `src/legacy-shell/shell.js`. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
-| `src/engine/room.js` | The loader that makes a room from its packed files. |
+| `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
+| `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
+| `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
+| `src/engine/room/textures.ts` | The KTX2 textures of a room, their two parts and their layers. |
+| `src/engine/room/lamps.ts` | The lamps that each mesh can see, and the lamps for each part of the room. |
+| `src/engine/room/materials.ts` | The materials of a room, with one builder for each type. |
+| `src/engine/room/sky.ts` | The sky, the sun and the effects of light in the room. |
+| `src/engine/room/graph.ts` | The scene graph of a room and the things in the room. |
+| `src/engine/room/picks.ts` | The picks of a room, with one function for each type. |
+| `src/engine/room/frame.ts` | The work of a room for each frame. |
+| `src/engine/room/room.js` | The points that `Math.random` gives for the sky and for the effects of light in the room. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |

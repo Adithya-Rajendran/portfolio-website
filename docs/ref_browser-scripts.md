@@ -42,6 +42,7 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 | `hostile.mjs` | The rooms with hostile data and with thin data. |
 | `rooms.mjs` | The moves from room to room without a new load of the page: a nav link, Back and a door. Also a check for leaks over many visits. |
 | `page.mjs <path>` | A page that the generator wrote, with JavaScript off, for example `dtest.sh page.mjs /blog/<slug>/`. |
+| `shaders.mjs [query ...]` | The hashes of the shader sources of each material in each room, for each query. The script also writes all the hashes in `/out/shaders.json`. |
 | `errs.mjs <url>` | The errors of the console, of the page, of the requests and of HTTP, and the load of the room. |
 | `endpoints.mjs` | The feeds, the sitemap, `llms.txt`, the résumé PDF and the JSON files. |
 | `plainpage.mjs` | The pages with no JavaScript (`desktop`, `phone`), with no WebGL, and the 404 pages. |
