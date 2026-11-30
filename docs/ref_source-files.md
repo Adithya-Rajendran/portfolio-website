@@ -1,7 +1,7 @@
 ---
 type: reference
 title: The source files
-depends: [docs/ref_room-files.md, docs/ref_bake-runners.md, docs/con_content-sources.md, docs/con_page-generator.md, docs/ref_review-pages.md, docs/con_vite-output.md]
+depends: [docs/ref_room-files.md, docs/ref_bake-runners.md, docs/con_content-sources.md, docs/con_page-generator.md, docs/ref_review-pages.md, docs/con_vite-output.md, docs/con_page-layer.md]
 ---
 # The source files
 
@@ -14,6 +14,9 @@ This reference gives the directories of the repository and the files that the si
 | `src/` | The scripts and the CSS files of the site. See [the Vite output](con_vite-output.md). |
 | `src/engine/` | The scripts of the 3D station. `src/engine/station.ts` gives the `Station` that the page uses. |
 | `src/legacy-shell/` | The page code of the station, which uses only the `Station`. |
+| `src/app/` | The page layer in Solid. See [the page layer](con_page-layer.md). |
+| `src/app/ui/` | One file for each component of UI SDK that the page layer uses. |
+| `src/app/state/` | The values of the `Station` as Solid accessors. |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](ref_review-pages.md). |
 | `src/styles/` | The CSS files. |
@@ -40,7 +43,9 @@ The Blender scripts make the `.blend` files.
 |---|---|
 | `index.html` | The shell of the site. [The page generator](con_page-generator.md) makes each page from the copy that Vite writes to `dist/index.html`. |
 | `public/content.json` | All words of the rooms: the text of the pages, the wall screens, the hologram labels and the route stops. Change the words of the rooms in this file. |
-| `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine and `src/legacy-shell/shell.js`. |
+| `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine, `src/legacy-shell/shell.js` and, when it is necessary, the page layer. |
+| `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
+| `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |

@@ -1,7 +1,7 @@
 ---
 type: concept
 title: The Vite output
-depends: [docs/con_page-generator.md, docs/ref_review-pages.md, docs/ref_endpoints.md, docs/ref_test-hooks.md]
+depends: [docs/con_page-generator.md, docs/ref_review-pages.md, docs/ref_endpoints.md, docs/ref_test-hooks.md, docs/con_page-layer.md]
 ---
 # The Vite output
 
@@ -14,7 +14,7 @@ It writes all files into `dist/`, and Git does not keep this directory.
 
 | Command | Output |
 |---|---|
-| `vite build` | `dist/index.html`, two bundles and one CSS file in `dist/app/`, and a copy of each file of `public/` |
+| `vite build` | `dist/index.html`, the bundles and the CSS files in `dist/app/`, and a copy of each file of `public/` |
 | `vite build --mode review` | The review pages `dist/blueprint.html` and `dist/asset.html`, with their scripts in `dist/app/review/` |
 | `python3 tools/site.py --shell dist/index.html --out dist` | The pages, the JSON files and the endpoints, from the shell that Vite wrote |
 
@@ -27,6 +27,9 @@ Vite makes a small bundle from `src/main.js`.
 Vite makes a second bundle from `src/legacy-shell/shell.js`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
 
 The two bundles share no file, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
+
+Vite also makes a bundle from `src/app/main.tsx` and Solid, and a bundle from the demo, its CSS file and UI SDK.
+`src/main.js` loads these two bundles only for the page layer. See [the page layer](con_page-layer.md#start).
 
 Vite makes one CSS file from `src/styles/style.css` and `src/styles/post.css`.
 The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.

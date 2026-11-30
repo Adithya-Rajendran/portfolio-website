@@ -1,0 +1,9 @@
+/* The demo of the page layer and the classes of the segmented control. */
+.uidemo { position: fixed; top: 72px; right: var(--edge); z-index: 2; font: 600 11px/1 var(--display); letter-spacing: .16em; }
+.segmented { position: relative; display: inline-flex; isolation: isolate; padding: 3px; border: 1px solid var(--rule, rgba(127,227,255,.22)); background: rgba(2,5,9,.6); }
+.segmented-indicator { position: absolute; z-index: -1; top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); background: rgba(127,227,255,.18); transition: left .2s, width .2s; }
+.segmented-indicator[data-activation-direction="none"] { transition: none; }
+.segmented-item { padding: 8px 12px; border: 0; background: none; color: var(--soft); font: inherit; letter-spacing: inherit; cursor: pointer; }
+.segmented-item[aria-checked="true"] { color: var(--cy); }
+.segmented-item:focus-visible { outline: 1px solid var(--cy); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .segmented-indicator { transition: none; } }

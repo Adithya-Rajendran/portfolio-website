@@ -13,7 +13,8 @@ This reference gives the commands and the files of the JavaScript checks that th
 |---|---|
 | `pnpm typecheck` | `tsc` with the three `tsconfig` files, compared with `tools/ci/ts-baseline.txt`. |
 | `pnpm lint` | `oxlint` with `.oxlintrc.json`, compared with `tools/ci/lint-baseline.txt`. |
-| `pnpm test` | Vitest runs the files `src/**/*.test.ts` in Node. |
+| `pnpm test` | Vitest runs the project `unit`: the files `src/**/*.test.ts` in Node. |
+| `pnpm test:component` | Vitest runs the project `component`: the files `src/**/*.test.tsx` in Chromium. |
 | `pnpm typecheck --update` | Removes the lines of `tools/ci/ts-baseline.txt` that `tsc` does not show. |
 | `pnpm lint --update` | Removes the lines of `tools/ci/lint-baseline.txt` that `oxlint` does not show. |
 | `--base <file>` | Compares the baseline with the baseline of a base branch. Give one `--base` for each branch. |
@@ -25,9 +26,9 @@ This reference gives the commands and the files of the JavaScript checks that th
 |---|---|
 | `tsconfig.json` | The type check of the JavaScript files in `src/`, without the strict mode, and without `src/app/`. |
 | `tsconfig.strict.json` | The type check of the TypeScript files in `src/` and of each file in `src/app/`, in the strict mode, with only the browser types. |
-| `tsconfig.node.json` | The type check of the unit tests, of `tests/` and of the configuration files, in the strict mode, with the Node types. |
-| `.oxlintrc.json` | The `oxlint` rules, with the rules of `eslint-plugin-solid`. |
-| `vitest.config.ts` | The Vitest projects. |
+| `tsconfig.node.json` | The type check of the unit tests, of the component tests, of `tests/` and of the configuration files, in the strict mode, with the Node types. |
+| `.oxlintrc.json` | The `oxlint` rules, with the rules of `eslint-plugin-solid` and a rule that finds a use of `@ui-sdk/solid` outside `src/app/ui/`. |
+| `vitest.config.ts` | The Vitest projects. The project `component` is there only when the command of Vitest has `--project component`. |
 | `tools/ci/ratchet.mjs` | The script that runs `tsc` or `oxlint` and compares the problems with the baseline. |
 | `tools/ci/ts-baseline.txt` | One line for each type problem: the path, the code and the message. |
 | `tools/ci/lint-baseline.txt` | One line for each lint problem: the path, the rule and the message. |

@@ -12,6 +12,7 @@ This table gives the approved technical names and technical verbs of the project
 | 2D | name | - | Only in "2D canvas": a canvas that draws flat shapes and text. |
 | 3D | name | - | With three dimensions: width, height and depth. |
 | accessibility | name | - | The property of a page that each person can use, also with only a keyboard. |
+| accessor | name | accessors | A function of Solid that gives the current value of a state and that Solid follows for changes. |
 | adaptive | name | - | Only in "adaptive threshold" and "adaptive quality": a value that the program changes while it runs. |
 | agency | name | - | An organization, for example NASA. |
 | agent | name | agents | A program that does a task in the repository for the owner. |
@@ -118,6 +119,7 @@ This table gives the approved technical names and technical verbs of the project
 | Comms | name | - | The room at the path `/contact/`. |
 | compartment | name | compartments | A part of a ring between two bulkheads. |
 | compile | verb | compiles, compiled | To change source code into code that a device can run. |
+| component | name | components | A function of Solid or of UI SDK that makes a part of the page. |
 | concept | name | concepts | A module that tells what a thing is and how it works. |
 | console | name | - | The part of a browser that shows the messages and the errors of a page. |
 | constant | name | constants | A name in code that has a value that does not change. |
@@ -144,6 +146,7 @@ This table gives the approved technical names and technical verbs of the project
 | decorative | name | - | Only in "decorative image": an image that gives no information, with `alt=""`. |
 | definition | name | definitions | Only in "link definition": a line that gives the target of a link with a label. |
 | delivery | name | - | Only in "delivery pose": a pose of the drone when it gives a book to the visitor. |
+| demo | name | - | A part of the page that shows a function of the page layer when a switch turns it on. |
 | dependency | name | dependencies | A link from one module to a module that it uses. |
 | depends | name | - | The front matter key that lists the Markdown files that a module links to. |
 | deploy | verb | deploys, deployed | To publish the site to Cloudflare. |
@@ -518,6 +521,7 @@ This table gives the approved technical names and technical verbs of the project
 | reflection | name | reflections | An image of a thing on a mirror or on a polished surface. |
 | refuse | verb | refuses, refused | To stop and not accept a value. |
 | regex | name | - | A text that tells which lines a search finds. |
+| region | name | regions | A part of the page that the legacy shell or the page layer draws, for example the inspect bar. |
 | release | name | - | The end of a drag, when the visitor stops the push. |
 | remote | name | remotes | Only in "Git remote": a different repository that Git can send commits to. |
 | render | verb | renders, rendered, rendering | To draw an image of a scene. |
@@ -685,6 +689,7 @@ This table gives the approved technical names and technical verbs of the project
 | tube | name | - | A long container with a section that is a circle. |
 | turn | verb | turns, turned | To move around an axis. |
 | TypeScript | name | - | The JavaScript language with types. |
+| UI SDK | name | - | The library of components that the page layer uses with Solid. |
 | unfold | verb | unfolds | To open as a sheet that comes out of a route stop. |
 | uniform | name | uniforms | A value that a shader uses for each draw. |
 | unique | name | - | Only one in a set. |

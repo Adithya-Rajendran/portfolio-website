@@ -14,6 +14,17 @@ Sections 5 and 6 of the plan give the rules for branches, pull requests, commits
 - Do not write a network address, a host name, a token or an email address in a file, a commit or a pull request. Write "the CI host".
 - Keep the plans, the status, the decisions and the reports out of the repository. Keep them in `/srv/arcadia/work/orch/`.
 
+## Page layer
+
+Read these files before you write code in `src/app/`:
+
+- The Solid guide for agents: `node_modules/solid-js/skills/solid-2.0/SKILL.md` and `node_modules/solid-js/CHEATSHEET.md`.
+- The problems that the Solid checks find: `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`.
+- The UI SDK documents: `node_modules/@ui-sdk/solid/docs/llms.txt`, `core.md` and `rendering.md` in the same directory.
+- The page-layer plan: `/srv/arcadia/work/orch/ui-spec.md`.
+
+Use `@ui-sdk/solid` only in `src/app/ui/`, with one file for each component.
+
 ## Code comments
 
 1. Start each source file with one header comment on one line.
