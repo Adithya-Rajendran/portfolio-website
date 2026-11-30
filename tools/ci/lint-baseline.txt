@@ -1,5 +1,3 @@
-src/engine/drone.js	eslint(no-unused-vars)	Function 'wrap' is declared but never used.
-src/engine/drone.js	unicorn(no-thenable)	Do not add `then` to an object.
 src/engine/room.js	eslint(no-unused-expressions)	Expected expression to be used
 src/engine/room.js	eslint(no-unused-vars)	Identifier 'ADD' is imported but never used.
 src/pages/blueprint.js	eslint(no-unused-expressions)	Expected expression to be used
