@@ -21,6 +21,7 @@ The list has the region `hud`, so Solid draws the head-up display and the legacy
 On a host that is not a DEV host, the page does not use the query `ui=demo`.
 After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
 That function gives the `Station` to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
+
 The legacy shell also gives the words of the rooms and three of its functions: `enter`, `readPost` and `urlFor`.
 `src/app/state/page.ts` gives these to the components in `PageContext`.
 The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
@@ -34,14 +35,14 @@ The components receive the `Station` and the accessors from `StationContext`.
 
 ## The head-up display
 
-`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the brand, the nav, the hero and the foot.
-`#hud` has the class `hidden` while no room is ready, and the class `inspecting` while a thing is in focus.
+`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the name of the station, the nav, the hero, the facts and the hint.
+`#hud` has the class `hidden` while a room loads, and the class `inspecting` while a thing is in focus.
 
 - `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
-- `Nav` also draws the camera view as a segmented control of UI SDK, with the items `WIDE` and the close view of the room.
-- `Hero` draws the kicker, the headline, the lines with live values and the button of the room.
+- `Nav` also draws the camera view in a control of UI SDK, with the items `WIDE` and the close view of the room.
+- `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
 - `Facts` draws the facts of the room, and `Hint` draws the hint. See [the display of the visitor](con_display.md#the-hint).
-- The components write the words of the data as text, and never as HTML.
+- The components write the words of the data as text, and not as HTML.
 
 ## UI SDK
 

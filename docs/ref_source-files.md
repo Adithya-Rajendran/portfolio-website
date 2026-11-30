@@ -49,7 +49,7 @@ The Blender scripts make the `.blend` files.
 | `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/legacy-shell/shell.js` | The inspect bar, the keys, the pointer, the addresses and the loader. |
-| `src/app/components/Hud.tsx` | The head-up display: the brand, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
+| `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
 | `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
 | `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
