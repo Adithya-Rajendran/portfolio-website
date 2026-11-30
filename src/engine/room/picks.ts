@@ -104,7 +104,6 @@ export class RoomPicks {
     if (drone) {
       const i = volumes.findIndex((v) => v.url === path); if (i < 0) return Promise.resolve(null);
       this.waiting?.done(null); this.waiting = null; reader.offer(this.book, this.terminal);
-      if (url.includes('#')) reader.scrollTo(url.split('#')[1]);
       if (drone.open() !== i) { if (fly) this.call(i); else { if (shelf) { shelf.selected = i; shelf.rev++; } drone.bring(i); } }
       return new Promise((done) => { this.waiting = { i, done }; });
     }

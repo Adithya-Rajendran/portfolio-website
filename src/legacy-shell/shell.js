@@ -6,6 +6,7 @@ import { furnish } from '../content/site.js';
 import { initLive, live, fill } from '../content/live.js';
 import { addresses } from './address.js';
 import { createDisplay } from './display.js';
+import { readerPort } from '../app/reader/port.ts';
 
 export async function boot(stayPlain, data, page) {
   const { drawn } = page;
@@ -44,7 +45,8 @@ export async function boot(stayPlain, data, page) {
   new MutationObserver(() => station.setActive(!plain())).observe(html, { attributes: true, attributeFilter: ['class'] });
   const setMode = (name) => { html.className = name; station.setActive(!plain()); };
   if (DEV) window.__modules = station.debug.modules;
-  page.mount(station, Q.get('ui')).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
+  readerPort.setFollow((href) => onLink(href));
+  page.mount(station, Q.get('ui'), content).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
 
   let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
@@ -106,6 +108,8 @@ export async function boot(stayPlain, data, page) {
   }
   function readPost(url, fly) {
     silent++;
+    const at = url.split('#')[1];
+    if (at) readerPort.scrollTo(at);
     try { return station.readAt(url, { fly }); } finally { silent--; }
   }
   function onLink(href) {
@@ -115,7 +119,7 @@ export async function boot(stayPlain, data, page) {
     if (u.origin !== location.origin || (!at && u.pathname !== '/')) return false;
     if (to.read && to.id === here) {
       const now = station.focused.get()?.url?.split('#')[0];
-      if (now === to.read.split('#')[0]) station.jump(u.hash.slice(1));
+      if (now === to.read.split('#')[0]) readerPort.jump(u.hash.slice(1));
       else if (station.reads(to.read)) readPost(to.read, true);
       else return false;
     } else if (to.id === here) back();
@@ -221,7 +225,7 @@ export async function boot(stayPlain, data, page) {
     if (r.id !== station.room.get().id) enter(r.id, false);
     else if (r.read) {
       const now = station.focused.get()?.url;
-      if (now?.split('#')[0] === r.read.split('#')[0]) station.jump(location.hash.slice(1)); else readPost(r.read, false);
+      if (now?.split('#')[0] === r.read.split('#')[0]) readerPort.jump(location.hash.slice(1)); else readPost(r.read, false);
     }
     else if (station.focused.get()?.reads) back();
   });
@@ -289,7 +293,7 @@ export async function boot(stayPlain, data, page) {
   async function stepIn() {
     const read = route().read, at = [...document.querySelectorAll('#page .post-body h2[id]')].filter((h) => h.getBoundingClientRect().top < innerHeight * 0.4).pop()?.id;
     setMode('station'); scrollTo(0, 0); size(); station.setView('wide', { now: true });
-    if (at) station.readerScrollTo(at);
+    if (at) readerPort.scrollTo(at);
     await readPost(read, false);
   }
   if (plain()) {
