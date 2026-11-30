@@ -51,8 +51,9 @@ The Blender scripts make the `.blend` files.
 | `src/engine/kit.ts` | The functions that the other scripts share. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |
-| `src/engine/reader.js` | The reader, which shows the article of a page on the reader panel. |
-| `src/engine/opening/scan.js`, `receive.js`, `unfold.js` | The three ways that a thing opens for the reader. |
+| `src/engine/reader.ts` | The reader, which shows the article of a page on the reader panel. |
+| `src/engine/opening/scan.ts`, `receive.ts`, `unfold.ts` | The three ways that a thing opens for the reader. |
+| `src/engine/types-f4c.d.ts` | The types of the reader and of the three ways that a thing opens. |
 | `src/styles/post.css` | The styles of the pages that a visitor reads without the station. |
 | `src/pages/blueprint.html` | The 3D blueprint of the station. See [the review pages](ref_review-pages.md). |
 | `vite.config.ts`, `package.json`, `pnpm-lock.yaml` | The configuration of Vite, the scripts of pnpm and the versions of the packages. |
