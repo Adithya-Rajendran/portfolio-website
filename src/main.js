@@ -20,9 +20,9 @@ async function start() {
   const early = anyDrawn() ? import('./app/main.tsx') : null;
   early?.catch(() => {});
   async function mount(station, ui) {
-    if (!wantsPage(ui)) return;
+    if (!wantsPage(ui)) return null;
     const [layer, demo] = await Promise.all([early ?? import('./app/main.tsx'), ui === 'demo' ? import('./app/components/Demo.tsx') : null]);
-    layer.mount(document.getElementById('app'), { station, demo: demo?.Demo ?? null });
+    return layer.mount(document.getElementById('app'), { station, demo: demo?.Demo ?? null });
   }
   let shell;
   try { shell = await import('./legacy-shell/shell.js'); } catch (e) { return stayPlain('The station code did not load: ' + (e instanceof Error ? e.message : String(e))); }

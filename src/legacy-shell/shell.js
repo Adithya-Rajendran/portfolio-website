@@ -44,11 +44,12 @@ export async function boot(stayPlain, data, page) {
   new MutationObserver(() => station.setActive(!plain())).observe(html, { attributes: true, attributeFilter: ['class'] });
   const setMode = (name) => { html.className = name; station.setActive(!plain()); };
   if (DEV) window.__modules = station.debug.modules;
-  page.mount(station, Q.get('ui')).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
+  let layer = null;
+  page.mount(station, Q.get('ui')).then((m) => { layer = m; }).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
 
   let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
-  const display = createDisplay({ station, words: content.display, choose: (pick) => { if (station.room.get().id && !busy() && !plain()) station.focus(pick.id, { travel: false }); } });
+  const display = createDisplay({ station, words: content.display });
   let focusNow = null;
   const isRoom = (id) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const { roomAt, route: routeOf } = addresses(content.rooms);
@@ -61,7 +62,7 @@ export async function boot(stayPlain, data, page) {
     const same = (f?.pick ?? null) === (focusNow?.pick ?? null);
     focusNow = f;
     if (same) return;
-    if (!drawn('picks')) display.focused(f);
+    display.focused(f);
     if (!drawn('hud')) hud.classList.toggle('inspecting', !!f);
     if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
@@ -245,6 +246,7 @@ export async function boot(stayPlain, data, page) {
     if (!station.room.get().id || busy() || plain()) return;
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
+    if (e.key !== 'Escape' && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
@@ -273,12 +275,6 @@ export async function boot(stayPlain, data, page) {
     else station.setView(+a.dataset.view ? 'close' : 'wide');
   });
   station.hintTurnDone.subscribe((on) => { if (on) display.did('turn'); });
-  station.onFrame(() => {
-    if (drawn('picks')) return;
-    if (!station.room.get().id || plain()) return display.frame(null);
-    const id = station.pointed.get(), over = id && station.picks.get().find((p) => p.id === id);
-    display.frame(over && !busy() && id !== focusNow?.pick && !focusNow?.reads && over.name ? over : null, station.wideAtRest.get());
-  });
 
   initLive(content); if (!drawn('hud')) $('#brand').textContent = content.brand; setInterval(tick, 500);
   let touched = false;
@@ -303,7 +299,7 @@ export async function boot(stayPlain, data, page) {
   }
   station.start();
   const dbg = station.debug;
-  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: display.state },
+  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: () => display.state(layer?.display()) },
     get turn() { return dbg.turn; },
     get scene() { return dbg.room?.scene; }, get picks() { return dbg.room?.picks ?? []; },
     ...(dbg.lightFrame && { lightFrame: dbg.lightFrame }),
