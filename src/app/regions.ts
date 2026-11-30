@@ -1,4 +1,4 @@
-// The regions of the page, and the regions that Solid draws instead of the legacy shell.
+// The regions of the page, the regions that Solid draws, and the switch that loads the page layer.
 export const REGIONS = ['hud', 'bar', 'picks', 'reader', 'contact', 'cover', 'addresses'] as const;
 
 export type Region = (typeof REGIONS)[number];

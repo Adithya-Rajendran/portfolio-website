@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
-import { flush } from 'solid-js';
+import { createSignal, flush } from 'solid-js';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
-import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
+import { captureArtifact, expectDiagnostic, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import { StationContext, stationState } from '../state/station.ts';
 import { fakeStation } from '../test/fake-station.ts';
 import { Demo } from './Demo.tsx';
@@ -62,5 +62,18 @@ describe('Demo', () => {
     }, { scenario: 'demo view' });
     expectNoDiagnostics(artifact, { allow: [] });
     expectNoSilentHolds(artifact);
+  });
+
+  it('has a diagnostics gate that sees a read outside a tracking scope', async () => {
+    const { artifact } = await captureArtifact(async () => {
+      render(() => {
+        const [count] = createSignal(0);
+        // eslint-disable-next-line solid/reactivity
+        const once = count();
+        return <p>{once}</p>;
+      });
+      await settle();
+    }, { scenario: 'gate check' });
+    expectDiagnostic(artifact, 'STRICT_READ_UNTRACKED');
   });
 });
