@@ -18,20 +18,20 @@ document\.|querySelector|innerHTML|classList|(^|[^.\w])addEventListener\(|(windo
 | File | Lines | Use | Until |
 |---|---|---|---|
 | `src/engine/kit.ts` | 1 | A 2D canvas for the texture of a label | - |
-| `src/engine/drone.js` | 1 | A 2D canvas for the texture of a book | - |
+| `src/engine/drone.ts` | 1 | A 2D canvas for the texture of a book | - |
 | `src/engine/hologram.ts` | 1 | A 2D canvas for an image of the hologram | - |
 | `src/engine/screens.ts` | 1 | A 2D canvas for a wall screen | - |
 | `src/engine/opening/receive.js` | 1 | A 2D canvas for the receive way | - |
 | `src/engine/reader.js` | 34 | The `#reader` element, the article in it, its listeners and the size of the window | `U5` |
-| `src/engine/comms.js` | 11 | The `#comms` element, its links, its listeners and the size of the window | `U6` |
+| `src/engine/comms.ts` | 11 | The `#comms` element, its links, its listeners and the size of the window | `U6` |
 
 ## Other uses of the browser
 
 The regex does not find these uses of the browser in `src/engine/`:
 
 - `requestAnimationFrame` and `localStorage` in `src/engine/station.ts`.
-- `matchMedia` for reduced motion in `station.ts`, `room.js`, `reader.js`, `comms.js` and `routemap.ts`.
+- `matchMedia` for reduced motion in `station.ts`, `room.js`, `reader.js`, `comms.ts` and `routemap.ts`.
 - `navigator` in `context.js` and `room.js`, and `navigator.clipboard` in `reader.js`.
 - `new Image()` in `hologram.ts`.
-- `location` in `dev.js`, `reader.js` and `comms.js`.
+- `location` in `dev.js`, `reader.js` and `comms.ts`.
 - On the canvas: the `webglcontextlost` listener and `style.cursor`.

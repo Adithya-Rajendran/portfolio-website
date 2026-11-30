@@ -223,7 +223,7 @@ class Site(unittest.TestCase):
         self.assertEqual(len(t.ids), len(set(t.ids)))
         self.assertFalse(set(t.ids) & set(s.RUNTIME_IDS))
         made = set()
-        for js in [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(s.ROOT, 'src')) for f in fs if f.endswith('.js')]:
+        for js in [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(s.ROOT, 'src')) for f in fs if f.endswith(('.js', '.ts'))]:
             with open(js, encoding='utf-8') as f:
                 js_text = f.read()
                 made |= set(re.findall(r"(?:createElement|cloneNode)\([^)]*\), \{ id: '([^']+)'", js_text)) | set(re.findall(r'`<\w+ id="([a-z-]+)"', js_text))

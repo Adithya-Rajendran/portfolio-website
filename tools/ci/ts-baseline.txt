@@ -1,10 +1,3 @@
-src/engine/comms.js	TS2322	Type 'string' is not assignable to type 'CanvasTextAlign'.
-src/engine/comms.js	TS2339	Property 'blur' does not exist on type 'Element'.
-src/engine/comms.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
-src/engine/drone.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
-src/engine/drone.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
-src/engine/drone.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
-src/engine/drone.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 src/engine/governor.js	TS2339	Property 'bake' does not exist on type '{ max?: number; min?: number; now?: number; }'.
 src/engine/reader.js	TS2339	Property 'blur' does not exist on type 'Element'.
 src/engine/reader.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
@@ -36,7 +29,6 @@ src/engine/room.js	TS2339	Property 'material' does not exist on type 'Object3D<O
 src/engine/room.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
 src/engine/room.js	TS2339	Property 'material' does not exist on type 'Object3D<Object3DEventMap>'.
-src/engine/room.js	TS2353	Object literal may only specify known properties, and 'window' does not exist in type '{ center: any; facing: any; scene: any; text: any; }'.
 src/engine/room.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 src/engine/room.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
 src/engine/room.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
