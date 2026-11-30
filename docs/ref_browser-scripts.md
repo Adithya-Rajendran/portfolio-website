@@ -37,6 +37,7 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 | `rooms.cross.mjs` | The links from one article in `#reader` to a different article. |
 | `rooms.deeplink.mjs` | The address of a project and of a timeline entry, and the size of the reader while it moves. |
 | `library.mjs` | The Library. |
+| `drone.mjs` | The drone of the Library gives a volume, changes it and goes back to its dock. |
 | `history.mjs` | The address and Back. |
 | `deeplink.mjs` | The address of an article, and the offer `#stepin`. |
 | `hostile.mjs` | The rooms with hostile data and with thin data. |
