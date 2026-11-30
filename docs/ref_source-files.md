@@ -45,10 +45,10 @@ The Blender scripts make the `.blend` files.
 | `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
 | `src/engine/room.js` | The loader that makes a room from its packed files. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
-| `src/engine/post.js` | The image passes after the render. |
+| `src/engine/post.ts` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
 | `src/engine/comms.ts` | The links of Comms. |
-| `src/engine/kit.js` | The functions that the other scripts share. |
+| `src/engine/kit.ts` | The functions that the other scripts share. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |
 | `src/engine/reader.ts` | The reader, which shows the article of a page on the reader panel. |

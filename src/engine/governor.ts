@@ -2,38 +2,48 @@
 
 export const STORAGE_PREFIX = 'arcadia:gov:v1:';
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function median(values) {
+function median(values: readonly number[]) {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length & 1 ? s[mid] : (s[mid - 1] + s[mid]) * 0.5;
 }
 
-export function storageKey(roomId) {
+export function storageKey(roomId: string) {
   return `${STORAGE_PREFIX}${roomId}`;
 }
 
 export const HELD_MS = 7 * 24 * 3600 * 1000;
 
-export function loadRoomMode(storage, roomId, { min = 0.5, max = 1, bake, now = Date.now() } = {}) {
+export interface GovernorOptions { min?: number; max?: number; target?: number; pinned?: number | null; tierPinned?: boolean; tier?: number; scale?: number | null; hasGpuTimer?: boolean }
+export interface ResetOptions { tier?: number; scale?: number | null; warm?: number; held?: boolean; heldAt?: number | null }
+export interface RoomMode { tier: number; scale: number; held?: true; at?: number }
+export interface SavedRoomMode { tier?: number; scale?: number; held?: boolean; at?: number | null; bake?: unknown }
+type Storing = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function loadRoomMode(storage: Pick<Storing, 'getItem'> | null | undefined, roomId: string | null | undefined,
+  { min = 0.5, max = 1, bake, now = Date.now() }: { min?: number; max?: number; bake?: unknown; now?: number } = {}): RoomMode | null {
   if (!storage || typeof storage.getItem !== 'function' || typeof roomId !== 'string' || !roomId) return null;
   try {
     const raw = storage.getItem(storageKey(roomId));
     if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== 'object' || data.v !== 1) return null;
-    if (data.tier !== 0 && data.tier !== 1) return null;
-    if (typeof data.scale !== 'number' || !Number.isFinite(data.scale)) return null;
-    if (data.scale < min || data.scale > max) return null;
-    const held = data.held === true && Number.isFinite(data.at) && data.at <= now && now - data.at <= HELD_MS && (bake === undefined || data.bake === bake);
-    return held ? { tier: data.tier, scale: data.scale, held: true, at: data.at } : { tier: 0, scale: data.scale };
+    const data: unknown = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !('v' in data) || data.v !== 1) return null;
+    const tier = 'tier' in data ? data.tier : undefined, scale = 'scale' in data ? data.scale : undefined, at = 'at' in data ? data.at : undefined;
+    if (tier !== 0 && tier !== 1) return null;
+    if (typeof scale !== 'number' || !Number.isFinite(scale)) return null;
+    if (scale < min || scale > max) return null;
+    const held = 'held' in data && data.held === true && typeof at === 'number' && Number.isFinite(at) && at <= now && now - at <= HELD_MS
+      && (bake === undefined || ('bake' in data ? data.bake : undefined) === bake);
+    return held ? { tier, scale, held: true, at } : { tier: 0, scale };
   } catch {
     return null;
   }
 }
 
-export function saveRoomMode(storage, roomId, mode, { min = 0.5, max = 1 } = {}) {
+export function saveRoomMode(storage: Pick<Storing, 'setItem'> | null | undefined, roomId: string | null | undefined, mode: SavedRoomMode | null | undefined,
+  { min = 0.5, max = 1 }: { min?: number; max?: number } = {}): boolean {
   if (!storage || typeof storage.setItem !== 'function' || typeof roomId !== 'string' || !roomId || !mode) return false;
   const tier = mode.tier === 1 ? 1 : mode.tier === 0 ? 0 : null;
   if (tier === null || typeof mode.scale !== 'number' || !Number.isFinite(mode.scale)) return false;
@@ -48,6 +58,73 @@ export function saveRoomMode(storage, roomId, mode, { min = 0.5, max = 1 } = {})
 }
 
 export class Governor {
+  min: number;
+  max: number;
+  target: number;
+  scalePinned: boolean;
+  pinned: boolean;
+  tierPinned: boolean;
+  tier: number;
+  scale: number;
+  hasGpuTimer: boolean;
+  frameBudget: number;
+  gpuSlow: number;
+  gpuHoldSlow: number;
+  gpuAim: number;
+  gpuFast: number;
+  gpuRoom: number;
+  gpuReach: number;
+  slow: number;
+  fast: number;
+  dtAim: number;
+  windowMs: number;
+  gpuStaleMs: number;
+  dtGraceMs: number;
+  fitMs: number;
+  gpuUpCoolMs: number;
+  tierProbeMs: number;
+  tierCost: number;
+  cpuFloor: number;
+  uploadShare: number;
+  dtShare: number;
+  baseBackoffMs: number;
+  maxBackoffMs: number;
+  backoffMs: number;
+  downgradeCool: number;
+  upgradeCool: number;
+  settledMs: number;
+  capScale: number | null;
+  capMs: number;
+  _goodMs: number;
+  _sinceUpgrade: number;
+  _slowDtStreak: number;
+  _slowGpuStreak: number;
+  _dtWins: [number, boolean][];
+  _sinceCap: number;
+  _gpuSeen: boolean;
+  _sinceGpu: number;
+  tierHeld: boolean;
+  heldAt: number | null;
+  excluded: boolean;
+  _startTier: number;
+  _recentGpu: number | null;
+  _upWins: [number, boolean][];
+  _upSpan: number;
+  _upMs: number;
+  _tierByDt: boolean;
+  _tierTried: boolean;
+  _tier0Gpu: number | null;
+  _lastGpu: number | null;
+  _probeMs: number;
+  _fitMs = 0;
+  _fitMeds: number[] = [];
+  _winMs = 0;
+  _dtSum = 0;
+  _dtCount = 0;
+  _hadHitch = false;
+  _gpuSamples: number[] = [];
+  warm = 0;
+
   constructor({
     min = 0.5,
     max = 1,
@@ -57,7 +134,7 @@ export class Governor {
     tier = 0,
     scale = null,
     hasGpuTimer = false,
-  } = {}) {
+  }: GovernorOptions = {}) {
     this.min = min;
     this.max = max;
     this.target = target;
@@ -65,7 +142,7 @@ export class Governor {
     this.pinned = this.scalePinned;
     this.tierPinned = !!tierPinned;
     this.tier = tier ? 1 : 0;
-    this.scale = this.scalePinned ? pinned : clamp(scale ?? max, min, max);
+    this.scale = pinned != null ? pinned : clamp(scale ?? max, min, max);
     this.hasGpuTimer = !!hasGpuTimer;
 
     this.frameBudget = 1000 / target;
@@ -144,7 +221,7 @@ export class Governor {
     this._fitMeds = [];
   }
 
-  rest(ms) {
+  rest(ms: number) {
     this.warm = Math.max(0, ms);
     this._slowDtStreak = 0;
     this._slowGpuStreak = 0;
@@ -154,7 +231,7 @@ export class Governor {
     this._resetWindow();
   }
 
-  reset({ tier = 0, scale = this.max, warm = 250, held = false, heldAt = null } = {}) {
+  reset({ tier = 0, scale = this.max, warm = 250, held = false, heldAt = null }: ResetOptions = {}) {
     if (!this.tierPinned) this.tier = tier ? 1 : 0;
     if (!this.scalePinned) this.scale = clamp(scale ?? this.max, this.min, this.max);
     this.downgradeCool = 0;
@@ -179,27 +256,29 @@ export class Governor {
     this.rest(warm);
   }
 
-  savedMode(now) {
+  savedMode(now: number): RoomMode {
     const tier = this.tierHeld ? this.tier : Math.min(this.tier, this._startTier);
     if (!this.tierHeld || tier !== 1) return { tier, scale: this.scale };
     this.heldAt ??= now;
     return { tier, scale: this.scale, held: true, at: this.heldAt };
   }
 
-  _uploadSkip(dtMs, upload) {
+  _uploadSkip(dtMs: number, upload: boolean) {
     const ms = Math.min(dtMs, 1000);
     this._upWins.push([ms, upload]);
     this._upSpan += ms;
     if (upload) this._upMs += ms;
     while (this._upWins.length > 1 && this._upSpan - this._upWins[0][0] >= this.dtGraceMs) {
-      const [m, u] = this._upWins.shift();
+      const first = this._upWins.shift();
+      if (!first) break;
+      const [m, u] = first;
       this._upSpan -= m;
       if (u) this._upMs -= m;
     }
     return upload && this._upMs <= Math.max(this._upSpan, this.dtGraceMs) * this.uploadShare;
   }
 
-  _changed(cool) {
+  _changed(cool: number) {
     this.downgradeCool = 50;
     this.upgradeCool = cool;
     this._goodMs = 0;
@@ -210,7 +289,7 @@ export class Governor {
     return true;
   }
 
-  update(dtMs, gpuSamples = null, upload = false) {
+  update(dtMs: number, gpuSamples: number | readonly unknown[] | null = null, upload = false) {
     if (!Number.isFinite(dtMs) || dtMs < 0) return false;
     const skip = this.excluded = this._uploadSkip(dtMs, upload);
     if (this.allPinned) return false;
@@ -285,7 +364,11 @@ export class Governor {
     this._dtWins.push([winMs, dtAvg > this.slow]);
     let spanMs = 0;
     for (const [ms] of this._dtWins) spanMs += ms;
-    while (this._dtWins.length > 1 && spanMs - this._dtWins[0][0] >= this.dtGraceMs) spanMs -= this._dtWins.shift()[0];
+    while (this._dtWins.length > 1 && spanMs - this._dtWins[0][0] >= this.dtGraceMs) {
+      const first = this._dtWins.shift();
+      if (!first) break;
+      spanMs -= first[0];
+    }
     let slowMs = 0;
     for (const [ms, slow] of this._dtWins) if (slow) slowMs += ms;
 
@@ -376,7 +459,7 @@ export class Governor {
     return false;
   }
 
-  _gpuUpgrade(winMs, gpuMed, slowFrames) {
+  _gpuUpgrade(winMs: number, gpuMed: number | null, slowFrames: boolean) {
     if (gpuMed === null || slowFrames) {
       this._resetFit();
       this._probeMs = 0;

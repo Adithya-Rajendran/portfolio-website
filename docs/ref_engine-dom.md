@@ -17,7 +17,7 @@ document\.|querySelector|innerHTML|classList|(^|[^.\w])addEventListener\(|(windo
 
 | File | Lines | Use | Until |
 |---|---|---|---|
-| `src/engine/kit.js` | 1 | A 2D canvas for the texture of a label | - |
+| `src/engine/kit.ts` | 1 | A 2D canvas for the texture of a label | - |
 | `src/engine/drone.ts` | 1 | A 2D canvas for the texture of a book | - |
 | `src/engine/hologram.ts` | 1 | A 2D canvas for an image of the hologram | - |
 | `src/engine/screens.ts` | 1 | A 2D canvas for a wall screen | - |

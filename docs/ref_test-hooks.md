@@ -72,8 +72,8 @@ The browser tests read these values in place of a load of a module by its addres
 | Value | Contents |
 |---|---|
 | `THREE` | Only the parts of three.js that the tests use: `BoxGeometry`, `Camera`, `Color`, `DataUtils`, `DoubleSide`, `FloatType`, `FrontSide`, `HalfFloatType`, `Mesh`, `MeshBasicMaterial`, `PlaneGeometry`, `Raycaster`, `Scene`, `ShaderMaterial`, `SphereGeometry`, `Vector2`, `Vector3` and `WebGLRenderTarget` |
-| `kit` | `uTime`, `uMirror` and `DSCALE` from `src/engine/kit.js`. `DSCALE` gives the value at the time of the read. |
-| `sunlight` | `windowShadow` from `src/engine/sunlight.js` |
+| `kit` | `uTime`, `uMirror` and `DSCALE` from `src/engine/kit.ts`. `DSCALE` gives the value at the time of the read. |
+| `sunlight` | `windowShadow` from `src/engine/sunlight.ts` |
 
 - On a public host, `window.__modules` is `undefined`.
 - `tools/docker/detsnap.mjs` loads `/js/kit.js` when `window.__modules` is not there, so that it can render a commit from before the move to `src/`.

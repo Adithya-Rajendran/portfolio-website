@@ -5,12 +5,21 @@ const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 const LUMA = `float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }`;
 const SAFE = `vec3 safe(vec3 c){ if (any(isnan(c)) || any(isinf(c))) return vec3(0.0); return clamp(c, 0.0, 64.0); }`;
 
-const mat = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({
+const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra,
 });
 
+export interface Look { threshold?: number; bloom?: number; contrast?: number; saturation?: number; vignette?: number; grain?: number; exposure?: number }
+export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look }
+type Format = { type: THREE.TextureDataType; format?: THREE.PixelFormat };
+
 export class Post {
-  constructor(renderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {} } = {}) {
+  renderer: THREE.WebGLRenderer; hdr: boolean; msaa: number; levels: number; fmt: Format;
+  quad: THREE.Mesh<THREE.PlaneGeometry>; cam: THREE.Camera; scene: THREE.WebGLRenderTarget; bloom: THREE.WebGLRenderTarget[];
+  mPre: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial;
+  declare fxaa?: boolean;
+
+  constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {} }: PostOptions = {}) {
     this.renderer = renderer; this.hdr = hdr; this.msaa = msaa; this.levels = levels;
     this.fmt = !hdr ? { type: THREE.UnsignedByteType } : packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
@@ -92,25 +101,25 @@ export class Post {
     return rt;
   }
 
-  setExposure(v) { this.mFinal.uniforms.toneMappingExposure.value = v; }
+  setExposure(v: number) { this.mFinal.uniforms.toneMappingExposure.value = v; }
 
-  setMSAA(samples) {
+  setMSAA(samples: number) {
     if (samples === this.msaa) return;
     const { width, height } = this.scene; this.scene.dispose(); this.msaa = samples; this.scene = this._makeScene(); this.scene.setSize(width, height);
   }
 
-  setFXAA(on) { this.mFinal.defines = on ? { FXAA: 1 } : {}; this.mFinal.needsUpdate = true; this.fxaa = on; }
+  setFXAA(on: boolean) { this.mFinal.defines = on ? { FXAA: 1 } : {}; this.mFinal.needsUpdate = true; this.fxaa = on; }
 
-  setSize(w, h) {
+  setSize(w: number, h: number) {
     w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
     if (w === this.scene.width && h === this.scene.height) return;
     this.scene.setSize(w, h);
     for (let i = 0; i < this.levels; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.bloom[i].setSize(w, h); }
   }
 
-  _pass(material, target) { this.quad.material = material; this.renderer.setRenderTarget(target); this.renderer.render(this.quad, this.cam); }
+  _pass(material: THREE.Material, target: THREE.WebGLRenderTarget | null) { this.quad.material = material; this.renderer.setRenderTarget(target); this.renderer.render(this.quad, this.cam); }
 
-  render(time, skipBloom = false) {
+  render(time: number, skipBloom = false) {
     const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
     if (!skipBloom) {
     this.mPre.uniforms.t.value = this.scene.texture; this.mPre.uniforms.px.value.set(1 / this.scene.width, 1 / this.scene.height);
@@ -133,4 +142,4 @@ export class Post {
   dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); }
 }
 
-export { Governor } from './governor.js';
+export { Governor } from './governor.ts';
