@@ -1,12 +1,13 @@
 ---
 type: concept
 title: The display of the visitor
-depends: [docs/ref_content-json.md]
+depends: [docs/ref_content-json.md, docs/con_page-layer.md]
 ---
 # The display of the visitor
 
 The display of the visitor is the set of parts that the page shows on the rooms: `#hud`, `#inspectbar`, `#lock`, the cue, the READ glyph and the scan.
-`src/legacy-shell/display.js` makes the display lock, the cue, the caption of the bar and the hint.
+`src/app/components/marks.ts` makes the display lock and the cue. See [the page layer](con_page-layer.md#the-rooms-things).
+`src/legacy-shell/display.js` makes the caption of the bar and the hint.
 
 ## Parts that do not move
 

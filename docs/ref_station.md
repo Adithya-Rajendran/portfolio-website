@@ -58,14 +58,14 @@ Each value has `get()` and `subscribe(fn)`.
 |---|---|---|
 | `enter(id, { want })` | The page, at the start and for a new room | The engine loads the room `id`. `want` is the slug of a book that the Library must have on its shelf. |
 | `start()` | The page, after the first room loads | The engine draws the first frame and starts each frame. |
-| `focus(id, { travel })` | The cue and the hero button, with `travel: false` | The focus goes to the pick `id`. For a door with one stop, the visitor goes to its room after `1500` ms, but not when `travel` is `false`. |
+| `focus(id, { travel })` | The buttons of the room's things, and the cue and the hero button with `travel: false` | The focus goes to the pick `id`. For a door with one stop, the visitor goes to its room after `1500` ms, but not when `travel` is `false`. |
 | `back()`, `step(d)`, `choose(i)`, `travel(to)` | The inspect bar and the keys | The actions of BACK, of the tour, of an item of the list and of a door. |
-| `read(id)` | The `Enter` key and the READ button | The reader opens the pick in focus, or the pick `id`. The result is `false` when the pick has no article. |
+| `read(id)` | The `Enter` key, the READ button and the buttons of the room's things | The reader opens the pick in focus, or the pick `id`. The result is `false` when the pick has no article. |
 | `readAt(url, { fly })` | The address of an article, the hero button | The reader opens the article at `url`. |
 | `jump(anchor)`, `readerScrollTo(anchor)` | The address | The reader goes to a heading, or goes to a heading when it opens. |
 | `closeReader()` | Not used yet, for `U5` | The reader closes. |
 | `reads(url)` | The page that a visitor reads without the station | `true` when the room can show the article at `url`. |
-| `rectOf(id)` | The display lock and the cue | The `Rect` of a pick in CSS px. |
+| `rectOf(id)` | The display lock, the cue and the buttons of the room's things | The `Rect` of a pick in CSS px. |
 | `frameOf('reader')`, `contactLinkRect(i)` | Not used yet, for `U5` and `U6` | The size and the transform of the reader, or the `Rect` of a link of Comms in CSS px. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
@@ -73,7 +73,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. |
 | `setActive(on)` | The class of `<html>` | The engine draws only when the page is in the station mode. |
 | `resize(width, height, dpr)`, `setHidden(hidden)` | The window | The size of the image, and a new start of the GPU times. |
-| `onFrame(fn)` | The display lock and the cue | The engine calls `fn` after it draws a frame, and when it does not draw. |
+| `onFrame(fn)` | The display lock, the cue and the buttons of the room's things | The engine calls `fn` after it draws a frame, and when it does not draw. |
 
 ## Fields of a pick in the engine
 
