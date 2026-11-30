@@ -63,8 +63,8 @@ for (const path of Object.keys(ROOM_OF)) {
   });
 }
 
-test('the lock on the button in focus is still, and nothing on the display loops', async ({ context }, testInfo) => {
-  test.skip(testInfo.project.name === 'phone', 'the pointer part of this check needs a mouse');
+test('the lock on the button in focus moves only with its thing, the display is still once settled, and nothing loops', async ({ context }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the phone profile has this walk in the keyboard spec');
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/blog/', errors);
@@ -72,6 +72,24 @@ test('the lock on the button in focus is still, and nothing on the display loops
   for (let i = 0; i < 40 && !at; i++) { await page.keyboard.press('Tab'); at = await activePick(page); }
   expect(at).not.toBe(null);
   expect(await station.until(() => !!(window as any).__lobby.display.state().lock, undefined, 15_000)).toBe(true);
+  const drift = await page.evaluate(async (id) => {
+    let most = 0;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      const lock = (window as any).__lobby.display.state().lock, r = (window as any).__station.rectOf(id);
+      if (!lock || !r) return Infinity;
+      most = Math.max(most, ...[r.x, r.y, r.width, r.height].map((v: number, k: number) => Math.abs(v - lock.rect[k])));
+    }
+    return most;
+  }, at);
+  expect(drift, 'the lock stands on the rectangle of its thing in each frame').toBeLessThan(0.2);
+  const hit = await page.evaluate(() => { const r = (window as any).__lobby.display.state().lock.rect; return document.elementFromPoint(r[0] + r[2] / 2, r[1] + r[3] / 2)?.id ?? null; });
+  expect(hit, 'the pointer goes through the lock and the button to the canvas').toBe('scene');
+
+  const kinds = await page.evaluate(() => Object.fromEntries((window as any).__station.picks.get().map((p: any) => [p.id, p.kind])));
+  for (let i = 0; i < 8 && kinds[at!] === 'door'; i++) { await page.keyboard.press(i % 2 ? 'ArrowLeft' : 'ArrowRight'); at = await activePick(page); }
+  await page.keyboard.press('Enter');
+  expect(await station.until((id) => (window as any).__station.focused.get()?.pick === id, at, 15_000)).toBe(true);
   let last = '', calm = 0;
   for (let i = 0; i < 180 && calm < 3; i++) {
     const eye = await page.evaluate(() => (window as any).__lobby.camera.position.toArray().map((x: number) => x.toFixed(4)).join() + (window as any).__lobby.display.state().gliding);
@@ -79,7 +97,7 @@ test('the lock on the button in focus is still, and nothing on the display loops
     last = eye;
     await sleep(500);
   }
-  expect(calm, 'the camera comes to rest').toBe(3);
+  expect(calm, 'the camera comes to rest on the thing').toBe(3);
   const a = await station.dstate();
   await sleep(1500);
   const b = await station.dstate();
@@ -87,8 +105,6 @@ test('the lock on the button in focus is still, and nothing on the display loops
   expect(Object.keys(a)).toEqual(['lock', 'named', 'hint', 'gliding', 'cue']);
   const loops = await page.evaluate(() => document.getAnimations().filter((x) => x.effect?.getComputedTiming().iterations === Infinity && (x.effect as KeyframeEffect).target?.closest?.('#hud, #inspectbar, #lock, #cue, [data-slot="scene-picks"]')).length);
   expect(loops, 'no animation of the display loops for ever').toBe(0);
-  const hit = await page.evaluate((r) => document.elementFromPoint(r[0] + r[2] / 2, r[1] + r[3] / 2)?.id ?? null, a.lock!.rect);
-  expect(hit, 'the pointer goes through the lock and the button to the canvas').toBe('scene');
   expect(errors).toEqual([]);
 });
 
