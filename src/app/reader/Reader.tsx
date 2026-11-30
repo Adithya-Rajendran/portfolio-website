@@ -95,7 +95,7 @@ export function Reader(): JSX.Element {
   }
 
   onSettled(() => {
-    let url: string | null = null, token = 0, ready = false, opened = false, width = 0, height = 0;
+    let url: string | null = null, token = 0, ready = false, opened = false, fresh = false, width = 0, height = 0;
     const measure = () => {
       const was = host.hidden;
       host.hidden = false;
@@ -113,7 +113,7 @@ export function Reader(): JSX.Element {
       host.classList.toggle('phone', info.phone);
       if (info.state === 'closed') { if (url !== null) leave(); return; }
       if (info.url === url) { station.setReaderContentReady(ready, measure()); return; }
-      url = info.url; ready = false; opened = false;
+      url = info.url; ready = false; opened = false; fresh = true;
       const mine = ++token, [path, anchor] = (url ?? '').split('#');
       goTo = anchor || null;
       station.setReaderContentReady(false, measure());
@@ -123,15 +123,15 @@ export function Reader(): JSX.Element {
     const place = () => {
       const f = station.frameOf('reader');
       if (!f) { if (!host.hidden) host.hidden = true; return; }
+      if (f.width !== width || f.height !== height) { width = f.width; height = f.height; host.style.width = `${width}px`; host.style.height = `${height}px`; }
       if (host.hidden) {
         host.hidden = false;
-        scroll.scrollTop = 0;
+        if (fresh) { fresh = false; scroll.scrollTop = 0; }
         const asked = readerPort.takeFirst(), at = goTo ?? asked;
         goTo = null;
         if (at) scroll.querySelector(`#${CSS.escape(at)}`)?.scrollIntoView({ block: 'start' });
         queueMicrotask(progress);
       }
-      if (f.width !== width || f.height !== height) { width = f.width; height = f.height; host.style.width = `${width}px`; host.style.height = `${height}px`; }
       host.style.transform = f.transform;
       host.style.visibility = offScreen(f, innerWidth, innerHeight) ? 'hidden' : '';
       const r = f.reveal;

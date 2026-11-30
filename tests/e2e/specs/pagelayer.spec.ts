@@ -32,7 +32,7 @@ test.describe('page layer', () => {
     await page.waitForTimeout(1000);
     expect(outside(seen(), AT_REST)).toEqual([]);
     expect(seen()).toContain('main');
-    expect(await page.locator('#app').evaluate((el) => el.childElementCount)).toBe(0);
+    expect(await page.locator('#app').evaluate((el) => [...el.children].map((c) => `${c.id}:${(c as HTMLElement).hidden}:${c.childElementCount}`))).toEqual(['reader:true:0']);
     expect(errors).toEqual([]);
   });
 

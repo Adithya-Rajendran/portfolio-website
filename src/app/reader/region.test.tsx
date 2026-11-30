@@ -1,4 +1,4 @@
-// Component tests of the reader region: no frame before the first reading, and the frame once a reading starts.
+// Component tests of the reader region: an empty hidden host before the first reading, and the frame once a reading starts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
@@ -26,8 +26,8 @@ describe('ReaderRegion', () => {
     ));
     await settle();
     flush();
-    expect(view.container.querySelector('#reader')).toBeNull();
+    expect(view.container.querySelector('#reader[hidden]')?.childElementCount).toBe(0);
     fake.values.reader.set({ state: 'scanning', url: '/no/such/page/', title: null, phone: false });
-    await vi.waitFor(() => expect(view.container.querySelector('#reader[role="region"]')).not.toBeNull());
+    await vi.waitFor(() => expect(view.container.querySelector('#reader[role="region"] .reader-head')).not.toBeNull());
   });
 });
