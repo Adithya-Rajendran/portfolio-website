@@ -44,7 +44,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const screens = createScreens(text.screens, renderer, Math.min(8, maxAniso), num('screens', 0.9));
   const { screenMeshes, pivots, liveCam } = dressModel(id, k, gltf.scene, scene, screens, glass, floors, hidden);
   const sky = buildSky(k, scene, hidden, { CAM, SUN, sunNow, PORTAL });
-  const { hologram, drone, routeMap, comms } = await addThings(k, scene, text, volumes, base, { SUN, PORTAL, AXIS: sky.AXIS });
+  const { hologram, drone, routeMap, comms } = await addThings(k, scene, text, volumes, base, { SUN });
   const reader = words ? createReader({ scene, camera, text: { ...words, mark: text.nav }, onLink: opts.onLink, onShown: opts.onShown, clearance: opts.clearance }) : null;
   if (reader) hidden.push(reader.root);
   const rp = new RoomPicks({ info, text, display, words, scene, camera, CAM, TGT, reader, drone, comms, volumes, shelf, routeMap });
