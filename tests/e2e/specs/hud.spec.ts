@@ -50,6 +50,17 @@ test.describe('hud: the words of the head-up display', () => {
     expect(n.heading).toBe(1);
     expect(n.kicker).toBe(C.rooms.about.kicker);
     expect(n.cta).toBe(C.rooms.about.cta);
+    const look = await p.evaluate(() => {
+      const pick = (e: Element) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return { top: Math.round(r.top * 10) / 10, height: Math.round(r.height * 10) / 10, font: c.font, spacing: c.letterSpacing, color: c.color, border: c.borderBottom, background: c.backgroundColor, shadow: c.textShadow }; };
+      const link = document.querySelector('#hud nav a[data-room]:not(.here)')!;
+      const views = [...document.querySelectorAll('#hud nav [data-view]')].map(pick);
+      const gaps = [...document.querySelectorAll('#hud nav > *')].filter((e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length).map((e) => e.tagName.toLowerCase());
+      return { link: pick(link), views, gaps };
+    });
+    if (!profile.phone) {
+      for (const v of look.views) expect(v, 'a view item looks like a room link').toEqual(look.link);
+      expect(look.gaps.filter((t) => t !== 'a' && t !== 'span'), 'the nav lays out only the links, the line and the view items').toEqual([]);
+    }
     const view = () => p.evaluate(() => (window as any).__station.view.get());
     const checked = () => p.evaluate(() => document.querySelector('#hud nav [data-view][aria-checked="true"]')?.getAttribute('data-view') ?? null);
     if (!profile.phone) {

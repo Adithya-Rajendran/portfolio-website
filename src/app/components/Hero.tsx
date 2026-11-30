@@ -10,7 +10,7 @@ const Button = lazy(() => import('../ui/Button.tsx'), { export: 'Button' });
 
 const pieces = (line: string): string[] => line.split(/\{(\w+)\}/);
 
-export function Hero(props: { room: RoomId | null }): JSX.Element {
+export function Hero(props: { room: RoomId | null; controls: boolean }): JSX.Element {
   const { station, state } = useStation();
   const page = usePage();
   const text = createMemo(() => (props.room ? page.content.rooms[props.room] : null));
@@ -44,7 +44,7 @@ export function Hero(props: { room: RoomId | null }): JSX.Element {
           )}
         </For>
       </p>
-      <Show when={text()?.cta}>
+      <Show when={props.controls ? text()?.cta : undefined}>
         {(label) => (
           <Loading fallback={null}>
             <Button class="cta" onClick={act}>{label()}</Button>

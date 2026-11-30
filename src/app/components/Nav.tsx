@@ -9,7 +9,7 @@ const SegmentedControl = lazy(() => import('../ui/SegmentedControl.tsx'), { expo
 
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
-export function Nav(props: { room: RoomId | null }): JSX.Element {
+export function Nav(props: { room: RoomId | null; controls: boolean }): JSX.Element {
   const { station, state } = useStation();
   const page = usePage();
   const rooms = Object.entries(page.content.rooms).map(([id, text]) => ({ id, label: text.nav }));
@@ -37,7 +37,7 @@ export function Nav(props: { room: RoomId | null }): JSX.Element {
         )}
       </For>
       <span class="sep" aria-hidden="true" />
-      <Show when={props.room}>
+      <Show when={props.controls && props.room}>
         <Loading fallback={null}>
           <SegmentedControl label="Camera view" class="views" indicator={false} value={state.view()} choices={views()} onChange={(view: ViewName) => station.setView(view)} />
         </Loading>
