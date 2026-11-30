@@ -133,10 +133,12 @@ export function liveMat(k: Look, map: TexUniform, grp: string | null, gain: numb
         vec3 c = dec(texture2D(map, vUv)); ${layerGLSL(grp, 'c')}
         ${LIT.has(grp) ? `c += mix(dec(texture(sk, vec3(vUv, uSky.x))), dec(texture(sk, vec3(vUv, uSky.y))), uSky.z)*${num('sky', 1).toFixed(3)};` : ''}
         c *= ${num('baked', 1).toFixed(3)};
-        vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (dot(N, V) < 0.) N = -N;
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vW), dNx = dFdx(N), dNy = dFdy(N); if (dot(N, V) < 0.) N = -N;
         float nv = clamp(dot(N, V), 1e-3, 1.);
         vec4 fin = texture2D(tFin, vUv);
         float rough = clamp(fin.r, .045, 1.), coatW = vSpec.a, coatR = clamp(vCoat.x, .045, 1.);
+        float widen = min(.5*(dot(dNx, dNx) + dot(dNy, dNy)), .18);
+        rough = sqrt(sqrt(rough*rough*rough*rough + widen)); coatR = sqrt(sqrt(coatR*coatR*coatR*coatR + widen));
         vec3 F0 = vSpec.rgb*(2.*fin.a);
         vec2 ab = envAB(rough, nv), ab1 = envAB(rough, 1.), cb = envAB(coatR, nv), cb1 = envAB(coatR, 1.);
         vec3 E = F0*ab.x + ab.y; float Ec = coatW*(.04*cb.x + cb.y);
