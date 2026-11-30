@@ -2,18 +2,25 @@
 import { render } from '@solidjs/web';
 import type { Component } from 'solid-js';
 import type { Station } from '../engine/types.ts';
+import { Hud } from './components/Hud.tsx';
+import { drawn } from './regions.ts';
+import { PageContext, type PageCalls } from './state/page.ts';
 import { StationContext, stationState } from './state/station.ts';
 
 export interface MountOptions {
   station: Station;
+  page: PageCalls;
   demo: Component | null;
 }
 
 export function mount(root: HTMLElement, options: MountOptions): () => void {
-  const { station, demo: Demo } = options;
+  const { station, page, demo: Demo } = options;
   return render(() => (
     <StationContext value={{ station, state: stationState(station) }}>
-      {Demo ? <Demo /> : null}
+      <PageContext value={page}>
+        {drawn('hud') ? <Hud /> : null}
+        {Demo ? <Demo /> : null}
+      </PageContext>
     </StationContext>
   ), root);
 }

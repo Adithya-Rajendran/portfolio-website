@@ -1,19 +1,19 @@
-// The visitor's display: the lock, the cue, the caption of the bar and the hint, placed from the rectangles of the station.
+// The visitor's display: the lock, the cue and the caption of the bar, placed from the rectangles of the station.
 import { reducedMotion } from '../engine/kit/motion.ts';
 
 const EDGE = 8, GAP = 6;
 const CLEAR = 20;
 const box4 = (r) => (r ? [r.x, r.y, r.width, r.height] : null);
 
-export function createDisplay({ station, words, choose }) {
+export function createDisplay({ station, choose }) {
   const $ = (s) => document.querySelector(s), lock = $('#lock'), box = lock.querySelector('.lock-box'), tag = lock.querySelector('.lock-tag');
   const nameEl = tag.querySelector('.lock-name'), verbEl = tag.querySelector('.lock-verb'), named = $('#named');
   const still = reducedMotion();
-  let kind = matchMedia('(hover: none)').matches ? 'touch' : 'pointer', inspected = false;
+  let kind = matchMedia('(hover: none)').matches ? 'touch' : 'pointer';
   let on = null, rect = null, size = [0, 0], going = 0;
-  const words_ = [$('#hud .hero'), $('#hud > footer')]; let behind = [];
+  const words_ = () => [$('#hud .hero'), $('#hud > footer')].filter(Boolean); let behind = [];
   const meets = ([x, y, w, h], b) => x < b.right && x + w > b.left && y < b.bottom && y + h > b.top;
-  const measure = () => { size = [tag.offsetWidth, tag.offsetHeight]; behind = words_.map((el) => [el, el.getBoundingClientRect()]); };
+  const measure = () => { size = [tag.offsetWidth, tag.offsetHeight]; behind = words_().map((el) => [el, el.getBoundingClientRect()]); };
   const frameOf = (pick) => box4(station.rectOf(pick.id));
 
   function place(r) {
@@ -34,7 +34,7 @@ export function createDisplay({ station, words, choose }) {
   }
   function drop() {
     if (!on) return;
-    on = null; rect = null; lock.classList.remove('on'); clearTimeout(going); for (const el of words_) el.classList.remove('yield');
+    on = null; rect = null; lock.classList.remove('on'); clearTimeout(going); for (const el of words_()) el.classList.remove('yield');
     if (still) lock.hidden = true; else going = setTimeout(() => { if (!on) lock.hidden = true; }, 150);
   }
   addEventListener('resize', () => { if (on) { measure(); rect = null; } if (cued) cueShow(cued, cRect, true); });
@@ -43,7 +43,7 @@ export function createDisplay({ station, words, choose }) {
   const cBox = cue.querySelector('.lock-box'), cTag = cue.querySelector('.lock-tag'), cName = cTag.querySelector('.lock-name'), cVerb = cTag.querySelector('.lock-verb');
   const spent = new Set(), met = new Set(), range = document.createRange();
   cTag.addEventListener('click', (e) => { e.stopPropagation(); if (cued) choose?.(cued); });
-  let cued = null, cRect = null, cSize = [0, 0], cSide = 0, cGone = 0, zones = [], own = null; const done = new Set();
+  let cued = null, cRect = null, cSize = [0, 0], cSide = 0, cGone = 0, zones = [];
   function wordZones() {
     const out = [];
     for (const el of document.querySelectorAll('#hud .hero > *, #hud > header > *, #hud > footer > *')) {
@@ -81,19 +81,12 @@ export function createDisplay({ station, words, choose }) {
     if (still) cue.hidden = true; else cGone = setTimeout(() => { if (!cued) cue.hidden = true; }, 150);
   }
 
-  const hint = () => (own && !done.has(own.until) ? own[kind] ?? '' : inspected ? '' : words.hint[kind] ?? '');
-  function paintHint() {
-    const el = $('#hud > footer .hint'); if (!el) return;
-    const t = hint(); el.querySelector('.how').textContent = t; el.classList.toggle('gone', !t);
-  }
   return {
-    paintHint,
     pointing(type) {
       const k = type === 'touch' ? 'touch' : type ? 'pointer' : kind;
-      if (k !== kind) { kind = k; paintHint(); if (cued) cueShow(cued, cRect, true); }
+      if (k !== kind) { kind = k; if (cued) cueShow(cued, cRect, true); }
     },
-    room(hint) { cueDrop(); spent.clear(); met.clear(); own = hint ?? null; },
-    did(what) { if (!done.has(what)) { done.add(what); paintHint(); } },
+    room() { cueDrop(); spent.clear(); met.clear(); },
     frame(pick, wide = false) {
       const r = pick && frameOf(pick);
       if (!r) drop(); else if (pick.id === on?.id) place(r); else show(pick, r);
@@ -103,9 +96,8 @@ export function createDisplay({ station, words, choose }) {
     focused(pick) {
       drop(); cueDrop(); if (pick) spent.add(pick.pick);
       named.textContent = named.title = pick?.name ?? '';
-      if (pick && !inspected) { inspected = true; paintHint(); }
     },
-    state: () => ({ lock: on ? { name: on.name, verb: on.verb, rect: rect.map((x) => Math.round(x * 10) / 10) } : null, named: named.textContent, hint: hint(), gliding: station.gliding.get(),
+    state: () => ({ lock: on ? { name: on.name, verb: on.verb, rect: rect.map((x) => Math.round(x * 10) / 10) } : null, named: named.textContent, hint: $('#hud .hint .how')?.textContent ?? '', gliding: station.gliding.get(),
       cue: cued ? { name: cued.name, words: cVerb.textContent, rect: cRect.map((x) => Math.round(x * 10) / 10) } : null }),
   };
 }
