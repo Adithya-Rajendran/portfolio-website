@@ -49,11 +49,10 @@ The Blender scripts make the `.blend` files.
 | `src/engine/room/textures.ts` | The KTX2 textures of a room, their two parts and their layers. |
 | `src/engine/room/lamps.ts` | The lamps that each mesh can see, and the lamps for each part of the room. |
 | `src/engine/room/materials.ts` | The materials of a room, with one builder for each type. |
-| `src/engine/room/sky.ts` | The sky, the sun and the effects of light in the room. |
+| `src/engine/room/sky.ts` | The sky, the sun and the effects of light in the room, with the points that `Math.random` gives for them. |
 | `src/engine/room/graph.ts` | The scene graph of a room and the things in the room. |
 | `src/engine/room/picks.ts` | The picks of a room, with one function for each type. |
 | `src/engine/room/frame.ts` | The work of a room for each frame. |
-| `src/engine/room/room.js` | The points that `Math.random` gives for the sky and for the effects of light in the room. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |

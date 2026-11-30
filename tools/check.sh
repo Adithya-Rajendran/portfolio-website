@@ -220,6 +220,7 @@ else
   queue "deeplink.mjs $FIRST (desktop)" deeplink.mjs "$FIRST"
   queue "deeplink.mjs $FIRST (phone)" deeplink.mjs "$FIRST" 390 844
   queue "library.mjs (reduced)" library.mjs reduced
+  queue "drone.mjs (the Library's drone brings a volume, changes it and docks)" drone.mjs
   queue "writing-alias.mjs" writing-alias.mjs
   queue "layers.mjs (the streamed sky and orrery layers)" layers.mjs
   queue "devgate.mjs (the URL switches off a public host)" devgate.mjs

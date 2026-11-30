@@ -1,4 +1,4 @@
-# List of the objects that Cycles renders and that viewport tools can miss
+# List of the rendered objects that the viewport hides, with the collection and layer flags
 import bpy
 s = bpy.context.scene; vl = bpy.context.view_layer
 for o in s.objects:

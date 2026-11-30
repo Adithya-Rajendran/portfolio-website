@@ -55,10 +55,11 @@ export async function settle(p, seconds = 2.5, timeout = 120000) {
   return p.waitForFunction((end) => window.__clock.sim >= end, from + seconds * 1000, { timeout, polling: 100 }).then(() => true, () => false);
 }
 export async function camStill(p, timeout = 90000) {
-  const eye = () => p.evaluate(() => [...window.__lobby.camera.position.toArray(), window.__lobby.display.state().gliding]);
+  const eye = () => p.evaluate(() => [...window.__lobby.camera.position.toArray(), window.__lobby.display.state().gliding, window.__clock?.sim ?? null]);
   let a = await eye(), calm = 0; const end = Date.now() + timeout;
   while (Date.now() < end) {
     await sleep(300); const b = await eye();
+    if (b[4] !== null && b[4] - a[4] < 250) continue;
     calm = !b[3] && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.05 ? calm + 1 : 0; a = b;
     if (calm >= 4) return true;
   }

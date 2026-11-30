@@ -63,8 +63,6 @@ export interface CommsOptions {
   center: THREE.Vector3;
   facing: THREE.Vector3;
   text: CommsText;
-  window?: unknown;
-  out?: unknown;
 }
 
 export interface CommsFrame {

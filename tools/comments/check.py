@@ -232,14 +232,14 @@ def scan_js(src, base_line=1, jsx=False):
             while j < n and src[j] != c and src[j] != "\n":
                 j += 2 if src[j] == "\\" else 1
             groups += 1
-            strings.append((i + 1, src[i + 1:min(j, n)], -groups))
+            strings.append((i + 1, src[i + 1:min(j, n)], tpl[-1] if tpl else -groups))
             i = j + 1
             prev, word = "str", None
             continue
         if c == BT:
             groups += 1
             modes.append("tpl")
-            tpl.append(groups)
+            tpl.append(tpl[-1] if tpl else groups)
             i += 1
             word = None
             continue

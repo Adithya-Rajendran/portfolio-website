@@ -192,6 +192,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
 
   const CALM = num('calm', 0.15), LIFT = 0.8, clock = new THREE.Clock(), frames = new Set<(seconds: number) => void>();
   let drawn = 0, wasCalm = false, seen: Pick | null = null, uploadsSeen = 0, uploadLast = false, raf = 0;
+  const setCursor = (ph: ReturnType<typeof pickHit>) => {
+    const c = !ph ? '' : ph.pick === focus.pick && ph.pick.cursor ? ph.pick.cursor(ph.hit.uv!) : 'pointer';
+    if (canvas.style.cursor !== c) canvas.style.cursor = c;
+  };
   const callFrames = (t: number) => { for (const fn of Array.from(frames)) fn(t); };
   function saveMode(r: Room) {
     saveRoomMode(safeStorage(), r.id, { ...gov.savedMode(Date.now()), bake: r.scene.userData.stream?.bake?.() }, { min: gov.min, max: gov.max });
@@ -246,7 +250,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     } finally {
       timer.end(q, gov.excluded);
     }
-    if (!pointer) over = null; else if (aim || t - aimed > 0.15) { over = pickHit(room.picks, camera, pointer.x, pointer.y, W, H)?.pick ?? null; aim = false; aimed = t; }
+    if (!pointer) over = null; else if (aim || t - aimed > 0.15) { const ph = pickHit(room.picks, camera, pointer.x, pointer.y, W, H); over = ph?.pick ?? null; aim = false; aimed = t; setCursor(ph); }
     if (room.turn?.byHand()) hintTurnDone.set(true);
     picks.poll(); focused.poll(); gliding.poll(); view$.poll(); reader.poll(); contact.poll();
     pointed.set(over ? idOf(over) : null);
@@ -323,8 +327,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
       pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true;
       const at = how.at ?? performance.now();
       if (room && active && at - hovered > 60) {
-        hovered = at; const ph = pickHit(room.picks, camera, x, y, W, H);
-        canvas.style.cursor = !ph ? '' : ph.pick === focus.pick && ph.pick.cursor ? ph.pick.cursor(ph.hit.uv!) : 'pointer';
+        hovered = at; setCursor(pickHit(room.picks, camera, x, y, W, H));
       }
     },
     pointerGone() { pointer = null; },

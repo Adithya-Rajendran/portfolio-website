@@ -32,7 +32,8 @@ The last line of a job is `ci <tier> <sha8> PASS|FAIL <seconds>s <job directory>
 ## Golden pictures
 
 - The golden pictures are in `$CI_HOME/cache/pictures/<commit_sha>_<list_hash>/`.
-- `list_hash` is the first 12 hex characters of a SHA-256. The hash is of `tools/ci/pictures.txt`, `tools/docker/detsnap.mjs`, the name and ID of the Playwright image, and the function `pw_for`.
+- `list_hash` is the first 12 hex characters of a SHA-256. The hash is of `tools/ci/pictures.txt`, `tools/docker/detsnap.mjs`, `tools/docker/serve.mjs`, the name and ID of the Playwright image, and the function `pw_for`.
+- When the host does not have the Playwright image, the tier runs `docker pull` before it makes the hash.
 - The tier does not use a golden picture that a different version of these files rendered.
 - The hash does not include the contents of `lobby_pw_modules`, the Docker storage that holds the Playwright package of the scripts. After a change to that Docker storage, clear `$CI_HOME/cache/pictures/`.
 - The tier always renders the current commit again into `$OUT/current/`.
