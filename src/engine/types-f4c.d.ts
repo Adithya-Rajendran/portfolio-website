@@ -10,14 +10,14 @@ export interface ReadSheet {
   parent: THREE.Object3D | null;
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
-  size: readonly number[];
+  size: readonly [number, number];
   top?: boolean;
 }
 
 export interface ReadBody {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
-  size: readonly number[];
+  size: readonly [number, number, number];
   reads?: boolean;
 }
 

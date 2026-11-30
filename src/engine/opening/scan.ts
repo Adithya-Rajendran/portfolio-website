@@ -1,7 +1,7 @@
 // The opening of the reader that scans a thing in the room and unfolds the frame over it.
 import * as THREE from 'three';
 import { CY, V } from '../kit.js';
-import type { Opening, OpeningKit, ReadSource, Span } from '../types-f4c';
+import type { Opening, OpeningKit, ReadSource, Span } from '../types-f4c.d.ts';
 
 interface Box {
   mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;

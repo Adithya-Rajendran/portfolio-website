@@ -5,7 +5,7 @@ import { createScan } from './opening/scan.ts';
 import { createReceive } from './opening/receive.ts';
 import { createUnfold } from './opening/unfold.ts';
 import type { Pick, ReaderState } from './types.ts';
-import type { Light, Opening, ReadSource, Reader, ReaderOptions, Span } from './types-f4c';
+import type { Light, Opening, ReadSource, Reader, ReaderOptions, Span } from './types-f4c.d.ts';
 
 interface Placing {
   p: THREE.Vector3;
@@ -208,7 +208,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (state === 'closed') return;
     if (state === 'scanning' && way.shape && panel.visible) shut = { p: panel.position.clone(), q: panel.quaternion.clone(), s: panel.scale.clone(), veil: uVeil.value, grown: uGrown.value };
     state = 'closed'; src = null; folding = uTime.value; host.hidden = true; host.classList.remove('open');
-    const focus = document.activeElement; if ((focus instanceof HTMLElement || focus instanceof SVGElement || focus instanceof MathMLElement) && host.contains(focus)) focus.blur();
+    const focus = document.activeElement; if ((focus instanceof HTMLElement || focus instanceof SVGElement) && host.contains(focus)) focus.blur();
   }
   part(host, '.reader-close').addEventListener('click', () => onLink(null));
   const onResize = () => { if (state !== 'closed') layout(); };

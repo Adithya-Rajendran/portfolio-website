@@ -1,7 +1,7 @@
 // The opening of the reader that unfolds the own sheet of a hologram into the frame.
 import * as THREE from 'three';
 import { V } from '../kit.js';
-import type { Opening, OpeningKit, ReadStation, Span } from '../types-f4c';
+import type { Opening, OpeningKit, ReadStation, Span } from '../types-f4c.d.ts';
 
 const GROW: Span = [0.05, 0.95], UP = V(0, 1, 0);
 const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((x: unknown) => typeof x === 'number');

@@ -1,7 +1,7 @@
 // The opening of the reader that the visitor's display receives, for what has nothing of its own in the room.
 import * as THREE from 'three';
 import { CY, GOLD } from '../kit.js';
-import type { Opening, OpeningKit, Span } from '../types-f4c';
+import type { Opening, OpeningKit, Span } from '../types-f4c.d.ts';
 
 const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
 const ACT: Span = [0.3, 1.5];
@@ -12,7 +12,7 @@ function labelTex(a: string, b: string): { tex: THREE.CanvasTexture; skip: numbe
   c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 64); c.font = `500 22px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = '7px'; c.textBaseline = 'middle';
   const skip = c.measureText(b).width + (b ? 30 : 0);
   c.fillStyle = '#0f0'; c.fillText(b, 0, 33); c.fillStyle = '#f00'; c.fillText(a, skip, 33);
-  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.userData.skip = skip / 2; return { tex: t, skip: skip / 2 };
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return { tex: t, skip: skip / 2 };
 }
 
 export function createReceive({ panel, light, ramp, ease, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead }: OpeningKit): Opening {
