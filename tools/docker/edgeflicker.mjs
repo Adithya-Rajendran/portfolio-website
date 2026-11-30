@@ -228,8 +228,11 @@ for (const raw of jobs) {
     cam.lookAt = function () { lock(); }; const upd = cam.updateMatrixWorld.bind(cam); cam.updateMatrixWorld = function (f) { lock(); return upd(f); };
   });
   await step(p, 2);
+  const pan = +(opts.find((o) => o.startsWith('pan='))?.slice(4) ?? 0), at = (f) => 960 + 960 * pan * (2 * f / Math.max(1, FRAMES - 1) - 1);
+  if (pan) { await p.mouse.move(at(0), 540); await step(p, 60); }
   const modes = [];
   for (let f = 0; f < FRAMES; f++) {
+    if (pan) await p.mouse.move(at(f), 540);
     await step(p, 1);
     const png = await p.screenshot();
     if (f === 0) fs.writeFileSync(dir + '/f000.png', png);
