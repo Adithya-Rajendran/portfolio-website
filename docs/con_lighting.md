@@ -37,6 +37,8 @@ The reflections change with the eye, and the engine calculates them for each fra
 - The panorama changes to five levels of roughness in linear radiance.
 - The site projects the reflected ray into a box, and uses the reflectance at normal incidence and the roughness of the material.
 - The polished batches with light from the window also have a directional highlight with a shadow.
+- Where the normal of a polished surface changes much in one pixel, the engine increases the roughness for that pixel.
+- This prevents a sudden change of a thin highlight when the eye moves, in the room and in the mirror.
 - Each room has one static probe. The engine does not calculate the reflections between each pair of objects that move.
 - The baked light keeps the sheen on rough surfaces.
 
