@@ -43,7 +43,8 @@ function sprite(w: number, h: number, anchor: number, draw: (c: CanvasRenderingC
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(1.5, 1.5, 1.5), ...GLOW }));
   s.center.set(anchor, 0.5); return s;
 }
-export function label([title, sub]: readonly string[], color = '#bfefff', width = 0.78) {
+export function label([first, second]: readonly (string | number)[], color = '#bfefff', width = 0.78) {
+  const title = String(first), sub = String(second);
   const s = sprite(512, 128, 0, (c) => {
     c.fillStyle = color; c.font = `600 40px ${FONT}`; c.fillText(title, 14, 44);
     c.globalAlpha = 0.8; c.fillRect(14, 74, Math.min(484, c.measureText(title).width), 2);
