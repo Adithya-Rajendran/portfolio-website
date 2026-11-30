@@ -1,6 +1,7 @@
 // The page code of the station: the head-up display, the inspect bar, the keys, the pointer, the addresses and the loader, over the Station.
 import { createStation } from '../engine/station.ts';
 import { params, DEV } from '../engine/dev.js';
+import { reducedMotion } from '../engine/kit/motion.ts';
 import { furnish } from '../content/site.js';
 import { initLive, live, fill } from '../content/live.js';
 import { addresses } from './address.js';
@@ -202,7 +203,7 @@ export async function boot(stayPlain, data) {
     }, { passive: false });
     return () => { ac.abort(); clearTimeout(idle); canvas.classList.remove('turns'); hand = null; swept = false; };
   }
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = reducedMotion();
   const size = () => station.resize(innerWidth, innerHeight, devicePixelRatio);
   size();
   addEventListener('resize', size);

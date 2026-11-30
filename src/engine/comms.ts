@@ -1,6 +1,8 @@
 // The Contact room's field of light, its links and its drone.
 import * as THREE from 'three';
-import { GLOW, uTime, spring } from './kit.js';
+import { GLOW, VERT_UV, uTime, spring } from './kit/index.ts';
+import { SANS, SERIF, canvas2d, canvasTexture, spacing, wrapWords } from './kit/canvas.ts';
+import { reducedMotion } from './kit/motion.ts';
 import type { Comms, CommsOptions, CommsStandby } from './types-f4d.d.ts';
 
 type Rect = [number, number, number, number];
@@ -12,7 +14,6 @@ interface Layout {
 interface Link { label: string; url: string; strong: boolean; sub: string; el: HTMLAnchorElement }
 type Uniforms = { tMap: { value: THREE.Texture | null }; uOpen: { value: number }; uLife: { value: number }; uGain: { value: number }; uSize: { value: THREE.Vector2 } };
 
-const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
 const INK = { fg: '#f4faff', soft: 'rgba(224,240,255,0.93)', line: 'rgba(150,215,255,0.62)', cy: '#9be6ff', warm: '#ffdcae',
   fill: 'rgba(143,227,255,0.15)', lit: 'rgba(143,227,255,0.3)' };
 const DRONE_COL = '#8fd6ff';
@@ -23,18 +24,16 @@ const LAYOUT: { land: Layout; port: Layout } = {
           T: { top: 96, kick: 32, lede: 60, ledeMax: 4, body: 42, btn: 48, sub: 30, gap: 20, links: 150 } },
 };
 const STANDBY = 0.62, REACH = 0.45, HALO = 0.16;
-const context = (cv: HTMLCanvasElement) => { const c = cv.getContext('2d'); if (!c) throw new Error('no 2D canvas'); return c; };
 const focusable = (e: Element | null): e is HTMLElement | SVGElement => e instanceof HTMLElement || e instanceof SVGElement;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = reducedMotion();
 const inside = ([x0, y0, x1, y1]: Rect, x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const UNFOLD = `float ox = smoothstep(0.0, 0.45, uOpen), oy = smoothstep(0.25, 1.0, uOpen);`;
 const HUE = `vec3 hue(float h){ return clamp(abs(fract(h + vec3(0.0, 0.333, 0.667))*6.0 - 3.0) - 1.0, 0.0, 1.0); }
   vec3 tint(vec2 uv, float t){ return mix(vec3(0.55, 0.85, 1.0), hue(0.52 + 0.08*sin(t*0.2 + uv.x*3.0 + uv.y*2.0)), 0.35); }`;
 
-const PLANE = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }`;
 function shade(uniforms: Uniforms) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms, vertexShader: PLANE,
+    transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms, vertexShader: VERT_UV,
     blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     fragmentShader: `uniform float uOpen; varying vec2 vUv;
       void main(){ ${UNFOLD} vec2 q = abs(vUv - 0.5)*2.0; if (q.x > ox || q.y > oy) discard; gl_FragColor = vec4(vec3(0.25), 1.0); }`,
@@ -42,7 +41,7 @@ function shade(uniforms: Uniforms) {
 }
 function field(uniforms: Uniforms) {
   return new THREE.ShaderMaterial({
-    ...GLOW, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms, vertexShader: PLANE,
+    ...GLOW, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms, vertexShader: VERT_UV,
     fragmentShader: `uniform sampler2D tMap; uniform float uOpen, uLife, uGain; uniform vec2 uSize; varying vec2 vUv; ${HUE}
       void main(){
         ${UNFOLD}
@@ -75,7 +74,7 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   const root = new THREE.Group(); root.position.copy(center); root.lookAt(center.clone().add(facing)); scene.add(root);
   const web = (k: [string, string]) => { try { return /^https?:$/.test(new URL(k[1], location.href).protocol); } catch { return false; } };
   const kept = (text.links || []).filter(web).slice(0, 6);
-  const cv = document.createElement('canvas'), c = context(cv);
+  const c = canvas2d(), cv = c.canvas;
   let tex: THREE.CanvasTexture | null = null, shown: Layout | null = null, L = LAYOUT.land, T = L.T, W = 0, H = 0, cam: THREE.Camera | null = null, life = 0;
   const U: Uniforms = { tMap: { value: null }, uOpen: { value: 0 }, uLife: { value: 0 }, uGain: { value: 2.8 }, uSize: { value: new THREE.Vector2(1, 1) } };
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(), shade(U)); dark.renderOrder = 0.4; root.add(dark);
@@ -85,7 +84,7 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   function layout() {
     const next = LAYOUT[innerWidth < innerHeight * 0.9 ? 'port' : 'land']; if (next === shown) return false;
     shown = L = next; T = L.T; W = cv.width = L.W; H = cv.height = L.H; U.uSize.value.set(...L.size);
-    tex?.dispose(); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8; U.tMap.value = tex;
+    tex?.dispose(); tex = canvasTexture(cv, { anisotropy: 8 }); U.tMap.value = tex;
     for (const m of [dark, panel, hit, glow]) { m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(L.size[0] + (m === glow ? 2 * HALO : 0), L.size[1] + (m === glow ? 2 * HALO : 0)); }
     return true;
   }
@@ -132,20 +131,8 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   const onKey = () => { keys = true; }, onPointer = () => { keys = false; };
   addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPointer, true);
 
-  function font(weight: string | number, size: number, family = SANS, spacing = 0) { c.font = `${weight} ${size}px ${family}`; if ('letterSpacing' in c) c.letterSpacing = `${spacing}px`; }
-  function lines(str: string, width: number) {
-    const out: [string, number][] = []; let start = 0;
-    for (const para of str.split('\n')) {
-      let line = '', at = start;
-      for (const word of para.split(/(?<= )/)) {
-        if (c.measureText(line + word).width > width && line) { out.push([line, at]); at += line.length; line = ''; }
-        line += word;
-      }
-      out.push([line, at]); start += para.length + 1;
-    }
-    return out;
-  }
-  const wrap = (str: string | undefined, width: number, most = 99) => { const ls = lines(str || '', width).map(([l]) => l.trim()).filter(Boolean); return ls.length > most ? [...ls.slice(0, most - 1), ls[most - 1].replace(/[\s,;:.]*\S*$/, '…')] : ls; };
+  function font(weight: string | number, size: number, family = SANS, gap = 0) { c.font = `${weight} ${size}px ${family}`; spacing(c, gap); }
+  const wrap = (str: string | undefined, width: number, most = 99) => { const ls = (str || '').split('\n').flatMap((para) => wrapWords(c, para.split(/(?<= )/), width, '')).map((l) => l.trim()).filter(Boolean); return ls.length > most ? [...ls.slice(0, most - 1), ls[most - 1].replace(/[\s,;:.]*\S*$/, '…')] : ls; };
   const caps = (str: string, x: number, y: number, size: number, ink: string, align: Align = 'left') => {
     font(600, size, SANS, size * 0.3); c.fillStyle = ink; c.textAlign = align; c.fillText(str.toUpperCase(), x + (align === 'left' ? 0 : size * (align === 'center' ? 0.15 : 0.3)), y); c.textAlign = 'left'; };
   const shrink = (str: string, width: number, size: number, least: number, set: (q: number) => void) => { for (set(size); c.measureText(str).width > width && size > least; set(size -= 2)); return size; };

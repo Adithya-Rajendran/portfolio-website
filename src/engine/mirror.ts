@@ -1,7 +1,7 @@
 // The floor mirror: its camera and render target, the part of the target that the floors cover, and its render pass.
 import * as THREE from 'three';
-import { uPx, uMirror } from './kit.js';
-import { reflectEye } from './reflections.js';
+import { uPx, uMirror } from './kit/index.ts';
+import { reflectEye } from './reflections.ts';
 import type { Room } from './types.ts';
 
 export interface Mirror {

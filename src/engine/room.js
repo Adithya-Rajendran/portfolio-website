@@ -4,22 +4,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DEV } from './dev.js';
-import { Q, SKIP, num, B, V, VERT, DIST, DSCALE, ADD, GLOW, uTime, uPx, uMirror, cloud, dispose } from './kit.js';
+import { Q, SKIP, num, B, V, VERT, DIST, DSCALE, ADD, GLOW, uTime, uPx, uMirror, cloud, dispose } from './kit/index.ts';
+import { reducedMotion } from './kit/motion.ts';
+import { tanHalf } from './kit/view.ts';
 import { createScreens } from './screens.ts';
 import { createHologram } from './hologram.ts';
 import { createRouteMap } from './routemap.ts';
 import { createDrone } from './drone.ts';
 import { createReader } from './reader.ts';
 import { createComms } from './comms.ts';
-import { probePars, chartPars, chartParsLive, chartReflection, probeEnvironment, liveSpecPars } from './reflections.js';
-import { windowShadow, receiveWindowSun } from './sunlight.js';
+import { probePars, chartPars, chartParsLive, chartReflection, probeEnvironment, liveSpecPars } from './reflections.ts';
+import { windowShadow, receiveWindowSun } from './sunlight.ts';
 import { smallKTX2 } from './ktx2small.js';
 
 const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 const _m3 = new THREE.Matrix3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 let ktx2;
 const CH_GAIN = num('chandgain', 1), EARTH = num('earth', 1), CH_SPEED = (2 * Math.PI) / num('chandperiod', 48);
-const ROLL = num('roll', 0), ROLL_AT = num('rollat', NaN), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ROLL = num('roll', 0), ROLL_AT = num('rollat', NaN), still = reducedMotion();
 const CH_FIXED = Number.isNaN(num('chand', NaN)) ? null : num('chand', 0) * Math.PI / 180;
 
 function predictTextures(info, live) {
@@ -268,7 +270,7 @@ export async function loadRoom(id, text, { renderer, camera, mirror, maxAniso, o
       uBoxLo:{value:a.clone().min(b)}, uBoxHi:{value:a.clone().max(b)}, uProbeRange:{value:probe.range}, uSpecGain:{value:num('spec',1)}};
   }
   const skyTex = info.portal ? bakeTex('backdrop', 4) : null;
-  const skyU = LIVE && skyTex && !SKIP.has('skyrefl') ? { tSky: skyTex, uSkyM: { value: new THREE.Matrix3() }, uSkyHalf: { value: Math.tan(THREE.MathUtils.degToRad((info.backdrop_fov || 80) / 2)) },
+  const skyU = LIVE && skyTex && !SKIP.has('skyrefl') ? { tSky: skyTex, uSkyM: { value: new THREE.Matrix3() }, uSkyHalf: { value: tanHalf(info.backdrop_fov || 80) },
     uSkyGain: { value: EARTH }, uSkyLod: { value: 0 } } : null;
   const LIVE_LAYER = 6, liveRT = LIVE && info.chand?.center && !SKIP.has('liverefl') ? new THREE.WebGLCubeRenderTarget(num('livecube', 128), { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) : null;
   const liveBlank = liveRT && new THREE.WebGLCubeRenderTarget(1);
@@ -551,7 +553,7 @@ export async function loadRoom(id, text, { renderer, camera, mirror, maxAniso, o
 
   let backdrop, shaft; const sky = new THREE.Group(), AXIS = SPUN ? B(SPUN.axis).normalize() : PORTAL.clone().sub(CAM).normalize(); scene.add(sky);
   if (info.portal) {
-    const D = 900, dir = AXIS.clone(), size = 2 * D * Math.tan(THREE.MathUtils.degToRad((info.backdrop_fov || 80) / 2));
+    const D = 900, dir = AXIS.clone(), size = 2 * D * tanHalf(info.backdrop_fov || 80);
     backdrop = new THREE.Mesh(new THREE.PlaneGeometry(size, size), bakedMat(skyTex, null, EARTH));
     backdrop.material.vertexShader = `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv;
       vec3 ray=(modelMatrix*vec4(position,1.)).xyz; vW=cameraPosition+ray;
@@ -674,7 +676,7 @@ export async function loadRoom(id, text, { renderer, camera, mirror, maxAniso, o
     return (bookSources[i] ??= { url: volumes[i].url, foot: () => drone.book().getWorldPosition(V()), facing: B(info.terminal.pos).sub(B(info.drone.deliver)).setY(0).normalize(), span: drone.size[0],
       sheet: { parent: drone.book(), position: V(0, 0.046, 0), quaternion: new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2), size: drone.size, top: true } }); };
   let terminal = null, reading = null, waiting = null;
-  const picks = [], tanV = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), middle = CAM.clone().lerp(TGT, 0.5);
+  const picks = [], tanV = () => tanHalf(camera.fov), middle = CAM.clone().lerp(TGT, 0.5);
   const pickMesh = (geometry, parent, position) => { const m = new THREE.Mesh(geometry, pickMat); m.position.copy(position); parent.add(m); return m; };
   const named = (pick, name, verb) => Object.assign(pick, { name: String(name || '').toUpperCase(), verb });
   const looks = (src) => (src ? D.read : D.inspect);
