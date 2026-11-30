@@ -69,7 +69,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `frameOf('reader')`, `contactLinkRect(i)` | Not used yet, for `U5` and `U6` | The size and the transform of the reader, or the `Rect` of a link of Comms in CSS px. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
-| `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and the engine finds the pick under the pointer. |
+| `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. |
 | `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. |
 | `setActive(on)` | The class of `<html>` | The engine draws only when the page is in the station mode. |
 | `resize(width, height, dpr)`, `setHidden(hidden)` | The window | The size of the image, and a new start of the GPU times. |
