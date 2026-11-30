@@ -43,6 +43,17 @@ async function checkPage(ctx, item, path, kind, size) {
     say(done, 12, where, 'main.js gave up on WebGL (#loader[data-failed])'); await p.waitForTimeout(1200);
     const o = await p.evaluate(() => { const l = document.querySelector('#loader'), s = getComputedStyle(l); return { cls: document.documentElement.className, loader: s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || l.getClientRects().length === 0, what: document.querySelector('#what')?.textContent }; });
     say(o.cls === '' && o.loader, 12, where, `no loader or error cover over the page (html class "${o.cls}", loader hidden ${o.loader}, its text "${o.what}")`);
+    const note = await p.evaluate(() => {
+      const n = document.querySelector('#nogl');
+      if (!n || n.hidden || !n.getClientRects().length) return { text: '', covered: '' };
+      n.scrollIntoView({ block: 'center' });
+      const r = n.getBoundingClientRect(), t = document.elementFromPoint(r.left + 8, r.top + Math.min(r.height / 2, 20));
+      const covered = t && (n === t || n.contains(t)) ? '' : t ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') : 'nothing';
+      scrollTo(0, 0);
+      return { text: (n.textContent || '').trim(), covered };
+    });
+    say(/WebGL/.test(note.text), 12, where, `a visible notice #nogl says the station needs WebGL ("${note.text.slice(0, 80)}")`);
+    say(!note.covered, 12, where, `nothing covers the notice #nogl (${note.covered || 'none'})`);
   }
   const { found, notes } = await plainChecks(p, kind);
   let bad = 0;
