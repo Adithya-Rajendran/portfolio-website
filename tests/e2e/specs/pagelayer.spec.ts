@@ -10,7 +10,10 @@ const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, 
 
 function scripts(page: Page) {
   const seen = new Set<string>();
-  page.on('request', (r) => { if (r.resourceType() === 'script') seen.add(stem(new URL(r.url()).pathname)); });
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (r.resourceType() === 'script' && /^https?:$/.test(url.protocol)) seen.add(stem(url.pathname));
+  });
   return () => [...seen].sort();
 }
 
