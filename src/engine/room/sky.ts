@@ -54,7 +54,7 @@ function sunMat(LIVE: boolean, sunNow: THREE.Vector3) {
         void main(){ vP = position.xy; vec3 c = mat3(viewMatrix)*uDir*860.0;
           gl_Position = projectionMatrix*vec4(c + vec3(position.xy*uSize*860.0, 0.0), 1.0); }`,
       fragmentShader: `uniform float uGain, uMirror; varying vec2 vP;
-        void main(){ ${LIVE ? 'if (uMirror > 0.5) discard;   // the floor draws its own glare of the sun (room.js floorMat)' : ''}
+        void main(){ ${LIVE ? 'if (uMirror > 0.5) discard;' : ''}
           float r = length(vP), a = atan(vP.y, vP.x);
           float disc = smoothstep(0.034, 0.024, r)*mix(70.0, 2600.0, uMirror);
           float halo = 2.2*exp(-r*20.0) + 0.3*exp(-r*5.0);
