@@ -28,7 +28,7 @@ The regex does not find these uses of the browser in `src/engine/`:
 
 - `requestAnimationFrame` and `localStorage` in `src/engine/station.ts`.
 - `matchMedia` for reduced motion in `kit/motion.ts`.
-- `navigator` in `context.js` and `room.js`, and `navigator.clipboard` in `reader.ts`.
+- `navigator` in `context.js` and `room/textures.ts`, and `navigator.clipboard` in `reader.ts`.
 - `new Image()` in `hologram.ts`.
 - `location` in `dev.js`, `reader.ts` and `comms.ts`.
 - On the canvas: the `webglcontextlost` listener and `style.cursor`.

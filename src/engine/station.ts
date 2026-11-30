@@ -5,7 +5,7 @@ import { Governor, loadRoomMode, saveRoomMode } from './governor.ts';
 import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from './kit/index.ts';
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
-import { loadRoom } from './room.js';
+import { loadRoom } from './room/index.ts';
 import { TURN } from './turn.js';
 import { windowShadow } from './sunlight.ts';
 import { DEV } from './dev.js';
@@ -160,7 +160,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     try {
       next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
         onLink: (href: string | null) => host.onLink(href), clearance, words: content.reader, display: content.display,
-        onShown: () => { if (room && !busy) host.onShown?.(); }, want }) as unknown as Room;
+        onShown: () => { if (room && !busy) host.onShown?.(); }, want });
     } catch (e) {
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;

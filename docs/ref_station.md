@@ -77,7 +77,7 @@ Each value has `get()` and `subscribe(fn)`.
 
 ## Fields of a pick in the engine
 
-`src/engine/room.js` makes each pick.
+`src/engine/room/picks.ts` makes each pick.
 
 Only the engine reads these fields.
 
