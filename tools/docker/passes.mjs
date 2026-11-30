@@ -6,8 +6,9 @@ const origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, ''
 const [rawUrl = '/', secs = 6, w = 1920, h = 1080] = process.argv.slice(2);
 const url = new URL(rawUrl, origin + '/').href;
 
-const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
-const done = deadline('passes', 180000 + secs * 3000, () => b.close());
+let b;
+const done = deadline('passes', 180000 + secs * 3000, () => b?.close());
+b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
   const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => { process.exitCode = 1; console.log('[pageerror]', e.message); });

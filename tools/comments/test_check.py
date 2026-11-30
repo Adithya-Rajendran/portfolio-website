@@ -73,6 +73,15 @@ class StrayCommentTest(unittest.TestCase):
                "vec4 fin = texture2D(tFin, vUv); // roughness\n" + BT + ";\n")
         self.assertEqual(problems("a.js", src), ["line 5: comment // roughness"])
 
+    def test_glsl_in_a_string_inside_a_template_expression(self):
+        src = ("// Shaders.\nconst f = " + BT + "\nvoid main(){ $" "{ on ? 'if (k > 0.5) discard;   // glare' : '' }\n"
+               "  gl_FragColor = vec4(1.0);\n}\n" + BT + ";\n")
+        self.assertEqual(problems("a.js", src), ["line 3: comment // glare"])
+        src = ("// Shaders.\nconst f = " + BT + "\nuniform float t;\n$" "{ on ? " + BT + "float k = 1.0; // gain" + BT + " : '' }\n" + BT + ";\n")
+        self.assertEqual(problems("a.js", src), ["line 4: comment // gain"])
+        src = "// Links.\nconst f = " + BT + "<a>$" "{ on ? 'see http://x // y' : '' }</a>" + BT + ";\n"
+        self.assertEqual(problems("a.js", src), [])
+
     def test_glsl_without_the_old_markers(self):
         src = "// Shaders.\nconst f = 'vec4 fin = texture2D(tFin, vUv); // roughness';\n"
         self.assertEqual(problems("a.js", src), ["line 2: comment // roughness"])

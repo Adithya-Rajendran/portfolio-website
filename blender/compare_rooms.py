@@ -1,4 +1,4 @@
-# Regression check that compares two room .blend files after an asset extraction
+# Comparison of two room .blend files by the digests of their objects and meshes
 import hashlib
 import sys
 
