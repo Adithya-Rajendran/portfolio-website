@@ -46,6 +46,12 @@ export async function boot(stayPlain, data, page) {
   const setMode = (name) => { html.className = name; station.setActive(!plain()); };
   if (DEV) window.__modules = station.debug.modules;
   readerPort.setFollow((href) => onLink(href));
+  const named = new Map();
+  readerPort.setTitled((path, title) => {
+    named.set(path, title);
+    const f = station.focused.get();
+    if (!drawn('addresses') && f?.url?.split('#')[0] === path && !f.title && !titles.has(path)) document.title = title;
+  });
   page.mount(station, Q.get('ui'), content).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
 
   let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
@@ -104,7 +110,7 @@ export async function boot(stayPlain, data, page) {
     const read = f?.url ?? null, [path, id] = (read ?? '').split('#'), url = read ? path + query() + (id ? `#${id}` : '') : urlFor(id0);
     if (location.pathname + location.search === url.split('#')[0]) { if (location.hash !== (id ? `#${id}` : '')) history.replaceState(null, '', url); }
     else history.pushState(null, '', url);
-    document.title = (read && (f.title ?? titles.get(path))) || content.rooms[id0].title;
+    document.title = (read && (f.title ?? titles.get(path) ?? named.get(path))) || content.rooms[id0].title;
   }
   function readPost(url, fly) {
     silent++;

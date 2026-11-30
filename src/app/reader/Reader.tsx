@@ -117,7 +117,7 @@ export function Reader(): JSX.Element {
       const mine = ++token, [path, anchor] = (url ?? '').split('#');
       goTo = anchor || null;
       station.setReaderContentReady(false, measure());
-      articleFor(path).then((el) => { if (mine === token) show(el); }, (err) => { console.error(err); if (mine === token) show(null); })
+      articleFor(path).then((el) => { if (mine !== token) return; show(el); const h1 = el.querySelector('h1')?.textContent?.trim(); if (h1) readerPort.titled(path, h1); }, (err) => { console.error(err); if (mine === token) show(null); })
         .finally(() => { if (mine !== token) return; flush(); ready = true; station.setReaderContentReady(true); });
     };
     const place = () => {

@@ -43,7 +43,7 @@ When the article is in the frame, the region calls `setReaderContentReady` of th
 In each frame, the region reads `frameOf('reader')` and sets the size and the transform of `#reader`.
 
 The object in `src/app/reader/port.ts` connects the region and the legacy shell.
-The region gives the links of the article to the shell through it.
+The region gives the links and the title of the article to the shell through it.
 The shell gives the headings of the addresses to the region through it.
 A COPY button copies the code and shows `COPIED` for 1600 ms.
 It also shows a toast of UI SDK that a screen reader reads.
