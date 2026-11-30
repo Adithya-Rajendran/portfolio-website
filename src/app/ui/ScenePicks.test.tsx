@@ -1,6 +1,6 @@
-// Component tests of the scene-picks primitive: one tab stop on the things that show, arrows by position, Enter that inspects and then reads, and the announcements.
+// Component tests of the scene-picks primitive: one tab stop, arrows by position, Enter that inspects and then reads, and the announcements.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, rerenderOf } from '@ui-sdk/core/testing';
+import { mount } from '@ui-sdk/core/testing';
 import type { SpatialRect } from '@ui-sdk/core';
 import { scenePicks, type SceneThing } from './ScenePicks.tsx';
 
@@ -23,7 +23,6 @@ function setup(readable = new Set(['b'])) {
   const onValueChange = vi.fn();
   const onRead = vi.fn((id: string) => readable.has(id));
   const view = mount(scenePicks, {
-    value: null,
     things: THINGS,
     onValueChange,
     rectOf: (id: string) => rects.get(id) ?? null,
@@ -47,8 +46,9 @@ describe('scene-picks', () => {
     expect(view.root.getAttribute('role')).toBe('group');
     expect(view.root.getAttribute('aria-label')).toBe('Room things');
     expect(THINGS.map((t) => item(t.id).getAttribute('aria-label'))).toEqual(['ALPHA: OPEN', 'BETA: READ', 'GAMMA: ENTER']);
-    rerenderOf(view).setOptions({ value: 'c' });
+    view.api.inspect('c');
     await view.settle();
+    expect(view.announced).toContain('GAMMA: ENTER');
     expect(item('c').getAttribute('aria-pressed')).toBe('true');
     expect(item('b').getAttribute('aria-pressed')).toBe('false');
   });
@@ -77,8 +77,9 @@ describe('scene-picks', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('b', expect.objectContaining({ reason: 'item-press' }));
     expect(onRead).not.toHaveBeenCalled();
     expect(view.announced).toContain('BETA: READ');
-    rerenderOf(view).setOptions({ value: 'b' });
     await view.settle();
+    expect(view.state.value).toBe('b');
+    expect(item('b').getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(item('b'));
     await view.keys('Enter');
     expect(onRead).toHaveBeenCalledWith('b');

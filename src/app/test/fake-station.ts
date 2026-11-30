@@ -33,7 +33,7 @@ export function fakeStation() {
     values.focused.set(pick ? focusedOn(pick) : null);
   });
   const read = vi.fn((_id?: PickId) => true);
-  const frame = () => { for (const fn of [...frames]) fn(0); };
+  const frame = () => { for (const fn of frames) fn(0); };
   const station = { ...values, setView, rectOf, onFrame, focus, read } as unknown as Station;
   return { station, values, setView, rects, frame, focus, read };
 }

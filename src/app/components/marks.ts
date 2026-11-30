@@ -1,4 +1,4 @@
-// The display lock and the cue: their marks placed in each frame from the rectangles of the Station, and the state that the tests read.
+// The display lock of the page and the cue made from it: their marks placed in each frame from the rectangles of the Station, and the state that the tests read.
 import type { Focused, PickId, Rect, Station, StationPick } from '../../engine/types.ts';
 
 const EDGE = 8, GAP = 6, CLEAR = 20;
@@ -33,7 +33,9 @@ const round = (r: Box): Box => r.map((x) => Math.round(x * 10) / 10) as Box;
 const meets = ([x, y, w, h]: Box, b: Zone) => x < b.right && x + w > b.left && y < b.bottom && y + h > b.top;
 const part = (root: HTMLElement, sel: string) => root.querySelector(sel) as HTMLElement;
 
-export function createMarks(station: Station, lock: HTMLElement, cue: HTMLElement): Marks {
+export function createMarks(station: Station, lock: HTMLElement): Marks {
+  const cue = Object.assign(lock.cloneNode(true), { id: 'cue', className: '', hidden: true }) as HTMLElement;
+  lock.after(cue);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, html = document.documentElement;
   const box = part(lock, '.lock-box'), tag = part(lock, '.lock-tag'), nameEl = part(tag, '.lock-name'), verbEl = part(tag, '.lock-verb');
   const cBox = part(cue, '.lock-box'), cTag = part(cue, '.lock-tag'), cName = part(cTag, '.lock-name'), cVerb = part(cTag, '.lock-verb');
@@ -160,6 +162,7 @@ export function createMarks(station: Station, lock: HTMLElement, cue: HTMLElemen
     dispose() {
       for (const off of offs) off();
       ac.abort(); clearTimeout(going); clearTimeout(cGone);
+      lock.hidden = true; lock.classList.remove('on', 'cut'); cue.remove();
     },
   };
 }

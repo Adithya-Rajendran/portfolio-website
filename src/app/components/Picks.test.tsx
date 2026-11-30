@@ -1,4 +1,4 @@
-// Component tests of the region of the room's things: the lock under the pointer and on the button in focus, the cue, the buttons that load with the room, and the Solid diagnostics.
+// Component tests of the region of the room's things: the lock, the cue, the buttons that load with the room, and the Solid diagnostics.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
@@ -44,8 +44,10 @@ async function until(test: () => boolean) {
 
 const proxy = (id: string) => document.querySelector<HTMLElement>(`[data-slot="scene-picks"] [data-pick="${id}"]`);
 
-beforeEach(() => { document.documentElement.classList.add('station'); });
-afterEach(() => { cleanup(); document.documentElement.classList.remove('station'); });
+const LOCK = '<div id="lock" aria-hidden="true" hidden><div class="lock-box"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div><div class="lock-tag"><span class="lock-name"></span><span class="lock-verb"></span></div></div>';
+
+beforeEach(() => { document.documentElement.classList.add('station'); document.body.insertAdjacentHTML('afterbegin', LOCK); });
+afterEach(() => { cleanup(); document.getElementById('lock')?.remove(); document.documentElement.classList.remove('station'); });
 
 describe('Picks', () => {
   it('shows the lock on the thing under the pointer, and drops it for the thing in focus', async () => {
