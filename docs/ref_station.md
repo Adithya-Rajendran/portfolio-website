@@ -9,7 +9,7 @@ This reference gives the parts of `Station`, which `createStation(canvas, conten
 
 The types are in `src/engine/types.ts`.
 
-The page code in `src/legacy-shell/` uses only `Station` to control the engine.
+The page code in `src/legacy-shell/` and the page layer in `src/app/` use only `Station` to control the engine.
 
 The lines of the engine that use the page are in [the page parts that the engine uses](ref_engine-dom.md).
 

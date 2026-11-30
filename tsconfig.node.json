@@ -11,6 +11,7 @@
     "*.ts",
     "tests/**/*.ts",
     "src/**/*.test.ts",
+    "src/**/*.test.tsx",
     "src/globals.d.ts"
   ],
   "exclude": []

@@ -7,7 +7,8 @@ import { initLive, live, fill } from '../content/live.js';
 import { addresses } from './address.js';
 import { createDisplay } from './display.js';
 
-export async function boot(stayPlain, data) {
+export async function boot(stayPlain, data, page) {
+  const { drawn } = page;
   const Q = params();
   const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   const canvas = $('#scene'), loader = $('#loader'), hud = $('#hud'), bar = $('#inspectbar');
@@ -43,6 +44,7 @@ export async function boot(stayPlain, data) {
   new MutationObserver(() => station.setActive(!plain())).observe(html, { attributes: true, attributeFilter: ['class'] });
   const setMode = (name) => { html.className = name; station.setActive(!plain()); };
   if (DEV) window.__modules = station.debug.modules;
+  page.mount(station, Q.get('ui')).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
 
   let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
@@ -59,10 +61,11 @@ export async function boot(stayPlain, data) {
     const same = (f?.pick ?? null) === (focusNow?.pick ?? null);
     focusNow = f;
     if (same) return;
-    display.focused(f);
-    hud.classList.toggle('inspecting', !!f); bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside);
+    if (!drawn('picks')) display.focused(f);
+    if (!drawn('hud')) hud.classList.toggle('inspecting', !!f);
+    if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
-    if (!f) return;
+    if (!f || drawn('bar')) return;
     $('#back').textContent = f.backLabel;
     $('#count').textContent = `${f.tour.index + 1} / ${f.tour.count}`;
     $('#ways').innerHTML = f.ways.map(({ label, to }) => `<button data-to="${to}"${to ? '' : ' disabled'}>${label}${to ? '  →' : '  ·  NOT YET OPEN'}</button>`).join('')
@@ -79,7 +82,9 @@ export async function boot(stayPlain, data) {
   };
   function fillHud(id) {
     const r = content.rooms[id];
-    document.title = r.title; $('.kicker').textContent = r.kicker; $('.headline').innerHTML = r.headline.join('<br>');
+    document.title = r.title;
+    if (drawn('hud')) return;
+    $('.kicker').textContent = r.kicker; $('.headline').innerHTML = r.headline.join('<br>');
     const sub = $('.sub'); sub.hidden = !r.sub.length;
     sub.innerHTML = r.sub.map(esc).join('<br>').replace(/\{(\w+)\}/g, '<span data-live="$1"></span>');
     $('.hero .cta')?.remove();
@@ -92,7 +97,7 @@ export async function boot(stayPlain, data) {
     display.paintHint(); tick();
   }
   function syncUrl() {
-    if (silent) return;
+    if (silent || drawn('addresses')) return;
     const f = station.focused.get(), id0 = station.room.get().id;
     const read = f?.url ?? null, [path, id] = (read ?? '').split('#'), url = read ? path + query() + (id ? `#${id}` : '') : urlFor(id0);
     if (location.pathname + location.search === url.split('#')[0]) { if (location.hash !== (id ? `#${id}` : '')) history.replaceState(null, '', url); }
@@ -126,7 +131,7 @@ export async function boot(stayPlain, data) {
     const wasReads = !!station.focused.get()?.reads; station.back();
     if (wasReads) (bar.querySelector('[aria-current], #enter:not([hidden]), [data-option]') ?? $('.hero .cta') ?? $('#back'))?.focus({ preventScroll: true });
   }
-  const progress = (f) => { $('#progress').style.width = `${f * 100}%`; $('#pct').textContent = Math.round(f * 100); };
+  const progress = (f) => { if (drawn('cover')) return; $('#progress').style.width = `${f * 100}%`; $('#pct').textContent = Math.round(f * 100); };
   station.room.subscribe((s) => {
     if (s.status !== 'loading') return;
     progress(s.progress);
@@ -141,13 +146,16 @@ export async function boot(stayPlain, data) {
     inflight = true; pushNext = push ? id : null;
     const willPush = push && location.pathname + location.search !== urlFor(id);
     const loading = station.enter(id, { want: willPush ? undefined : route().read?.split('/')[2] });
-    $('#what').textContent = content.rooms[id].loading; progress(0); loader.classList.remove('done'); hud.classList.add('hidden');
+    if (!drawn('cover')) { $('#what').textContent = content.rooms[id].loading; progress(0); loader.classList.remove('done'); }
+    if (!drawn('hud')) hud.classList.add('hidden');
     try { await loading; } catch (e) { failed = true; inflight = false; throw e; }
     if (station.turn) unturn = turning(station.turn);
     display.room(content.rooms[id].hint);
     fillHud(id);
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
-    loader.classList.add('done'); hud.classList.remove('hidden'); inflight = false;
+    if (!drawn('cover')) loader.classList.add('done');
+    if (!drawn('hud')) hud.classList.remove('hidden');
+    inflight = false;
     if (roomInUrl() !== id) enter(roomInUrl(), false);
     else if (route().read && !plain()) readPost(route().read, false);
   }
@@ -208,6 +216,7 @@ export async function boot(stayPlain, data) {
   size();
   addEventListener('resize', size);
   addEventListener('popstate', () => {
+    if (drawn('addresses')) return;
     const r = route();
     if (r.id !== station.room.get().id) enter(r.id, false);
     else if (r.read) {
@@ -241,6 +250,7 @@ export async function boot(stayPlain, data) {
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
   });
   bar.addEventListener('click', (e) => {
+    if (drawn('bar')) return;
     if (e.target.dataset.to) station.travel(e.target.dataset.to);
     if (e.target.id === 'enter' && station.focused.get()?.canRead) return station.read();
     const option = e.target.closest('[data-option]');
@@ -254,22 +264,23 @@ export async function boot(stayPlain, data) {
   });
   $('.hero').addEventListener('click', (e) => {
     const id = station.room.get().id;
-    if (!e.target.closest('.cta') || !id) return;
+    if (drawn('hud') || !e.target.closest('.cta') || !id) return;
     const reads = content.rooms[id].ctaReads; if (reads) readPost(reads, false); else station.focus(station.picks.get().find((p) => p.cta)?.id ?? null, { travel: false });
   });
   $('#hud nav').addEventListener('click', (e) => {
-    const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const a = e.target.closest('a'); if (drawn('hud') || !a || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (a.dataset.room) { e.preventDefault(); enter(a.dataset.room); }
     else station.setView(+a.dataset.view ? 'close' : 'wide');
   });
   station.hintTurnDone.subscribe((on) => { if (on) display.did('turn'); });
   station.onFrame(() => {
+    if (drawn('picks')) return;
     if (!station.room.get().id || plain()) return display.frame(null);
     const id = station.pointed.get(), over = id && station.picks.get().find((p) => p.id === id);
     display.frame(over && !busy() && id !== focusNow?.pick && !focusNow?.reads && over.name ? over : null, station.wideAtRest.get());
   });
 
-  initLive(content); $('#brand').textContent = content.brand; setInterval(tick, 500);
+  initLive(content); if (!drawn('hud')) $('#brand').textContent = content.brand; setInterval(tick, 500);
   let touched = false;
   const offer = () => new Promise((yes) => {
     const words = Object.fromEntries(Object.entries(content.reader).map(([k, v]) => [k, v.replace('{place}', content.rooms[route().id].place ?? '')])), b = Object.assign(document.createElement('button'), { id: 'stepin', type: 'button' });

@@ -1,6 +1,7 @@
-// The entry of the page: the plain page without WebGL 2, or else the station and the page code that use it.
+// The entry of the page: the plain page without WebGL 2, or else the station, the legacy shell and the page layer that use it.
 import { loadData } from './content/load.js';
 import { stayPlain } from './legacy-shell/plain.js';
+import { anyDrawn, drawn, wantsPage } from './app/regions.ts';
 
 const WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)|Edg\//.test(navigator.userAgent);
 
@@ -16,9 +17,16 @@ function hasWebGL2() {
 async function start() {
   const data = loadData();
   data.catch(() => {});
+  const early = anyDrawn() ? import('./app/main.tsx') : null;
+  early?.catch(() => {});
+  async function mount(station, ui) {
+    if (!wantsPage(ui)) return;
+    const [layer, demo] = await Promise.all([early ?? import('./app/main.tsx'), ui === 'demo' ? import('./app/components/Demo.tsx') : null]);
+    layer.mount(document.getElementById('app'), { station, demo: demo?.Demo ?? null });
+  }
   let shell;
   try { shell = await import('./legacy-shell/shell.js'); } catch (e) { return stayPlain('The station code did not load: ' + (e instanceof Error ? e.message : String(e))); }
-  await shell.boot(stayPlain, data);
+  await shell.boot(stayPlain, data, { drawn, mount });
 }
 
 if (!hasWebGL2()) stayPlain();
