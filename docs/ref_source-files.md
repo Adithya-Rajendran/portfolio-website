@@ -55,6 +55,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/room/frame.ts` | The work of a room for each frame. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
+| `src/engine/lighting.ts` | The effects of light after the render: the sun shafts, the depth haze, the streaks and the lens. |
 | `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
 | `src/engine/comms.ts` | The links of Comms. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |

@@ -56,6 +56,7 @@ This table gives the approved technical names and technical verbs of the project
 | belt | name | belts | A band of material between two posts of a stanchion. |
 | bias | name | - | A small distance that the shadow calculation adds, so that a surface does not cast a shadow on the same surface. |
 | Blender | name | - | The program that makes the models of the rooms and bakes their light. |
+| bloom | name | - | The light that the post passes add around the parts of an image with much light. |
 | blueprint | name | - | The 3D model of the station that `/blueprint.html` shows. |
 | blur | name | - | The effect that makes an image less clear. |
 | body | name | bodies | The part of a post or a project after the front matter. |
@@ -176,6 +177,7 @@ This table gives the approved technical names and technical verbs of the project
 | driver | name | - | The program that controls the GPU. |
 | drone | name | - | The model in the Library that flies, and that gives a book to the visitor. |
 | drop | verb | drops, dropped | To not copy a field into the new file. |
+| dust | name | - | Small particles that show in the sunlight of a room. |
 | dynamic | name | - | Only in "high dynamic range": a range of values that is more than the range of a screen. |
 | Earth | name | - | The planet below the station. |
 | edge | name | edges | The line at the end of a surface. |
@@ -257,6 +259,7 @@ This table gives the approved technical names and technical verbs of the project
 | hardware | name | - | The parts on a door or on furniture that a person moves to open it. |
 | hash | name | hashes | A short value that a calculation makes from the content of a file. |
 | hatch | name | hatches | A door in a deck. |
+| haze | name | - | Light that the post passes add to the parts of an image at a large distance. |
 | HD | name | - | Only in "Intel HD 630": the GPU of the laptop of the owner. |
 | HDR | name | - | High dynamic range: values of light that can be more than 1. |
 | head | name | heads | The `<head>` element of a page. |
@@ -326,6 +329,7 @@ This table gives the approved technical names and technical verbs of the project
 | leak | name | leaks | Memory that a program does not release. |
 | lede | name | - | The first paragraph of a page, under the title. |
 | legacy | name | - | A file that does not obey the rules yet, and has a line on the legacy list. |
+| lens | name | lenses | Only in the effects of light: the marks, the red light and the color edges that a camera lens gives to an image. |
 | lesson | name | lessons | An item of the list `lessons` of a project. |
 | letter | name | letters | A character of a word. |
 | Library | name | - | The room at the path `/blog/`. |
@@ -387,6 +391,7 @@ This table gives the approved technical names and technical verbs of the project
 | nested | name | - | Only in "nested list" and "nested record": an item inside a different item. |
 | network | name | networks | Computers that connect to each other. |
 | node | name | nodes | An object in the scene graph of three.js. |
+| noise | name | - | Values that a function or a texture gives without order. |
 | None | name | - | The Python value for no value. |
 | normal | name | - | The direction at right angles to a surface. |
 | note | name | notes | A short text in the field `note` of a record. |
@@ -563,6 +568,7 @@ This table gives the approved technical names and technical verbs of the project
 | shading | name | - | The calculation of the color of a surface from its light. |
 | shadow | name | shadows | The dark area where a thing stops light. |
 | shadow map | name | shadow maps | A texture of depths that the engine uses for shadows. |
+| shaft | name | shafts | Only in "sun shaft": sunlight that shows between the window and the surfaces of a room. |
 | shape | name | shapes | The form of a thing in three dimensions. |
 | share | verb | shares, shared | To use the same thing as a different thing. |
 | sharp | name | - | Clear, with no blur. |
@@ -616,6 +622,7 @@ This table gives the approved technical names and technical verbs of the project
 | stillness | name | - | The state of a part that does not move. |
 | storage | name | - | Only in "Docker storage": an area of files with a name that Docker keeps for containers. |
 | story | name | - | Only in "story world": the world of the station that the site shows. |
+| streak | name | streaks | A line of light along the x axis of an image, from a lamp. |
 | strict | name | - | Only in "strict subset": a subset that does not contain all of the set. |
 | string | name | strings | A sequence of characters in code. |
 | strong | name | - | Only in "strong text": bold text. |
