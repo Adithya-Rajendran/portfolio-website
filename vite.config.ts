@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import solid from '@solidjs/vite-plugin';
 import { defineConfig, type Plugin, type BuildEnvironmentOptions } from 'vite';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -65,5 +66,6 @@ export default defineConfig(({ mode }) => mode === 'review'
       appType: 'mpa',
       build: { ...common, emptyOutDir: true, assetsDir: 'app', sourcemap: 'hidden',
         modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostType }) => (hostType === 'html' ? [] : deps) } },
-      plugins: [publicPages(), notFoundStyles()],
+      plugins: [solid({ diagnostics: true }), publicPages(), notFoundStyles()],
+      optimizeDeps: { exclude: ['@ui-sdk/core'] },
     });
