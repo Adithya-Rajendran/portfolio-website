@@ -31,7 +31,6 @@ export function Reader(): JSX.Element {
   const [current, setCurrent] = createSignal(-1);
   const [fraction, setFraction] = createSignal(0);
   const mark = () => content.rooms[state.room().id ?? '']?.nav ?? '';
-  const decorated = new WeakSet<Element>();
   let host!: HTMLDivElement, head!: HTMLDivElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
   let marks: Element[] = [], goTo: string | null = null;
 
@@ -44,9 +43,8 @@ export function Reader(): JSX.Element {
   }
 
   function decorate(el: Element) {
-    if (decorated.has(el)) return;
-    decorated.add(el);
     for (const pre of el.querySelectorAll('pre')) {
+      if (pre.previousElementSibling?.matches('button.copy')) continue;
       const b = Object.assign(document.createElement('button'), { className: 'copy', type: 'button', textContent: words.copy });
       b.setAttribute('aria-label', words.copyCode);
       pre.before(b);

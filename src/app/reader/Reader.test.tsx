@@ -18,7 +18,9 @@ const CONTENT = { brand: 'B', credit: '', reader: WORDS, rooms: { writing: { nav
 const HERE = location.pathname;
 const FILLER = '<p>' + 'Words of the post. '.repeat(400) + '</p>';
 
-beforeAll(() => {
+beforeAll(async () => {
+  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/styles/post.css' });
+  await new Promise((done) => { css.addEventListener('load', done); css.addEventListener('error', done); document.head.append(css); });
   const page = document.createElement('main');
   page.id = 'page';
   page.innerHTML = '<article class="post" data-slug="first"><h1>The first post</h1><div class="post-body">'
@@ -86,6 +88,7 @@ describe('Reader', () => {
     expect(copy?.nextElementSibling?.tagName).toBe('PRE');
     expect(copy?.getAttribute('aria-label')).toBe(WORDS.copyCode);
     expect(copy?.hasAttribute('aria-live')).toBe(false);
+    expect(host().querySelectorAll('button.copy')).toHaveLength(1);
     expect(host().querySelector('.reader-scroll')?.getAttribute('tabindex')).toBe('0');
   });
 
@@ -96,7 +99,7 @@ describe('Reader', () => {
     expect(host().hidden).toBe(false);
     expect(host().style.width).toBe('800px');
     expect(host().style.transform).toBe('translate(40px, 60px)');
-    expect(host().style.clipPath).toBe('inset(0px 0px 75% 0px)');
+    expect(host().style.clipPath).toBe('inset(0px 0px 75%)');
     expect(host().classList.contains('open')).toBe(false);
     tick(AT_REST);
     expect(host().style.clipPath).toBe('');
