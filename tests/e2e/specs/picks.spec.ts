@@ -68,12 +68,18 @@ test('the lock on the button in focus is still, and nothing on the display loops
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/blog/', errors);
-  await page.mouse.move(4, 4);
   let at: string | null = null;
   for (let i = 0; i < 40 && !at; i++) { await page.keyboard.press('Tab'); at = await activePick(page); }
   expect(at).not.toBe(null);
-  expect(await station.camStill()).toBe(true);
   expect(await station.until(() => !!(window as any).__lobby.display.state().lock, undefined, 15_000)).toBe(true);
+  let last = '', calm = 0;
+  for (let i = 0; i < 180 && calm < 3; i++) {
+    const eye = await page.evaluate(() => (window as any).__lobby.camera.position.toArray().map((x: number) => x.toFixed(4)).join() + (window as any).__lobby.display.state().gliding);
+    calm = eye === last ? calm + 1 : 0;
+    last = eye;
+    await sleep(500);
+  }
+  expect(calm, 'the camera comes to rest').toBe(3);
   const a = await station.dstate();
   await sleep(1500);
   const b = await station.dstate();

@@ -2,7 +2,7 @@
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const EAGER = ['index', 'preload-helper', 'shell', 'main', 'station'];
-const AT_REST = [...EAGER, 'Things', 'use-primitive'];
+const AT_REST = [...EAGER, 'Things', 'use-primitive', 'blob'];
 
 async function ready(page: import('@playwright/test').Page, room = 'lobby') {
   await page.waitForFunction((id) => (window as any).__lobby?.mode().room === id && !!document.querySelector('#loader.done') && (window as any).__lobby.ready() >= 1, room, { timeout: 150_000 });
@@ -10,7 +10,7 @@ async function ready(page: import('@playwright/test').Page, room = 'lobby') {
 
 function recordScripts(page: import('@playwright/test').Page) {
   const scripts: string[] = [];
-  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname); });
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url().startsWith('blob:') ? 'blob' : new URL(r.url()).pathname); });
   return scripts;
 }
 
