@@ -100,7 +100,7 @@ export function dustNoise(size = 32): THREE.Data3DTexture {
 
 const SHAFT = `uniform sampler2D tDepth, tShadow; uniform highp sampler3D tNoise;
   uniform mat4 uInvProj, uCamW, uSunVP; uniform vec3 uCam, uSunDir, uSunE, uPortal, uAxis;
-  uniform float uK, uMax, uBias, uSteps, uTime, uDust; varying vec2 vUv;
+  uniform float uK, uMax, uBias, uSteps, uTime, uDust, uReach; varying vec2 vUv;
   float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main(){
     float z = texture2D(tDepth, vUv).r;
@@ -119,7 +119,9 @@ const SHAFT = `uniform sampler2D tDepth, tShadow; uniform highp sampler3D tNoise
         if (float(i) >= uSteps) break;
         float s = t0 + span*(float(i) + j)/uSteps;
         vec3 sp = (a + e*s)*0.5 + 0.5;
-        if (sp.z - uBias <= texture2D(tShadow, sp.xy).r) acc += mix(1.0, 2.0*texture(tNoise, (uCam + d*(s*L))*0.12 + drift).r, uDust);
+        vec3 w = uCam + d*(s*L);
+        float n = texture(tNoise, w*0.2 + drift).r;
+        if (sp.z - uBias <= texture2D(tShadow, sp.xy).r) acc += exp(-max(dot(uPortal - w, uAxis), 0.0)/uReach)*mix(1.0, 3.0*n*n, uDust);
       }
       acc *= span*L/uSteps;
     }
@@ -206,7 +208,7 @@ export class Lighting implements PostEffects {
     tDepth: uni<THREE.Texture | null>(null), tShadow: uni<THREE.Texture | null>(null), tNoise: uni<THREE.Texture | null>(null),
     uInvProj: uni(new THREE.Matrix4()), uCamW: uni(new THREE.Matrix4()), uSunVP: uni(new THREE.Matrix4()),
     uCam: uni(new THREE.Vector3()), uSunDir: uni(new THREE.Vector3()), uSunE: uni(new THREE.Vector3()), uPortal: uni(new THREE.Vector3()), uAxis: uni(new THREE.Vector3()),
-    uK: uni(0.0008), uMax: uni(40), uBias: uni(0.002), uSteps: uni(32), uTime, uDust: uni(0.5),
+    uK: uni(0.0008), uMax: uni(40), uBias: uni(0.002), uSteps: uni(32), uTime, uDust: uni(0.5), uReach: uni(6),
   };
   private readonly blur = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()) };
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
@@ -257,7 +259,7 @@ export class Lighting implements PostEffects {
 
   setRoom(room: RoomLight | null, post: Post) {
     this.room = room;
-    if (room) { this.sh.uK.value = 0.0008 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; }
+    if (room) { this.sh.uK.value = 0.0008 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
     this.apply(post);
   }
 

@@ -79,7 +79,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
     exposure: num('exp', info.exposure || 0.85),
     prepass: shadow ? (r) => frame.prepass(r) : null,
     light: shadowDepth && info.portal ? { shadow: shadowDepth, sunVP: k.uSunVP.value, sunE: k.uSunE.value, sun: sunNow, portal: PORTAL, axis: sky.AXIS,
-      density: info.shafts?.density ?? 1, dust: info.shafts?.dust ?? 0.5, cone: sky.cone, beams: sky.beams } : null,
+      density: info.shafts?.density ?? 1, dust: info.shafts?.dust ?? 0.5, reach: info.shafts?.reach ?? 6, cone: sky.cone, beams: sky.beams } : null,
     update: (t) => frame.update(t),
     capture: liveRT ? (r) => frame.capture(r) : null,
     dispose: () => { tex.dispose(); reader?.dispose(); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene); screens.dispose(); shadow?.rt.dispose(); shadow?.mat.dispose(); },

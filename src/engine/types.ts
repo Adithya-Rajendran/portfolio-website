@@ -282,6 +282,7 @@ export interface RoomLight {
   axis: THREE.Vector3;
   density: number;
   dust: number;
+  reach: number;
   cone: THREE.Object3D | null;
   beams: { value: number };
 }
