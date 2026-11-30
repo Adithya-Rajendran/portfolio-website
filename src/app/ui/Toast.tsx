@@ -1,4 +1,4 @@
-// The notes of the page: UI SDK's toast region with the classes of the page, and the queue that shows a short polite note.
+// The toasts of the page: UI SDK's toast region with the classes of the page, and the queue that shows a short polite message.
 import type { JSX } from '@solidjs/web';
 import { Toast, ToastRegion, ToastTitle, createToaster, type Toaster } from '@ui-sdk/solid/toast';
 

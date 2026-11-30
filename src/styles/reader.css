@@ -1,4 +1,4 @@
-/* The styles of the reader's note: the region of the toast and the note that tells that the code is copied. */
+/* The styles of the reader's toast: its region and the message COPIED. */
 .notes { position: fixed; inset: auto 0 28px; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
 .notes:not(:has(.note)) { display: none; }
 .note { padding: 9px 16px 8px; font: 500 11px var(--text); letter-spacing: .28em; color: var(--cy); background: rgba(2,5,9,.88); border: 1px solid rgba(127,227,255,.5); box-shadow: 0 0 18px rgba(127,227,255,.18); }

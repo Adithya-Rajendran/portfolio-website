@@ -1,4 +1,4 @@
-// Component tests of the reader's frame: the article, the contents, the placement in each frame, the copy note, the links and the focus.
+// Component tests of the reader's frame: the article, the contents, the placement in each frame, the copy toast, the links and the focus.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';

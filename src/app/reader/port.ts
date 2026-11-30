@@ -1,4 +1,4 @@
-// The link between the legacy shell and the reader region: the links that the reader gives to the addresses, and the headings that the addresses give to the reader.
+// The port between the legacy shell and the reader region: the links of the article for the addresses, and the headings for the reader.
 export type Follow = (href: string | null) => boolean | void;
 
 export interface ReaderView {

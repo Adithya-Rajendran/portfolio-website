@@ -1,4 +1,4 @@
-// The reader's frame: the title, CLOSE, the contents, the article in its scroll area, the progress, the copy buttons and their note.
+// The reader's frame: the title, CLOSE, the contents, the article in its scroll area, the progress, the copy buttons and their toast.
 import { For, createSignal, flush, onSettled } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { ReaderInfo } from '../../engine/types.ts';

@@ -62,11 +62,11 @@ Each value has `get()` and `subscribe(fn)`.
 | `back()`, `step(d)`, `choose(i)`, `travel(to)` | The inspect bar and the keys | The actions of BACK, of the tour, of an item of the list and of a door. |
 | `read(id)` | The `Enter` key and the READ button | The reader opens the pick in focus, or the pick `id`. The result is `false` when the pick has no article. |
 | `readAt(url, { fly })` | The address of an article, the hero button | The reader opens the article at `url`. |
-| `jump(anchor)`, `readerScrollTo(anchor)` | Not used | Nothing. The reader region of the page layer goes to the headings. |
+| `jump(anchor)`, `readerScrollTo(anchor)` | Not used | These functions do not change a value. The reader region of the page layer goes to the headings. |
 | `closeReader()` | Not used yet, for `U5` | The reader closes. |
 | `reads(url)` | The page that a visitor reads without the station | `true` when the room can show the article at `url`. |
 | `rectOf(id)` | The display lock and the cue | The `Rect` of a pick in CSS px. |
-| `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the article is ready. |
+| `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the page tells the engine that the article is in `#reader`. |
 | `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
 | `contactLinkRect(i)` | Not used yet, for `U6` | The `Rect` of a link of Comms in CSS px. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |

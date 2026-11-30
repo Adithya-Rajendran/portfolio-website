@@ -31,15 +31,21 @@ The components receive the `Station` and the accessors from `StationContext`.
 
 ## The reader region
 
-`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the first reading starts.
-The frame has the title, CLOSE, the contents, the article, a bar that shows the part of the article above the view, and a COPY button above each code block.
+`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the reader opens for the first time.
+The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
+A bar under the article shows the part of the article above the view.
+
 `articleFor()` in `src/app/reader/article.ts` gives the article for a path.
-For the first path of the page, it is the article of `#page`, and for other paths, it is the article of the page that it requests.
+For the first path of the page, it is the article of `#page`.
+For other paths, it is the article of the page that it requests.
 When the article is in the frame, the region calls `setReaderContentReady` of the `Station`.
 In each frame, the region reads `frameOf('reader')` and sets the size and the transform of `#reader`.
+
 The object in `src/app/reader/port.ts` connects the region and the legacy shell.
-The shell gets the links of the article from it, and the region gets the headings of the addresses from it.
-A COPY button copies the code, shows `COPIED` for 1.6 s, and shows a note of UI SDK that a screen reader reads.
+The region gives the links of the article to the shell through it.
+The shell gives the headings of the addresses to the region through it.
+A COPY button copies the code and shows `COPIED` for 1600 ms.
+It also shows a toast of UI SDK that a screen reader reads.
 
 ## UI SDK
 
