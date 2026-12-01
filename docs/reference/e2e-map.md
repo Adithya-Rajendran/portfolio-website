@@ -26,9 +26,13 @@ See [the browser scripts](browser-scripts.md) for what each script tests.
 | `endpoints.mjs` | `tests/e2e/specs/endpoints.spec.ts` |
 | `errs.mjs`, for 6 paths | `tests/e2e/specs/errs.spec.ts` |
 | `view.mjs` | `tests/e2e/specs/view.spec.ts` |
+| `rooms.text.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.text.spec.ts` |
+| `rooms.others.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.others.spec.ts` |
+| `hostile.mjs` | `tests/e2e/specs/hostile.spec.ts` |
+| The items 4 and 7 of `hud.mjs all`: the names, the verbs and the hint | `tests/e2e/specs/hud.spec.ts` |
 | The lock and the stillness of the display, before in `hud.mjs all` | `tests/e2e/specs/picks.spec.ts` |
 | `contact.mjs desktop`, `contact.mjs phone`, `contact.mjs reduced` | `tests/e2e/specs/contact.spec.ts` |
 | `cue.mjs all`, part `C` (the cue) | `tests/e2e/specs/picks.spec.ts`. `tools/check.sh` also runs the script for part `D`, the errand of the drone. |
-| `rooms.text.mjs all, rooms.others.mjs, hostile.mjs, hud.mjs all, library.mjs all, drone.mjs, rooms.read.mjs all, ringline.mjs, door.mjs, tour.mjs, cue.mjs all, rooms.cross.mjs, rooms.deeplink.mjs, deeplink.mjs, writing-alias.mjs, history.mjs` | No spec. The script in `tools/docker/` is the test. |
+| `hud.mjs all` (the other items), `library.mjs all, drone.mjs, rooms.read.mjs all, ringline.mjs, door.mjs, tour.mjs, cue.mjs all, rooms.cross.mjs, rooms.deeplink.mjs, deeplink.mjs, writing-alias.mjs, history.mjs` | No spec. The script in `tools/docker/` is the test. |
 
 - In the Playwright specs, `tests/e2e/fixtures/site.ts`, `tests/e2e/pages/station.ts` and `tests/e2e/serve.mjs` replace `rooms.kit.mjs`, `r2.kit.mjs` and `serve.mjs` of `tools/docker/`.

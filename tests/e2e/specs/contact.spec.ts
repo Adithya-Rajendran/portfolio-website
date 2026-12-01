@@ -83,7 +83,7 @@ const hideWords = (p: Page, on: boolean | 'all') => p.evaluate((how) => {
   let s = document.querySelector('#tmp-hide');
   if (!s) { s = document.createElement('style'); s.id = 'tmp-hide'; document.head.append(s); }
   s.textContent = how === 'all' ? '#hud, #inspectbar, #lock { display: none !important; }'
-    : how ? '#hud, #hud *, #inspectbar * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; } #hud .ring, #hud .cta, #hud nav a, #hud nav .sep { border-color: transparent !important; box-shadow: none !important; background-color: transparent !important; }' : '';
+    : how ? '#hud, #hud *, #inspectbar * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; } #hud .ring, #hud .cta, #hud nav a, #hud nav [data-view], #hud nav .sep { border-color: transparent !important; box-shadow: none !important; background-color: transparent !important; }' : '';
 }, on);
 
 async function sky(p: Page, deg: number, period = 120) {

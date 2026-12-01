@@ -13,7 +13,8 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `reader`, `picks` and `contact`, so the legacy shell draws the other regions.
+The list has the regions `hud`, `reader`, `picks` and `contact`.
+Solid draws the head-up display, the reader, the room's things and the links of Contact, and the legacy shell draws the other regions.
 
 ## Start
 
@@ -23,12 +24,28 @@ After the engine makes the `Station`, the legacy shell calls the `mount` functio
 That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
 `mount()` gives back the state of the display lock and of the cue, which `display.state()` of the legacy shell adds to its state.
 
+The legacy shell also gives the words of the rooms and three of its functions: `enter`, `readPost` and `urlFor`.
+`src/app/state/page.ts` gives these to the components in `PageContext`.
+The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
+
 ## The values of the Station
 
 `src/app/state/station.ts` gives each value of the `Station` as a Solid accessor.
 Each accessor follows the changes of its value, so the page layer does not read the engine again and again.
 A clock gives the time each 500 ms for the live values of the rooms.
 The components receive the `Station` and the accessors from `StationContext`.
+
+## The head-up display
+
+`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the name of the station, the nav, the hero, the facts and the hint.
+`#hud` has the class `hidden` while a room loads, and the class `inspecting` while a thing is in focus.
+
+- `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
+- `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
+- In the nav, the keys `ArrowUp` and `ArrowDown` move the focus to the next link of a room. The key `V` changes the camera view. The keys `ArrowLeft` and `ArrowRight` go to the next stop of the tour.
+- `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
+- `Facts` draws the facts of the room, and `Hint` draws the hint.
+- The components write the words of the data as text, and not as HTML.
 
 ## The room's things
 
