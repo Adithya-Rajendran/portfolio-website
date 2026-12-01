@@ -2,6 +2,7 @@
 import { render } from '@solidjs/web';
 import type { Component } from 'solid-js';
 import type { Content, Station } from '../engine/types.ts';
+import { Bar } from './components/Bar.tsx';
 import { Picks, quietMarks, type PicksMirror } from './components/Picks.tsx';
 import type { MarksState } from './components/marks.ts';
 import { drawn } from './regions.ts';
@@ -28,6 +29,7 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
       <ContentContext value={options.content}>
         {drawn('reader') ? <ReaderRegion /> : null}
         {drawn('picks') ? <Picks mirror={marks} /> : null}
+        {drawn('bar') ? <Bar /> : null}
         {Demo ? <Demo /> : null}
       </ContentContext>
     </StationContext>

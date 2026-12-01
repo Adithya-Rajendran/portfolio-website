@@ -1,4 +1,4 @@
-// The page code of the station: the head-up display, the inspect bar, the keys, the pointer, the addresses and the loader, over the Station.
+// The page code of the station: the head-up display, the keys, the pointer, the addresses and the loader, over the Station.
 import { createStation } from '../engine/station.ts';
 import { params, DEV } from '../engine/dev.js';
 import { reducedMotion } from '../engine/kit/motion.ts';
@@ -14,7 +14,7 @@ export async function boot(stayPlain, data, page) {
   const { drawn } = page;
   const Q = params();
   const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  const canvas = $('#scene'), loader = $('#loader'), hud = $('#hud'), bar = $('#inspectbar');
+  const canvas = $('#scene'), loader = $('#loader'), hud = $('#hud');
   const html = document.documentElement, plain = () => !html.classList.contains('station');
   function fail(msg) {
     if (loader.dataset.failed) return;
@@ -34,7 +34,6 @@ export async function boot(stayPlain, data, page) {
     onLink: (href) => onLink(href),
     onShown: () => { if (!busy()) syncUrl(); },
     travel: (to) => { enter(to); },
-    clearance,
   };
   try {
     st = createStation(canvas, content, site, host);
@@ -74,22 +73,12 @@ export async function boot(stayPlain, data, page) {
     if (same) return;
     display.focused(f);
     if (!drawn('hud')) hud.classList.toggle('inspecting', !!f);
-    if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
-    if (!f || drawn('bar')) return;
-    $('#back').textContent = f.backLabel;
-    $('#count').textContent = `${f.tour.index + 1} / ${f.tour.count}`;
-    $('#ways').innerHTML = f.ways.map(({ label, to }) => `<button data-to="${to}"${to ? '' : ' disabled'}>${label}${to ? '  →' : '  ·  NOT YET OPEN'}</button>`).join('')
-      + (f.options || []).map(({ label, sub }, i) => `<button data-option="${i}"${f.current === i ? ' aria-current="true"' : ''}>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('');
-    $('#ways').classList.toggle('list', f.list); $('#ways').classList.toggle('chosen', f.current >= 0);
-    if (f.readLabel) $('#ways').insertAdjacentHTML('beforeend', `<button id="enter" hidden aria-label="${esc(content.reader.readThis)}">${esc(f.readLabel)}</button>`);
-    tick();
   }
   station.focused.subscribe(focusChanged);
 
   const tick = () => {
     const v = live(); for (const el of document.querySelectorAll('[data-live]')) el.textContent = fill(`{${el.getAttribute('data-live')}}`, v);
-    const b = $('#enter'); if (b) b.hidden = !station.focused.get()?.canRead;
   };
   function fillHud(id) {
     const r = content.rooms[id];
@@ -134,16 +123,7 @@ export async function boot(stayPlain, data, page) {
     } else if (to.id === here) back();
     else { if (to.read) history.pushState(null, '', to.read.split('#')[0] + query() + u.hash); enter(to.id, !to.read); }
   }
-  function clearance(x0, x1) {
-    if (bar.hidden) return 0;
-    let top = innerHeight;
-    for (const el of bar.querySelectorAll('button, #named')) { const r = el.getBoundingClientRect(); if (r.width && r.right > x0 && r.left < x1) top = Math.min(top, r.top); }
-    return innerHeight - top;
-  }
-  function back() {
-    const wasReads = !!station.focused.get()?.reads; station.back();
-    if (wasReads) (bar.querySelector('[aria-current], #enter:not([hidden]), [data-option]') ?? $('.hero .cta') ?? $('#back'))?.focus({ preventScroll: true });
-  }
+  function back() { station.back(); }
   const progress = (f) => { if (drawn('cover')) return; $('#progress').style.width = `${f * 100}%`; $('#pct').textContent = Math.round(f * 100); };
   station.room.subscribe((s) => {
     if (s.status !== 'loading') return;
@@ -262,19 +242,6 @@ export async function boot(stayPlain, data, page) {
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
-  });
-  bar.addEventListener('click', (e) => {
-    if (drawn('bar')) return;
-    if (e.target.dataset.to) station.travel(e.target.dataset.to);
-    if (e.target.id === 'enter' && station.focused.get()?.canRead) return station.read();
-    const option = e.target.closest('[data-option]');
-    if (option) {
-      const ways = $('#ways'), again = ways.classList.contains('chosen') && option.hasAttribute('aria-current') && matchMedia('(max-width: 720px)').matches;
-      ways.classList.toggle('chosen', !again); if (again) return;
-      for (const b of bar.querySelectorAll('[data-option]')) { if (b === option) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
-      station.choose(+option.dataset.option);
-    }
-    else ({ back, prev: () => station.step(-1), next: () => station.step(1) })[e.target.id]?.();
   });
   $('.hero').addEventListener('click', (e) => {
     const id = station.room.get().id;

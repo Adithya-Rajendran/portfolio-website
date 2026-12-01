@@ -33,7 +33,12 @@ export function fakeStation() {
     values.focused.set(pick ? focusedOn(pick) : null);
   });
   const read = vi.fn((_id?: PickId) => true);
+  const step = vi.fn((_direction: 1 | -1) => {});
+  const back = vi.fn(() => {});
+  const choose = vi.fn((_option: number) => {});
+  const travel = vi.fn((_to: string) => {});
+  const setCovered = vi.fn((_region: 'bar', _rect: Rect | null) => {});
   const frame = () => { for (const fn of frames) fn(0); };
-  const station = { ...values, setView, rectOf, onFrame, focus, read } as unknown as Station;
-  return { station, values, setView, rects, frame, focus, read };
+  const station = { ...values, setView, rectOf, onFrame, focus, read, step, back, choose, travel, setCovered } as unknown as Station;
+  return { station, values, setView, rects, frame, focus, read, step, back, choose, travel, setCovered };
 }
