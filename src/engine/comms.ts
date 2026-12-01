@@ -106,7 +106,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
 
   const links = kept.map((k, i): Link => {
     const u = new URL(k[1], location.href);
-    const host = u.origin === location.origin ? (u.pathname.match(/[.](\w+)$/)?.[1] ?? '').toUpperCase() : u.hostname.replace(/^www[.]/, '');
+    const host = u.origin === location.origin ? (u.pathname.match(/\.(\w+)$/)?.[1] ?? '').toUpperCase() : u.hostname.replace(/^www\./, '');
     return { label: k[0], url: k[1], strong: i === 0, sub: i === 0 && text.writeNote ? `${text.writeNote} · ${host}` : host };
   });
   const zones = new Map<number, Rect>();
