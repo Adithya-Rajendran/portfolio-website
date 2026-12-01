@@ -12,6 +12,7 @@ This reference gives the keys of `public/content.json` that the tests read.
 - `src/legacy-shell/shell.js` hides `.sub` when it has no lines. There is no other line of explanation under the headline of a room.
 - `rooms.projects.screens.inspect` and `rooms.experience.screens.inspect` are `false`, and their cards have no `cta`. The wall screens of these rooms are not picks, not on the tour and not sources.
 - `reader.receiving` (`RECEIVING`) is the word of the receive way. `reader.scanning` is the word of the glyph during the scan of a flat thing.
+- `reader.progress` is the name of the bar under the article in `#reader`, and `reader.notes` is the name of the place of the notes.
 - `display` holds the words of the display: the verbs `read`, `inspect`, `open`, `write`, `enter`, `stops`, `sealed` and `choose`, the names `catalogue` and `exhibit`, and `hint`.
 - `rooms.writing.cue` holds the words of the cue in the Library.
 - `rooms.experience.hint` holds the hint of Navigation.

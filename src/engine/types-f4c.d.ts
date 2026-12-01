@@ -87,9 +87,11 @@ export interface ReaderOptions {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   text: ReaderText;
-  onLink(href: string | null): boolean | void;
   onShown?(): void;
   clearance?(x0: number, x1: number): number;
+  titleOf(path: string): string | null;
+  view(): [number, number];
+  pointer(): [number, number] | null;
 }
 
 export interface Reader extends RawReader {

@@ -1,6 +1,6 @@
 {
   "brand": "ARK AURORA",
-  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  THE CATALOGUE", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
+  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  THE CATALOGUE", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "progress": "How far this is read", "notes": "Notes", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
   "display": {
     "read": "READ", "inspect": "INSPECT", "open": "OPEN", "write": "WRITE", "enter": "ENTER", "stops": "{n} STOPS", "sealed": "SEALED",
     "catalogue": "CATALOGUE", "choose": "CHOOSE A VOLUME", "exhibit": "EXHIBIT",

@@ -16,7 +16,8 @@ This reference gives the directories of the repository and the files that the si
 | `src/legacy-shell/` | The page code of the station, which uses only the `Station`. |
 | `src/app/` | The page layer in Solid. See [the page layer](con_page-layer.md). |
 | `src/app/ui/` | One file for each component of UI SDK that the page layer uses. |
-| `src/app/state/` | The values of the `Station` as Solid accessors. |
+| `src/app/state/` | The values of the `Station` as Solid accessors, and the content of the site. |
+| `src/app/reader/` | The reader region of the page layer. See [the page layer](con_page-layer.md). |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](ref_review-pages.md). |
 | `src/styles/` | The CSS files. |
@@ -66,10 +67,11 @@ The Blender scripts make the `.blend` files.
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |
-| `src/engine/reader.ts` | The reader, which shows the article of a page on the reader panel. |
+| `src/engine/reader3d.ts` | The reader in the 3D station: the READ glyph, the reader panel, its light and the place of `#reader` on the screen. |
 | `src/engine/opening/scan.ts`, `receive.ts`, `unfold.ts` | The three ways that a thing opens for the reader. |
 | `src/engine/types-f4c.d.ts` | The types of the reader and of the three ways that a thing opens. |
 | `src/styles/post.css` | The styles of the pages that a visitor reads without the station. |
+| `src/styles/reader.css` | The styles of the note that the reader shows after it copies code. |
 | `src/pages/blueprint.html` | The 3D blueprint of the station. See [the review pages](ref_review-pages.md). |
 | `vite.config.ts`, `package.json`, `pnpm-lock.yaml` | The configuration of Vite, the scripts of pnpm and the versions of the packages. |
 

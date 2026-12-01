@@ -64,9 +64,11 @@ export interface RoomOptions {
   mirror: Mirror;
   maxAniso: number;
   onProgress(fraction: number): void;
-  onLink(href: string | null): boolean | void;
   onShown?(): void;
   clearance?(x0: number, x1: number): number;
+  titleOf(path: string): string | null;
+  view(): [number, number];
+  pointer(): [number, number] | null;
   want?: string;
   words?: Readonly<Record<string, string>>;
   display: Readonly<Record<string, unknown>>;

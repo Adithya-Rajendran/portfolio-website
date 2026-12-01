@@ -71,8 +71,11 @@ const ANALYSE = {
     let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     return btoa(bin);
   },
-  async finish() {
+  async finish(maps) {
     const s = window.__s, { W, H } = s, n = W * H, M = new Float32Array(n);
+    const pack = (a, k) => { const u = new Uint16Array(n); for (let i = 0; i < n; i++) u[i] = Math.min(65535, Math.round(100 * a[i] / Math.max(1, k)));
+      const b = new Uint8Array(u.buffer); let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(t); };
+    const raw = maps ? { d1: pack(s.d1, s.k1), d2: pack(s.d2, s.k2) } : null;
     for (let i = 0; i < n; i++) M[i] = s.sum[i] / s.n;
     const near = (pred) => {
       const a = new Uint8Array(n), b = new Uint8Array(n);
@@ -105,7 +108,7 @@ const ANALYSE = {
     const blob = await c.convertToBlob({ type: 'image/png' }), buf = new Uint8Array(await blob.arrayBuffer());
     let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     window.__s = null;
-    return { st, heat: btoa(bin) };
+    return { st, heat: btoa(bin), raw };
   },
 };
 
@@ -228,8 +231,11 @@ for (const raw of jobs) {
     cam.lookAt = function () { lock(); }; const upd = cam.updateMatrixWorld.bind(cam); cam.updateMatrixWorld = function (f) { lock(); return upd(f); };
   });
   await step(p, 2);
+  const pan = +(opts.find((o) => o.startsWith('pan='))?.slice(4) ?? 0), at = (f) => 960 + 960 * pan * (2 * f / Math.max(1, FRAMES - 1) - 1);
+  if (pan) { await p.mouse.move(at(0), 540); await step(p, 60); }
   const modes = [];
   for (let f = 0; f < FRAMES; f++) {
+    if (pan) await p.mouse.move(at(f), 540);
     await step(p, 1);
     const png = await p.screenshot();
     if (f === 0) fs.writeFileSync(dir + '/f000.png', png);
@@ -244,8 +250,9 @@ for (const raw of jobs) {
   }
   if (crop) { const j = await an.evaluate(ANALYSE.jump); if (j) { fs.writeFileSync(dir + '/jump.png', Buffer.from(j.png, 'base64')); console.log('JUMP', name, 'frame', j.k); } }
   if (idcrop) { const idr = await p.evaluate(IDSUM); fs.writeFileSync(dir + '/id.json', JSON.stringify(idr)); console.log('IDWIN', name, JSON.stringify(idr.byKind)); }
-  const { st, heat } = await an.evaluate(ANALYSE.finish);
+  const { st, heat, raw: maps } = await an.evaluate(ANALYSE.finish, opts.includes('maps'));
   fs.writeFileSync(dir + '/heat.png', Buffer.from(heat, 'base64'));
+  if (maps) for (const k of ['d1', 'd2']) fs.writeFileSync(dir + '/' + k + '.u16', Buffer.from(maps[k], 'base64'));
   st.modes = [...new Set(modes)]; st.query = q; st.still = still; st.origin = originArg === '-' ? 'branch' : 'given';
   fs.writeFileSync(dir + '/stats.json', JSON.stringify(st));
   console.log('EDGEFLICKER', name, JSON.stringify({ edge: st.edge, all: st.all, region: st.region && { ...st.region, series: undefined }, modes: st.modes, top: st.top.slice(0, 3) }));
