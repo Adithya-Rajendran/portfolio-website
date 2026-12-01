@@ -1,4 +1,4 @@
-// The reader: the READ glyph and the frame that opens what can be read in the rooms.
+// The reader in the scene: the READ glyph, the frame panel, its beam and the ways it opens, and the place of the page's reader on the screen.
 import * as THREE from 'three';
 import { GLOW, CY, V, VERT_UV, uTime } from './kit/index.ts';
 import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
@@ -22,11 +22,6 @@ function must<T>(v: T | null | undefined, what: string): T {
   if (v == null) throw new Error(`the reader has no ${what}`);
   return v;
 }
-function part(root: ParentNode, selector: string): HTMLElement {
-  const el = root.querySelector(selector);
-  if (!(el instanceof HTMLElement)) throw new Error(`the reader has no ${selector}`);
-  return el;
-}
 
 const clamp = THREE.MathUtils.clamp;
 const still = reducedMotion();
@@ -48,10 +43,9 @@ function glyphTex(word: string): THREE.CanvasTexture {
 const light: Light = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ ...GLOW, side: THREE.DoubleSide, uniforms,
   vertexShader: VERT_UV, fragmentShader, ...extra });
 
-const articles = new Map<string, Element>(), HERE = location.pathname;
 const pathOf = (url: string) => url.split('#')[0];
 
-export function createReader({ scene, camera, text, onLink, onShown, clearance }: ReaderOptions): Reader {
+export function createReader({ scene, camera, text, onShown, clearance, titleOf, view, pointer: pointed }: ReaderOptions): Reader {
   const root = new THREE.Group(); root.name = 'Reader'; scene.add(root);
 
   const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map<string, THREE.CanvasTexture>(), word = (w: string): THREE.CanvasTexture => { let t = words.get(w); if (!t) { t = glyphTex(w); words.set(w, t); } return t; }, tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
@@ -71,10 +65,7 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   glyph.name = 'ReadGlyph'; glyph.renderOrder = 20; glyph.frustumCulled = false; root.add(glyph);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ visible: false })); glyph.add(hit);
   const ray = new THREE.Raycaster();
-  let pointer: [number, number] | null = null, asked = -1, over = false;
-  const onPointer = (e: PointerEvent) => { pointer = e.pointerType === 'touch' || !(e.target instanceof HTMLCanvasElement) ? null : [e.clientX, e.clientY]; };
-  const onOut = (e: PointerEvent) => { if (!e.relatedTarget) pointer = null; };
-  addEventListener('pointermove', onPointer, { passive: true }); document.addEventListener('pointerout', onOut);
+  let asked = -1, over = false;
 
   const anchor = new THREE.Object3D(); anchor.name = 'ReadAnchor';
 
@@ -111,51 +102,6 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   const scan = must(ways.scan, 'scan way');
   let way = scan;
 
-  const host = Object.assign(document.createElement('div'), { id: 'reader', hidden: true });
-  host.setAttribute('role', 'region'); host.setAttribute('aria-label', text.label);
-  host.innerHTML = `<div class="reader-head"><span class="reader-mark">${text.mark}</span><span class="reader-title"></span><button class="reader-close" type="button">${text.back}</button></div>
-    <nav class="reader-rail" aria-label="${text.contents}"><p>${text.contents}</p><ol></ol></nav>
-    <div class="reader-scroll" tabindex="0"></div><div class="reader-progress"><i></i></div>`;
-  document.body.append(host);
-  const headEl = part(host, '.reader-head'), scroll = part(host, '.reader-scroll'), rail = part(host, '.reader-rail ol'), bar = part(host, '.reader-progress i');
-  async function article(path: string): Promise<Element> {
-    const known = articles.get(path); if (known) return known;
-    let el = path === HERE ? document.querySelector('#page article.post, #page section.post-list') : null;
-    if (!el) {
-      const r = await fetch(path.slice(1)); if (!r.ok) throw new Error(`${path}: ${r.status}`);
-      el = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('article.post, section.post-list');
-      if (!el) throw new Error(`${path} has no article`);
-      el = document.adoptNode(el);
-    }
-    for (const pre of el.querySelectorAll('pre')) {
-      const b = Object.assign(document.createElement('button'), { className: 'copy', type: 'button', textContent: text.copy }); b.setAttribute('aria-label', text.copyCode); b.setAttribute('aria-live', 'polite'); pre.before(b);
-      b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.textContent ?? ''); b.textContent = text.copied; setTimeout(() => { b.textContent = text.copy; }, 1600); } catch { } });
-    }
-    articles.set(path, el); return el;
-  }
-  let heads: Element[] = [], goTo: string | null = null;
-  function show(el: Element) {
-    scroll.replaceChildren(el);
-    const title = el.querySelector('h1')?.textContent ?? '';
-    part(host, '.reader-title').textContent = title.toUpperCase() === text.mark?.toUpperCase() ? '' : title;
-    heads = [...el.querySelectorAll('.post-body h2[id], section.entry[id] > h2')].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentElement?.id}-title` })));
-    rail.replaceChildren(...heads.map((h) => { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: `#${h.id}`, textContent: h.textContent }); li.append(a); return li; }));
-    host.classList.toggle('plain', !heads.length);
-    progress(); onShown?.();
-  }
-  function progress() {
-    const max = scroll.scrollHeight - scroll.clientHeight; bar.style.transform = `scaleX(${max > 0 ? scroll.scrollTop / max : 1})`;
-    const y = scroll.getBoundingClientRect().top + 90; let now = -1; heads.forEach((h, i) => { if (h.getBoundingClientRect().top < y) now = i; });
-    [...rail.children].forEach((li, i) => { if (i === now) li.firstElementChild?.setAttribute('aria-current', 'location'); else li.firstElementChild?.removeAttribute('aria-current'); });
-  }
-  scroll.addEventListener('scroll', progress, { passive: true });
-  host.addEventListener('click', (e) => {
-    const a = e.target instanceof Element ? e.target.closest('a') : null; if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
-    const href = a.getAttribute('href') || '';
-    if (/^\/(blog\/files|resume)\//.test(href)) { a.target = '_blank'; a.rel = 'noopener'; return; }
-    if (href.startsWith('#')) { e.preventDefault(); scroll.querySelector(`#${CSS.escape(href.slice(1))}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); }
-    else if (href.startsWith('/') && onLink(href) !== false) e.preventDefault();
-  });
 
   let placed = '';
   const px = { w: 800, h: 500, top: 76 }, pose = { pos: V(), tgt: V() }, rest = { p: V(), q: new THREE.Quaternion(), s: V(1, 1, 1) }, _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _v = V(), _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0);
@@ -171,51 +117,41 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
   }
   function layout() {
     const s = current(); if (!s) return pose;
-    const W = innerWidth, H = innerHeight, phone = W < 720, tan = tanHalf(camera.fov), bottom = phone ? 132 : 130, facing = s.facing;
+    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), bottom = phone ? 132 : 130, facing = s.facing;
     px.top = phone ? 58 : 76; px.w = Math.round(Math.min(1040, W - (phone ? 12 : 80))); px.h = Math.round(H - px.top - bottom);
     const span = s.span ?? Math.min(0.6, s.sheet.size[0]), k = span / Math.min(clamp(H * 0.4, 220, 480), W * 0.6), d = k * H / (2 * tan);
     const foot = s.foot(), at = foot.clone().addScaledVector(facing, 0.22), eyeY = foot.y + (H / 2 - bottom * 0.45) * k;
     pose.tgt.set(at.x, eyeY, at.z); pose.pos.copy(pose.tgt).addScaledVector(facing, d);
     panel.position.set(at.x, eyeY + (H / 2 - (px.top + px.h / 2)) * k, at.z); panel.scale.set(px.w * k, px.h * k, 1); panel.lookAt(_v.copy(panel.position).add(facing)); panel.updateMatrixWorld();
     rest.p.copy(panel.position); rest.q.copy(panel.quaternion); rest.s.copy(panel.scale);
-    uSize.value.set(px.w, px.h); host.style.width = `${px.w}px`; host.style.height = `${px.h}px`; host.classList.toggle('phone', phone); uPhone.value = +phone;
-    const shut = host.hidden; host.hidden = false; uHead.value = headEl.offsetHeight || uHead.value; host.hidden = shut;
+    uSize.value.set(px.w, px.h); uPhone.value = +phone;
     return pose;
   }
   function place() {
-    const W = innerWidth, H = innerHeight;
+    const [W, H] = view();
     _m.makeScale(1 / px.w, -1 / px.h, 1).setPosition(-0.5, 0.5, 0).premultiply(panel.matrixWorld).premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix)
       .premultiply(_n.set(W / 2, 0, 0, W / 2, 0, -H / 2, 0, H / 2, 0, 0, 1, 0, 0, 0, 0, 1));
     const e = _m.elements, w = e[15]; e[2] = e[6] = e[14] = 0; e[10] = 1;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, flat = false;
-    for (const [x, y] of [[0, 0], [px.w, 0], [0, px.h], [px.w, px.h]]) { const q = e[3] * x + e[7] * y + e[15], sx = (e[0] * x + e[4] * y + e[12]) / q, sy = (e[1] * x + e[5] * y + e[13]) / q; if (!(q > 0)) flat = true; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
-    host.style.visibility = flat || (x1 - x0) * (y1 - y0) > 4 * W * H ? 'hidden' : '';
     const rest = Math.abs(e[0] / w - 1) < 2e-3 && Math.abs(e[5] / w - 1) < 2e-3 && Math.abs(e[1]) + Math.abs(e[4]) + Math.abs(e[3]) + Math.abs(e[7]) < 2e-5 * w;
-    host.style.transform = placed = rest ? `translate(${Math.round(e[12] / w)}px, ${Math.round(e[13] / w)}px)` : `matrix3d(${Array.from(e, (x) => +x.toFixed(6)).join(',')})`;
+    placed = rest ? `translate(${Math.round(e[12] / w)}px, ${Math.round(e[13] / w)}px)` : `matrix3d(${Array.from(e, (x) => +x.toFixed(6)).join(',')})`;
   }
 
-  let state: ReaderState = 'closed', t0 = 0, folding = 0, ready = false, shut: Placing | null = null;
+  let state: ReaderState = 'closed', t0 = 0, folding = 0, ready = false, shown = false, shut: Placing | null = null;
   function read() {
     const s = offer?.(); if (!s || state !== 'closed') return false;
-    src = s; state = 'scanning'; t0 = uTime.value - (still ? 9 : 0); ready = false; folding = 0; shut = null; lay(s); way.start?.();
-    const [path, id] = s.url.split('#'), mine = () => state !== 'closed' && src === s;
-    if (id) goTo = id;
-    article(path).then((el) => { if (mine()) show(el); }, (err) => {
-      console.error(err); if (!mine()) return;
-      heads = []; rail.replaceChildren(); part(host, '.reader-title').textContent = '';
-      scroll.replaceChildren(Object.assign(document.createElement('p'), { className: 'reader-error', textContent: text.failed }));
-    }).finally(() => { if (mine()) ready = true; });
+    src = s; state = 'scanning'; t0 = uTime.value - (still ? 9 : 0); ready = false; shown = false; folding = 0; shut = null; lay(s); way.start?.();
     return true;
   }
   function close() {
     if (state === 'closed') return;
     if (state === 'scanning' && way.shape && panel.visible) shut = { p: panel.position.clone(), q: panel.quaternion.clone(), s: panel.scale.clone(), veil: uVeil.value, grown: uGrown.value };
-    state = 'closed'; src = null; folding = uTime.value; host.hidden = true; host.classList.remove('open');
-    const focus = document.activeElement; if ((focus instanceof HTMLElement || focus instanceof SVGElement) && host.contains(focus)) focus.blur();
+    state = 'closed'; src = null; folding = uTime.value; ready = false; shown = false;
   }
-  part(host, '.reader-close').addEventListener('click', () => onLink(null));
-  const onResize = () => { if (state !== 'closed') layout(); };
-  addEventListener('resize', onResize);
+  function content(on: boolean, head?: number) {
+    if (head) uHead.value = head;
+    if (state === 'closed' || on === ready) return;
+    ready = on; if (on) onShown?.();
+  }
 
   let last = 0;
   function update(t: number) {
@@ -230,14 +166,15 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     if (glyph.visible) {
       const tan = tanHalf(camera.fov), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
       anchor.localToWorld(_v.set(0, -0.5, 0)); _c.copy(_v).sub(camera.position);
-      const depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / innerHeight, gw = clamp(innerWidth * 0.2, 104, 168) * m, h = gw / 3;
-      const x = (_v.clone().project(camera).x * 0.5 + 0.5) * innerWidth, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
+      const [W, H] = view(), depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / H, gw = clamp(W * 0.2, 104, 168) * m, h = gw / 3;
+      const x = (_v.clone().project(camera).x * 0.5 + 0.5) * W, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
       const low = _c.dot(up) - 14 * m - h / 2, floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
       glyph.position.copy(_v).addScaledVector(up, Math.max(low, floor) - _c.dot(up)); glyph.quaternion.copy(camera.quaternion); glyph.scale.setScalar(gw / 3);
     }
+    const pointer = pointed();
     if (!(glyph.visible && pointer && state === 'closed')) over = false;
     else if (t - asked > 0.08 || t < asked) {
-      asked = t; aimRay(ray, camera, pointer[0], pointer[1], innerWidth, innerHeight); glyph.updateMatrixWorld(true);
+      const [W, H] = view(); asked = t; aimRay(ray, camera, pointer[0], pointer[1], W, H); glyph.updateMatrixWorld(true);
       over = ray.intersectObject(hit, false).length > 0;
     }
     uHover.value = still ? +over : clamp(uHover.value + (over ? dt : -dt) / 0.18, 0, 1);
@@ -259,10 +196,8 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
       p.setXYZ(2, ...panel.localToWorld(_v.set(-reach / 2, -0.5, 0)).toArray()); p.setXYZ(3, ...panel.localToWorld(_v.set(reach / 2, -0.5, 0)).toArray()); p.needsUpdate = true;
     }
     if (on && T >= w.REVEAL[0] && ready) {
-      if (host.hidden) { host.hidden = false; scroll.scrollTop = 0; if (goTo) { scroll.querySelector(`#${CSS.escape(goTo)}`)?.scrollIntoView({ block: 'start' }); goTo = null; } progress(); }
-      const r = Math.max(uReveal.value, still ? 1 : 0);
-      if (r < 1) host.style.clipPath = `inset(0 0 ${((1 - r) * 100).toFixed(2)}% 0)`;
-      else if (state === 'scanning') { state = 'open'; host.style.clipPath = ''; host.classList.add('open'); scroll.focus({ preventScroll: true }); }
+      shown = true;
+      if (state === 'scanning' && Math.max(uReveal.value, still ? 1 : 0) >= 1) state = 'open';
       place();
     }
   }
@@ -272,11 +207,10 @@ export function createReader({ scene, camera, text, onLink, onShown, clearance }
     offeredBy: () => offeredBy,
     available: () => state === 'closed' && !!offer?.(),
     state: () => state,
-    url: () => src?.url ?? null, title: () => (src && articles.get(pathOf(src.url))?.querySelector('h1')?.textContent) || null,
+    url: () => src?.url ?? null, title: () => (src && titleOf(pathOf(src.url))) || null,
     settled: () => state === 'open' && uTime.value - t0 > way.REVEAL[1] + 0.8,
-    jump(id) { const h = id && scroll.querySelector(`#${CSS.escape(id)}`); if (h) h.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); else scroll.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); },
-    scrollTo(id) { goTo = id; },
-    frame: () => (state === 'closed' || host.hidden ? null : { width: px.w, height: px.h, transform: placed, reveal: Math.max(uReveal.value, still ? 1 : 0) }),
-    dispose() { removeEventListener('resize', onResize); removeEventListener('pointermove', onPointer); document.removeEventListener('pointerout', onOut); host.remove(); for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(); anchor.removeFromParent(); },
+    content,
+    frame: () => (state === 'closed' || !shown ? null : { width: px.w, height: px.h, transform: placed, reveal: Math.max(uReveal.value, still ? 1 : 0) }),
+    dispose() { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(); anchor.removeFromParent(); },
   };
 }
