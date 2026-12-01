@@ -19,7 +19,7 @@ const component: TestProjectInlineConfiguration = {
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] } },
+      { plugins: [solid()], test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] } },
       ...(named ? [component] : []),
     ],
   },

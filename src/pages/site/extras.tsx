@@ -1,0 +1,162 @@
+// The files beside the pages: the RSS feed, the sitemap, llms.txt, the redirects and the résumé
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { blocks, html, inline } from './article.tsx';
+import type { Rec } from './data.ts';
+import { humanDate, ordered } from './data.ts';
+import { ContentError } from './errors.ts';
+import { Doc, fileNames, parseInline, renderMarkdown } from './markdown.ts';
+import { DATA, SITE } from './paths.ts';
+import { capitalize, oneLine, quote } from './py.ts';
+
+export const REDIRECTS: [string, string][] = [
+  ['/blog/tags/*', '/blog/'],
+  ['/resume', 'RESUME'], ['/resume/', 'RESUME'],
+  ['/resume/view', 'RESUME'], ['/resume/view/', 'RESUME'],
+  ['/resume/download', 'RESUME'], ['/resume/download/', 'RESUME'],
+];
+
+const XML_ILLEGAL = new RegExp('[' + [[0, 8], [11, 12], [14, 31], [0xfffe, 0xffff]].map(([a, b]) => String.fromCharCode(a!) + '-' + String.fromCharCode(b!)).join('') + ']', 'gu');
+
+export function esc(s: unknown): string {
+  return String(s).replace(XML_ILLEGAL, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+export function rfc822(iso: string): string {
+  return new Date(iso + 'T00:00:00Z').toUTCString();
+}
+
+function modified(post: Rec): string {
+  return post.revised || post.published;
+}
+
+function newest(posts: Rec[]): string | null {
+  return posts.length ? posts.map(modified).reduce((a, b) => (b > a ? b : a)) : null;
+}
+
+export function absolute(text: string): string {
+  return text.replace(/\b(href|src)="\/(?!\/)/g, (_m, attr: string) => attr + '="' + SITE + '/');
+}
+
+function postUrl(post: Rec): string {
+  return SITE + '/blog/' + post.slug + '/';
+}
+
+function projectUrl(project: Rec): string {
+  return SITE + '/portfolio/' + project.slug + '/';
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function resume(profile: Rec): [string, Buffer] | null {
+  const key = profile.resume;
+  if (!key) return null;
+  if (!/^[0-9a-f]{40}\.[a-z0-9]+$/.test(key)) throw new ContentError('profile.json: resume ' + pyRepr(key) + ' is not <sha1>.<ext>');
+  const name = fileNames().get(key);
+  const path = join(DATA, 'assets', 'files', key);
+  if (!name || !isFile(path)) throw new ContentError('profile.json: the résumé ' + key + ' is not in data/assets/files/ (and files.json)');
+  if (name.includes('/') || name.includes('\\') || name.startsWith('.') || !name.toLowerCase().endsWith('.pdf')) {
+    throw new ContentError('profile.json: the résumé ' + key + ' has an unusable original name: ' + name);
+  }
+  return [name, readFileSync(path)];
+}
+
+function pyRepr(s: string): string {
+  return s.includes("'") && !s.includes('"') ? '"' + s + '"' : "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+}
+
+export function articleHtml(post: Rec, slugs: Set<string>): string {
+  const [body] = renderMarkdown(post.body, 'post', 1, new Doc(post.slug + '.md', 1, [], slugs));
+  const parts = [html(() => blocks(body))];
+  if (post.changelog.length) {
+    const doc = new Doc(post.slug + '.md, changes', null, [], slugs);
+    const notes = post.changelog.map((c: Rec) => parseInline(c.note, doc));
+    parts.push(html(() => <section><h2>Changes</h2><ul>{post.changelog.map((c: Rec, i: number) => (
+      <li><time datetime={c.date}>{humanDate(c.date)}</time>{' '}<b>{capitalize(c.kind)}</b>{' '}{inline(notes[i])}</li>
+    ))}</ul></section>));
+  }
+  return absolute(parts.join('\n'));
+}
+
+export function feedXml(posts: Rec[], profile: Rec): string {
+  const name = profile.name, slugs = new Set<string>(posts.map((p) => p.slug));
+  const title = name + ' — Writing';
+  const stamp = newest(posts);
+  const channel = ['<title>' + esc(title) + '</title>', '<link>' + SITE + '/blog/</link>',
+    '<description>' + esc(profile.writing_description || title) + '</description>', '<language>en-us</language>'];
+  if (stamp) channel.push('<lastBuildDate>' + rfc822(stamp) + '</lastBuildDate>');
+  channel.push('<atom:link href="' + SITE + '/feed.xml" rel="self" type="application/rss+xml"/>');
+  for (const p of posts) {
+    const url = postUrl(p);
+    channel.push('<item>');
+    channel.push('  <title>' + esc(p.title) + '</title>', '  <link>' + url + '</link>', '  <guid isPermaLink="true">' + url + '</guid>',
+      '  <pubDate>' + rfc822(p.published) + '</pubDate>', '  <dc:creator>' + esc(name) + '</dc:creator>');
+    for (const t of p.tags) channel.push('  <category>' + esc(t) + '</category>');
+    channel.push('  <description>' + esc(p.description) + '</description>', '  <content:encoded>' + esc(articleHtml(p, slugs)) + '</content:encoded>',
+      '</item>');
+  }
+  const body = channel.map((line) => (line ? '    ' + line : line)).join('\n');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" '
+    + 'xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <channel>\n'
+    + body + '\n  </channel>\n</rss>\n';
+}
+
+export function sitemapXml(posts: Rec[], projects: Rec[] = []): string {
+  const stamp = newest(posts);
+  const pages: [string, string | null][] = [[SITE + '/', stamp], [SITE + '/blog/', stamp], ...posts.map((p): [string, string] => [postUrl(p), modified(p)])];
+  pages.push([SITE + '/about/', null], [SITE + '/portfolio/', null], ...ordered(projects).map((p): [string, null] => [projectUrl(p), null]));
+  pages.push([SITE + '/experience/', null], [SITE + '/contact/', null]);
+  const urls = pages.map(([u, d]) => '  <url>\n    <loc>' + esc(u) + '</loc>\n' + (d ? '    <lastmod>' + d + '</lastmod>\n' : '') + '  </url>\n').join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n';
+}
+
+export function mdLinkText(s: unknown): string {
+  return oneLine(s).replace(/([\\[\]])/g, '\\$1');
+}
+
+export function llmsTxt(posts: Rec[], profile: Rec, resumeName: string | null, projects: Rec[] = []): string {
+  const name = profile.name;
+  const out = ['# ' + oneLine(name), ''];
+  if (profile.work_summary || profile.headline) out.push('> ' + oneLine(profile.work_summary || profile.headline), '');
+  out.push('This is the personal site of ' + oneLine(name)
+    + (profile.headline && profile.location ? ' (' + oneLine(profile.headline) + ', ' + oneLine(profile.location) + ').' : '.'),
+  'The home page is an interactive 3D scene (it needs JavaScript and WebGL). Each of its rooms is also a plain page '
+    + 'that needs neither: about, projects, experience, writing and contact. Follow the rules in robots.txt.',
+  '', '## Writing');
+  if (profile.writing_description) out.push(oneLine(profile.writing_description), '');
+  out.push(...posts.map((p) => '- [' + mdLinkText(p.title) + '](' + postUrl(p) + '): ' + oneLine(p.description)));
+  out.push('', '## Projects');
+  if (profile.projects_intro) out.push(oneLine(profile.projects_intro), '');
+  out.push(...ordered(projects).map((p) => '- [' + mdLinkText(p.title) + '](' + projectUrl(p) + '): ' + oneLine(p.summary)));
+  out.push('', '## Site', '- [Home](' + SITE + '/): the 3D atrium', '- [About](' + SITE + '/about/): who I am, what I work on, and where',
+    '- [Projects](' + SITE + '/portfolio/): the list of projects',
+    '- [Experience](' + SITE + '/experience/): the timeline, skills, credentials, talks and papers',
+    '- [Writing](' + SITE + '/blog/): the list of posts', '- [Contact](' + SITE + '/contact/): where to reach me, and availability');
+  if (resumeName) out.push('- [Résumé (PDF)](' + SITE + '/resume/' + quote(resumeName) + ')');
+  out.push('- [RSS feed](' + SITE + '/feed.xml): every post in full', '- [Sitemap](' + SITE + '/sitemap.xml)', '- [robots.txt](' + SITE + '/robots.txt)', '');
+  return out.join('\n');
+}
+
+export function redirectsTxt(resumeName: string | null): string {
+  const pdf = resumeName ? '/resume/' + quote(resumeName) : null;
+  const rules = REDIRECTS.filter(([, t]) => t !== 'RESUME' || pdf).map(([s, t]) => [s, t === 'RESUME' ? pdf : t]);
+  return '# Written by the page generator (src/pages/site/extras.tsx) from the table at its top. Old addresses (docs/reference/urls.md).\n'
+    + rules.map(([s, t]) => s + ' ' + t + ' 301\n').join('');
+}
+
+export function buildExtras(posts: Rec[], profile: Rec, projects: Rec[] = []): Map<string, Buffer> {
+  const text = new Map<string, string>([['feed.xml', feedXml(posts, profile)], ['sitemap.xml', sitemapXml(posts, projects)]]);
+  const cv = resume(profile);
+  text.set('llms.txt', llmsTxt(posts, profile, cv && cv[0], projects));
+  text.set('_redirects', redirectsTxt(cv && cv[0]));
+  const files = new Map<string, Buffer>([...text].map(([k, v]) => [k, Buffer.from(v, 'utf8')]));
+  if (cv) files.set('resume/' + cv[0], cv[1]);
+  return files;
+}

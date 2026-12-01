@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import solid from '@solidjs/vite-plugin';
-import { defineConfig, type Plugin, type BuildEnvironmentOptions } from 'vite';
+import { defineConfig, type Plugin, type BuildEnvironmentOptions, type UserConfig } from 'vite';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const DIST = resolve(ROOT, 'dist');
@@ -50,7 +50,21 @@ function notFoundStyles(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => mode === 'review'
+const pages: UserConfig = {
+  root: ROOT,
+  publicDir: false,
+  logLevel: 'warn',
+  plugins: [solid()],
+  build: {
+    ssr: resolve(ROOT, 'src/pages/site/cli.ts'),
+    outDir: resolve(ROOT, 'node_modules/.cache/pages'),
+    emptyOutDir: true,
+    target: 'node24',
+    rollupOptions: { output: { entryFileNames: 'cli.js' } },
+  },
+};
+
+export default defineConfig(({ mode }) => mode === 'pages' ? pages : mode === 'review'
   ? {
       root: resolve(ROOT, 'src/pages'),
       publicDir: false,
