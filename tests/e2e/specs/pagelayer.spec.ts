@@ -4,10 +4,11 @@ import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
 const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
-const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events'];
-const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
+const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events', 'locale'];
+const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env', 'trusted'];
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
-const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER];
+const BRIDGE = ['Agent', 'match', 'platform'];
+const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...BRIDGE];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
 const READING = [...INSPECTING, 'Reader', 'pointer', 'popup', 'attrs'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
@@ -66,6 +67,7 @@ test.describe('page layer', () => {
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];
       expect(outside(before, [...EAGER, ...COVER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
       expect(before, 'the page layer').toContain('main');
+      expect(before, 'the agent bridge waits until the cover lifts').not.toContain('Agent');
       expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
       expect(seen()).toContain('Things');
       expect(await page.locator('#app #hud').count()).toBe(1);
