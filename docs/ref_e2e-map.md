@@ -27,7 +27,7 @@ See [the browser scripts](ref_browser-scripts.md) for what each script tests.
 | `errs.mjs`, for 6 paths | `tests/e2e/specs/errs.spec.ts` |
 | `view.mjs` | `tests/e2e/specs/view.spec.ts` |
 | The lock and the stillness of the display, before in `hud.mjs all` | `tests/e2e/specs/picks.spec.ts` |
-| `cue.mjs all`, part `C` (the cue) | `tests/e2e/specs/picks.spec.ts`. The script stays in `tools/check.sh` for part `D`, the errand of the drone. |
+| `cue.mjs all`, part `C` (the cue) | `tests/e2e/specs/picks.spec.ts`. `tools/check.sh` also runs the script for part `D`, the errand of the drone. |
 | `rooms.text.mjs all, rooms.others.mjs, hostile.mjs, hud.mjs all, library.mjs all, drone.mjs, rooms.read.mjs all, ringline.mjs, door.mjs, tour.mjs, cue.mjs all, rooms.cross.mjs, rooms.deeplink.mjs, contact.mjs all, deeplink.mjs, writing-alias.mjs, history.mjs` | No spec. The script in `tools/docker/` is the test. |
 
 - In the Playwright specs, `tests/e2e/fixtures/site.ts`, `tests/e2e/pages/station.ts` and `tests/e2e/serve.mjs` replace `rooms.kit.mjs`, `r2.kit.mjs` and `serve.mjs` of `tools/docker/`.

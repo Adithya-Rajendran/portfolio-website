@@ -233,7 +233,7 @@ async function run(name) {
       const c = good[0]; if (!c) return;
       await p.evaluate(() => window.__t.mark()); await p.touchscreen.tap(c.x, c.y);
       const named = await until(p, (n) => window.__lobby.display?.state().named === n && !!n, c.name, 25000);
-      await p.waitForTimeout(1200); const rec = await p.evaluate(() => window.__t.mark()), st = await state(p);
+      await p.waitForTimeout(1200); await p.evaluate(() => window.__t.mark()); const st = await state(p);
       chk(5, named, `the tap focused the pick and the bar names it (${c.name})`, st?.named ?? 'no display.state()');
       await settle(p, 60000); await shot(p, '5-tapped');
       const first = await barBox(p); const nextLeft = first.next?.l, prevLeft = first.prev?.l;
