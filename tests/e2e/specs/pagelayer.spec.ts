@@ -2,12 +2,13 @@
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
-const ENTRY = ['index', 'preload-helper', 'regions'];
-const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
+const ENTRY = ['index', 'preload-helper', 'plain'];
+const EAGER = [...ENTRY, 'boot', 'port', 'main', 'content', 'station', 'live', 'web'];
 const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events'];
 const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
-const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER];
+const ROUTER = ['Router'];
+const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...ROUTER];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
 const READING = [...INSPECTING, 'Reader', 'pointer', 'popup', 'attrs'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
@@ -68,6 +69,8 @@ test.describe('page layer', () => {
       expect(before, 'the page layer').toContain('main');
       expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
       expect(seen()).toContain('Things');
+      expect(seen(), 'the router after the cover lifts').toContain('Router');
+      expect(before, 'no router before the cover lifts').not.toContain('Router');
       expect(await page.locator('#app #hud').count()).toBe(1);
       expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
       expect(errors).toEqual([]);

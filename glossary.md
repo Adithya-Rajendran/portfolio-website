@@ -239,6 +239,7 @@ This table gives the approved technical names and technical verbs of the project
 | fold | verb | folds | To close a sheet into its route stop. |
 | force | name | - | A push or a pull on a thing. |
 | foreground | name | - | Only in "foreground group": the process group that the keys of a terminal go to. |
+| fragment | name | fragments | The part of an address after the sign #, which names a place in a page. |
 | frame | name | frames | One image in the sequence of images that the engine draws. |
 | freight | name | - | Only in "freight track": a track for cargo. |
 | furniture | name | - | The chairs, the tables, the shelves and similar items in a room. |
@@ -523,7 +524,7 @@ This table gives the approved technical names and technical verbs of the project
 | reflection | name | reflections | An image of a thing on a mirror or on a polished surface. |
 | refuse | verb | refuses, refused | To stop and not accept a value. |
 | regex | name | - | A text that tells which lines a search finds. |
-| region | name | regions | A part of the page that the legacy shell or the page layer draws, for example the inspect bar. |
+| region | name | regions | A part of the page that the page layer draws, for example the inspect bar. |
 | release | name | - | The end of a drag, when the visitor stops the push. |
 | remote | name | remotes | Only in "Git remote": a different repository that Git can send commits to. |
 | render | verb | renders, rendered, rendering | To draw an image of a scene. |
@@ -544,6 +545,7 @@ This table gives the approved technical names and technical verbs of the project
 | roughness | name | - | The property of a material that makes its reflections less clear. |
 | route | name | routes | The line of the route stops on the route map. |
 | route stop | name | route stops | One of the points on the line of the route map in Navigation. |
+| router | name | - | The part of the page layer that keeps the address of the page and tells the page each address that it goes to. |
 | row | name | rows | A line of a table. |
 | runner | name | runners | A script that runs a set of steps on a machine. |
 | Safari | name | - | The browser of one company, which uses WebKit. |

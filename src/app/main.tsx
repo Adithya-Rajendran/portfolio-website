@@ -1,5 +1,6 @@
-// The page layer: the Solid root over the Station, the regions that Solid draws, the failure and the offer of the shell, and the demo.
-import { render } from '@solidjs/web';
+// The page layer: the Solid root over the Station, its regions, the router of the addresses after the first frame, the failure and the offer, and the demo.
+import { Dynamic, render, type JSX } from '@solidjs/web';
+import type { RouterHistory } from '@solidjs/router';
 import { createSignal, type Component } from 'solid-js';
 import type { Content, RoomId, Station } from '../engine/types.ts';
 import { Bar } from './components/Bar.tsx';
@@ -8,18 +9,20 @@ import type { OfferAsk } from './components/Offer.tsx';
 import { Hud } from './components/Hud.tsx';
 import { Picks, quietMarks, type PicksMirror } from './components/Picks.tsx';
 import type { MarksState } from './components/marks.ts';
-import { drawn } from './regions.ts';
 import { ContentContext } from './state/content.ts';
 import { PageContext, type PageCalls } from './state/page.ts';
 import { StationContext, stationState } from './state/station.ts';
 import { ReaderRegion } from './reader/region.tsx';
 import { ContactRegion } from './contact/region.tsx';
+import type { AddressSink } from './routes/Router.tsx';
 
 export interface MountOptions {
   station: Station;
   page: PageCalls;
   demo: Component | null;
   content: Content;
+  addresses: AddressSink;
+  history: RouterHistory;
 }
 
 export interface Mounted {
@@ -27,6 +30,7 @@ export interface Mounted {
   display(): MarksState;
   fail(message: string): void;
   offer(room: RoomId): Promise<void>;
+  route(): void;
 }
 
 export function mount(root: HTMLElement, options: MountOptions): Mounted {
@@ -34,18 +38,20 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
   const marks: PicksMirror = { state: quietMarks };
   const [failure, setFailure] = createSignal<string | null>(null);
   const [asked, setAsked] = createSignal<OfferAsk | null>(null);
-  const before = drawn('cover') ? document.getElementById('loader') : null;
+  const [addresses, setAddresses] = createSignal<(() => JSX.Element) | undefined>(undefined);
+  const before = document.getElementById('loader');
   const dispose = render(() => (
     <StationContext value={{ station, state: stationState(station) }}>
       <ContentContext value={options.content}>
         <PageContext value={page}>
-          {drawn('hud') ? <Hud /> : null}
-          {drawn('reader') ? <ReaderRegion /> : null}
-          {drawn('picks') ? <Picks mirror={marks} /> : null}
-          {drawn('contact') ? <ContactRegion /> : null}
-          {drawn('cover') ? <Cover failure={failure()} offer={asked()} /> : null}
-          {drawn('bar') ? <Bar /> : null}
+          <Hud />
+          <ReaderRegion />
+          <Picks mirror={marks} />
+          <ContactRegion />
+          <Cover failure={failure()} offer={asked()} />
+          <Bar />
           {Demo ? <Demo /> : null}
+          {addresses() ? <Dynamic component={addresses()} /> : null}
         </PageContext>
       </ContentContext>
     </StationContext>
@@ -56,5 +62,11 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
     display: () => marks.state(),
     fail: (message) => setFailure((now) => now ?? message),
     offer: (room) => new Promise<void>((yes) => setAsked({ room, accept: () => { setAsked(null); yes(); } })),
+    route: () => {
+      import('./routes/Router.tsx').then(
+        (m) => { const router = m.addressRouter(options.history, options.addresses); setAddresses(() => router); },
+        (e: unknown) => console.warn('The router did not load, so the page keeps the addresses without it: ' + (e instanceof Error ? e.message : String(e))),
+      );
+    },
   };
 }

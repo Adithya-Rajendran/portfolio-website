@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      '@solidjs/router':
+        specifier: 2.0.1
+        version: 2.0.1(@solidjs/web@2.0.3(solid-js@2.0.3))(solid-js@2.0.3)
       '@solidjs/web':
         specifier: 2.0.3
         version: 2.0.3(solid-js@2.0.3)
@@ -585,6 +588,16 @@ packages:
       vitest: '>=2.0.0'
     peerDependenciesMeta:
       vitest:
+        optional: true
+
+  '@solidjs/router@2.0.1':
+    resolution: {integrity: sha512-XFmb2A08mcvSnhKoM4x16Kt6olZMlnDUlzHA3w8nX3gpxPxOs40YP07rH2uNuTliTU7lavkcKIlpQzWzRi4yDw==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.0
+      filesystem-routing: '>=0.4.0'
+      solid-js: ^2.0.0
+    peerDependenciesMeta:
+      filesystem-routing:
         optional: true
 
   '@solidjs/signals@2.0.4':
@@ -1511,6 +1524,11 @@ snapshots:
       solid-js: 2.0.3
     optionalDependencies:
       vitest: 5.1.1(@types/node@24.19.4)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@24.19.4))
+
+  '@solidjs/router@2.0.1(@solidjs/web@2.0.3(solid-js@2.0.3))(solid-js@2.0.3)':
+    dependencies:
+      '@solidjs/web': 2.0.3(solid-js@2.0.3)
+      solid-js: 2.0.3
 
   '@solidjs/signals@2.0.4': {}
 

@@ -35,8 +35,3 @@ Each browser step has a directory under `$OUT/steps/`, and the suite does not de
 - A signal to the process group of `check.sh` does not go to the steps, except through the trap. A Ctrl-C in a terminal goes only to the foreground group, which is the group of `check.sh`.
 - A shell that starts `check.sh` as a background job without job control, for example `check.sh &` in a script, makes SIGINT have no effect for it. Send SIGTERM.
 - `tools/check-selftest.sh` shows this behavior with stand-in steps. It uses Docker, and it runs for approximately one minute.
-
-## The recorder of the opening checks
-
-- The recorder in `tools/docker/r2.kit.mjs`, which `opening.mjs` uses, counts its measurements and the maximum time between two measurements.
-- A check that a thing does not appear is correct only when that time is a maximum of 250 ms. If the time is more, the check fails with the text `SET-UP, not the page`.
