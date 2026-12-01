@@ -5,8 +5,7 @@ import { Dynamic, type JSX } from '@solidjs/web';
 import { useStation } from '../state/station.ts';
 import { useContent } from '../state/content.ts';
 import { usePage } from '../state/page.ts';
-import { FIRST_PATH } from './port.ts';
-import { viewFor } from './view.ts';
+import { FIRST_PATH, viewFor } from './port.ts';
 
 export function ReaderRegion(): JSX.Element {
   const { station } = useStation();

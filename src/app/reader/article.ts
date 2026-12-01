@@ -2,8 +2,7 @@
 import { createRoot, flush } from 'solid-js';
 import { article } from '../components/article/Article.tsx';
 import type { View } from '../components/article/types.ts';
-import { FIRST_PATH as FIRST } from './port.ts';
-import { viewFor } from './view.ts';
+import { FIRST_PATH as FIRST, viewFor } from './port.ts';
 
 const known = new Map<string, Promise<Element>>();
 

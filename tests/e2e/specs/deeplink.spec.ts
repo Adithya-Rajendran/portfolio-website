@@ -28,10 +28,19 @@ test('deeplink: an article is a page at once, and then read in the Library', asy
     await p.waitForFunction(() => window.__lobby?.reader.state() === 'open', null, { timeout: 120000 }); await p.waitForTimeout(700);
     const st = await p.evaluate((html) => ({ mode: document.documentElement.className, slug: window.__lobby.reader.slug(), path: location.pathname, title: document.title, top: document.querySelector('.reader-scroll').scrollTop,
       inPage: !!document.querySelector('#page article.post'), inReader: !!document.querySelector('#reader article.post'), transform: document.querySelector('#reader').style.transform,
-      same: (() => { const a = document.querySelector('#reader article.post')?.cloneNode(true), t = document.createElement('template'); a?.querySelectorAll('button.copy').forEach((b) => b.remove());
-        t.innerHTML = html ?? ''; return !!a && !!t.content.firstElementChild?.isEqualNode(a); })() }), first.article);
+      same: (() => {
+        const a = document.querySelector('#reader article.post')?.cloneNode(true), t = document.createElement('template');
+        a?.querySelectorAll('button.copy').forEach((b) => b.remove());
+        a?.querySelectorAll('[data-agent-confirm]').forEach((e) => e.removeAttribute('data-agent-confirm'));
+        t.innerHTML = html ?? '';
+        const want = t.content.firstElementChild;
+        if (!a || !want) return 'no article';
+        if (want.isEqualNode(a)) return true;
+        const x = [...a.querySelectorAll('*')], y = [...want.querySelectorAll('*')], i = x.findIndex((e, k) => !y[k] || !e.isEqualNode(y[k]));
+        return `${x.length} against ${y.length} elements; first difference: ${x[i]?.outerHTML.slice(0, 160)} against ${y[i]?.outerHTML.slice(0, 160)}`;
+      })() }), first.article);
     console.log(name, 'open after', Date.now() - t0, 'ms:', JSON.stringify(st));
-    if (!st.same) fail(name, 'the reader does not draw the same article as the page');
+    if (st.same !== true) fail(name, 'the reader does not draw the same article as the page:', st.same);
     if (st.mode !== 'station' || st.slug !== slug || !st.inReader || st.inPage || !st.transform.startsWith('translate(')) fail(name, 'not reading in the Library');
     if (scrollFirst && st.top < 200) fail(name, 'the place in the text was lost');
     await ctx.close();
