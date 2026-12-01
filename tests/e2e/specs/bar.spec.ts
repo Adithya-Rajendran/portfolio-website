@@ -1,4 +1,4 @@
-// End-to-end spec of the inspect bar: the Library list and its keys, the toolbar and the tour, the Ring Line's menu, the phone list, and no layout reads in its frames
+// End-to-end spec of the inspect bar: the Library list and its keys, the toolbar, the Ring Line's menu, the phone list and no layout reads in frames
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
