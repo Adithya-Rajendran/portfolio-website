@@ -1,9 +1,10 @@
-// End-to-end spec of the page layer: the scripts that each state of the page may load, the reader region, and the demo behind its switch
+// End-to-end spec of the page layer: the scripts each state of the page may load, the buttons of the things, the reader region and the demo
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
-const AT_REST = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
-const READING = [...AT_REST, 'Reader', 'use-primitive', 'announce'];
+const EAGER = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
+const AT_REST = [...EAGER, 'Things', 'use-primitive', 'announce', 'roving-focus'];
+const READING = [...AT_REST, 'Reader'];
 const DEMO = [...AT_REST, 'Demo', 'use-primitive', 'announce'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
@@ -24,7 +25,19 @@ async function ready(page: Page, room = 'lobby') {
 }
 
 test.describe('page layer', () => {
-  test('loads only the scripts of a room at rest, with no part of UI SDK', async ({ page }) => {
+  test('loads only the eager scripts while the first room loads, and no buttons of the things', async ({ page }) => {
+    const seen = scripts(page);
+    await page.route('**/assets/**', () => {});
+    await page.goto('/');
+    await page.waitForFunction(() => !!document.getElementById('cue'), undefined, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__station?.room.get().status ?? 'loading')).not.toBe('ready');
+    expect(outside(seen(), EAGER)).toEqual([]);
+    expect(seen()).toContain('main');
+    expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
+  });
+
+  test('loads only the scripts of a room at rest, with the buttons of the things', async ({ page }) => {
     const errors = attachErrorCollector(page);
     const seen = scripts(page);
     await page.goto('/');
@@ -32,7 +45,10 @@ test.describe('page layer', () => {
     await page.waitForTimeout(1000);
     expect(outside(seen(), AT_REST)).toEqual([]);
     expect(seen()).toContain('main');
-    expect(await page.locator('#app').evaluate((el) => [...el.children].map((c) => `${c.id}:${(c as HTMLElement).hidden}:${c.childElementCount}`))).toEqual(['reader:true:0']);
+    await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button'), undefined, { timeout: 30_000 });
+    expect(outside(seen(), AT_REST)).toEqual([]);
+    expect(seen()).toContain('Things');
+    expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
     expect(errors).toEqual([]);
   });
 

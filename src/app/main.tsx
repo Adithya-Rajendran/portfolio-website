@@ -2,6 +2,8 @@
 import { render } from '@solidjs/web';
 import type { Component } from 'solid-js';
 import type { Content, Station } from '../engine/types.ts';
+import { Picks, quietMarks, type PicksMirror } from './components/Picks.tsx';
+import type { MarksState } from './components/marks.ts';
 import { drawn } from './regions.ts';
 import { ContentContext } from './state/content.ts';
 import { StationContext, stationState } from './state/station.ts';
@@ -13,14 +15,22 @@ export interface MountOptions {
   content: Content;
 }
 
-export function mount(root: HTMLElement, options: MountOptions): () => void {
+export interface Mounted {
+  dispose(): void;
+  display(): MarksState;
+}
+
+export function mount(root: HTMLElement, options: MountOptions): Mounted {
   const { station, demo: Demo } = options;
-  return render(() => (
+  const marks: PicksMirror = { state: quietMarks };
+  const dispose = render(() => (
     <StationContext value={{ station, state: stationState(station) }}>
       <ContentContext value={options.content}>
         {drawn('reader') ? <ReaderRegion /> : null}
+        {drawn('picks') ? <Picks mirror={marks} /> : null}
         {Demo ? <Demo /> : null}
       </ContentContext>
     </StationContext>
   ), root);
+  return { dispose, display: () => marks.state() };
 }

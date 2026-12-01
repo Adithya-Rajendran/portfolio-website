@@ -26,7 +26,7 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 
 | Script | Tests |
 |---|---|
-| `hud.mjs`, with `desktop`, `phone`, `reduced` or `all` | [The display of the visitor](../explanation/display.md): the display lock, the names, the caption of the bar and the hint. The READ glyph and the scan do not move until the visitor requests READ. |
+| `hud.mjs`, with `desktop`, `phone`, `reduced` or `all` | [The display of the visitor](../explanation/display.md): the names, the caption of the bar and the hint. The READ glyph and the scan do not move until the visitor requests READ. |
 | `rooms.text.mjs` | The words of the page (`sub`), and the wall screens that are not picks. |
 | `opening.mjs` | The ways that a thing opens for [the reader](../explanation/reading.md): Fabrication (scan, receive), the books of the Lounge and a route stop that unfolds. |
 | `turn.mjs` | The turn of the route map with a mouse, a pen, touch and a wheel, the tour and the hint of Navigation. |
