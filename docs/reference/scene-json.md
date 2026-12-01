@@ -41,5 +41,5 @@ An entry of `focus` is a thing that the camera can come to, with the fields `c`,
 | `shafts.reach` | The distance from the window along which the shafts decrease. The default is `6`. |
 
 - Only a room with a window and a sun shadow map shows sun shafts.
-- The `density` of the Atrium is `0.9`, of the Lounge `0.45`, of the Library `0.7` and of Contact `0.35`.
-- The `reach` of Contact is `4`, and the other rooms use the default.
+- The `density` of the Atrium is `0.9`, of the Lounge `0.45`, of the Library `0.7` and of Contact `0.2`.
+- The `reach` of Contact is `3`, and the other rooms use the default.
