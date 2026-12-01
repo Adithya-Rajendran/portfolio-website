@@ -262,8 +262,7 @@ export interface RawReader {
   url(): string | null;
   title(): string | null;
   offeredBy(): Pick | null;
-  jump(id: string): void;
-  scrollTo(id: string): void;
+  content(ready: boolean, headHeight?: number): void;
   frame(): ReaderFrame | null;
 }
 
@@ -358,6 +357,7 @@ export interface Station {
   jump(anchor: string): void;
   readerScrollTo(anchor: string): void;
   frameOf(what: 'reader'): ReaderFrame | null;
+  setReaderContentReady(ready: boolean, headHeight?: number): void;
 
   contact: Readable<ContactInfo>;
   contactLinkRect(index: number): Rect | null;

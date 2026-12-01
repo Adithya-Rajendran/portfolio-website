@@ -665,6 +665,7 @@ This table gives the approved technical names and technical verbs of the project
 | timeout | name | timeouts | A time limit after which a program stops a step. |
 | timer | name | timers | Only in "timer query": a query that gives the time of the GPU for a part of the work. |
 | title | name | titles | The name of a page, a post or a project. |
+| toast | name | toasts | A short message that the page shows for a short time and that a screen reader reads. |
 | token | name | tokens | A text that gives access to a service. |
 | tone | name | - | Only in "tone mapping": the change of HDR values into the values of the screen. |
 | total | name | totals | The result when you add numbers. |

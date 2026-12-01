@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DEV } from '../dev.js';
 import { SKIP, num, B, V, dispose } from '../kit/index.ts';
 import { createScreens } from '../screens.ts';
-import { createReader } from '../reader.ts';
+import { createReader } from '../reader3d.ts';
 import { probeEnvironment } from '../reflections.ts';
 import type { Room, RoomId, RoomText } from '../types.ts';
 import { isRoomWords, type RoomOptions, type SceneInfo } from './info.ts';
@@ -45,7 +45,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const { screenMeshes, pivots, liveCam } = dressModel(id, k, gltf.scene, scene, screens, glass, floors, hidden);
   const sky = buildSky(k, scene, hidden, { CAM, SUN, sunNow, PORTAL });
   const { hologram, drone, routeMap, comms } = await addThings(k, scene, text, volumes, base, { SUN });
-  const reader = words ? createReader({ scene, camera, text: { ...words, mark: text.nav }, onLink: opts.onLink, onShown: opts.onShown, clearance: opts.clearance }) : null;
+  const reader = words ? createReader({ scene, camera, text: { ...words, mark: text.nav }, onShown: opts.onShown, clearance: opts.clearance, titleOf: opts.titleOf, view: opts.view, pointer: opts.pointer }) : null;
   if (reader) hidden.push(reader.root);
   const rp = new RoomPicks({ info, text, display, words, scene, camera, CAM, TGT, reader, drone, comms, volumes, shelf, routeMap });
   scene.updateMatrixWorld(true);

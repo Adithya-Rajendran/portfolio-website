@@ -13,14 +13,14 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list is empty, so the legacy shell draws all regions.
+The list has only the region `reader`, so the legacy shell draws the other regions.
 
 ## Start
 
 `src/main.js` loads the page layer only when `SOLID` has a region, or when the query has `ui=demo`.
 On a host that is not a DEV host, the page does not use the query `ui=demo`.
 After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
-That function gives the `Station` to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
+That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
 
 ## The values of the Station
 
@@ -28,6 +28,25 @@ That function gives the `Station` to `mount()` of `src/app/main.tsx`, which draw
 Each accessor follows the changes of its value, so the page layer does not read the engine again and again.
 A clock gives the time each 500 ms for the live values of the rooms.
 The components receive the `Station` and the accessors from `StationContext`.
+
+## The reader region
+
+`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the reader opens for the first time.
+On the page of an article, it loads the frame at the start.
+The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
+A bar under the article shows the part of the article above the view.
+
+`articleFor()` in `src/app/reader/article.ts` gives the article for a path.
+For the first path of the page, it is the article of `#page`.
+For other paths, it is the article of the page that it requests.
+When the article is in the frame, the region calls `setReaderContentReady` of the `Station`.
+In each frame, the region reads `frameOf('reader')` and sets the size and the transform of `#reader`.
+
+The object in `src/app/reader/port.ts` connects the region and the legacy shell.
+The region gives the links and the title of the article to the shell through it.
+The shell gives the headings of the addresses to the region through it.
+A COPY button copies the code and shows `COPIED` for 1600 ms.
+It also shows a toast of UI SDK that a screen reader reads.
 
 ## UI SDK
 
