@@ -14,10 +14,12 @@ export const windowShadow = (unit: number, size: number) => `float windowVisibil
   vec3 up=vec3(uSunVP[0][1],uSunVP[1][1],uSunVP[2][1])*halfWidth;
   vec2 dz=vec2(dot(face,right),dot(face,up))*(unit/(70.*incidence));
   vec2 tc=sp.xy*float(resolution); float open=0.,z=sp.z-(.0015+unit*.12)/70.;
-  for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
-    ivec2 ij=clamp(ivec2(floor(tc+vec2(float(i),float(j))*1.3)),ivec2(0),ivec2(resolution-1));
+  vec2 b=tc-1.5, f=fract(b); ivec2 i0=ivec2(floor(b));
+  for(int i=0;i<4;i++) for(int j=0;j<4;j++){
+    float w=(i==0?1.-f.x:i==3?f.x:1.)*(j==0?1.-f.y:j==3?f.y:1.);
+    ivec2 ij=clamp(i0+ivec2(i,j),ivec2(0),ivec2(resolution-1));
     float receiver=z+dot(dz,vec2(ij)+.5-tc);
-    open+=step(receiver,texelFetch(tShadow,ij,0).r);
+    open+=w*step(receiver,texelFetch(tShadow,ij,0).r);
   }
   return open/9.;
 }`;
