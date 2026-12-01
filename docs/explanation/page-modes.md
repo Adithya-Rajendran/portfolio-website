@@ -6,7 +6,7 @@ depends: [docs/explanation/reading.md]
 # The modes of the page
 
 Each page of the site is in one of three modes.
-A class on the `<html>` element tells the mode, and `src/styles/post.css` gives the styles for each mode.
+A class on the `<html>` element tells the mode, and the style sheets in `src/styles/` give the styles for each mode.
 A script of one line in the head of the shell sets the class.
 
 | Class | When | What the page shows |
