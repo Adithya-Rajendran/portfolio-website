@@ -175,12 +175,13 @@ async function watchGlyph(page: Page) {
     const tick = () => {
       const l = w.__lobby, q = l.picks.find((x: any) => x.reads), m = q?.mesh, c = w.__cov;
       if (m && m.parent.visible && c) {
+        const glyph = m.parent;
         l.camera.updateMatrixWorld(true);
-        m.updateWorldMatrix(true, false);
-        const g = m.geometry.parameters;
+        glyph.updateWorldMatrix(true, false);
+        const g = glyph.geometry.parameters;
         let bottom = -Infinity, left = Infinity, right = -Infinity;
         for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          const v = new THREE.Vector3((x * g.width) / 2, (y * g.height) / 2, 0).applyMatrix4(m.matrixWorld).project(l.camera);
+          const v = new THREE.Vector3((x * g.width) / 2, (y * g.height) / 2, 0).applyMatrix4(glyph.matrixWorld).project(l.camera);
           const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight;
           bottom = Math.max(bottom, py); left = Math.min(left, px); right = Math.max(right, px);
         }
