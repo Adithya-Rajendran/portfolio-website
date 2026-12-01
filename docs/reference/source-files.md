@@ -13,10 +13,11 @@ This reference gives the directories of the repository and the files that the si
 |---|---|
 | `src/` | The scripts and the CSS files of the site. See [the Vite output](../explanation/vite-output.md). |
 | `src/engine/` | The scripts of the 3D station. `src/engine/station.ts` gives the `Station` that the page uses. |
-| `src/legacy-shell/` | The page code of the station, which uses only the `Station`. |
 | `src/app/` | The page layer in Solid. See [the page layer](../explanation/page-layer.md). |
 | `src/app/ui/` | One file for each component of UI SDK that the page layer uses. |
-| `src/app/state/` | The values of the `Station` as Solid accessors, the content of the site, and the functions of the legacy shell that the page layer uses. |
+| `src/app/state/` | The values of the `Station` as Solid accessors, the content of the site, and the functions of `boot()` that the page layer uses. |
+| `src/app/shell/` | The start of the station page, the pointer and the keys of the visitor, the plain page and the test hooks. |
+| `src/app/routes/` | The router of the addresses, and the room and the article that each address names. |
 | `src/app/components/` | The components of the page layer. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
 | `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
@@ -46,15 +47,15 @@ The Blender scripts make the `.blend` files.
 |---|---|
 | `index.html` | The shell of the site. [The page generator](../explanation/page-generator.md) makes each page from the copy that Vite writes to `dist/index.html`. |
 | `public/content.json` | All words of the rooms: the text of the pages, the wall screens, the hologram labels and the route stops. Change the words of the rooms in this file. |
-| `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine, `src/legacy-shell/shell.js` and, when it is necessary, the page layer. |
+| `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine, `src/app/shell/boot.ts` and the page layer. |
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
-| `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
-| `src/legacy-shell/shell.js` | The keys, the pointer, the addresses and the failures. |
+| `src/app/shell/boot.ts` | The start of the station page. It makes the `Station` and the page layer, and it makes the room and the address agree. |
+| `src/app/routes/address.ts` | The room and the article that an address names, and the address of a room. |
 | `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
 | `src/app/components/Bar.tsx` | The inspect bar: the bar and `#named`. The controls are in `InspectBar.tsx` and the menu of stops is in `Stops.tsx`. |
 | `src/app/components/Cover.tsx` | The cover `#loader` and the message of a failure. `Offer.tsx` has the offer `#stepin`. |
-| `src/legacy-shell/plain.js` | The plain page with the notice `#nogl`, and the message of a failure before the page layer draws the cover. At `/`, a failure sets `inert` on the page under the cover. |
+| `src/app/shell/plain.ts` | The plain page with the notice `#nogl`, and the message of a failure before the page layer draws the cover. At `/`, a failure sets `inert` on the page under the cover. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
 | `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
 | `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
@@ -67,7 +68,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/room/frame.ts` | The work of a room for each frame. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
-| `src/legacy-shell/display.js` | The state of the display that the tests read. |
+| `src/app/shell/lobby.ts` | `window.__lobby` with the state of the display that the tests read. |
 | `src/engine/comms.ts` | The field of Comms, the image of each link and the place of each link on the screen. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |

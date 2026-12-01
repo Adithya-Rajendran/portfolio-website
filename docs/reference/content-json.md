@@ -19,7 +19,7 @@ This reference gives the keys of `public/content.json` that the tests read.
 
 ## Comms
 
-- `rooms.comms` has `cta` (`GET IN TOUCH  →`) and `bright: true`. With `bright`, `src/legacy-shell/shell.js` sets `body.bright`.
+- `rooms.comms` has `cta` (`GET IN TOUCH  →`) and `bright: true`. With `bright`, `src/app/shell/boot.ts` sets `body.bright`.
 - The screens of Comms have the label `COMMS` and two fields that `src/content/site.js` fills.
 - `rooms.comms.comms` has `title`, `standby`, `openTo`, `resume`, `opens` and `writeNote`.
 - Comms gives three links: `profile.contact.links` and then `profile.resume`.

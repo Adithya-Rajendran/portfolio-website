@@ -25,7 +25,11 @@ This reference gives the paths that the site serves and the paths of the first v
 
 - A canonical path ends with `/`.
 - The canonical origin is `content.SITE` in `tools/content.py`.
-- An address with the query `?room=<id>` opens the Atrium, and the address does not change.
+- The path names the room. A path under the path of a room names an article in that room.
+- A fragment of an address is a place in a page. After the path of a room other than the Atrium, it also names an article, for example `/about/#focus`.
+- The query `?room=<id>` names no room on any host. An address with this query opens the room of its path, and the address does not change.
+- To open an article writes one new address to the history of the browser. To go to a different section of the open article replaces the address.
+- Back and Forward open the room, the article or the section of the address at once, and the camera does not fly.
 
 ## Paths of the first version
 

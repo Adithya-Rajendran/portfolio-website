@@ -10,7 +10,7 @@ The display of the visitor is the set of parts that the page shows on the rooms:
 
 `src/app/components/Hint.tsx` makes the hint.
 The page layer makes the bar and its caption. See [the page layer](page-layer.md#the-inspect-bar).
-`src/legacy-shell/display.js` gives the state of the display that the tests read.
+`src/app/shell/lobby.ts` gives the state of the display that the tests read.
 
 ## Parts that do not move
 
@@ -49,7 +49,7 @@ After the visitor selects a thing for the first time, the general hint goes away
 
 ## The turn of the route map
 
-The route map of Navigation turns about the axis of the table, with `TURN` and `createTurn()` in `src/engine/turn.js`, and the pointer and wheel events in `src/legacy-shell/shell.js`.
+The route map of Navigation turns about the axis of the table, with `TURN` and `createTurn()` in `src/engine/turn.js`, and the pointer and wheel events in `src/app/shell/input.ts`.
 
 - A drag across the room with a mouse, a pen or a finger turns the map. A wheel that goes left and right (`deltaX`), or Shift with a vertical wheel, also turns it.
 - A drag must be more than 6 px, and its part from left to right must be equal to or more than its vertical part.
