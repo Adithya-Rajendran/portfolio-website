@@ -390,7 +390,7 @@ export class Lighting implements PostEffects {
     if (this.level !== 'full' || !this.buffer() || !camera) return;
     this.fit(post);
     if (this.tagged !== scene || ++this.sinceTag >= 60) this.tag(scene);
-    const minPx = num('depthpx', 30), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
+    const minPx = num('depthpx', 6), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
     for (const e of this.depthList) {
       e.material = e.mesh.material; e.shown = e.mesh.visible;
       if (e.shown && !(e.mesh instanceof THREE.InstancedMesh) && minPx > 0) {
