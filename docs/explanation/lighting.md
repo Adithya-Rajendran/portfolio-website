@@ -42,7 +42,7 @@ The post passes add four effects of light to the image of the room.
 
 - The sun shafts stop at the window and at the first surface on the ray.
 - The pass of the sun shafts has a lower resolution than the image. The last pass uses the depth of each pixel to select the texels of the shafts. Then the shafts do not cross the edges of objects.
-- At `tier=0`, the effects use a small pass that writes only the depth. This pass draws each mesh that writes depth in the image, but not a mesh that is smaller than 30 pixels on the screen. This pass costs less than a copy of the depth of the image.
+- At `tier=0`, the effects use a small pass that writes only the depth. This pass draws each mesh that writes depth in the image, but not a mesh that is less than 30 pixels on the screen. This pass costs less than a copy of the depth of the image.
 - At `tier=1`, the effects use the depth of the image, with less steps and a lower resolution. The lens does not move the colors apart.
 - `scene.json` sets the quantity of sunlight in the shafts and the quantity of dust in each room. See [the scene file](../reference/scene-json.md#shafts).
 - The dust uses a fixed texture of noise. Its motion uses the clock of the page. With a fixed clock, the image is the same each time.
