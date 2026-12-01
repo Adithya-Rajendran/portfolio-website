@@ -214,7 +214,7 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     await shot(p, '4-fab');
     const all = await cands(p), good = all.filter((c) => c.ok);
     if (good.length < all.length) note(`Fabrication: ${all.length - good.length} of ${all.length} picks cannot be pointed at from the room's view (behind another pick, off screen or too big); they are skipped: ${all.filter((c) => !c.ok).map((c) => `#${c.i} ${c.type}${c.self ? '' : ' (covered)'}${c.behind ? ' (off view)' : ''}`).join(', ')}`);
-    chk(3, 'at least two picks of Fabrication can be pointed at (the test can run)', { picks: all.length, pointable: good.length });
+    chk(3, good.length >= 2, 'at least two picks of Fabrication can be pointed at (the test can run)', { picks: all.length, pointable: good.length });
     if (phone) {
       const c = good[0]; if (!c) return;
       await p.evaluate(() => window.__t.mark()); await p.touchscreen.tap(c.x, c.y);
