@@ -1,6 +1,6 @@
 // Component tests of the head-up display: the nav, the view toggle, the hero, the facts and the hint, with the UI SDK pattern check and the Solid diagnostics.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page as view, userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
 import { settle } from '@ui-sdk/core/testing';
@@ -48,6 +48,7 @@ function show(room: string | null = 'lobby', volumes = 1) {
 const hud = () => document.getElementById('hud')!;
 const ready = async () => { await settle(); flush(); await vi.waitFor(() => expect(document.querySelector('#hud nav [data-view="1"]')).not.toBeNull()); flush(); };
 
+beforeEach(async () => { await view.viewport(1280, 720); });
 afterEach(cleanup);
 
 describe('Hud', () => {

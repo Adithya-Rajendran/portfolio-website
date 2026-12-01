@@ -1,9 +1,7 @@
-// Check of the cue on the Library terminal and of the drone errand
-import { PROFILES, load, suite, launch, context, open, inRoom, until, poke, snap } from './rooms.kit.mjs';
-import { sleep, camStill, dstate } from './r2.kit.mjs';
-const which = process.argv.slice(2).find((a) => a !== '-v') || 'all', S = suite('cue'), { chk, note } = S;
-const { content } = await load(), D = content.display, CUE = content.rooms.writing.cue;
-const b = await launch();
+// End-to-end spec of the cue on the Library's terminal and of the time the drone takes to bring the farthest volume
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { camStill, checklist, dstate, inRoom, load, open, poke, profileOf, sleep, until } from '../helpers/kit.ts';
 
 const cueNow = (p) => p.evaluate(async () => {
   const THREE = window.__modules.THREE, l = window.__lobby, s = l.display.state(), q = l.picks.find((x) => x.options), m = q.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
@@ -19,10 +17,13 @@ const cueNow = (p) => p.evaluate(async () => {
 const onTerminal = (c, tol = 2.5, pad = 6) => { const [x, y, w, h] = c.cue.rect, a = c.term; return Math.abs(x - (a.l - pad)) <= tol && Math.abs(y - (a.t - pad)) <= tol && Math.abs(x + w - (a.r + pad)) <= tol && Math.abs(y + h - (a.b + pad)) <= tol; };
 const opened = (p) => until(p, () => document.querySelectorAll('#ways.list [data-option]').length > 0 && !window.__lobby.display.state().gliding, null, 90000);
 
-async function run(name) {
-  S.profile(name); const P = PROFILES[name], phone = P.phone, still = !!P.reducedMotion, W = P.viewport.width, H = P.viewport.height, errs = [], kind = phone ? 'touch' : 'pointer';
+test('cue: the cue on the terminal, and the errand of the drone @timing', async ({ context, profile }) => {
+  test.setTimeout(900_000);
+  const S = checklist(profile.name), { chk, note } = S, name = profile.name;
+  const { content } = await load(), D = content.display, CUE = content.rooms.writing.cue;
+  const P = profileOf(profile), phone = P.phone, still = !!P.reducedMotion, W = P.viewport.width, H = P.viewport.height, errs = [], kind = phone ? 'touch' : 'pointer';
   console.log(`\n=== ${name} ${W}x${H}`);
-  const ctx = await context(b, P);
+  const ctx = context;
   const p = await open(ctx, '/blog/?rollat=20', 'writing', errs, { pin: false }); await until(p, () => window.__lobby.ready() >= 1 && window.__lobby.picks.length > 0, null, 60000);
   chk('C', 'cue' in (await dstate(p)), 'display.state() has a `cue` key (null or { name, words, rect })');
   chk('C', await until(p, () => !!window.__lobby.display.state().cue, null, 240000), 'the camera has come to the wide view and the cue stands on the terminal');
@@ -39,7 +40,6 @@ async function run(name) {
   chk('C', seen.every((c) => !c.meets), "and it never meets the page's words", seen.map((c) => c.tag));
   void still_;
   if (still) chk('C', await p.evaluate(() => [...document.querySelectorAll('#cue, #cue *')].every((e) => { const cs = getComputedStyle(e), z = (s) => s.split(',').every((x) => parseFloat(x) === 0); return z(cs.transitionDuration) && z(cs.animationDuration); })), 'reduced motion: #cue has no transition or animation');
-  await p.screenshot({ path: `/out/cue-${name}-wide.png` }).catch(() => {});
 
   if (!phone) {
     let r = c0.cue.rect; for (let i = 0; i < 12; i++) { const at = [r[0] + r[2] / 2, r[1] + r[3] / 2]; await p.mouse.move(...at, { steps: 4 }); await sleep(900); const s = await dstate(p); r = (s.lock ?? s.cue)?.rect ?? r; if (s.lock && Math.hypot(r[0] + r[2] / 2 - at[0], r[1] + r[3] / 2 - at[1]) < 6) break; }
@@ -55,7 +55,6 @@ async function run(name) {
     chk('C', (await opened(p)) && (await dstate(p)).named === D.catalogue, 'a tap on the tag\'s words opens the terminal (the terminal itself is only about 58 x 34 CSS px)', (await dstate(p)).named);
   }
   chk('C', (await dstate(p)).cue === null, 'with the terminal in focus there is no cue');
-  await p.screenshot({ path: `/out/cue-${name}-open.png` }).catch(() => {});
 
   if (!phone && !still) {
     const far = await p.evaluate(() => window.__lobby.volumes().length - 1), slug = await p.evaluate((i) => window.__lobby.volumes()[i].slug, far);
@@ -77,7 +76,5 @@ async function run(name) {
     chk('C', (await opened(p)) && (await dstate(p)).named === D.catalogue, 'and a click on the terminal itself opens it');
   }
   chk('C', errs.length === 0, 'no pageerror, console error or failed request', [...new Set(errs)].slice(0, 5));
-  await ctx.close();
-}
-try { for (const n of which === 'all' ? ['desktop', 'phone', 'reduced'] : [which]) await run(n); } finally { await b.close(); }
-S.finish();
+  S.finish();
+});

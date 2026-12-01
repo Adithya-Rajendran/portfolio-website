@@ -25,7 +25,9 @@ The head-up display loads the bundle of the button of UI SDK after the first roo
 
 The router of the addresses and `@solidjs/router` are in a different bundle, which the page loads after the first frame of the first room.
 
-Vite makes one CSS file from `src/styles/style.css` and `src/styles/post.css`.
+Vite makes one CSS file from the style sheets that `index.html` links.
+These style sheets give the properties of the site, the shell, the cover, the article and the plain page.
+Each component of the page layer loads its style sheet, so its styles are in the CSS file of its bundle.
 The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.
 For this reason, the cache rule of `/app/*` is `immutable`. See [the cache rules](../reference/endpoints.md#cache-rules).
 

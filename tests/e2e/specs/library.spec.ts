@@ -1,23 +1,7 @@
-// Library room check on desktop, phone and reduced motion
-import { chromium } from 'playwright';
-import { streamAbort } from './reqfail.mjs';
-const ORIGIN = process.env.ORIGIN || 'http://127.0.0.1:8080', which = process.argv[2] || 'all';
-const results = [];
-let profile = '';
-function chk(item, ok, what, detail = '') {
-  results.push({ profile, item, ok: !!ok, what, detail });
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} [${profile} ${item}] ${what}${detail !== '' ? ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : ''}`);
-  return !!ok;
-}
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const index = await (await fetch(`${ORIGIN}/blog/index.json`)).json();
-
-const PROFILES = {
-  desktop: { viewport: { width: 1280, height: 720 }, phone: false },
-  phone: { viewport: { width: 390, height: 844 }, phone: true, hasTouch: true, isMobile: true },
-  reduced: { viewport: { width: 1280, height: 720 }, phone: false, reducedMotion: 'reduce' },
-};
+// End-to-end spec of the Library: the catalogue, a chosen volume, the reader, the keys, Back and Forward, and reduced motion
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, profileOf, sleep, streamAbort } from '../helpers/kit.ts';
 
 async function open(ctx, path, P) {
   const p = await ctx.newPage(), errs = P.errs;
@@ -40,12 +24,14 @@ const snap = (p) => p.evaluate(() => { const l = window.__lobby, r = document.qu
     listShown: vis(w) && w.classList.contains('list') && w.querySelectorAll('[data-option]').length, current: [...w.querySelectorAll('[data-option]')].findIndex((x) => x.hasAttribute('aria-current')),
     barShown: vis(document.querySelector('#inspectbar'))  }; });
 
-async function run(name) {
-  profile = name; const P = { ...PROFILES[name], errs: [] }, phone = P.phone;
+test('library: the catalogue, a volume, the reader, the keys and history', async ({ context, profile }) => {
+  test.setTimeout(900_000);
+  const S = checklist(profile.name), { chk } = S, name = profile.name;
+  const index = await (await fetch(`${ORIGIN}/blog/index.json`)).json();
+  const P = { ...profileOf(profile), errs: [] }, phone = P.phone;
   console.log(`\n=== ${name} ${P.viewport.width}x${P.viewport.height}${P.reducedMotion ? ' reduced-motion' : ''}`);
-  const ctx = await b.newContext({ viewport: P.viewport, ...(phone ? { hasTouch: true, isMobile: true } : {}), ...(P.reducedMotion ? { reducedMotion: P.reducedMotion } : {}),
-    permissions: ['clipboard-read', 'clipboard-write'] });
-  const W = P.viewport.width, H = P.viewport.height, posts = index.posts, shot = (p, n) => p.screenshot({ path: `/out/lib-${name}-${n}.png` }).catch(() => {});
+  const ctx = context;
+  const W = P.viewport.width, H = P.viewport.height, posts = index.posts, shot = async (_p, _n) => {};
   const poke = async (p, sel) => { try { await (phone ? p.tap(sel, { timeout: 15000 }) : p.click(sel, { timeout: 15000 })); return true; } catch (e) { return String(e.message).split('\n')[0]; } };
   const tapAt = (p, x, y) => (phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
   const title = (slug) => posts.find((q) => q.slug === slug)?.title;
@@ -137,7 +123,7 @@ async function run(name) {
         await p.waitForTimeout(1500);
         const tf = await p.evaluate(() => { const r = document.querySelector('#reader'); return { inline: r.style.transform, computed: getComputedStyle(r).transform }; });
         chk(4, /^translate\(-?[\d.]+px, -?[\d.]+px\)$/.test(tf.inline) && /^matrix\(1, 0, 0, 1, -?[\d.]+, -?[\d.]+\)$/.test(tf.computed), 'once open, its transform is a plain translate(...)', tf);
-        chk(4, /^translate\(/.test(first.tf), 'the transform was already a translate at the instant the state turned open', first.tf);
+        chk(4, first.tf.startsWith('translate('), 'the transform was already a translate at the instant the state turned open', first.tf);
         chk(4, !/\./.test(tf.inline), 'the translate is in whole pixels (sharp text)', tf.inline);
         chk(4, g.clip === '' , 'the reveal clip is gone once open', g.clip);
         chk(4, g.sw[0] <= g.sw[4] && g.sw[1] <= g.sw[4] && g.sw[2] <= g.sw[3] + 1 && g.out.length === 0 && g.sy[0] === 0, 'nothing overflows the page horizontally', { scrollWidth: g.sw, out: g.out.slice(0, 5), scroll: g.sy });
@@ -321,7 +307,7 @@ async function run(name) {
     if (read.ok) {
       await p.waitForTimeout(2000); await shot(p, '1-open');
       const tf = await p.evaluate(() => document.querySelector('#reader').style.transform);
-      chk(9, /^translate\(/.test(tf), 'and its transform is a plain translate once the camera is still', tf);
+      chk(9, tf.startsWith('translate('), 'and its transform is a plain translate once the camera is still', tf);
       const rail = await p.evaluate(() => document.querySelectorAll('.reader-rail a').length);
       if (rail > 2) {
         await poke(p, `.reader-rail li:nth-child(${rail >> 1}) a`); await p.waitForTimeout(150);
@@ -334,12 +320,5 @@ async function run(name) {
 
   const errs = [...new Set(P.errs)];
   chk(10, errs.length === 0, 'no pageerror, console error or failed request', errs.slice(0, 8));
-  await ctx.close();
-}
-
-try { for (const name of which === 'all' ? ['desktop', 'phone', 'reduced'] : [which]) await run(name); } finally { await b.close(); }
-console.log('\n=== summary');
-const items = [...new Set(results.map((r) => r.item))].sort((a, b) => a - b);
-for (const it of items) { const rs = results.filter((r) => r.item === it), bad = rs.filter((r) => !r.ok); console.log(`item ${it}: ${bad.length ? 'FAIL' : 'PASS'} (${rs.length - bad.length}/${rs.length})${bad.map((r) => `\n    [${r.profile}] ${r.what}${r.detail !== '' ? ' — ' + (typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail)) : ''}`).join('')}`); }
-process.exitCode = results.some((r) => !r.ok) ? 1 : 0;
-console.log(process.exitCode ? 'library FAILED' : 'library ok');
+  S.finish();
+});

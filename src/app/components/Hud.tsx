@@ -7,6 +7,7 @@ import { useStation } from '../state/station.ts';
 import { Facts } from './Facts.tsx';
 import { Hero } from './Hero.tsx';
 import { Nav } from './Nav.tsx';
+import '../../styles/hud.css';
 
 export function Hud(): JSX.Element {
   const { state } = useStation();

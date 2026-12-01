@@ -5,15 +5,15 @@ depends: [docs/reference/browser-scripts.md]
 ---
 # The test map
 
-This reference gives each step of `tools/check.sh` and the test that holds it.
+This reference gives each step of `tools/check.sh` and each browser script that a Playwright spec replaces, and the test that holds its checks.
 
-`tools/check.sh` runs only the scripts of the row before the last row, and part `D` of `cue.mjs all`.
+The `suite` tier runs the Playwright tests.
 
-The other scripts are not in the repository.
+`tools/check.sh` and the scripts in this map are not in the repository.
 
-See [the browser scripts](browser-scripts.md) for what each script tests.
+See [the browser scripts](browser-scripts.md) for the scripts that are in `tools/docker/`.
 
-| Step or script of `tools/check.sh` | Test |
+| Step or script | Test |
 |---|---|
 | `python3 tools/content.py` | The `static` tier |
 | `python3 -m unittest tools/test_*.py` | The `static` tier |
@@ -31,12 +31,20 @@ See [the browser scripts](browser-scripts.md) for what each script tests.
 | `rooms.text.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.text.spec.ts` |
 | `rooms.others.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.others.spec.ts` |
 | `hostile.mjs` | `tests/e2e/specs/hostile.spec.ts` |
-| The items 4 and 7 of `hud.mjs all`: the names, the verbs and the hint | `tests/e2e/specs/hud.spec.ts` |
-| The lock and the stillness of the display, before in `hud.mjs all` | `tests/e2e/specs/picks.spec.ts` |
 | `contact.mjs desktop`, `contact.mjs phone`, `contact.mjs reduced` | `tests/e2e/specs/contact.spec.ts` |
-| `cue.mjs all`, part `C` (the cue) | `tests/e2e/specs/picks.spec.ts`. `tools/check.sh` also runs the script for part `D`, the errand of the drone. |
 | `history.mjs` and `writing-alias.mjs` | `tests/e2e/specs/history.spec.ts` |
-| `hud.mjs all` (the other items), `library.mjs all`, `drone.mjs`, `rooms.read.mjs all`, `rooms.cross.mjs`, `rooms.deeplink.mjs`, `deeplink.mjs`, `layers.mjs`, `devgate.mjs` | No spec. The script in `tools/docker/` is the test. |
-| `ringline.mjs`, `door.mjs`, `tour.mjs` | No spec, and `tools/check.sh` does not run the script. |
+| All items of `hud.mjs all` | `tests/e2e/specs/hud.glyph.spec.ts` (`@timing`). `hud.spec.ts` and `picks.spec.ts` also hold the items 4 and 7, and the lock. |
+| `cue.mjs all`, parts `C` and `D` | `tests/e2e/specs/cue.spec.ts` (`@timing`). `picks.spec.ts` also holds part `C`. |
+| `library.mjs all` | `tests/e2e/specs/library.spec.ts` |
+| `rooms.read.mjs all` | `tests/e2e/specs/rooms.read.spec.ts` |
+| `rooms.cross.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.cross.spec.ts` |
+| `rooms.deeplink.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.deeplink.spec.ts` |
+| `deeplink.mjs` with the first post, at 1280 × 720 and 390 × 844 | `tests/e2e/specs/deeplink.spec.ts`, in the projects `desktop` and `phone` |
+| `drone.mjs` | `tests/e2e/specs/drone.spec.ts`, in the project `desktop` |
+| `layers.mjs` | `tests/e2e/specs/layers.spec.ts`, in the project `desktop` |
+| `devgate.mjs` | `tests/e2e/specs/devgate.spec.ts`, in the project `desktop` |
+| `ringline.mjs`, `door.mjs`, `tour.mjs` | `tests/e2e/specs/doors.spec.ts`, in the project `desktop`. The scripts only wrote the result, and the spec checks it. |
 
-- In the Playwright specs, `tests/e2e/fixtures/site.ts`, `tests/e2e/pages/station.ts` and `tests/e2e/serve.mjs` replace `rooms.kit.mjs`, `r2.kit.mjs` and `serve.mjs` of `tools/docker/`.
+- Each spec of a script in this map keeps the words of each check of that script. The spec fails when a check fails, and it gives the words of each check that failed.
+- `tests/e2e/helpers/kit.ts` holds the list of checks and the functions of `rooms.kit.mjs` and `r2.kit.mjs` that these specs use. It calls `StationPage` and `ReaderPage`.
+- In the other Playwright specs, `tests/e2e/fixtures/site.ts`, `tests/e2e/pages/station.ts` and `tests/e2e/serve.mjs` replace `rooms.kit.mjs`, `r2.kit.mjs` and `serve.mjs` of `tools/docker/`.
