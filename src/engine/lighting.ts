@@ -10,7 +10,7 @@ type Uniform<T> = THREE.IUniform<T>;
 
 const NAMES: readonly FxName[] = ['shafts', 'haze', 'streaks', 'lens'];
 const QUALITY = {
-  full: { fx: 0.25, depth: 0.375, steps: 24, taps: 16, streaks: 6, ca: true, edge: 1.6 },
+  full: { fx: 0.25, depth: 0.375, steps: 20, taps: 16, streaks: 6, ca: true, edge: 1.6 },
   cheap: { fx: 0.2, depth: 0, steps: 16, taps: 8, streaks: 4, ca: false, edge: 0.9 },
 };
 const LUMA = 'float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }';
