@@ -335,7 +335,7 @@ This table gives the approved technical names and technical verbs of the project
 | leak | name | leaks | Memory that a program does not release. |
 | lede | name | - | The first paragraph of a page, under the title. |
 | legacy | name | - | A file that does not obey the rules yet, and has a line on the legacy list. |
-| lens | name | lenses | Only in the effects of light: the marks, the red light and the color edges that a camera lens gives to an image. |
+| lens | name | lenses | Only in the effects of light: the marks, the light around the bloom and the color edges that a camera lens gives to an image. |
 | lesson | name | lessons | An item of the list `lessons` of a project. |
 | letter | name | letters | A character of a word. |
 | Library | name | - | The room at the path `/blog/`. |
