@@ -5,12 +5,15 @@ depends: [docs/reference/content-sources.md, docs/reference/generator-output.md]
 ---
 # The page generator
 
-`tools/site.py` is the page generator.
+The page generator is the TypeScript in `src/pages/site/`, and `pnpm pages` runs it.
 It reads [the content](../reference/content-sources.md) through `tools/content.py`, and it writes the pages, the JSON files and the endpoints of the site.
-`tools/site_extras.py` writes the endpoints for it.
+`src/pages/site/extras.tsx` writes the endpoints.
 Git does not keep the files that it writes.
 It writes into the directory of `--out`: `public/` by default, and `dist/` in `pnpm build`.
 [The output of the page generator](../reference/generator-output.md) gives the files that it writes and the rules that the output obeys.
+
+Solid makes the HTML of each page.
+A page does not load a script from Solid.
 
 ## How it makes a page
 

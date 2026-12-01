@@ -31,7 +31,7 @@ For this reason, the cache rule of `/app/*` is `immutable`. See [the cache rules
 
 ## The server of Vite
 
-`pnpm dev` writes the pages into `public/` with `tools/site.py --shell index.html --out public`.
+`pnpm dev` writes the pages into `public/` with `pnpm pages --shell index.html --out public`.
 Then it starts the server of Vite, which serves `index.html`, `src/` and `public/`.
 These pages load `/src/main.js` from the server of Vite, so a change to a script shows after a new load of the page.
 For a path with no file, the server of Vite sends the status 404, as the published site does.
