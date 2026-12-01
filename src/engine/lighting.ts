@@ -156,11 +156,12 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     vec3 wide = texture2D(tWide, vUv).rgb;
     #endif
     #ifdef FX_HAZE
-    c += wide*uHaze*(1.0 - exp(-min(z, 60.0)*uHazeK))*(1.0 - uHazeMask*smoothstep(80.0, 200.0, z));
+    c += wide*uHaze*(1.0 - exp(-min(z, 60.0)*uHazeK));
     #endif
     #ifdef FX_LENS
     c += wide*texture2D(tDirt, vUv).rgb*uDirt;
     #endif
+    c *= 1.0 - uHazeMask*smoothstep(80.0, 200.0, z);
     gl_FragColor = vec4(c, z);
   }`;
 
