@@ -1,4 +1,4 @@
-// End-to-end spec of the cover, the offer and the failures: the progress of a room, the visitor who asked to save data, the visitor who scrolled, the page without WebGL, and the end of each failure.
+// End-to-end spec of the cover, the offer and the failures: the progress, saving data, a scrolled visitor, no WebGL, and the end of each failure.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test, type SiteData } from '../fixtures/site.ts';
 

@@ -1,4 +1,4 @@
-// The calls of the page that the regions use: the words of the rooms, the way to a room, the address of a room, the reading of an address and the failure of the page.
+// The calls of the page that the regions use: the words of the rooms, the way to a room, the address of a room, the reading and the failure.
 import { createContext, useContext } from 'solid-js';
 import type { Content, RoomId } from '../../engine/types.ts';
 

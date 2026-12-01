@@ -1,4 +1,4 @@
-// The page layer: the Solid root over the Station, with the regions that Solid draws, the failure and the offer that the shell asks for, and the demo behind its switch.
+// The page layer: the Solid root over the Station, the regions that Solid draws, the failure and the offer of the shell, and the demo.
 import { render } from '@solidjs/web';
 import { createSignal, type Component } from 'solid-js';
 import type { Content, RoomId, Station } from '../engine/types.ts';
