@@ -11,7 +11,7 @@ type Uniform<T> = THREE.IUniform<T>;
 const NAMES: readonly FxName[] = ['shafts', 'haze', 'streaks', 'lens'];
 const QUALITY = {
   full: { fx: 0.25, depth: 0.5, steps: 32, taps: 16, streaks: 6, ca: true },
-  cheap: { fx: 0.2, depth: 0, steps: 12, taps: 8, streaks: 4, ca: false },
+  cheap: { fx: 0.2, depth: 0, steps: 10, taps: 8, streaks: 4, ca: false },
 };
 const LUMA = 'float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }';
 const ADD: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true };
@@ -194,8 +194,10 @@ const COMPOSE = `
   c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
   #endif
   c += bl*uBloom;
-  #ifdef FX_BUFFER
+  #if defined(FX_BUFFER) && defined(FX_SHARP)
   c += fxAt(vUv, viewZ(vUv));
+  #elif defined(FX_BUFFER)
+  c += texture2D(tFx, vUv).rgb;
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
@@ -269,7 +271,7 @@ export class Lighting implements PostEffects {
   private buffer() { return this.shafts() || this.on('haze') || this.on('lens'); }
 
   defines(): Record<string, boolean> {
-    return { FX_BUFFER: this.buffer(), FX_STREAKS: this.on('streaks'), FX_LENS: this.on('lens'), FX_CA: this.on('lens') && this.level === 'full' };
+    return { FX_BUFFER: this.buffer(), FX_STREAKS: this.on('streaks'), FX_LENS: this.on('lens'), FX_CA: this.on('lens') && this.level === 'full', FX_SHARP: this.buffer() && this.level === 'full' };
   }
 
   setLevel(level: FxLevel, post: Post) {
