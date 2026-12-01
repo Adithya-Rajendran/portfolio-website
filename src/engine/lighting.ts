@@ -10,8 +10,8 @@ type Uniform<T> = THREE.IUniform<T>;
 
 const NAMES: readonly FxName[] = ['shafts', 'haze', 'streaks', 'lens'];
 const QUALITY = {
-  full: { fx: 0.25, depth: 0.375, steps: 24, taps: 16, streaks: 6, ca: true },
-  cheap: { fx: 0.2, depth: 0, steps: 10, taps: 8, streaks: 4, ca: false },
+  full: { fx: 0.25, depth: 0.375, steps: 24, taps: 16, streaks: 6, ca: true, edge: 1.6 },
+  cheap: { fx: 0.2, depth: 0, steps: 16, taps: 8, streaks: 4, ca: false, edge: 0.9 },
 };
 const LUMA = 'float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }';
 const ADD: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true };
@@ -238,7 +238,7 @@ export class Lighting implements PostEffects {
   private readonly comb = {
     t: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null), tWide: uni<THREE.Texture | null>(null), tDirt: uni<THREE.Texture | null>(null),
     px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uNF: uni(new THREE.Vector2(0.3, 3000)),
-    uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(16), uEdge: uni(1.6 * num('edgek', 1)),
+    uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(16), uEdge: uni(1.6),
     uHaze: uni(0.06 * num('hazek', 1)), uHazeK: uni(0.05), uHazeMask: uni(num('hazemask', 0) > 0 ? 1 : 0), uDirt: uni(0.08 * num('dirtk', 1)),
     uUpK: uni(num('upk', 6)), uUpFloor: uni(num('upfloor', 0.04)),
   };
@@ -297,7 +297,7 @@ export class Lighting implements PostEffects {
 
   setLevel(level: FxLevel, post: Post) {
     this.level = level;
-    if (level !== 'off') { this.sh.uSteps.value = QUALITY[level].steps; this.comb.uTaps.value = QUALITY[level].taps; }
+    if (level !== 'off') { const q = QUALITY[level]; this.sh.uSteps.value = q.steps; this.comb.uTaps.value = q.taps; this.comb.uEdge.value = q.edge * num('edgek', 1); }
     else this.release();
     this.apply(post);
   }
