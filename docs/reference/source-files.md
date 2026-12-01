@@ -21,6 +21,7 @@ This reference gives the directories of the repository and the files that the si
 | `src/app/components/` | The components of the page layer. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
 | `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
+| `src/app/agent/` | The switch of the agent bridge and its rules. The rules allow some actions, refuse others, and send some to a person. |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](review-pages.md). |
 | `src/styles/` | The CSS files. |
@@ -49,6 +50,7 @@ The Blender scripts make the `.blend` files.
 | `public/content.json` | All words of the rooms: the text of the pages, the wall screens, the hologram labels and the route stops. Change the words of the rooms in this file. |
 | `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine, `src/app/shell/boot.ts` and the page layer. |
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
+| `src/app/ui/Agent.tsx` | The agent bridge: the `station` component with the rooms and `close`, and the WebMCP tools when the browser has WebMCP. The bridge also gives `data-agent-confirm` to each link that goes to another site, so that a person must accept that link. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/app/shell/boot.ts` | The start of the station page. It makes the `Station` and the page layer, and it makes the room and the address agree. |
 | `src/app/routes/address.ts` | The room and the article that an address names, and the address of a room. |

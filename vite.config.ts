@@ -65,7 +65,11 @@ export default defineConfig(({ mode }) => mode === 'review'
       root: ROOT,
       appType: 'mpa',
       build: { ...common, emptyOutDir: true, assetsDir: 'app', sourcemap: 'hidden',
-        modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostType }) => (hostType === 'html' ? [] : deps) } },
+        modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostType }) => (hostType === 'html' ? [] : deps) },
+        rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [
+          { name: 'name-check-stub', test: /@ui-sdk\/core\/dist\/foundation\/(text\/(locale|name-check-stub)|kernel\/bound-keys)\.js$/ },
+          { name: 'input-source', test: /@ui-sdk\/core\/dist\/foundation\/kernel\/(order|trusted|modality|change|input-source)\.js$/ },
+        ] } } } },
       plugins: [solid({ diagnostics: true }), publicPages(), notFoundStyles()],
       optimizeDeps: { exclude: ['@ui-sdk/core'] },
     });

@@ -6,6 +6,7 @@
     "catalogue": "CATALOGUE", "choose": "CHOOSE A VOLUME", "exhibit": "EXHIBIT",
     "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR  ·  V TO SWITCH THE VIEW", "touch": "TAP TO INSPECT" }
   },
+  "agent": { "enabled": true },
   "credit": "Earth imagery: NASA Blue Marble / Black Marble",
   "depart": "03:47:12",
   "live": {
