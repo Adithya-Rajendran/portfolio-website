@@ -316,6 +316,11 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
           const order: Array<[string, string, number | null]> = [];
           for (let k = 0; k <= N; k++) {
             await st.step(1);
+            await p.waitForFunction(() => {
+              const f = (window as any).__station.focused.get();
+              const n = document.querySelector('#count')?.textContent;
+              return !!f?.tour && n === `${f.tour.index + 1} / ${f.tour.count}`;
+            });
             order.push(
               await p.evaluate(() => {
                 const d = (window as any).__lobby.display.state();

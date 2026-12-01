@@ -31,7 +31,7 @@ export function addresses(rooms: Record<RoomId, { path: string }>, search = ''):
     return [first === '/' ? null : paths.find(([path]) => path === first)?.[1] ?? null, first];
   };
   const route = (where: Where): Place => {
-    const path = where.pathname.replace(/\/?$/, '/'), [at, base] = roomAt(path);
+    const path = where.pathname.replace(/\/index\.html$/, '/').replace(/\/?$/, '/'), [at, base] = roomAt(path);
     return { id: at ?? 'lobby', read: at && (path !== base || where.hash.length > 1) ? path + where.hash : null };
   };
   const urlFor = (id: RoomId): string => rooms[id].path + search;

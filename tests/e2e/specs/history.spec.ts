@@ -1,4 +1,4 @@
-// End-to-end spec of the addresses: Back, Forward and the reader, one entry for each article, a fragment, a room query, and the Library at /blog/.
+// End-to-end spec of the addresses: Back, Forward, the reader, a fragment, a room query, index.html, a late or lost router, and the Library at /blog/.
 import type { Page } from '@playwright/test';
 import { expect, test, type BlogPostEntry } from '../fixtures/site.ts';
 
@@ -126,6 +126,55 @@ test.describe('history: the address, Back and the reader', () => {
     await room(page, 'about');
     const s = await state(page);
     expect([s.path, s.state]).toEqual(['/about/', 'closed']);
+    expect(errors).toEqual([]);
+  });
+
+  for (const way of ['late', 'gone'] as const) {
+    test(`Back and Forward keep the room and the address together when the router is ${way}`, async ({ page }) => {
+      const errors = attachErrorCollector(page), warned: string[] = [];
+      page.on('console', (m) => { if (m.type() === 'warning') warned.push(m.text()); });
+      let release = () => {};
+      const held = new Promise<void>((yes) => { release = yes; });
+      await page.route('**/app/Router-*.js', async (r) => {
+        if (way === 'gone') return r.abort();
+        await held;
+        return r.continue();
+      });
+      const walk = async () => {
+        await page.click('#hud nav a[data-room="writing"]');
+        await room(page, 'writing');
+        expect((await state(page)).path).toBe('/blog/');
+        await page.goBack();
+        await room(page, 'about');
+        expect((await state(page)).path).toBe('/about/');
+        await page.goForward();
+        await room(page, 'writing');
+        expect((await state(page)).path).toBe('/blog/');
+        await page.goBack();
+        await room(page, 'about');
+      };
+      await page.goto(`/about/${Q}`);
+      await room(page, 'about');
+      await walk();
+      release();
+      await page.waitForTimeout(1500);
+      await walk();
+      expect(await page.evaluate(() => [document.documentElement.className, document.querySelector('#loader')?.getAttribute('data-failed') ?? null])).toEqual(['station', null]);
+      const lost = (e: string) => e.includes('/app/Router-') || e === 'console: Failed to load resource: net::ERR_FAILED';
+      expect(errors.filter((e) => !(way === 'gone' && lost(e)))).toEqual([]);
+      expect(warned.some((w) => w.startsWith('The router did not load'))).toBe(way === 'gone');
+    });
+  }
+
+  test('/about/index.html is the address /about/, with no new entry and no article', async ({ page }) => {
+    const errors = attachErrorCollector(page);
+    await page.addInitScript(() => { (window as any).__entries = history.length; });
+    await page.goto(`/about/index.html${Q}`);
+    await room(page, 'about');
+    await page.waitForTimeout(1500);
+    const s = await state(page);
+    expect([s.path, s.search, s.state, s.slug]).toEqual(['/about/', Q, 'closed', null]);
+    expect(await page.evaluate(() => history.length - (window as any).__entries)).toBe(0);
     expect(errors).toEqual([]);
   });
 

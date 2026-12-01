@@ -1,4 +1,4 @@
-// The page layer: the Solid root over the Station, its regions, the router of the addresses once the room is ready, the failure and the offer, and the demo.
+// The page layer: the Solid root over the Station, its regions, the router of the addresses after the first frame, the failure and the offer, and the demo.
 import { Dynamic, render, type JSX } from '@solidjs/web';
 import type { RouterHistory } from '@solidjs/router';
 import { createSignal, type Component } from 'solid-js';
@@ -65,7 +65,7 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
     route: () => {
       import('./routes/Router.tsx').then(
         (m) => { const router = m.addressRouter(options.history, options.addresses); setAddresses(() => router); },
-        (e: unknown) => page.fail('ERROR: the router did not load: ' + (e instanceof Error ? e.message : String(e))),
+        (e: unknown) => console.warn('The router did not load, so the page keeps the addresses without it: ' + (e instanceof Error ? e.message : String(e))),
       );
     },
   };

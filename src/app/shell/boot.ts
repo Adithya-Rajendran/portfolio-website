@@ -44,8 +44,10 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
 
   const search = keptSearch(Q);
   const { roomAt, route: routeOf, urlFor } = addresses(content.rooms, search);
-  let here = location.pathname + location.search + location.hash;
   const history = stationHistory();
+  const dir = location.pathname.replace(/\/index\.html$/, '/');
+  let here = dir + location.search + location.hash;
+  if (dir !== location.pathname) history.set({ value: here, replace: true });
   const own = new Set<string>();
   let write: ((url: string, replace: boolean) => void) | null = null;
   let started = false, inflight = false, silent = 0, unturn: (() => void) | null = null;
@@ -88,14 +90,17 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     reconcile();
   }
   const sink: AddressSink = {
-    attach: (fn) => { write = fn; },
+    attach: (fn) => { write = fn; removeEventListener('popstate', heard); },
     arrived(address) {
-      if (own.delete(address) || address === here) return;
+      const mine = own.has(address);
       own.clear();
+      if (mine || address === here) return;
       here = address;
       if (started) reconcile();
     },
   };
+  const heard = () => sink.arrived(location.pathname + location.search + location.hash);
+  addEventListener('popstate', heard);
 
   function reconcile() {
     if (busy()) return;
@@ -199,6 +204,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     else if (!touched && scrollY < 80) void stepIn(); else void offer().then(stepIn);
   }
   station.start();
-  mounted.route();
+  const later = (fn: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 2000 }); else setTimeout(fn, 200); };
+  const first = station.onFrame(() => { first(); later(() => mounted.route()); });
   exposeLobby(station, { enter: (id) => lead(id), readPost: (url, fly) => { void readPost(url, fly); }, back, marks: () => mounted.display() });
 }

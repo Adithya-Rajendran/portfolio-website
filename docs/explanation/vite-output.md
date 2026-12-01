@@ -23,7 +23,7 @@ It makes a bundle from the demo and its CSS file, and a bundle for each part of 
 The head-up display loads the bundle of the button of UI SDK after the first room loads.
 `src/main.js` loads the bundle of the demo only for `ui=demo`. See [the page layer](page-layer.md#start).
 
-The router of the addresses and `@solidjs/router` are in a different bundle, which the page loads after the first room loads.
+The router of the addresses and `@solidjs/router` are in a different bundle, which the page loads after the first frame of the first room.
 
 Vite makes one CSS file from `src/styles/style.css` and `src/styles/post.css`.
 The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.

@@ -18,6 +18,11 @@ describe('route', () => {
     expect(at('/contact/')).toEqual({ id: 'comms', read: null });
   });
 
+  test('the index.html of a room is the room', () => {
+    expect(at('/about/index.html')).toEqual({ id: 'about', read: null });
+    expect(at('/blog/my-homelab/index.html')).toEqual({ id: 'writing', read: '/blog/my-homelab/' });
+  });
+
   test('a path without its last slash names the same room', () => {
     expect(at('/experience')).toEqual({ id: 'experience', read: null });
   });

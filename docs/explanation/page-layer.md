@@ -31,7 +31,10 @@ If the page layer does not load, `boot()` stops the `Station` and keeps the plai
 
 The router of `@solidjs/router` in `src/app/routes/Router.tsx` keeps the address of the page for all paths.
 `stationHistory()` in `src/app/routes/history.ts` is the only code of the site that writes the history of the browser.
-The page loads the router after the first room loads, so the first frame does not wait for the router.
+The page loads the router after the first frame of the room, so the first frame does not wait for the router.
+
+Until the router loads, `boot()` writes the history and reads Back and Forward from the browser.
+If the router does not load, the page continues without it in the same way.
 The router tells `boot()` each address that it goes to, also after Back and Forward.
 `boot()` then tells the `Station` to go to the room of the address, to open its article, to go to its section or to close the reader.
 
