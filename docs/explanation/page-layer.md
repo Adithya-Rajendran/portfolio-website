@@ -13,7 +13,7 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `hud` and `reader`, so Solid draws the head-up display and the reader, and the legacy shell draws the other regions.
+The list has the regions `hud`, `reader` and `picks`, so Solid draws the head-up display, the reader and the room's things, and the legacy shell draws the other regions.
 
 ## Start
 
@@ -21,6 +21,7 @@ The list has the regions `hud` and `reader`, so Solid draws the head-up display 
 On a host that is not a DEV host, the page does not use the query `ui=demo`.
 After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
 That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
+`mount()` gives back the state of the display lock and of the cue, which `display.state()` of the legacy shell adds to its state.
 
 The legacy shell also gives the words of the rooms and three of its functions: `enter`, `readPost` and `urlFor`.
 `src/app/state/page.ts` gives these to the components in `PageContext`.
@@ -44,6 +45,29 @@ The components receive the `Station` and the accessors from `StationContext`.
 - `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
 - `Facts` draws the facts of the room, and `Hint` draws the hint. See [the display of the visitor](display.md#the-hint).
 - The components write the words of the data as text, and not as HTML.
+
+## The room's things
+
+`src/app/components/Picks.tsx` draws the region `picks`.
+
+- `src/app/components/marks.ts` moves the display lock and the cue to the picks in each call of `onFrame`. It reads `rectOf` and the values of the `Station`, and it does not read a Solid signal.
+- `#lock` is in `index.html`. The marks make `#cue` from a copy of `#lock`.
+- The display lock shows on the pick under the pointer, or on the pick of the button that has the keys. It does not show on the pick in focus.
+- After the first room loads, the region loads `src/app/components/Things.tsx`. That component has one button for each live pick, with the name and the verb of the pick as the name of the button.
+- In each frame, each button moves to the `Rect` of its pick. The button is not visible and does not receive the pointer, so a click goes to the canvas.
+- A button of a pick that does not show moves out of the window.
+- `src/app/ui/ScenePicks.tsx` makes `scene-picks` with UI SDK. `scene-picks` gives the keys to the buttons.
+
+## The keys of the room's things
+
+- `Tab` goes to one button of the group. That button is on a pick that shows.
+- An arrow key moves to the next pick that shows in the direction of the key on the screen. `Home` and `End` go to the first pick and the last pick.
+- An arrow key on a button of the group does not step the tour. Other keys, for example `V`, go on to the page.
+- The first `Enter` on a button selects the pick, as a click does. The second `Enter` reads the pick, if the pick has an article. If the pick has no article, the page does not change on the second `Enter`.
+- `Escape` goes back to the room. When no pick is in focus, `Escape` removes the keys from the button. `Escape` also removes the last words of the group from the live region.
+- When the keys go to a button, a screen reader tells the name and the verb of its pick.
+- When a pick goes into focus, `#named` tells its name. The group does not tell the name again.
+- When the group reads a pick, a screen reader tells `Reading` and the name of the pick.
 
 ## The reader region
 

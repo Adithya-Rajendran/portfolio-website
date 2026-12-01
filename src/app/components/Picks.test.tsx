@@ -1,0 +1,137 @@
+// Component tests of the region of the room's things: the lock, the cue, the buttons that load with the room, and the Solid diagnostics.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { render, cleanup } from '@solidjs/testing-library';
+import { flush } from 'solid-js';
+import { settle } from '@ui-sdk/core/testing';
+import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
+import type { StationPick } from '../../engine/types.ts';
+import { StationContext, stationState } from '../state/station.ts';
+import { fakeStation, rectAt } from '../test/fake-station.ts';
+import { Picks, quietMarks, type PicksMirror } from './Picks.tsx';
+
+(globalThis as { __UI_SDK_STRICT__?: boolean }).__UI_SDK_STRICT__ = true;
+
+const CUE = { pointer: 'CLICK TO BROWSE', touch: 'TAP TO BROWSE' };
+const PICKS: StationPick[] = [
+  { id: 'door', name: 'ATRIUM', verb: 'ENTER', kind: 'door', canRead: false },
+  { id: 'terminal', name: 'CATALOGUE', verb: 'BROWSE', kind: 'terminal', canRead: false, cue: CUE },
+];
+
+function show() {
+  const fake = fakeStation();
+  fake.values.picks.set(PICKS);
+  fake.rects.set('door', rectAt(100, 200, 80, 120));
+  fake.rects.set('terminal', rectAt(600, 220, 60, 40));
+  const mirror: PicksMirror = { state: quietMarks };
+  const view = render(() => (
+    <StationContext value={{ station: fake.station, state: stationState(fake.station) }}>
+      <Picks mirror={mirror} />
+    </StationContext>
+  ));
+  return { ...fake, mirror, view };
+}
+
+async function ready() {
+  await settle();
+  flush();
+}
+
+async function until(test: () => boolean) {
+  for (let i = 0; i < 100 && !test(); i++) await ready();
+  return test();
+}
+
+const proxy = (id: string) => document.querySelector<HTMLElement>(`[data-slot="scene-picks"] [data-pick="${id}"]`);
+
+const LOCK = '<div id="lock" aria-hidden="true" hidden><div class="lock-box"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div><div class="lock-tag"><span class="lock-name"></span><span class="lock-verb"></span></div></div>';
+
+beforeEach(() => { document.documentElement.classList.add('station'); document.body.insertAdjacentHTML('afterbegin', LOCK); });
+afterEach(() => { cleanup(); document.getElementById('lock')?.remove(); document.documentElement.classList.remove('station'); });
+
+describe('Picks', () => {
+  it('shows the lock on the thing under the pointer, and drops it for the thing in focus', async () => {
+    const { values, frame, focus, mirror } = show();
+    await ready();
+    values.wideAtRest.set(false);
+    values.pointed.set('door');
+    frame();
+    expect(mirror.state().lock).toEqual({ name: 'ATRIUM', verb: 'ENTER', rect: [100, 200, 80, 120] });
+    const lock = document.getElementById('lock')!;
+    expect(lock.hidden).toBe(false);
+    expect(lock.classList.contains('on')).toBe(true);
+    expect(lock.getAttribute('aria-hidden')).toBe('true');
+    expect(lock.querySelector('.lock-name')?.textContent).toBe('ATRIUM');
+    focus('door');
+    frame();
+    expect(mirror.state().lock).toBe(null);
+    expect(lock.classList.contains('on')).toBe(false);
+  });
+
+  it('shows the cue at rest in the wide view, gives way to the lock, and does not come back after its thing was in focus', async () => {
+    const { values, frame, focus, mirror } = show();
+    await ready();
+    frame();
+    const cue = document.getElementById('cue')!;
+    expect(mirror.state().cue?.name).toBe('CATALOGUE');
+    expect([CUE.pointer, CUE.touch]).toContain(mirror.state().cue?.words);
+    expect(mirror.state().cue?.rect).toEqual([600, 220, 60, 40]);
+    expect(cue.classList.contains('first')).toBe(true);
+    expect(mirror.state().lock).toBe(null);
+    values.pointed.set('door');
+    frame();
+    expect(mirror.state().lock?.name).toBe('ATRIUM');
+    expect(mirror.state().cue).toBe(null);
+    values.pointed.set(null);
+    frame();
+    expect(mirror.state().cue?.name).toBe('CATALOGUE');
+    (cue.querySelector('.lock-tag') as HTMLElement).click();
+    expect(focus).toHaveBeenLastCalledWith('terminal', { travel: false });
+    frame();
+    expect(mirror.state().cue).toBe(null);
+    focus(null);
+    frame();
+    expect(mirror.state().cue).toBe(null);
+  });
+
+  it('gives the keyboard a button for each thing, and the lock follows the button in focus', async () => {
+    const { frame, focus, mirror } = show();
+    expect(await until(() => !!proxy('terminal'))).toBe(true);
+    const group = document.querySelector('[data-slot="scene-picks"]')!;
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('Room things');
+    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['ATRIUM: ENTER', 'CATALOGUE: BROWSE']);
+    frame();
+    expect(proxy('door')!.style.transform).toBe('translate(100px, 200px)');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(proxy('door'));
+    frame();
+    expect(mirror.state().lock?.name).toBe('ATRIUM');
+    expect(mirror.state().cue).toBe(null);
+    await userEvent.keyboard('{ArrowRight}');
+    await ready();
+    expect(document.activeElement).toBe(proxy('terminal'));
+    frame();
+    expect(mirror.state().lock?.name).toBe('CATALOGUE');
+    await userEvent.keyboard('{Enter}');
+    await ready();
+    expect(focus).toHaveBeenLastCalledWith('terminal');
+    expect(proxy('terminal')!.getAttribute('aria-pressed')).toBe('true');
+    frame();
+    expect(mirror.state().lock).toBe(null);
+  });
+
+  it('makes no Solid diagnostics and no silent holds', async () => {
+    const { artifact } = await captureArtifact(async () => {
+      const { frame } = show();
+      await until(() => !!proxy('door'));
+      frame();
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowRight}');
+      await ready();
+      frame();
+    }, { scenario: 'room things' });
+    expectNoDiagnostics(artifact, { allow: [] });
+    expectNoSilentHolds(artifact);
+  });
+});

@@ -1,12 +1,14 @@
-// End-to-end spec of the page layer: the scripts that each state of the page may load, the head-up display, the reader region, and the demo behind its switch
+// End-to-end spec of the page layer: the scripts each state of the page may load, the head-up display, the buttons of the things, the reader region and the demo
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
-const AT_REST = [...ENTRY, 'shell', 'port', 'main', 'content', 'live', 'station', 'web'];
-const HUD_LATER = ['Button', 'action', 'form', 'use-primitive', 'announce'];
-const READING = [...AT_REST, ...HUD_LATER, 'Reader', 'elements'];
-const DEMO = [...AT_REST, ...HUD_LATER, 'Demo', 'elements'];
+const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
+const THINGS = ['Things', 'use-primitive', 'announce', 'roving-focus', 'elements'];
+const HUD_LATER = ['Button', 'action', 'form'];
+const AT_REST = [...EAGER, ...THINGS, ...HUD_LATER];
+const READING = [...AT_REST, 'Reader'];
+const DEMO = [...AT_REST, 'Demo'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
 
@@ -41,22 +43,35 @@ async function ready(page: Page, room = 'lobby') {
 }
 
 test.describe('page layer', () => {
+  test('loads only the eager scripts while the first room loads, and no buttons of the things', async ({ page }) => {
+    const seen = scripts(page);
+    await page.route('**/assets/**', () => {});
+    await page.goto('/');
+    await page.waitForFunction(() => !!document.getElementById('cue'), undefined, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__station?.room.get().status ?? 'loading')).not.toBe('ready');
+    expect(outside(seen(), EAGER)).toEqual([]);
+    expect(seen()).toContain('main');
+    expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
+  });
+
   for (const [path, room] of [['/', 'lobby'], ['/portfolio/', 'projects']]) {
-    test(`the room at ${path} loads only the scripts of a room at rest, and the parts of UI SDK of the head-up display after the cover lifts`, async ({ page }) => {
+    test(`the room at ${path} loads only the scripts of a room at rest, with the buttons of the things, and the button of UI SDK of the head-up display after the cover lifts`, async ({ page }) => {
       const errors = attachErrorCollector(page);
       await page.addInitScript(DONE);
       const seen = scripts(page);
       await page.goto(path);
       await ready(page, room);
-      await page.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });
-      await page.waitForTimeout(500);
+      await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button') && !!document.querySelector('#hud nav [data-view="1"]'), undefined, { timeout: 30_000 });
+      await page.waitForTimeout(1000);
       await page.waitForLoadState('networkidle');
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];
-      expect(outside(before, AT_REST), 'scripts before the cover lifts').toEqual([]);
+      expect(outside(before, [...EAGER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
       expect(before, 'the page layer').toContain('main');
-      expect(outside(seen(), [...AT_REST, ...HUD_LATER]), 'scripts after the cover lifts').toEqual([]);
-      expect(await page.locator('#app').evaluate((el) => [...el.children].map((c) => c.id))).toEqual(['hud', 'reader']);
-      expect(await page.locator('#app #reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
+      expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
+      expect(seen()).toContain('Things');
+      expect(await page.locator('#app #hud').count()).toBe(1);
+      expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
       expect(errors).toEqual([]);
     });
   }
@@ -83,7 +98,7 @@ test.describe('page layer', () => {
     const seen = scripts(page);
     await page.goto('/portfolio/');
     await ready(page, 'projects');
-    expect(outside(seen(), [...AT_REST, ...HUD_LATER])).toEqual([]);
+    expect(outside(seen(), AT_REST)).toEqual([]);
     const url = await page.evaluate(async () => ((await (await fetch('/portfolio/index.json')).json()).projects[0].url as string));
     await page.evaluate((u) => (window as any).__lobby.reader.read(u), url);
     await page.waitForFunction(() => (window as any).__lobby.reader.state() === 'open', undefined, { timeout: 60_000 });

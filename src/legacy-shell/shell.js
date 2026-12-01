@@ -8,6 +8,8 @@ import { addresses } from './address.js';
 import { createDisplay } from './display.js';
 import { readerPort } from '../app/reader/port.ts';
 
+const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
 export async function boot(stayPlain, data, page) {
   const { drawn } = page;
   const Q = params();
@@ -53,6 +55,7 @@ export async function boot(stayPlain, data, page) {
     if (!drawn('addresses') && f?.url?.split('#')[0] === path && !f.title && !titles.has(path)) document.title = title;
   });
 
+  let layer = null;
   let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
   const isRoom = (id) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
@@ -61,16 +64,16 @@ export async function boot(stayPlain, data, page) {
   const roomInUrl = () => route().id;
   const query = () => { const p = new URLSearchParams(Q); p.delete('room'); return `${p}` ? `?${p}` : ''; };
   const urlFor = (id) => content.rooms[id].path + query();
-  await page.mount(station, Q.get('ui'), { content, enter: (id) => { enter(id); }, readPost: (url) => { readPost(url, false); }, urlFor })
-    .catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
-  const display = createDisplay({ station, choose: (pick) => { if (station.room.get().id && !busy() && !plain()) station.focus(pick.id, { travel: false }); } });
+  layer = await page.mount(station, Q.get('ui'), { content, enter: (id) => { enter(id); }, readPost: (url) => { readPost(url, false); }, urlFor })
+    .catch((e) => { console.error('The page layer did not start: ' + (e?.message ?? e)); return null; });
+  const display = createDisplay({ station });
   let focusNow = null;
 
   function focusChanged(f) {
     const same = (f?.pick ?? null) === (focusNow?.pick ?? null);
     focusNow = f;
     if (same) return;
-    if (!drawn('picks')) display.focused(f);
+    display.focused(f);
     if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
     if (!f || drawn('bar')) return;
@@ -145,7 +148,6 @@ export async function boot(stayPlain, data, page) {
     if (!drawn('cover')) { $('#what').textContent = content.rooms[id].loading; progress(0); loader.classList.remove('done'); }
     try { await loading; } catch (e) { failed = true; inflight = false; throw e; }
     if (station.turn) unturn = turning(station.turn);
-    display.room();
     showTitle(id);
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
     if (!drawn('cover')) loader.classList.add('done');
@@ -219,12 +221,11 @@ export async function boot(stayPlain, data, page) {
     }
     else if (station.focused.get()?.reads) back();
   });
-  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; station.pointerGone(); display.pointing(e.pointerType); });
+  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; station.pointerGone(); });
   addEventListener('pointerout', (e) => { if (!e.relatedTarget) station.pointerGone(); });
   addEventListener('blur', () => { station.pointerGone(); });
   document.addEventListener('visibilitychange', () => { station.setHidden(document.hidden); });
   addEventListener('pointermove', (e) => {
-    display.pointing(e.pointerType);
     station.pointer(e.clientX, e.clientY, e.pointerType, { scene: e.target === canvas, steer: !hand?.on, at: e.timeStamp });
   });
   addEventListener('deviceorientation', (e) => {
@@ -239,6 +240,7 @@ export async function boot(stayPlain, data, page) {
     if (!station.room.get().id || busy() || plain()) return;
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
+    if (PICK_KEYS.has(e.key) && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if ((e.key === 'v' || e.key === 'V') && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) station.setView(station.view.get() === 'close' ? 'wide' : 'close');
@@ -256,12 +258,6 @@ export async function boot(stayPlain, data, page) {
       station.choose(+option.dataset.option);
     }
     else ({ back, prev: () => station.step(-1), next: () => station.step(1) })[e.target.id]?.();
-  });
-  station.onFrame(() => {
-    if (drawn('picks')) return;
-    if (!station.room.get().id || plain()) return display.frame(null);
-    const id = station.pointed.get(), over = id && station.picks.get().find((p) => p.id === id);
-    display.frame(over && !busy() && id !== focusNow?.pick && !focusNow?.reads && over.name ? over : null, station.wideAtRest.get());
   });
 
   initLive(content); setInterval(tick, 500);
@@ -287,7 +283,7 @@ export async function boot(stayPlain, data, page) {
   }
   station.start();
   const dbg = station.debug;
-  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: display.state },
+  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: () => display.state(layer?.display()) },
     get turn() { return dbg.turn; },
     get scene() { return dbg.room?.scene; }, get picks() { return dbg.room?.picks ?? []; },
     ...(dbg.lightFrame && { lightFrame: dbg.lightFrame }),
