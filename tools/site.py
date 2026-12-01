@@ -15,7 +15,8 @@ LANGS = ('bash', 'yaml', 'python', 'text')
 MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
           'November', 'December')
 ESCAPABLE = '*_\\`[]'
-RUNTIME_IDS = ('reader', 'stepin', 'enter', 'comms', 'cue', 'inspectbar', 'named', 'back', 'prev', 'count', 'next', 'ways')
+RUNTIME_IDS = ('reader', 'stepin', 'enter', 'comms', 'cue', 'hud', 'brand', 'inspectbar', 'named', 'back', 'prev', 'count', 'next',
+               'ways')
 KEEP = object()
 
 
