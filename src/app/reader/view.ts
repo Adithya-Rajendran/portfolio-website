@@ -4,10 +4,11 @@ import { VIEW_FILE } from '../components/article/types.ts';
 
 const known = new Map<string, Promise<View>>();
 
-export function viewFor(path: string): Promise<View> {
+export function viewFor(at: string): Promise<View> {
+  const path = at.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
   let found = known.get(path);
   if (!found) {
-    found = fetch(path.replace(/\/?$/, '/').slice(1) + VIEW_FILE).then((r) => {
+    found = fetch(path.slice(1) + VIEW_FILE).then((r) => {
       if (!r.ok) throw new Error(`${path}: ${r.status}`);
       return r.json() as Promise<View>;
     });

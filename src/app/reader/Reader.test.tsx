@@ -29,7 +29,6 @@ const FIRST_VIEW: PostView = {
     { kind: 'p', nodes: [link('/blog/other/', 'other'), ['text', ' '], link('#two', 'two'), ['text', ' '], link('/resume/cv.pdf', 'cv')] },
   ],
 };
-const VIEW_AT = HERE.replace(/\/?$/, '/').slice(1) + 'article.json';
 
 beforeAll(async () => {
   for (const sheet of ['tokens', 'post', 'reader']) {
@@ -45,7 +44,8 @@ beforeAll(async () => {
 });
 
 function show() {
-  vi.spyOn(window, 'fetch').mockImplementation(async (input) => (String(input) === VIEW_AT ? new Response(JSON.stringify(FIRST_VIEW)) : new Response('', { status: 404 })));
+  vi.spyOn(window, 'fetch').mockImplementation(async (input) => (String(input).startsWith('no/such/') || !String(input).endsWith('article.json')
+    ? new Response('', { status: 404 }) : new Response(JSON.stringify(FIRST_VIEW))));
   const fake = fakeStation();
   let frame: ReaderFrame | null = null;
   const frames = new Set<(t: number) => void>();
