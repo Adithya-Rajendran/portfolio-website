@@ -43,8 +43,8 @@ export function Cover(props: CoverProps): JSX.Element {
             );
           }}
         </Show>
-        <div class="label" role={failed() ? 'alert' : undefined} aria-hidden={failed() ? undefined : 'true'}>
-          <span id="what">{props.failure ?? state.room().label}</span> <span class="percentage"><span id="pct">{Math.round(state.room().progress * 100)}</span>%</span>
+        <div class="label">
+          <span id="what" role="status">{props.failure ?? state.room().label}</span> <span class="percentage" aria-hidden="true"><span id="pct">{Math.round(state.room().progress * 100)}</span>%</span>
         </div>
       </div>
       {props.offer && offer() && !failed() ? <Dynamic component={offer()} ask={props.offer} /> : null}

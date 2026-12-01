@@ -10,18 +10,19 @@ import { readerPort } from '../app/reader/port.ts';
 
 const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
-export async function boot({ stayPlain, showFailure }, data, page) {
+export async function boot({ stayPlain, showFailure, coverFailure, failureWords }, data, page) {
   const { drawn } = page;
   const Q = params();
   const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   const canvas = $('#scene'), bar = $('#inspectbar');
   const html = document.documentElement, plain = () => !html.classList.contains('station');
   let st = null, layer = null, failed = false;
-  function fail(msg) {
+  function fail(detail) {
     if (failed || $('#loader')?.dataset.failed) return;
-    failed = true; st?.setActive(false);
-    if ($('#page')) { html.className = ''; console.error(msg); }
-    if (layer) layer.fail(msg); else showFailure(msg);
+    failed = true; st?.setActive(false); console.error(detail);
+    if ($('#page')) window.stationPlain('load');
+    if (layer) layer.fail(failureWords()); else showFailure();
+    if (!$('#page')) coverFailure();
   }
   addEventListener('error', (e) => fail('ERROR: ' + (e.message || 'failed to start')));
   addEventListener('unhandledrejection', (e) => fail('ERROR: ' + (e.reason?.message || e.reason || 'failed to load')));

@@ -19,7 +19,7 @@ An article page, `/blog/<slug>/` or `/portfolio/<slug>/`, starts in the `reading
 The page of a room starts in the `station` mode.
 
 The page at `/` has no `#page`.
-When a room or the reader does not load at `/`, the page keeps the `station` mode, and the cover shows the message of the failure.
+When a room or the reader does not load at `/`, the page keeps the `station` mode. The cover shows the message of the failure and the links of the notice `#nogl`, and the other parts of the page are inert.
 
 In the station, the reader shows a post on the reader panel `#reader`.
 The reader uses `article.post` from `#page`. If `#page` does not have the post, the reader loads `/blog/<slug>/` and uses `article.post` from that page.

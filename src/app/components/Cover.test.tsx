@@ -59,7 +59,8 @@ describe('Cover', () => {
     const bar = view.getByRole('progressbar', { name: 'LIGHTING THE LAMPS' });
     expect(bar.classList.contains('bar')).toBe(true);
     expect(bar.getAttribute('aria-valuenow')).toBe('40');
-    expect(loader().querySelector('.label')!.getAttribute('aria-hidden')).toBe('true');
+    expect(document.getElementById('what')!.getAttribute('role')).toBe('status');
+    expect(loader().querySelector('.percentage')!.getAttribute('aria-hidden')).toBe('true');
     expect(loader().hasAttribute('aria-hidden')).toBe(false);
     expect(loader().querySelector('.mark')!.getAttribute('aria-hidden')).toBe('true');
     values.room.set({ id: 'writing', status: 'ready', progress: 1, label: 'LIGHTING THE LAMPS' });
@@ -81,20 +82,20 @@ describe('Cover', () => {
     expect(document.getElementById('pct')!.textContent).toBe('0');
   });
 
-  it('shows the message of a failure in an alert, keeps the cover down and hides the offer', async () => {
+  it('shows the message of a failure in the same status region, keeps the cover down and hides the offer', async () => {
     const { setFailure, setOffer, values } = show(loading(0.5));
     setOffer({ room: 'writing', accept: vi.fn() });
     await vi.waitFor(() => expect(document.getElementById('stepin')).not.toBeNull());
-    setFailure('ERROR: the room did not load');
+    const region = document.getElementById('what');
+    setFailure('The 3D station did not load.');
     values.room.set({ id: null, status: 'failed', progress: 0.5, label: 'LIGHTING THE LAMPS', error: 'x' });
     await now();
     expect(loader().dataset.failed).toBe('true');
     expect(loader().classList.contains('done')).toBe(false);
     expect(loader().hasAttribute('aria-hidden')).toBe(false);
-    expect(document.getElementById('what')!.textContent).toBe('ERROR: the room did not load');
-    const label = loader().querySelector('.label')!;
-    expect(label.getAttribute('role')).toBe('alert');
-    expect(label.hasAttribute('aria-hidden')).toBe(false);
+    expect(document.getElementById('what')).toBe(region);
+    expect(region!.textContent).toBe('The 3D station did not load.');
+    expect(region!.getAttribute('role')).toBe('status');
     expect(document.getElementById('stepin')).toBeNull();
   });
 

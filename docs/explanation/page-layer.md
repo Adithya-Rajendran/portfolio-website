@@ -117,6 +117,13 @@ The bar of UI SDK loads after the first draw of the cover. Until then, the cover
 `fail` shows the message of a failure on the cover and sets `data-failed` on `#loader`.
 When the reader or the button `#stepin` does not load, the region calls `fail` of the legacy shell.
 
+The legacy shell writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
+At `/`, the cover also shows the links of `#nogl` under the message, and the shell sets the attribute `inert` on the other parts of the page.
+The text of the cover is in `#what`, which has the role `status` at all times. Thus a screen reader reads the label of the room and the message of a failure.
+
+The script in the head of `index.html` makes the page plain when the entry of the page does not start.
+The script does this check when the browser has the full document, and again after 15 seconds.
+
 ## UI SDK
 
 Each component of UI SDK that the page uses has one file in `src/app/ui/`.

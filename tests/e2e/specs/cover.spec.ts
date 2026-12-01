@@ -207,9 +207,28 @@ test.describe('failures', () => {
     expect(errors).toEqual([]);
   });
 
-  test('when the room does not load at /, the cover shows the failure in an alert', async ({ page }, info) => {
+  for (const stem of ['index', 'preload-helper', 'regions']) {
+    test('when the entry file ' + stem + ' does not load, / is a plain page with a notice', async ({ page }, info) => {
+      desktopOnly(info.project.name);
+      const errors = pageErrors(page);
+      await page.route(chunk(stem), (r) => r.abort());
+      await page.goto('/');
+      await failed(page);
+      const s = await plainNotice(page);
+      expect(s.mode).toBe('');
+      expect(s.shown && s.nav).toBe(true);
+      expect(s.text).toContain('did not load');
+      expect(s.text).not.toContain('WebGL2');
+      expect(s.loader).toBe('none');
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('when the room does not load at /, the cover shows a plain message, the links, and the rest of the page is inert', async ({ page }, info) => {
     desktopOnly(info.project.name);
     const errors = pageErrors(page);
+    const logged: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') logged.push(m.text()); });
     await page.route('**/assets/lobby/scene.json', (r) => r.fulfill({ status: 404, body: 'Not found' }));
     await page.goto('/');
     await failed(page);
@@ -217,20 +236,29 @@ test.describe('failures', () => {
     const s = await page.evaluate(() => {
       const loader = document.getElementById('loader')!;
       const css = (sel: string) => getComputedStyle(loader.querySelector(sel)!);
+      const inert = (sel: string) => !!document.querySelector(sel)?.closest('[inert]');
       return {
         mode: document.documentElement.className,
         opacity: getComputedStyle(loader).opacity,
         done: loader.classList.contains('done'),
         what: document.getElementById('what')!.textContent,
-        role: loader.querySelector('.label')!.getAttribute('role'),
+        role: document.getElementById('what')!.getAttribute('role'),
         bar: css('.bar').display,
         pct: css('.percentage').display,
         pulse: css('.mark').animationName,
+        hud: inert('#hud'), scene: inert('#scene'), nav: inert('#pagenav'), loader: inert('#loader'), note: inert('#nogl'),
       };
     });
-    expect(s).toMatchObject({ mode: 'station', opacity: '1', done: false, role: 'alert', bar: 'none', pct: 'none', pulse: 'none' });
-    expect(s.what).toMatch(/^ERROR: /);
-    await expect(page.getByRole('alert')).toContainText('ERROR');
+    expect(s).toMatchObject({ mode: 'station', opacity: '1', done: false, role: 'status', bar: 'none', pct: 'none', pulse: 'none' });
+    expect(s).toMatchObject({ hud: true, scene: true, nav: true, loader: false, note: false });
+    expect(s.what).toBe('The 3D station did not load.');
+    await expect(page.getByRole('status')).toContainText('did not load');
+    const links = page.locator('#nogl a');
+    await expect(links).toHaveCount(5);
+    await expect(links.first()).toBeVisible();
+    await links.first().focus();
+    await expect(links.first()).toBeFocused();
+    expect(logged.some((t) => t.startsWith('ERROR: '))).toBe(true);
     expect(errors).toEqual([]);
   });
 
