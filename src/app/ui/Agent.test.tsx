@@ -11,6 +11,7 @@ import { StationContext, stationState } from '../state/station.ts';
 import { fakeStation, rectAt } from '../test/fake-station.ts';
 import { AGENT_GLOBAL, ROOMS_LABEL, connect } from './Agent.tsx';
 import { SegmentedControl } from './SegmentedControl.tsx';
+import { Tool, Toolbar } from './Toolbar.tsx';
 
 (globalThis as { __UI_SDK_STRICT__?: boolean }).__UI_SDK_STRICT__ = true;
 
@@ -47,6 +48,7 @@ async function show(ask = vi.fn(() => false)) {
   render(() => (
     <StationContext value={{ station: fake.station, state: stationState(fake.station) }}>
       <Things />
+      <Toolbar label="Inspect controls"><Tool id="back" onPress={() => fake.station.back()}>BACK</Tool></Toolbar>
       <SegmentedControl label="Camera view" value="wide" choices={[{ value: 'wide', label: 'WIDE' }, { value: 'close', label: 'CLOSE' }]} onChange={setView} />
     </StationContext>
   ));
@@ -103,10 +105,13 @@ describe('the agent bridge', () => {
 
   it('asks a person before a link that leaves the site, and refuses it when the person says no', async () => {
     const ask = vi.fn(() => false);
-    const { agent } = await show(ask);
-    const result = await agent.act({ steps: [{ ref: ROOMS_LABEL, action: 'enter', args: ['https://elsewhere.test/'] }] });
+    const { agent, back } = await show(ask);
+    const result = await agent.act({ steps: [{ ref: 'Inspect controls', action: 'press', args: ['https://elsewhere.test/'] }] });
     expect(result.ok).toBe(false);
     expect(ask).toHaveBeenCalledWith(expect.stringContaining('https://elsewhere.test/'));
+    expect(back).not.toHaveBeenCalled();
+    const unknown = await agent.act({ steps: [{ ref: ROOMS_LABEL, action: 'enter', args: ['https://elsewhere.test/'] }] });
+    expect(unknown.ok, 'a room that the station does not have is refused').toBe(false);
   });
 
   it('removes the bridge and its element when it is dropped', async () => {
