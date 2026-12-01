@@ -104,13 +104,15 @@ When a pick goes into focus for the first time, the region loads the controls in
 ## The reader region
 
 `src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the reader opens for the first time.
-On the page of an article, it loads the frame at the start.
+On the page of an article, it loads the frame and requests the data of the article at the start.
 The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
 A bar under the article shows the part of the article above the view.
 
 `articleFor()` in `src/app/reader/article.ts` gives the article for a path.
-For the first path of the page, it is the article of `#page`.
-For other paths, it is the article of the page that it requests.
+It requests the data of the article, the file `article.json` of the path, and draws the article with the components in `src/app/components/article/`.
+The page generator uses the same components for the plain page, so the two articles are the same.
+For the first path of the page, it also removes the article of `#page`, so the page does not have two copies of the article.
+
 When the article is in the frame, the region calls `setReaderContentReady` of the `Station`.
 In each frame, the region reads `frameOf('reader')` and sets the size and the transform of `#reader`.
 

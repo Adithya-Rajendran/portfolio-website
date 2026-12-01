@@ -1,4 +1,4 @@
-// End-to-end spec of the address of one article: readable as a page at once, then read in the Library, with the place kept when the reader had scrolled
+// End-to-end spec of an article's address: a page at once, then read in the Library as the same article, with the place kept after a scroll
 // @ts-nocheck
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -17,8 +17,8 @@ test('deeplink: an article is a page at once, and then read in the Library', asy
     const p = await ctx.newPage();
     p.on('pageerror', (e) => fail(name, 'pageerror', e.message)); p.on('console', (m) => { if (m.type() === 'error') fail(name, 'console', m.text().slice(0, 200)); });
     const t0 = Date.now(); await p.goto(`${ORIGIN}/blog/${slug}/?shot=hero&rollat=20`, { waitUntil: 'domcontentloaded' });
-    const first = await p.evaluate(() => ({ mode: document.documentElement.className, h1: document.querySelector('#page h1')?.getBoundingClientRect().top, shown: getComputedStyle(document.querySelector('#page')).display }));
-    console.log(name, 'at', Date.now() - t0, 'ms:', JSON.stringify(first)); if (first.mode !== 'reading' || first.shown !== 'block') fail(name, 'the article is not readable at once');
+    const first = await p.evaluate(() => ({ mode: document.documentElement.className, h1: document.querySelector('#page h1')?.getBoundingClientRect().top, shown: getComputedStyle(document.querySelector('#page')).display, article: document.querySelector('#page article')?.outerHTML }));
+    console.log(name, 'at', Date.now() - t0, 'ms:', JSON.stringify({ ...first, article: first.article?.length })); if (first.mode !== 'reading' || first.shown !== 'block') fail(name, 'the article is not readable at once');
     if (scrollFirst) { await p.mouse.wheel(0, 2600); await p.waitForTimeout(300); }
     if (scrollFirst) {
       await p.waitForSelector('#stepin', { timeout: 120000 });
@@ -27,8 +27,10 @@ test('deeplink: an article is a page at once, and then read in the Library', asy
     }
     await p.waitForFunction(() => window.__lobby?.reader.state() === 'open', null, { timeout: 120000 }); await p.waitForTimeout(700);
     const st = await p.evaluate(() => ({ mode: document.documentElement.className, slug: window.__lobby.reader.slug(), path: location.pathname, title: document.title, top: document.querySelector('.reader-scroll').scrollTop,
-      inPage: !!document.querySelector('#page article.post'), inReader: !!document.querySelector('#reader article.post'), transform: document.querySelector('#reader').style.transform }));
-    console.log(name, 'open after', Date.now() - t0, 'ms:', JSON.stringify(st));
+      inPage: !!document.querySelector('#page article.post'), inReader: !!document.querySelector('#reader article.post'), transform: document.querySelector('#reader').style.transform,
+      article: (() => { const a = document.querySelector('#reader article.post')?.cloneNode(true); a?.querySelectorAll('button.copy').forEach((b) => b.remove()); return a?.outerHTML; })() }));
+    console.log(name, 'open after', Date.now() - t0, 'ms:', JSON.stringify({ ...st, article: st.article?.length }));
+    if (!first.article || st.article !== first.article) fail(name, 'the reader does not draw the same article as the page');
     if (st.mode !== 'station' || st.slug !== slug || !st.inReader || st.inPage || !st.transform.startsWith('translate(')) fail(name, 'not reading in the Library');
     if (scrollFirst && st.top < 200) fail(name, 'the place in the text was lost');
     await ctx.close();

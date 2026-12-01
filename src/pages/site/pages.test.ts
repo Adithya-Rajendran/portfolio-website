@@ -610,7 +610,8 @@ describe('Pages', () => {
     appendFileSync(join(o, RECORD), 'index.html\njs/hand-written.js\n../outside.txt\n/etc/passwd\n'
       + 'blog/../index.html\nmedia/../js/hand-written.js\nportfolio/../index.html\nprofile.jsonx\nabout/./../index.html\n');
     const log = gen(o, POSTS, projs);
-    expect(log.split('\n').filter((l) => l.startsWith('removed')).sort()).toEqual(['removed media/' + cover[0], 'removed portfolio/quiet-featured/index.html']);
+    expect(log.split('\n').filter((l) => l.startsWith('removed')).sort()).toEqual(['removed media/' + cover[0],
+      'removed portfolio/quiet-featured/article.json', 'removed portfolio/quiet-featured/index.html']);
     expect(existsSync(join(o, 'portfolio', 'quiet-featured'))).toBe(false);
     for (const rel of mine) expect(existsSync(join(o, rel)), rel).toBe(true);
     expect(read(o, RECORD).split('\n')).not.toContain('index.html');

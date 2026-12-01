@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
+import { VIEW_FILE } from '../../app/components/article/types.ts';
 import { ROOT } from './paths.ts';
 import { canonicalFile, files, generate, tmp } from './testing.ts';
 
@@ -43,7 +44,10 @@ function cases(): Record<string, string[]> {
   };
 }
 
+const isView = (rel: string) => rel.split('/').pop() === VIEW_FILE;
+
 function ownPart(rel: string, data: Buffer): Buffer {
+  if (rel === '.generated-files') return Buffer.from(data.toString('utf8').split('\n').filter((l) => !isView(l)).join('\n'), 'utf8');
   if (!rel.endsWith('.html')) return data;
   const text = data.toString('utf8');
   const head = text.slice(text.indexOf('<title>'), text.indexOf('<link rel="stylesheet"'));
@@ -53,7 +57,7 @@ function ownPart(rel: string, data: Buffer): Buffer {
 
 function fingerprint(out: string): Record<string, string> {
   const print: Record<string, string> = {};
-  for (const rel of files(out)) {
+  for (const rel of files(out).filter((r) => !isView(r))) {
     const data = readFileSync(join(out, rel));
     print[rel] = rel.endsWith('.webp') ? 'webp' : createHash('sha256').update(canonicalFile(rel, ownPart(rel, data))).digest('hex');
   }
