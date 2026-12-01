@@ -194,7 +194,7 @@ describe('the switch of the agent bridge', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('loads the bridge once, after the room is ready', async () => {
+  it('loads the bridge once, after the room is ready and the browser is idle', async () => {
     const fake = fakeStation();
     const { page } = fakePage(fake);
     fake.values.room.set({ id: 'lobby', status: 'loading', progress: 0, label: '' } as RoomStatus);
@@ -205,7 +205,7 @@ describe('the switch of the agent bridge', () => {
     await tick();
     expect(load).not.toHaveBeenCalled();
     fake.values.room.set({ id: 'lobby', status: 'ready', progress: 1, label: '' } as RoomStatus);
-    await vi.waitFor(() => expect(made).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(made).toHaveBeenCalledTimes(1), { timeout: 6000 });
     fake.values.room.set({ id: 'library', status: 'loading', progress: 0, label: '' } as RoomStatus);
     fake.values.room.set({ id: 'library', status: 'ready', progress: 1, label: '' } as RoomStatus);
     await tick();
@@ -214,13 +214,21 @@ describe('the switch of the agent bridge', () => {
     expect(off).toHaveBeenCalledTimes(1);
   });
 
-  it('makes the bridge when the browser is idle, and not when it is stopped first', async () => {
+  it('starts the bridge from its own file, and stops it', async () => {
     const fake = fakeStation();
     const { page } = fakePage(fake);
-    start(fake.station, page)();
-    await tick();
+    const stop = start(fake.station, page);
+    expect(bridge()).toBeTruthy();
+    stop();
     expect(bridge()).toBeUndefined();
-    drop = start(fake.station, page);
-    await vi.waitFor(() => expect(bridge()).toBeTruthy(), { timeout: 6000 });
+  });
+
+  it('loads nothing when it is stopped before the browser is idle', async () => {
+    const fake = fakeStation();
+    const { page } = fakePage(fake);
+    const load = vi.fn(async () => ({ start: () => () => {} }));
+    agentLater(fake.station, page, content(true), load)();
+    await new Promise((yes) => setTimeout(yes, 300));
+    expect(load).not.toHaveBeenCalled();
   });
 });

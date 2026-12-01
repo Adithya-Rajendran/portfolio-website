@@ -10,7 +10,6 @@ import { follow } from '../state/station.ts';
 
 export const STATION_REF = 'station';
 export const AGENT_GLOBAL = 'stationAgent';
-export const IDLE_MS = 5000;
 
 const nativeConfirm = window.confirm.bind(window);
 
@@ -107,15 +106,4 @@ export function connect(station: Station, page: PageCalls, ask: Ask = askPerson)
   };
 }
 
-export function start(station: Station, page: PageCalls): () => void {
-  let drop: (() => void) | undefined, cancel = () => {};
-  const go = () => { drop = connect(station, page); };
-  if (typeof requestIdleCallback === 'function') {
-    const id = requestIdleCallback(go, { timeout: IDLE_MS });
-    cancel = () => cancelIdleCallback(id);
-  } else {
-    const id = setTimeout(go, 1);
-    cancel = () => clearTimeout(id);
-  }
-  return () => { cancel(); drop?.(); };
-}
+export const start = (station: Station, page: PageCalls): (() => void) => connect(station, page);
