@@ -4,9 +4,13 @@ import type { PageCalls } from '../state/page.ts';
 
 export const IDLE_MS = 5000;
 
+export interface BridgeModule {
+  connect(station: Station, page: PageCalls): () => void;
+}
+
 export const agentOn = (content: Content): boolean => (content.agent as { enabled?: unknown } | null | undefined)?.enabled === true;
 
-export function agentLater(station: Station, page: PageCalls, content: Content, load = () => import('../ui/Agent.tsx')): () => void {
+export function agentLater(station: Station, page: PageCalls, content: Content, load: () => Promise<BridgeModule> = () => import('../ui/Agent.tsx')): () => void {
   if (!agentOn(content)) return () => {};
   let over = false, asked = false, stop = () => {}, idle: (() => void) | null = null, drop: (() => void) | null = null;
   const start = () => {
