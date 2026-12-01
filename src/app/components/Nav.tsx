@@ -37,7 +37,7 @@ export function Nav(props: { room: RoomId | null }): JSX.Element {
           <span class="views" role="group" aria-label="Camera view">
             <For each={VIEWS}>
               {([view, n]) => (
-                <button type="button" data-view={n} aria-pressed={state.view() === view} aria-keyshortcuts="V" title="V" onClick={() => station.setView(view)}>
+                <button type="button" data-view={n} aria-pressed={state.view() === view ? 'true' : 'false'} aria-keyshortcuts="V" title="V" onClick={() => station.setView(view)}>
                   {view === 'wide' ? 'WIDE' : page.content.rooms[room()].close}
                 </button>
               )}
