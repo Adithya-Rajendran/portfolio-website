@@ -11,7 +11,7 @@ type Uniform<T> = THREE.IUniform<T>;
 const NAMES: readonly FxName[] = ['shafts', 'haze', 'streaks', 'lens'];
 const QUALITY = {
   full: { fx: 0.25, depth: 0.25, steps: 14, taps: 12, streaks: 5, ca: true, edge: 1.6 },
-  cheap: { fx: 0.2, depth: 0, steps: 16, taps: 8, streaks: 4, ca: false, edge: 0.9 },
+  cheap: { fx: 0.2, depth: 0, steps: 16, taps: 8, streaks: 4, ca: false, edge: 1.6 },
 };
 const LUMA = 'float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }';
 const ADD: THREE.ShaderMaterialParameters = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true };
