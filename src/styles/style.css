@@ -28,9 +28,11 @@ html, body { height: 100%; background: #04060a; overflow: hidden; color: var(--f
 .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; white-space: nowrap; }
 .brand .ring { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--cy); box-shadow: 0 0 10px var(--cy), inset 0 0 6px var(--cy); }
 #hud nav { display: flex; gap: clamp(12px, 2.4vw, 36px); }
-#hud nav a { color: var(--fg); opacity: .95; text-decoration: none; text-shadow: 0 1px 12px #000, 0 0 2px #000; padding: 8px 0;
+#hud nav .views { display: contents; }
+#hud nav [data-view] { appearance: none; font: inherit; letter-spacing: inherit; text-align: inherit; background: none; border: 0; }
+#hud nav :is(a, [data-view]) { color: var(--fg); opacity: .95; text-decoration: none; text-shadow: 0 1px 12px #000, 0 0 2px #000; padding: 8px 0;
   border-bottom: 1px solid rgba(127,227,255,.5); pointer-events: auto; cursor: pointer; transition: color .2s, opacity .2s; }
-#hud nav a:hover, #hud nav a.here { color: var(--cy); opacity: 1; }
+#hud nav :is(a, [data-view]):hover, #hud nav a.here { color: var(--cy); opacity: 1; }
 #hud nav a.here { border-bottom-color: var(--cy); }
 #hud nav .sep { width: 1px; align-self: stretch; background: rgba(233,244,250,.25); }
 .hero { max-width: 560px; }

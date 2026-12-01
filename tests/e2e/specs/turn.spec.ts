@@ -387,7 +387,7 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
         await rested();
         const a0 = (await TS()).a;
         if (!profile.phone) {
-          const nav = (await p.locator('#hud nav a[data-view="0"]').boundingBox())!;
+          const nav = (await p.locator('#hud nav [data-view="0"]').boundingBox())!;
           await p.mouse.move(nav.x + 8, nav.y + nav.height / 2);
           await p.mouse.down();
           for (let i = 1; i <= 8; i++) {

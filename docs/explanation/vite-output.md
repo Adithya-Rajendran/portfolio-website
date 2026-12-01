@@ -17,8 +17,11 @@ Vite makes a second bundle from `src/legacy-shell/shell.js`, the engine and thre
 
 The two bundles share no file, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
 
-Vite also makes a bundle from `src/app/main.tsx` and Solid, and a bundle from the demo, its CSS file and UI SDK.
-`src/main.js` loads these two bundles only for the page layer. See [the page layer](page-layer.md#start).
+Vite also makes a bundle from `src/app/main.tsx` and Solid.
+It makes a bundle from the demo and its CSS file, and a bundle for each part of UI SDK.
+`src/main.js` loads the bundle of `src/app/main.tsx` when it starts, because Solid draws the head-up display.
+The head-up display loads the bundle of the button of UI SDK after the first room loads.
+`src/main.js` loads the bundle of the demo only for `ui=demo`. See [the page layer](page-layer.md#start).
 
 Vite makes one CSS file from `src/styles/style.css` and `src/styles/post.css`.
 The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.

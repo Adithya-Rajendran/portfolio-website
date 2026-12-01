@@ -141,7 +141,7 @@ async function run(name) {
   {
     await p.evaluate(() => window.__lobby.setFocus(null)); await rested(p); const a0 = (await TS(p)).a;
     if (!phone) {
-      const nav = await p.locator('#hud nav a[data-view="0"]').boundingBox();
+      const nav = await p.locator('#hud nav [data-view="0"]').boundingBox();
       await p.mouse.move(nav.x + 8, nav.y + nav.height / 2); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(nav.x + 8 + i * 6, nav.y + nav.height / 2); await sleep(20); } await p.mouse.up();
       for (let i = 1; i <= 12; i++) { await p.mouse.move(X0 - i * 30, Y0 + i); await sleep(20); }
       const s = await TS(p); chk(5, s.a === a0 && s.settled, 'a press that begins on the nav and is dragged across turns nothing, and the bare pointer moved over the room afterwards turns nothing', s.a - a0);

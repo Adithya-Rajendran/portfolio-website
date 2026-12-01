@@ -4,7 +4,7 @@
   "display": {
     "read": "READ", "inspect": "INSPECT", "open": "OPEN", "write": "WRITE", "enter": "ENTER", "stops": "{n} STOPS", "sealed": "SEALED",
     "catalogue": "CATALOGUE", "choose": "CHOOSE A VOLUME", "exhibit": "EXHIBIT",
-    "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR", "touch": "TAP TO INSPECT" }
+    "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR  ·  V TO SWITCH THE VIEW", "touch": "TAP TO INSPECT" }
   },
   "credit": "Earth imagery: NASA Blue Marble / Black Marble",
   "depart": "03:47:12",
