@@ -127,7 +127,7 @@ describe('Bar', () => {
     expect(choose).toHaveBeenCalledTimes(1);
     expect(page.mock.calls.filter(([e]) => (e as KeyboardEvent).key === 'Enter')).toEqual([]);
     removeEventListener('keydown', page);
-    await userEvent.click(document.getElementById('enter')!);
+    document.getElementById('enter')!.click();
     expect(read).toHaveBeenCalledTimes(2);
   });
 
