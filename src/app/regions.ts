@@ -3,7 +3,7 @@ export const REGIONS = ['hud', 'bar', 'picks', 'reader', 'contact', 'cover', 'ad
 
 export type Region = (typeof REGIONS)[number];
 
-export const SOLID: ReadonlySet<Region> = new Set<Region>(['hud', 'reader', 'picks', 'bar']);
+export const SOLID: ReadonlySet<Region> = new Set<Region>(['hud', 'reader', 'picks', 'contact', 'bar']);
 
 export const drawn = (region: Region): boolean => SOLID.has(region);
 

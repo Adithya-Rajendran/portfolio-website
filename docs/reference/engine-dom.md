@@ -19,7 +19,6 @@ document\.|querySelector|innerHTML|classList|(^|[^.\w])addEventListener\(|(windo
 |---|---|---|---|
 | `src/engine/kit/canvas.ts` | 1 | A 2D canvas for the texture of a label, a book, a wall screen, the reader, the receive way or Comms | - |
 | `src/engine/hologram.ts` | 1 | A 2D canvas for an image of the hologram | - |
-| `src/engine/comms.ts` | 10 | The `#comms` element, its links, its listeners and the size of the window | `U6` |
 
 ## Other uses of the browser
 

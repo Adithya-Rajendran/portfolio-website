@@ -19,6 +19,7 @@ This reference gives the directories of the repository and the files that the si
 | `src/app/state/` | The values of the `Station` as Solid accessors, the content of the site, and the functions of the legacy shell that the page layer uses. |
 | `src/app/components/` | The components of the page layer. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
+| `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](review-pages.md). |
 | `src/styles/` | The CSS files. |
@@ -65,7 +66,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/legacy-shell/display.js` | The state of the display that the tests read. |
-| `src/engine/comms.ts` | The links of Comms. |
+| `src/engine/comms.ts` | The field of Comms, the image of each link and the place of each link on the screen. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |
@@ -74,6 +75,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/types-f4c.d.ts` | The types of the reader and of the three ways that a thing opens. |
 | `src/styles/post.css` | The styles of the pages that a visitor reads without the station. |
 | `src/styles/reader.css` | The styles of the note that the reader shows after it copies code. |
+| `src/styles/contact.css` | The styles of `section#comms` and its links. |
 | `src/pages/blueprint.html` | The 3D blueprint of the station. See [the review pages](review-pages.md). |
 | `vite.config.ts`, `package.json`, `pnpm-lock.yaml` | The configuration of Vite, the scripts of pnpm and the versions of the packages. |
 
