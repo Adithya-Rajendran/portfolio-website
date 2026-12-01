@@ -12,6 +12,7 @@ import { ContentContext } from './state/content.ts';
 import { PageContext, type PageCalls } from './state/page.ts';
 import { StationContext, stationState } from './state/station.ts';
 import { ReaderRegion } from './reader/region.tsx';
+import { ContactRegion } from './contact/region.tsx';
 
 export interface MountOptions {
   station: Station;
@@ -40,6 +41,7 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
           {drawn('hud') ? <Hud /> : null}
           {drawn('reader') ? <ReaderRegion /> : null}
           {drawn('picks') ? <Picks mirror={marks} /> : null}
+          {drawn('contact') ? <ContactRegion /> : null}
           {drawn('cover') ? <Cover failure={failure()} offer={asked()} /> : null}
           {Demo ? <Demo /> : null}
         </PageContext>

@@ -30,7 +30,7 @@ export async function boot({ stayPlain, showFailure }, data, page) {
   const titles = new Map([...site.posts, ...site.projects].map((p) => [p.url, p.title]));
 
   const host = {
-    onLink: (href) => onLink(href),
+    onLink: (href) => { if (onLink(href) === false && href) window.open(href, '_blank', 'noopener'); },
     onShown: () => { if (!busy()) syncUrl(); },
     travel: (to) => { enter(to); },
     clearance,

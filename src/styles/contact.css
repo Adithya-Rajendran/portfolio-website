@@ -1,0 +1,4 @@
+/* The Contact region: the links over their drawings in the field of Comms. */
+#comms { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; }
+#comms a { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: transparent;
+  opacity: 0; overflow: hidden; font: 16px sans-serif; outline: 0; -webkit-tap-highlight-color: transparent; cursor: pointer; transform: translate(-9999px, -9999px); }
