@@ -1,6 +1,6 @@
 // End-to-end spec of the addresses: Back, Forward and the reader, one entry for each article, a fragment, a room query, and the Library at /blog/.
 import type { Page } from '@playwright/test';
-import { attachErrorCollector, expect, test, type BlogPostEntry } from '../fixtures/site.ts';
+import { expect, test, type BlogPostEntry } from '../fixtures/site.ts';
 
 const Q = '?shot=hero&rollat=20';
 const LONG = { timeout: 150_000 };
@@ -11,6 +11,14 @@ const state = (p: Page) => p.evaluate(() => {
 });
 const open = (p: Page, slug: string) => p.waitForFunction((s) => (window as any).__lobby?.reader.state() === 'open' && (window as any).__lobby.reader.slug() === s && (document.querySelector('#reader article.post') as HTMLElement | null)?.dataset.slug === s, slug, { timeout: 90_000 });
 const room = (p: Page, id: string) => p.waitForFunction((r) => (window as any).__lobby?.mode().room === r && !!document.querySelector('#loader.done'), id, LONG);
+function attachErrorCollector(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`); });
+  page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`); });
+  return errors;
+}
 const twoPosts = (posts: BlogPostEntry[]) => posts.find((p) => posts.some((q) => q.slug !== p.slug))!;
 
 test.describe('history: the address, Back and the reader', () => {
