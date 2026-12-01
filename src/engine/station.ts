@@ -21,7 +21,7 @@ type Saved = { tier: number; scale: number; held?: boolean; at?: number | null }
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
-export function createStation(canvas: HTMLCanvasElement, content: Content, _site: SiteData, host: StationHost): Station {
+export function createStation(canvas: HTMLCanvasElement, content: Content, site: SiteData, host: StationHost): Station {
   const renderer = new THREE.WebGLRenderer({ canvas, ...GL_ATTRS });
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.info.autoReset = false;
@@ -90,7 +90,8 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
   const focus = { pick: null as Pick | null, to: null as { pos: THREE.Vector3; tgt: THREE.Vector3 } | null, f: 1,
     from: { pos: V(), tgt: V() }, cur: { pos: V(), tgt: V() }, dest: V() };
   let tour: Pick[] | null = null, leaving: ReturnType<typeof setTimeout> | null = null;
-  let pointer: { x: number; y: number } | null = null, over: Pick | null = null, aim = false, aimed = 0, hovered = 0;
+  let pointer: { x: number; y: number } | null = null, over: Pick | null = null, aim = false, aimed = 0, hovered = 0, onScene: [number, number] | null = null;
+  const titles = new Map([...site.posts, ...site.projects].map((p) => [p.url, p.title]));
   const ids = new WeakMap<Pick, PickId>(), byId = new Map<PickId, Pick>();
   let nextId = 0;
   const idOf = (p: Pick) => { let id = ids.get(p); if (!id) { id = `p${++nextId}`; ids.set(p, id); byId.set(id, p); } return id; };
@@ -159,7 +160,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     let next: Room;
     try {
       next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
-        onLink: (href: string | null) => host.onLink(href), clearance, words: content.reader, display: content.display,
+        clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
         onShown: () => { if (room && !busy) host.onShown?.(); }, want });
     } catch (e) {
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
@@ -308,9 +309,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     reader,
     readAt,
     closeReader() { if (focus.pick?.reads) back(); },
-    jump(anchor) { room?.reader?.jump(anchor); },
-    readerScrollTo(anchor) { room?.reader?.scrollTo(anchor); },
+    jump() { },
+    readerScrollTo() { },
     frameOf: () => room?.reader?.frame() ?? null,
+    setReaderContentReady(ready, headHeight) { room?.reader?.content(ready, headHeight); },
     contact,
     contactLinkRect(i) { const r = room?.comms?.linkRect(i); return r ? toRect(r[0] * W, r[1] * H, r[2] * W, r[3] * H) : null; },
     setCovered(_region, rect) { covered = rect; },
@@ -324,13 +326,13 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, _site
     onFrame(fn) { frames.add(fn); return () => { frames.delete(fn); }; },
     pointer(x, y, type, how: PointerHow = {}) {
       if (how.steer !== false) mouse.set((x / W) * 2 - 1, (y / H) * 2 - 1);
-      pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true;
+      pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true; onScene = pointer && [x, y];
       const at = how.at ?? performance.now();
       if (room && active && at - hovered > 60) {
         hovered = at; setCursor(pickHit(room.picks, camera, x, y, W, H));
       }
     },
-    pointerGone() { pointer = null; },
+    pointerGone() { pointer = null; onScene = null; },
     tilt(gamma, beta) { mouse.set(THREE.MathUtils.clamp(gamma / 30, -1, 1), THREE.MathUtils.clamp((beta - 45) / 30, -1, 1)); },
     tap(x, y) {
       if (!room || busy) return;
