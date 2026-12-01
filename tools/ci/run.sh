@@ -318,6 +318,7 @@ static_checks() {
   (
     cd "$ROOT" || exit 1
     rc=0
+    python3 tools/ci/newlines.py || rc=1
     python3 tools/content.py || rc=1
     for t in tools/test_*.py; do python3 -m unittest -q "$t" || rc=1; done
     node --test tools/test_*.mjs || rc=1

@@ -1,7 +1,7 @@
 ---
 type: reference
 title: The check tiers
-depends: [docs/reference/browser-scripts.md, docs/explanation/suite.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/ci-jobs.md, docs/reference/e2e-files.md]
+depends: [docs/reference/python-tests.md, docs/reference/browser-scripts.md, docs/explanation/suite.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/ci-jobs.md, docs/reference/e2e-files.md]
 ---
 # The check tiers
 
@@ -11,7 +11,7 @@ Each tier that serves the site first runs `pnpm install` and `pnpm build`, and t
 
 | Tier | Arguments | What it runs | Locks |
 |---|---|---|---|
-| `static` | None | `tools/content.py`, `tools/test_*.py`, `node --test tools/test_*.mjs`, `pnpm install` with [the type check, the lint check and the unit tests](js-checks.md), [the documentation and comment checks](doc-checks.md) and `pnpm pages` | `quiet.lock`, shared |
+| `static` | None | [the newline check](python-tests.md), `tools/content.py`, `tools/test_*.py`, `node --test tools/test_*.mjs`, `pnpm install` with [the type check, the lint check and the unit tests](js-checks.md), [the documentation and comment checks](doc-checks.md) and `pnpm pages` | `quiet.lock`, shared |
 | `build` | None | `pnpm install` and `pnpm build`, and then the checks of [the build tier](#the-build-tier) | `quiet.lock`, shared |
 | `unit` | `[vitest args...]` | `pnpm install` and the Vitest project `unit` in Node | `quiet.lock`, shared |
 | `component` | `[vitest args...]` | `pnpm install` and the Vitest project `component` in `mcr.microsoft.com/playwright:v1.65.1-noble`. See [the tests in Chromium](#the-tests-in-chromium). | `quiet.lock`, shared, and `gpu.lock` |
