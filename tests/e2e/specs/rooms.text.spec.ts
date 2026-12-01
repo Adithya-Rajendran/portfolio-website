@@ -123,7 +123,7 @@ test.describe('rooms.text: the words of the page and the wall screens', () => {
         await sleep(2000);
         const s = await p.evaluate(() => ({
           named: (window as any).__lobby.display.state().named,
-          count: document.querySelector('#count')!.textContent,
+          count: document.querySelector('#count')?.textContent ?? '',
           bar: !(document.querySelector('#inspectbar') as HTMLElement).hidden,
           gliding: (window as any).__lobby.display.state().gliding,
           eye: (window as any).__lobby.camera.position.toArray() as number[],

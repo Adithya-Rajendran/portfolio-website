@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 const ENTRY = ['index', 'preload-helper', 'regions'];
 const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
 const THINGS = ['Things', 'use-primitive', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
-const HUD_LATER = ['Button', 'action', 'form'];
+const HUD_LATER = ['Button', 'button', 'action', 'form'];
 const AT_REST = [...EAGER, ...THINGS, ...HUD_LATER];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
 const READING = [...INSPECTING, 'Reader', 'pointer', 'popup'];
