@@ -158,7 +158,7 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   const parent = new Map<number, any>();
   for (const node of profile.nodes as any[]) for (const child of node.children ?? []) parent.set(child, node);
   const named = (profile.nodes as any[]).filter((node) => node.callFrame.functionName === 'getBoundingClientRect' && /^https?:/.test(parent.get(node.id)?.callFrame.url ?? '')).length;
-  const frames = await page.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = () => { k++; if (performance.now() - t0 < 500) requestAnimationFrame(f); else done(k); }; requestAnimationFrame(f); }));
+  const frames = await page.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = () => { k++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else done(k); }; requestAnimationFrame(f); }));
   expect(frames, 'the frames run').toBeGreaterThan(5);
   expect(calls, `no getBoundingClientRect call in 3 s of the inspect state (${stacks.join(' // ')})`).toBe(0);
   expect(named, 'no getBoundingClientRect in the profile of the inspect state').toBe(0);

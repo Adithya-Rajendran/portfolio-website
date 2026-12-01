@@ -9,7 +9,7 @@ const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-f
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
-const READING = [...INSPECTING, 'Reader', 'pointer', 'popup'];
+const READING = [...INSPECTING, 'Reader', 'pointer', 'popup', 'attrs'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
