@@ -75,6 +75,17 @@ test.describe('page layer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('loads the links of Contact only in the room that has them', async ({ page }) => {
+    const errors = attachErrorCollector(page);
+    const seen = scripts(page);
+    await page.goto('/contact/');
+    await ready(page, 'comms');
+    await page.waitForFunction(() => document.querySelectorAll('section#comms a').length === 3, undefined, { timeout: 30_000 });
+    expect(outside(seen(), [...AT_REST, 'Contact'])).toEqual([]);
+    expect(seen()).toContain('Contact');
+    expect(errors).toEqual([]);
+  });
+
   test('draws the demo behind ?ui=demo and sets the view that the visitor picks', async ({ page }) => {
     const errors = attachErrorCollector(page);
     const seen = scripts(page);
