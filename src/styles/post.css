@@ -47,7 +47,6 @@
 .post-facts dt, .post-facts dd { margin: 0; padding: 11px 0; border-bottom: 1px solid var(--rule); }
 .post-facts dt { padding-right: 18px; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); line-height: 1.8; }
 .post-facts dd { color: #fff; }
-.post-facts dd small, .post-facts dd span { display: block; font-size: 14px; color: #a9c0cd; }
 .post .post-links { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
 .post .post-links a { display: block; padding: 10px 16px 9px; border: 1px solid rgba(127,227,255,.5); text-decoration: none; font-size: 14px; letter-spacing: .06em; }
 .post .post-links a:hover, .post .post-links a:focus-visible { border-color: #fff; background: rgba(127,227,255,.08); }
@@ -78,9 +77,6 @@
 .post-availability time { color: var(--soft); font-size: 13px; }
 .post-cta a, .post-featured a { display: inline-block; padding: 12px 18px; border: 1px solid var(--am); color: #ffd2a8; text-decoration: none; }
 .post-cta a:hover, .post-cta a:focus-visible, .post-featured a:hover, .post-featured a:focus-visible { background: rgba(255,154,74,.1); color: #fff; }
-.post .route { padding: 14px 0; border-top: 1px solid var(--rule); }
-.post .route h3 { margin: 0 0 6px; }
-.post .route p { margin: 0; color: #b9d2df; }
 .post-list h2 { margin: 44px 0 0; font-size: 11px; font-weight: 500; letter-spacing: .34em; text-transform: uppercase; color: var(--cy); }
 .post-list h2 + ol { margin-top: 12px; }
 .post-list li.quiet > a { font-size: 19px; color: #cfe2ec; }
