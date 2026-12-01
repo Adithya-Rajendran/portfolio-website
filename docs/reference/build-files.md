@@ -15,7 +15,7 @@ This reference gives the commands of `pnpm build`, their output and the files th
 |---|---|
 | `vite build` | `dist/index.html`, the bundles and the CSS files in `dist/app/`, and a copy of each file of `public/` |
 | `vite build --mode review` | The review pages `dist/blueprint.html` and `dist/asset.html`, with their scripts in `dist/app/review/` |
-| `python3 tools/site.py --shell dist/index.html --out dist` | The pages, the JSON files and the endpoints, from the shell that Vite wrote |
+| `pnpm pages --shell dist/index.html --out dist` | The pages, the JSON files and the endpoints, from the shell that Vite wrote |
 
 - [The review pages](review-pages.md) tells which pages the upload does not include.
 

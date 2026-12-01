@@ -324,7 +324,7 @@ case "$tier" in
       node --test tools/test_*.mjs || rc=1
       docs_rules || rc=1
       js_checks || rc=1
-      python3 tools/site.py > /dev/null || rc=1
+      pnpm_cmd pages > /dev/null || rc=1
       exit "$rc"
     )
     ;;

@@ -9,7 +9,7 @@ This reference gives the contents of the archive in `data/` that comes from Sani
 
 - The archive is a copy of the Sanity project `project-cinnabar-globe` (`ppk2h9tb`), dataset `production`, schema workspace `portfolio-blog`.
 - `python3 tools/sanity-export.py` made the copy on 2026-11-22. You can run it again to make a new copy.
-- `tools/site.py` does not read the archive. It reads the files that [the conversion](sanity-conversion.md) made from it.
+- The page generator does not read the archive. It reads the files that [the conversion](sanity-conversion.md) made from it.
 - Each JSON file is the Sanity document without a change (`_id`, `_type`, `_rev` and all fields), with indents.
 - The archive does not include the system documents of Sanity: the groups, the retention and the deployed schema.
 

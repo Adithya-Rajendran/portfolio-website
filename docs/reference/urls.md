@@ -33,7 +33,7 @@ This reference gives the paths that the site serves and the paths of the first v
 
 ## Paths of the first version
 
-`tools/site_extras.py` writes `public/_redirects`, because the file name of the résumé comes from the data.
+`src/pages/site/extras.tsx` writes `public/_redirects`, because the file name of the résumé comes from the data.
 
 | First path | New path |
 |---|---|

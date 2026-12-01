@@ -9,9 +9,6 @@ This reference gives the unit tests that the `static` tier runs.
 
 | Command | Tests |
 |---|---|
-| `python3 -m unittest tools/test_site.py` | The page generator, `tools/site.py`. |
-| `python3 -m unittest tools/test_site_pages.py` | The pages of the projects and of the profile. |
-| `python3 -m unittest tools/test_site_extras.py` | The endpoints of `tools/site_extras.py`. |
 | `python3 -m unittest tools/test_content.py` | The content parser, `tools/content.py`. |
 | `python3 -m unittest tools/test_sanity_to_md.py` | The conversion from Sanity. |
 | `python3 -m unittest tools/test_geomcheck.py` | The geometry check, `tools/geomcheck.py`. |

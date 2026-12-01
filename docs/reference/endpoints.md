@@ -7,7 +7,7 @@ depends: [docs/reference/blog-pages.md]
 
 This reference gives the static files that the site serves next to the pages.
 
-`tools/site_extras.py` writes `feed.xml`, `sitemap.xml`, `llms.txt` and the résumé when `tools/site.py` runs.
+`src/pages/site/extras.tsx` writes `feed.xml`, `sitemap.xml`, `llms.txt` and the résumé when the page generator runs.
 
 ## Images and files of the projects and the profile
 
