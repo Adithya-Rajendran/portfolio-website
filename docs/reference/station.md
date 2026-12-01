@@ -29,7 +29,7 @@ The lines of the engine that use the page are in [the page parts that the engine
 | `onLink(href)` | Not used. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. |
 | `onShown()` | The reader, when the page tells it that the article is in `#reader` | The page writes the address of the article. |
 | `travel(to)` | `Station.travel` and a door with one stop | The page loads the room `to`, with a new address. |
-| `clearance(x0, x1)` | The reader, for the READ glyph | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
+| `clearance(x0, x1)` | Not used. The inspect bar gives its `Rect` to `setCovered`. | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
 
 ## Values that the page reads
 
@@ -69,7 +69,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the page tells the engine that the article is in `#reader`. |
 | `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
 | `contactLinkRect(i)` | Not used yet, for `U6` | The `Rect` of a link of Comms in CSS px. |
-| `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
+| `setCovered('bar', rect)` | The inspect bar, when it shows, hides or changes | The `Rect` that the inspect bar covers, or `null`. The reader keeps the READ glyph above it. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
 | `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. The READ glyph shows when the pointer is above it. |
 | `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. |

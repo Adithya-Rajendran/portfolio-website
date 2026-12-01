@@ -48,7 +48,7 @@ The Blender scripts make the `.blend` files.
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
 | `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
-| `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
+| `src/legacy-shell/shell.js` | The head-up display, the keys, the pointer, the addresses and the loader. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
 | `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
 | `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
@@ -61,7 +61,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/room/frame.ts` | The work of a room for each frame. |
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
-| `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
+| `src/legacy-shell/display.js` | The hint, and the state of the display that the tests read. |
 | `src/engine/comms.ts` | The links of Comms. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |

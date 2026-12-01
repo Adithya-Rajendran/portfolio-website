@@ -13,7 +13,7 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `reader` and `picks`, so the legacy shell draws the other regions.
+The list has the regions `reader`, `picks` and `bar`, so the legacy shell draws the other regions.
 
 ## Start
 
@@ -52,6 +52,21 @@ The components receive the `Station` and the accessors from `StationContext`.
 - When the keys go to a button, a screen reader tells the name and the verb of its pick.
 - When a pick goes into focus, `#named` tells its name. The group does not tell the name again.
 - When the group reads a pick, a screen reader tells `Reading` and the name of the pick.
+
+## The inspect bar
+
+`src/app/components/Bar.tsx` draws the region `bar`: `#inspectbar`, and `#named` with the name of the pick in focus.
+When a pick goes into focus for the first time, the region loads the controls in `src/app/components/InspectBar.tsx`.
+
+- BACK, the two buttons of the tour and the count are a toolbar of UI SDK. The left and right arrow keys move between its buttons.
+- A door with one way has one button. A door with more stops has a menu of UI SDK in `src/app/components/Stops.tsx`, which loads only for that door.
+- The books of the Library terminal are a list box of UI SDK. The up and down arrow keys move between the books.
+- `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` on the current book opens it in the reader.
+- In a window of 720 px or less, the list shows only the current book. A click on that book opens the full list again, which moves up from the bar.
+- READ is a button after the list.
+- The bar keeps `Enter`, the left and right arrow keys of the toolbar and `Escape` in an open menu. The legacy shell does not receive these keys.
+- When the reader closes, the focus goes back to the bar. It goes to the current book, READ, the first book, the button of the hero or BACK, in that sequence.
+- When the bar shows, hides or changes, it gives the `Rect` that it covers to `setCovered('bar', rect)` of the `Station`. The engine keeps the READ glyph above that `Rect`, so the page does not measure the bar in each frame.
 
 ## The reader region
 
