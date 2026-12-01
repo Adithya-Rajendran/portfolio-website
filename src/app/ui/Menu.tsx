@@ -18,7 +18,7 @@ export interface MenuProps {
 
 export function Menu(props: MenuProps): JSX.Element {
   return (
-    <Root onAction={(value: string) => props.onAction(value)} onOpenChangeComplete={() => props.onShown()}>
+    <Root presentation="popover" onAction={(value: string) => props.onAction(value)} onOpenChangeComplete={() => props.onShown()}>
       <MenuTrigger class="stops" type="button">{props.label}</MenuTrigger>
       <MenuContent class="stops-menu" side="top" align="start" sideOffset={8}>
         <For each={props.entries}>

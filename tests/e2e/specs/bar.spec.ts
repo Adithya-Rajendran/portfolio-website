@@ -81,6 +81,8 @@ test("the Ring Line's stops are a menu, and a stop takes the visitor to its room
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/', 'lobby', errors);
+  const scripts: string[] = [];
+  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
   await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.stops)); });
   const trigger = page.locator('#ways .stops');
   await expect(trigger).toHaveCount(1, { timeout: 30_000 });
@@ -94,6 +96,8 @@ test("the Ring Line's stops are a menu, and a stop takes the visitor to its room
   await menu.locator('[role="menuitem"][data-to="experience"]').click();
   const after = await page.evaluate(() => ({ menu: !!document.querySelector('#ways [role="menu"]'), presentation: document.querySelector('#ways [data-presentation]')?.getAttribute('data-presentation') ?? null, room: (window as any).__station.room.get(), focused: (window as any).__station.focused.get()?.name ?? null }));
   expect(await station.inRoom('experience'), `the stop takes the visitor to Navigation (${JSON.stringify(after)})`).toBe(true);
+  expect(scripts.some((u) => u.includes('/Stops-')), 'the menu loads with the door').toBe(true);
+  expect(scripts.filter((u) => u.includes('sheet-presentation')), 'the menu is a popover and loads no sheet code').toEqual([]);
   expect(errors).toEqual([]);
 });
 
