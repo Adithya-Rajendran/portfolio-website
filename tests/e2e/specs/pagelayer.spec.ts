@@ -3,10 +3,10 @@ import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
-const AT_REST = [...ENTRY, 'shell', 'port', 'main', 'content', 'live', 'station'];
-const HUD_LATER = ['Button', 'use-primitive', 'announce'];
-const READING = [...AT_REST, ...HUD_LATER, 'Reader'];
-const DEMO = [...AT_REST, ...HUD_LATER, 'Demo'];
+const AT_REST = [...ENTRY, 'shell', 'port', 'main', 'content', 'live', 'station', 'web'];
+const HUD_LATER = ['Button', 'action', 'form', 'use-primitive', 'announce'];
+const READING = [...AT_REST, ...HUD_LATER, 'Reader', 'elements'];
+const DEMO = [...AT_REST, ...HUD_LATER, 'Demo', 'elements'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
 
@@ -106,7 +106,7 @@ test.describe('page layer', () => {
     const seen = scripts(page);
     await page.goto('/?ui=demo');
     await ready(page);
-    const group = page.locator('#app').getByRole('radiogroup', { name: 'Camera view' });
+    const group = page.locator('#app .uidemo').getByRole('radiogroup', { name: 'Camera view' });
     await expect(group).toBeVisible();
     expect(outside(seen(), DEMO), 'scripts of the demo').toEqual([]);
     await expect(group.getByRole('radio', { name: 'WIDE' })).toHaveAttribute('aria-checked', 'true');
