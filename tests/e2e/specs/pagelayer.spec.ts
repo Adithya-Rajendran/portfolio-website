@@ -3,7 +3,7 @@ import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
 const EAGER = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
-const AT_REST = [...EAGER, 'Things', 'use-primitive', 'announce'];
+const AT_REST = [...EAGER, 'Things', 'use-primitive', 'announce', 'roving-focus'];
 const READING = [...AT_REST, 'Reader'];
 const DEMO = [...AT_REST, 'Demo', 'use-primitive', 'announce'];
 
