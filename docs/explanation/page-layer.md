@@ -74,16 +74,16 @@ It also shows a toast of UI SDK that a screen reader reads.
 
 ## The Contact region
 
-`src/app/contact/region.tsx` loads `src/app/contact/Contact.tsx` when a room with the links of Comms is ready.
+`src/app/contact/region.tsx` loads `src/app/contact/Contact.tsx` after a room with the links of Comms loads.
 That component makes `section#comms` with one HTML link for each link in the value `contact` of the `Station`.
-The engine draws the field of Comms and the words of each link, and the HTML links are on the drawings.
+The engine draws the field of Comms and the image of each link, and each HTML link is on its image.
 The HTML links are not visible, so the field looks the same as before the page layer.
 In each call of `onFrame`, each link moves to the `Rect` that `contactLinkRect` gives.
-While the field is closed or opens, the links are out of the window and the section does not receive the pointer.
+Until the field is open and does not move, the links are out of the window and the section does not receive the pointer.
 
-- The section is `inert` while the field is closed.
-- When the pointer goes on a link, or a link gets the keys, the region calls `setContactLinkState`. The field then draws the fill or the ring of that link.
-- When the keys open the field, the first link gets the keys after 900 ms.
+- The section is `inert` until the field opens, and again after it closes.
+- When the pointer goes on a link, or the keys go to a link, the region calls `setContactLinkState`. The field then draws the fill or the ring of that link.
+- When the keys open the field, the keys go to the first link after 900 ms.
 - When the field closes, the keys go back to the control that opened it.
 - A click on the canvas on a link goes to `host.onLink`, which opens the address of the link in a new tab.
 

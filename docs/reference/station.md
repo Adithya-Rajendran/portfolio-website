@@ -68,7 +68,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `rectOf(id)` | The display lock, the cue and the buttons of the room's things | The `Rect` of a pick in CSS px. |
 | `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the page tells the engine that the article is in `#reader`. |
 | `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
-| `contactLinkRect(i)` | The Contact region, in each frame | The `Rect` of the link `i` of Comms in CSS px. The result is `null` while the field is closed or opens. |
+| `contactLinkRect(i)` | The Contact region, in each frame | The `Rect` of the link `i` of Comms in CSS px. The result is `null` until the field is open and does not move. |
 | `setContactLinkState(i, { hover, focusVisible })` | The Contact region | The field draws the fill of the link `i` when `hover` is `true`, and its ring when `focusVisible` is `true`. With `i` `null`, the field draws no fill and no ring. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
