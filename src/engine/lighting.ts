@@ -10,7 +10,7 @@ type Uniform<T> = THREE.IUniform<T>;
 
 const NAMES: readonly FxName[] = ['shafts', 'haze', 'streaks', 'lens'];
 const QUALITY = {
-  full: { fx: 0.25, depth: 0.375, steps: 16, taps: 12, streaks: 5, ca: true, edge: 1.6 },
+  full: { fx: 0.25, depth: 0.25, steps: 16, taps: 12, streaks: 5, ca: true, edge: 1.6 },
   cheap: { fx: 0.2, depth: 0, steps: 16, taps: 8, streaks: 4, ca: false, edge: 0.9 },
 };
 const LUMA = 'float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }';
@@ -390,7 +390,7 @@ export class Lighting implements PostEffects {
     if (this.level !== 'full' || !this.buffer() || !camera) return;
     this.fit(post);
     if (this.tagged !== scene || ++this.sinceTag >= 60) this.tag(scene);
-    const minPx = num('depthpx', 10), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
+    const minPx = num('depthpx', 30), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
     for (const e of this.depthList) {
       e.material = e.mesh.material; e.shown = e.mesh.visible;
       if (e.shown && !(e.mesh instanceof THREE.InstancedMesh) && minPx > 0) {
