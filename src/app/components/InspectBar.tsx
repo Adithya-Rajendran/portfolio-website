@@ -66,9 +66,10 @@ export function InspectBar(props: ControlsProps): JSX.Element {
       e.stopPropagation();
     };
     const keep = (e: KeyboardEvent) => {
-      const at = e.target instanceof Element ? e.target : null;
+      const at = e.target instanceof Element && root.contains(e.target) ? e.target : null;
+      if (!at) return;
       const side = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-      if (e.key === 'Enter' || (e.key === 'Escape' && at?.closest('[role="menu"]')) || (side && at?.closest('[role="toolbar"]'))) e.stopPropagation();
+      if (e.key === 'Enter' || (e.key === 'Escape' && at.closest('[role="menu"]')) || (side && at.closest('[role="toolbar"]'))) e.stopPropagation();
     };
     let asked = false;
     const load = (now: Focused | null) => {
@@ -78,7 +79,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     };
     const sized = new ResizeObserver(() => measure());
     root.addEventListener('keydown', again, true);
-    root.addEventListener('keydown', keep);
+    document.addEventListener('keydown', keep);
     addEventListener('resize', measure);
     sized.observe(root);
     load(station.focused.get());
@@ -87,7 +88,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     return () => {
       stop();
       root.removeEventListener('keydown', again, true);
-      root.removeEventListener('keydown', keep);
+      document.removeEventListener('keydown', keep);
       removeEventListener('resize', measure);
       sized.disconnect();
       cancelAnimationFrame(frame);

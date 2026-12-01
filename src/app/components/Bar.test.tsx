@@ -92,6 +92,7 @@ describe('Bar', () => {
 
   it('lists the choices as a list box that moves with Up and Down, chooses with Enter and reads with a second Enter', async () => {
     const { values, choose, read } = show();
+    choose.mockImplementation((i: number) => values.focused.set(terminal({ current: i })));
     values.focused.set(terminal());
     await until(() => !!option(2));
     const list = bar().querySelector<HTMLElement>('[role="listbox"]')!;
@@ -101,6 +102,9 @@ describe('Bar', () => {
     expect(document.getElementById('enter')!.hidden).toBe(true);
     expect(option(0).textContent).toBe('FirstMAY 1');
     await checkPattern(list, 'listbox');
+    values.focused.set(terminal());
+    await until(() => !option(0).hasAttribute('aria-current') && !option(2).hasAttribute('aria-current'));
+    choose.mockClear();
     const page = vi.fn();
     addEventListener('keydown', page);
     option(0).focus();
@@ -177,7 +181,8 @@ describe('Bar', () => {
       const { values } = show();
       values.focused.set(terminal());
       await until(() => !!option(0));
-      await userEvent.click(option(2));
+      option(2).focus();
+      await userEvent.keyboard('{Enter}');
       values.focused.set(terminal({ current: 2, canRead: true }));
       await ready();
       values.focused.set(null);
