@@ -7,8 +7,6 @@ import { useStation } from '../state/station.ts';
 
 const SegmentedControl = lazy(() => import('../ui/SegmentedControl.tsx'), { export: 'SegmentedControl' });
 
-const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
-
 export function Nav(props: { room: RoomId | null; controls: boolean }): JSX.Element {
   const { station, state } = useStation();
   const page = usePage();
@@ -22,15 +20,8 @@ export function Nav(props: { room: RoomId | null; controls: boolean }): JSX.Elem
     e.preventDefault();
     page.enter(id);
   };
-  const press = (e: MouseEvent) => {
-    const view = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-view]')?.dataset.view : undefined;
-    if (view !== undefined) station.setView(view === '1' ? 'close' : 'wide');
-  };
-  const keep = (e: KeyboardEvent) => {
-    if (ARROWS.has(e.key) && e.target instanceof Element && e.target.closest('[data-view]')) e.stopPropagation();
-  };
   return (
-    <nav aria-label="Rooms" onClick={press} onKeyDown={keep}>
+    <nav aria-label="Rooms">
       <For each={rooms}>
         {(room) => (
           <a href={page.urlFor(room.id)} data-room={room.id} class={{ here: room.id === props.room }} aria-current={room.id === props.room ? 'page' : undefined} onClick={(e) => go(e, room.id)}>{room.label}</a>

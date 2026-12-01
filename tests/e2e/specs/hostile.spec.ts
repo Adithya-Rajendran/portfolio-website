@@ -11,17 +11,31 @@ const taint = (v: unknown): unknown =>
         ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' || k === 'slug' || k === 'v' || k === 'kind' ? x : taint(x)]))
         : v;
 
+const tag = (v: unknown): unknown => (typeof v === 'string' ? v + BAD : Array.isArray(v) ? v.map(tag) : v);
+const taintContent = (j: any) => ({
+  ...j,
+  brand: tag(j.brand),
+  credit: tag(j.credit),
+  display: { ...j.display, hint: { ...j.display.hint, pointer: tag(j.display.hint.pointer), touch: tag(j.display.hint.touch) } },
+  rooms: Object.fromEntries(Object.entries(j.rooms).map(([id, r]: [string, any]) => [id, {
+    ...r,
+    ...Object.fromEntries(['nav', 'kicker', 'headline', 'close', 'cta'].filter((k) => r[k] !== undefined).map((k) => [k, tag(r[k])])),
+    facts: r.facts?.map((f: string[]) => f.map(tag)),
+    hint: r.hint && { ...r.hint, pointer: tag(r.hint.pointer), touch: tag(r.hint.touch) },
+  }])),
+});
+
 const ROOMS = ['/about/', '/portfolio/', '/experience/', '/contact/', '/blog/', '/'];
 
-const CASES: Array<[string, (path: string, j: any) => unknown, string[]]> = [
-  ['markup in every string', (_path, j) => taint(j), ROOMS],
+const CASES: Array<[string, (path: string, j: any) => unknown, string[], ((j: any) => unknown)?]> = [
+  ['markup in every string', (_path, j) => taint(j), ROOMS, taintContent],
   ['nothing published', () => 404, ROOMS],
   ['wrong shape', () => ({}), ROOMS],
   ['no projects, one stop', (path, j) => (path.includes('portfolio') ? { ...j, projects: [] } : path.includes('profile') ? { ...j, timeline: j.timeline.slice(0, 1), links: [...j.links, ...j.links] } : j), ['/portfolio/', '/experience/', '/contact/']],
 ];
 
 test.describe('hostile: the rooms with hostile or thin data', () => {
-  for (const [name, mutate, paths] of CASES) {
+  for (const [name, mutate, paths, content] of CASES) {
     test(name, async ({ browser, profile }) => {
       test.setTimeout(240_000 * paths.length);
       for (const path of paths) {
@@ -36,6 +50,7 @@ test.describe('hostile: the rooms with hostile or thin data', () => {
           if (out === 404) return r.fulfill({ status: 404, body: 'no' });
           return r.fulfill({ response: res, json: out });
         });
+        if (content) await p.route(/\/content\.json/, async (r) => { const res = await r.fetch(); return r.fulfill({ response: res, json: content(await res.json()) }); });
         await p.goto(path + '?shot=hero');
         const ok = await p.waitForFunction(() => (window as any).__lobby?.ready() >= 1 && !!document.querySelector('#loader.done'), undefined, { timeout: 150_000 }).then(() => true, () => false);
         await p.waitForTimeout(1200);
@@ -48,6 +63,19 @@ test.describe('hostile: the rooms with hostile or thin data', () => {
         expect(ok, `${name} ${path}: the room loads`).toBe(true);
         expect([r.xss, r.imgs], `${name} ${path}: no markup of the data runs ${JSON.stringify(r)}`).toEqual([0, 0]);
         expect(errs, `${name} ${path}`).toEqual([]);
+        if (content) {
+          await p.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });
+          const words = await p.evaluate(() => ({
+            brand: document.getElementById('brand')?.textContent ?? '',
+            nav: document.querySelector('#hud nav a')?.textContent ?? '',
+            close: document.querySelector('#hud nav [data-view="1"]')?.textContent ?? '',
+            hint: document.querySelector('#hud .hint .how')?.textContent ?? '',
+            credit: document.querySelector('#hud .hint small')?.textContent ?? null,
+            cta: document.querySelector('#hud .hero .cta')?.textContent ?? null,
+          }));
+          for (const [k, v] of Object.entries(words)) if (v !== null) expect(v, `${name} ${path}: the ${k} shows the data as text`).toContain('<img src=x');
+          expect(await p.evaluate(() => (window as any).__xss ?? 0), `${name} ${path}: no markup of the words runs`).toBe(0);
+        }
         await ctx.close();
       }
     });

@@ -101,6 +101,7 @@ describe('Hud', () => {
     await userEvent.click(close);
     flush();
     await settle();
+    expect(setView).toHaveBeenCalledTimes(1);
     expect(setView).toHaveBeenLastCalledWith('close');
     expect(close.getAttribute('aria-checked')).toBe('true');
     values.view.set('wide');
@@ -112,22 +113,23 @@ describe('Hud', () => {
     await checkPattern(group, 'radio-group');
   });
 
-  it('keeps the arrow keys of the toggle away from the keys of the page', async () => {
-    show();
+  it('changes the view with the arrow keys of the toggle and marks those keys as handled for the keys of the page', async () => {
+    const { setView } = show();
     await ready();
-    const seen: string[] = [];
-    const spy = (e: KeyboardEvent) => seen.push(e.key);
+    const seen: Array<[string, boolean]> = [];
+    const spy = (e: KeyboardEvent) => seen.push([e.key, e.defaultPrevented]);
     addEventListener('keydown', spy);
     try {
       document.querySelector<HTMLElement>('#hud nav [data-view="0"]')!.focus();
       await userEvent.keyboard('{ArrowRight}');
       flush();
       await settle();
-      await userEvent.keyboard('{Escape}');
     } finally {
       removeEventListener('keydown', spy);
     }
-    expect(seen).toEqual(['Escape']);
+    expect(seen).toEqual([['ArrowRight', true]]);
+    expect(setView).toHaveBeenCalledTimes(1);
+    expect(setView).toHaveBeenLastCalledWith('close');
   });
 
   it('writes the data as text, never as markup', async () => {

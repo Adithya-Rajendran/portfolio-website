@@ -231,7 +231,7 @@ export async function boot(stayPlain, data, page) {
     if (f?.typing && e.key !== 'Escape') return;
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
+    else if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
   });
   bar.addEventListener('click', (e) => {
     if (drawn('bar')) return;

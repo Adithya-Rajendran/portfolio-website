@@ -11,15 +11,18 @@ const stem = (path: string) => /^\/app\/(.+?)(?:-[\w-]{8})?\.js$/.exec(path)?.[1
 
 function record(page: Page) {
   const seen: Array<{ stem: string; path: string }> = [];
+  const rec = { seen, all: 0 };
   page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) rec.all++;
     if (r.resourceType() !== 'script' || !/^https?:/.test(r.url())) return;
     const path = new URL(r.url()).pathname;
     seen.push({ stem: stem(path), path });
   });
-  return { seen };
+  return rec;
 }
 
 const DONE = () => {
+  performance.setResourceTimingBufferSize(100_000);
   addEventListener('DOMContentLoaded', () => {
     const loader = document.getElementById('loader');
     if (!loader) return;
@@ -36,15 +39,15 @@ const startedBeforeDone = (page: Page) =>
 const outside = (seen: Array<{ stem: string }>, allowed: string[]) => seen.filter((s) => !allowed.includes(s.stem)).map((s) => s.stem);
 
 async function ready(page: Page) {
-  await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'lobby' && !!document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
+  await page.waitForFunction(() => (window as any).__station?.room.get().status === 'ready' && !!document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
 }
 
 test.describe('page layer', () => {
-  test('a room loads the scripts of the station and of the head-up display, and the parts of UI SDK only after the cover lifts', async ({ page }) => {
+  for (const path of ['/', '/portfolio/']) test(`the room at ${path} loads the scripts of the station and of the head-up display, and the parts of UI SDK only after the cover lifts`, async ({ page }) => {
     const errors = attachErrorCollector(page);
     await page.addInitScript(DONE);
     const rec = record(page);
-    await page.goto('/');
+    await page.goto(path);
     await ready(page);
     await page.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });
     await page.waitForLoadState('networkidle');
@@ -52,6 +55,7 @@ test.describe('page layer', () => {
     expect(outside(before, STATION), 'scripts before the cover lifts').toEqual([]);
     expect(STATION.filter((s) => s !== 'preload-helper' && !before.some((b) => b.stem === s)), 'the scripts of the station').toEqual([]);
     expect(outside(rec.seen, [...STATION, ...HUD_LATER]), 'scripts after the cover lifts').toEqual([]);
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').length), 'every request has a timing entry').toBeGreaterThanOrEqual(rec.all);
     expect(await page.locator('#app #hud').count()).toBe(1);
     expect(errors).toEqual([]);
   });
