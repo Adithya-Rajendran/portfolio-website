@@ -1,4 +1,4 @@
-// The agent bridge: the station component with the rooms and CLOSE, the bridge over the components of the page with its rules, the marks on links that leave the site, and its WebMCP tools.
+// The agent bridge: the station component, the bridge with its rules, the marks on links that leave the site, and the WebMCP tools.
 import { definePrimitive } from '@ui-sdk/core';
 import { createAgent, registerTools } from '@ui-sdk/solid/agent';
 import { createParts } from '@ui-sdk/solid/primitive';

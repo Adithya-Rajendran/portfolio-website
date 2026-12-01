@@ -1,4 +1,4 @@
-// Component tests of the agent bridge: the snapshot of the room, the steps that it lets an agent take, the steps that it refuses, the marks on links that leave the site, and the switch that loads it.
+// Component tests of the agent bridge: the snapshot, the allowed and refused steps, the marks on links that leave the site, and the switch.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
