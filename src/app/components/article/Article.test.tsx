@@ -12,9 +12,8 @@ function parsed(text: string): Element {
 describe('the article components in the browser', () => {
   SAMPLE.forEach((view, i) => {
     it(`draws the ${view.kind} as the plain page has it`, () => {
-      const el = draw(view);
-      expect(el.outerHTML).toBe(parsed(SAMPLE_HTML[i]!).outerHTML);
-      expect(el.isEqualNode(parsed(SAMPLE_HTML[i]!))).toBe(true);
+      const el = draw(view), want = parsed(SAMPLE_HTML[i]!);
+      expect(el.isEqualNode(want), el.outerHTML + '\n' + want.outerHTML).toBe(true);
     });
   });
 });

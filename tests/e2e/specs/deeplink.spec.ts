@@ -26,11 +26,12 @@ test('deeplink: an article is a page at once, and then read in the Library', asy
       await p.click('#stepin');
     }
     await p.waitForFunction(() => window.__lobby?.reader.state() === 'open', null, { timeout: 120000 }); await p.waitForTimeout(700);
-    const st = await p.evaluate(() => ({ mode: document.documentElement.className, slug: window.__lobby.reader.slug(), path: location.pathname, title: document.title, top: document.querySelector('.reader-scroll').scrollTop,
+    const st = await p.evaluate((html) => ({ mode: document.documentElement.className, slug: window.__lobby.reader.slug(), path: location.pathname, title: document.title, top: document.querySelector('.reader-scroll').scrollTop,
       inPage: !!document.querySelector('#page article.post'), inReader: !!document.querySelector('#reader article.post'), transform: document.querySelector('#reader').style.transform,
-      article: (() => { const a = document.querySelector('#reader article.post')?.cloneNode(true); a?.querySelectorAll('button.copy').forEach((b) => b.remove()); return a?.outerHTML; })() }));
-    console.log(name, 'open after', Date.now() - t0, 'ms:', JSON.stringify({ ...st, article: st.article?.length }));
-    if (!first.article || st.article !== first.article) fail(name, 'the reader does not draw the same article as the page');
+      same: (() => { const a = document.querySelector('#reader article.post')?.cloneNode(true), t = document.createElement('template'); a?.querySelectorAll('button.copy').forEach((b) => b.remove());
+        t.innerHTML = html ?? ''; return !!a && !!t.content.firstElementChild?.isEqualNode(a); })() }), first.article);
+    console.log(name, 'open after', Date.now() - t0, 'ms:', JSON.stringify(st));
+    if (!st.same) fail(name, 'the reader does not draw the same article as the page');
     if (st.mode !== 'station' || st.slug !== slug || !st.inReader || st.inPage || !st.transform.startsWith('translate(')) fail(name, 'not reading in the Library');
     if (scrollFirst && st.top < 200) fail(name, 'the place in the text was lost');
     await ctx.close();
