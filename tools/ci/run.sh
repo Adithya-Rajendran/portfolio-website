@@ -345,7 +345,15 @@ case "$tier" in
     ;;
   suite)
     assets
-    ( cd "$ROOT" && OUT="$OUT" ASSETS="$ASSETS" gpu tools/check.sh )
+    suite_all() {
+      local rc=0
+      ( cd "$ROOT" && OUT="$OUT" ASSETS="$ASSETS" tools/check.sh ) || rc=1
+      echo
+      echo "=== e2e"
+      run_e2e || rc=1
+      return "$rc"
+    }
+    gpu suite_all
     ;;
   bench)
     assets

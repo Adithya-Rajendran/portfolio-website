@@ -1,7 +1,7 @@
 ---
 type: explanation
 title: The page layer
-depends: [docs/reference/station.md]
+depends: [docs/reference/station.md, docs/reference/urls.md]
 ---
 # The page layer
 
@@ -11,24 +11,36 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 ## Regions
 
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
-`SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
-The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `hud`, `reader`, `picks`, `contact`, `cover` and `bar`.
-Solid draws the head-up display, the reader, the room's things, the links of Contact, the cover and the inspect bar.
-The legacy shell draws the other regions.
+Solid draws all of them.
+The router in the region `addresses` keeps the address of the page.
 
 ## Start
 
-`src/main.js` loads the page layer only when `SOLID` has a region, or when the query has `ui=demo`.
-On a host that is not a DEV host, the page does not use the query `ui=demo`.
-After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
-That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
-`mount()` gives back the state of the display lock and of the cue, which `display.state()` of the legacy shell adds to its state.
+When the browser has WebGL 2, `src/main.js` loads the page layer and `boot()` of `src/app/shell/boot.ts` at the same time.
+It also loads the demo when the query has `ui=demo`. On a host that is not a DEV host, the page does not use the query `ui=demo`.
+`boot()` makes the `Station`, and then it gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`.
+`mount()` draws the page layer in `<div id="app">` of `index.html`, and gives back the state of the display lock and of the cue for the test hooks.
 
-The legacy shell also gives the words of the rooms and four of its functions: `enter`, `readPost`, `urlFor` and `fail`.
+`boot()` also gives the words of the rooms and four of its functions: `enter`, `readPost`, `urlFor` and `fail`.
 `src/app/state/page.ts` gives these to the components in `PageContext`.
-The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
-If the page layer does not load, the legacy shell stops the `Station` and keeps the plain page with the notice `#nogl`.
+If the page layer does not load, `boot()` stops the `Station` and keeps the plain page with the notice `#nogl`.
+`src/app/shell/input.ts` gives the pointer, a touch, the angle of the device and the size of the window to the `Station`.
+`src/app/shell/keys.ts` gives the keys of the page to the `Station`.
+
+## The router
+
+The router of `@solidjs/router` in `src/app/routes/Router.tsx` keeps the address of the page for all paths.
+`stationHistory()` in `src/app/routes/history.ts` is the only code of the site that writes the history of the browser.
+The page loads the router after the first frame of the room, so the first frame does not wait for the router.
+
+Until the router loads, `boot()` writes the history and reads Back and Forward from the browser.
+If the router does not load, the page continues without it in the same way.
+The router tells `boot()` each address that it goes to, also after Back and Forward.
+`boot()` then tells the `Station` to go to the room of the address, to open its article, to go to its section or to close the reader.
+
+When the visitor goes to a room or opens an article in the station, `boot()` writes the new address through the router.
+The router does not change what a click on a link does, so a link to a page out of the rooms loads that page.
+[The addresses of the site](../reference/urls.md#rules) gives the room and the article that each address names.
 
 ## The values of the Station
 
@@ -83,7 +95,7 @@ When a pick goes into focus for the first time, the region loads the controls in
 - `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` on the current book opens it in the reader.
 - In a window of 720 px or less, the list shows only the current book. A click on that book opens the full list again, which moves up from the bar.
 - READ is a button after the list.
-- The bar keeps `Enter` and the left and right arrow keys of the toolbar. The legacy shell does not receive these keys.
+- The bar keeps `Enter` and the left and right arrow keys of the toolbar. `src/app/shell/keys.ts` does not receive these keys.
 - In an open menu, `Escape` and the left and right arrow keys close the menu and put the focus on its button. A second `Escape` goes back to the room. `Tab` closes the menu and moves the focus to the next button.
 - When the reader closes, the focus goes back to the bar. It goes to the current book, READ, the first book, the button of the hero or BACK, in that sequence.
 - When the bar shows, hides or changes, it gives the `Rect` that it covers to `setCovered('bar', rect)` of the `Station` at once. The engine keeps the READ glyph above that `Rect`, so the page does not measure the bar in each frame.
@@ -102,9 +114,9 @@ For other paths, it is the article of the page that it requests.
 When the article is in the frame, the region calls `setReaderContentReady` of the `Station`.
 In each frame, the region reads `frameOf('reader')` and sets the size and the transform of `#reader`.
 
-The object in `src/app/reader/port.ts` connects the region and the legacy shell.
-The region gives the links and the title of the article to the shell through it.
-The shell gives the headings of the addresses to the region through it.
+The object in `src/app/reader/port.ts` connects the region and `boot()`.
+The region gives the links and the title of the article to `boot()` through it.
+`boot()` gives the headings of the addresses to the region through it.
 A COPY button copies the code and shows `COPIED` for 1600 ms.
 It also shows a toast of UI SDK that a screen reader reads.
 
@@ -130,13 +142,13 @@ The cover shows the label of the room that loads, and a bar with the part of the
 The cover has the class `done` when the status of the room is `'ready'`.
 The bar of UI SDK loads after the first draw of the cover. Until then, the cover shows a bar with the same look.
 
-`mount()` gives two functions to the legacy shell: `offer` and `fail`.
-`offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and the legacy shell waits for the click on the button.
+`mount()` gives two functions to `boot()`: `offer` and `fail`.
+`offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and `boot()` waits for the click on the button.
 `fail` shows the message of a failure on the cover and sets `data-failed` on `#loader`.
-When the reader or the button `#stepin` does not load, the region calls `fail` of the legacy shell.
+When the reader or the button `#stepin` does not load, the region calls `fail` of `boot()`.
 
-The legacy shell writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
-At `/`, the cover also shows the links of `#nogl` under the message, and the shell sets the attribute `inert` on the other parts of the page.
+`boot()` writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
+At `/`, the cover also shows the links of `#nogl` under the message, and `boot()` sets the attribute `inert` on the other parts of the page.
 The text of the cover is in `#what`, which has the role `status` at all times. A screen reader reads the label of the room and the message of a failure.
 
 The script in the head of `index.html` makes the page plain when the entry of the page does not start.

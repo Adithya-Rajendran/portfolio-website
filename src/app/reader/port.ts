@@ -1,4 +1,4 @@
-// The port between the legacy shell and the reader region: the first path, the links and titles of the article for the addresses, and the headings.
+// The port between the start of the page and the reader region: the first path, the links and titles of the article for the addresses, and the headings.
 export type Follow = (href: string | null) => boolean | void;
 
 export interface ReaderView {
