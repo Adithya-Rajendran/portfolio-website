@@ -1,19 +1,18 @@
-// End-to-end spec of the ids that the page adds at run time, against RUNTIME_IDS of tools/site.py.
+// End-to-end spec of the ids that the page adds at run time, against RUNTIME_IDS and the reserved prefixes of the page generator.
 import { readFileSync, readdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { RESERVED_PREFIXES, RUNTIME_IDS } from '../../../src/pages/site/ids.ts';
 import { expect, test } from '../fixtures/site.ts';
 
 const LONG = { timeout: 150_000 };
-const site = readFileSync(new URL('../../../tools/site.py', import.meta.url), 'utf8');
-const RUNTIME_IDS = [...site.match(/^RUNTIME_IDS = \(([^)]*)\)/m)![1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
 const shell = [...readFileSync(new URL('../../../index.html', import.meta.url), 'utf8').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const post = readdirSync(new URL('../../../data/posts/', import.meta.url)).filter((f) => f.endsWith('.md')).sort()[0].slice(0, -3);
 
-const recorder = () => {
+const recorder = (reserved: string[]) => {
   const seen = new Set<string>();
   const look = () => {
     for (const el of document.querySelectorAll('[id]')) {
-      if (el.closest('#page, #reader > *') || el.id.startsWith('ui-sdk-')) continue;
+      if (el.closest('#page, #reader > *') || reserved.some((p) => el.id.startsWith(p))) continue;
       seen.add(el.id);
     }
   };
@@ -22,7 +21,7 @@ const recorder = () => {
 };
 
 async function made(p: Page, path: string, ready: (p: Page) => Promise<unknown>) {
-  await p.addInitScript(recorder);
+  await p.addInitScript(recorder, RESERVED_PREFIXES);
   await p.goto(path, { waitUntil: 'domcontentloaded' });
   await ready(p);
   await p.waitForTimeout(2000);
