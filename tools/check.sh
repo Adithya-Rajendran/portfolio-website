@@ -1,5 +1,5 @@
 #!/bin/bash
-# All checks of the content and its reading in the rooms, in one command
+# The browser scripts of tools/docker that no Playwright spec replaces yet, after the content checks and the build
 cd "$(dirname "$0")/.." || exit 1
 
 SUITE_T0=$(date +%s)
@@ -193,42 +193,22 @@ else
   fi
 
   SLUGS=$(basename -a data/posts/*.md | sed 's/\.md$//'); FIRST=$(echo "$SLUGS" | head -1)
-  PROJECTS=$(basename -a data/projects/*.md | sed 's/\.md$//')
 
   queue "rooms.cross.mjs (desktop)" rooms.cross.mjs desktop
   queue "rooms.read.mjs (desktop)" rooms.read.mjs desktop
   queue "rooms.cross.mjs (phone)" rooms.cross.mjs phone
   queue "rooms.read.mjs (phone)" rooms.read.mjs phone
   queue "rooms.read.mjs (reduced)" rooms.read.mjs reduced
-  queue "plainpage.mjs (no JavaScript, no WebGL, 404)" plainpage.mjs
   queue "library.mjs (desktop)" library.mjs desktop
   queue "library.mjs (phone)" library.mjs phone
-  queue "history.mjs (the address, Back and the reader)" history.mjs
-  queue "opening.mjs (desktop)" opening.mjs desktop
-  queue "rooms.text.mjs (desktop)" rooms.text.mjs desktop
   queue "rooms.deeplink.mjs (phone)" rooms.deeplink.mjs phone
   queue "rooms.deeplink.mjs (desktop)" rooms.deeplink.mjs desktop
-  queue "opening.mjs (phone)" opening.mjs phone
-  queue "rooms.others.mjs (desktop)" rooms.others.mjs desktop
-  queue "hostile.mjs (the rooms against hostile and thin data)" hostile.mjs
-  queue "rooms.others.mjs (phone)" rooms.others.mjs phone
-  queue "opening.mjs (reduced)" opening.mjs reduced
-  queue "rooms.text.mjs (phone)" rooms.text.mjs phone
   queue "deeplink.mjs $FIRST (desktop)" deeplink.mjs "$FIRST"
   queue "deeplink.mjs $FIRST (phone)" deeplink.mjs "$FIRST" 390 844
   queue "library.mjs (reduced)" library.mjs reduced
   queue "drone.mjs (the Library's drone brings a volume, changes it and docks)" drone.mjs
-  queue "writing-alias.mjs" writing-alias.mjs
   queue "layers.mjs (the streamed sky and orrery layers)" layers.mjs
   queue "devgate.mjs (the URL switches off a public host)" devgate.mjs
-  for u in "/" "/about/" "/portfolio/" "/experience/" "/contact/" "/blog/"; do
-    queue "errs.mjs $u" errs.mjs "http://127.0.0.1:8080$u"
-  done
-  for s in $SLUGS; do queue "page.mjs /blog/$s/" page.mjs "/blog/$s/"; done
-  for u in /about/ /portfolio/ /experience/ /contact/; do queue "page.mjs $u" page.mjs "$u"; done
-  for s in $PROJECTS; do queue "page.mjs /portfolio/$s/" page.mjs "/portfolio/$s/"; done
-  queue "endpoints.mjs" endpoints.mjs
-  queue "plaincheck-selftest.mjs" plaincheck-selftest.mjs
 
   echo
   echo "=== phase 2: running ${#Q_NAME[@]} browser steps ($JOBS workers) [+$(( $(date +%s) - SUITE_T0 ))s]"
@@ -237,7 +217,6 @@ else
   echo
   echo "=== phase 3: serial motion and stillness checks [+$(( $(date +%s) - SUITE_T0 ))s]"
   dt_serial "hud.mjs (the visitor's display: names, caption, hint; the READ glyph still unless READ is asked)" hud.mjs all
-  dt_serial "turn.mjs (Navigation's map turns; its hint)" turn.mjs all
   dt_serial "cue.mjs (the Library's cue; the drone's errand)" cue.mjs all
 fi
 
