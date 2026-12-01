@@ -19,19 +19,12 @@ function Place(): JSX.Element {
   return null;
 }
 
-export function addressRouter(history: RouterHistory, sink: AddressSink) {
+export function addressRouter(history: RouterHistory, sink: AddressSink): () => JSX.Element {
   const Router = createRouter({ routes: [{ path: '*rest', component: Place }], explicitLinks: true, history });
-  return function Addresses(props: { children: JSX.Element }): JSX.Element {
+  return function Addresses(): JSX.Element {
     return (
       <SinkContext value={sink}>
-        <Router>
-          {(route) => (
-            <>
-              {props.children}
-              {route.children}
-            </>
-          )}
-        </Router>
+        <Router>{(route) => route.children}</Router>
       </SinkContext>
     );
   };

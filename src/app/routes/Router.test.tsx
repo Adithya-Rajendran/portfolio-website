@@ -14,9 +14,10 @@ function show(start: string) {
   const sink: AddressSink = { attach: (fn) => { write = fn; }, arrived: (address) => { heard.push(address); } };
   const Addresses = addressRouter(history, sink);
   const view = render(() => (
-    <Addresses>
+    <>
       <p>room</p>
-    </Addresses>
+      <Addresses />
+    </>
   ));
   return { history, heard, view, write: (url: string, replace = false) => write(url, replace) };
 }
@@ -26,7 +27,7 @@ const settled = async () => { flush(); await settle(); flush(); };
 afterEach(cleanup);
 
 describe('addressRouter', () => {
-  it('draws its children and tells the shell the first address', async () => {
+  it('draws beside the page and tells the shell the first address', async () => {
     const { heard, view } = show('/blog/?shot=hero');
     await settled();
     expect(view.getByText('room')).toBeTruthy();
