@@ -11,7 +11,7 @@
 /vendor/*
   Cache-Control: public, max-age=2592000
 
-# Written by tools/site.py and tools/site_extras.py. Cloudflare joins the values of every rule that matches a path, so
+# Written by the page generator, src/pages/site. Cloudflare joins the values of every rule that matches a path, so
 # these rules are disjoint from each other and from the ones above (:slug is one path segment, * the rest).
 # Pages and the JSON the rooms read (the posts, the projects, the profile) are always revalidated (no-cache: ask, and
 # a 304 when unchanged), so a new post or a correction shows at once.

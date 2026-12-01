@@ -17,7 +17,7 @@ Use this guide to add a post to the Library.
    ```
 4. Run the page generator.
    ```sh
-   python3 tools/site.py
+   pnpm pages
    ```
 
 ## Verification

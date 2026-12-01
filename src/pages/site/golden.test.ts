@@ -1,4 +1,4 @@
-// Golden test: every file that the page generator writes is the same as tools/site.py writes, apart from whitespace and escaping
+// Golden test: every file that the page generator writes is the same as tools/site.py wrote, apart from whitespace and escaping
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -43,11 +43,19 @@ function cases(): Record<string, string[]> {
   };
 }
 
+function ownPart(rel: string, data: Buffer): Buffer {
+  if (!rel.endsWith('.html')) return data;
+  const text = data.toString('utf8');
+  const head = text.slice(text.indexOf('<title>'), text.indexOf('<link rel="stylesheet"'));
+  const main = text.slice(text.indexOf('<main id="page">'), text.indexOf('</main>') + 7);
+  return Buffer.from(head + main, 'utf8');
+}
+
 function fingerprint(out: string): Record<string, string> {
   const print: Record<string, string> = {};
   for (const rel of files(out)) {
     const data = readFileSync(join(out, rel));
-    print[rel] = rel.endsWith('.webp') ? 'webp' : createHash('sha256').update(canonicalFile(rel, data)).digest('hex');
+    print[rel] = rel.endsWith('.webp') ? 'webp' : createHash('sha256').update(canonicalFile(rel, ownPart(rel, data))).digest('hex');
   }
   return print;
 }

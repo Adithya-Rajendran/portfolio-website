@@ -44,7 +44,7 @@ These items are not comments for the rule:
 
 - A shebang on line 1, and `<!doctype html>` before the header.
 - Text in a string that is not GLSL, and text in HTML attributes.
-- The marks that `tools/site.py` replaces: `<!--site:head-->` and `<!--site:page-->`.
+- The marks that the page generator replaces: `<!--site:head-->` and `<!--site:page-->`.
 - These tool directives, with only rule names after them:
   `eslint-disable`, `eslint-disable-line`, `eslint-disable-next-line`, `eslint-enable`,
   `@ts-expect-error`, `@ts-nocheck`, `@ts-check`, `@vite-ignore`, `@__PURE__`, `#__PURE__`,

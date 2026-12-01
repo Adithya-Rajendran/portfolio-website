@@ -17,7 +17,7 @@ Use this guide to add a project to Fabrication.
    ```
 4. Run the page generator.
    ```sh
-   python3 tools/site.py
+   pnpm pages
    ```
 
 ## Verification

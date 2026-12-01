@@ -245,7 +245,7 @@ This table gives the approved technical names and technical verbs of the project
 | gasket | name | gaskets | The soft part between a door and its surround. |
 | gate | name | - | Only in "frame gate": a test helper that holds the frames of a page. |
 | generate | verb | generated | To make a file with a tool. |
-| generator | name | - | Only in "page generator": `tools/site.py`. |
+| generator | name | - | Only in "page generator": `src/pages/site/`. |
 | geometry | name | - | The meshes of a room. |
 | gilt | name | - | A color on the spine of a book that reflects light. |
 | Git | name | - | The version control program of the repository. |
