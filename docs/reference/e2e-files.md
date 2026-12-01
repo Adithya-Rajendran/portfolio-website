@@ -45,3 +45,24 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 
 - `smoke-firefox` and `smoke-webkit` use the Firefox and WebKit browsers of Playwright (`pnpm exec playwright install firefox webkit`), or the Docker image `mcr.microsoft.com/playwright:v1.65.1-noble`.
 - Without a GPU, Firefox draws one frame in some seconds at full size, and the intro moves one step for each frame. For this reason, the Firefox smoke test loads `/?tier=1&scale=0.5`, which runs for approximately 1 minute in place of 10. WebKit and Chromium load `/`.
+
+## The memory spec
+
+`tests/e2e/specs/memory.spec.ts` runs only in the project `desktop`.
+
+| Item | Value |
+|---|---|
+| One round | The links of the nav to `about`, `projects`, `experience`, `writing` and `comms`, then to `lobby` |
+| Number of rounds | 6 |
+| Before each sample | The spec waits until the room has all its textures, then it calls `HeapProfiler.collectGarbage` 4 times |
+| Samples | One in `lobby` before round 1, and one after each return to `lobby` |
+| Values of a sample | `JSHeapUsedSize`, `Nodes` and `JSEventListeners` from `Performance.getMetrics`, and `geometries` and `textures` from `renderer.info.memory` |
+
+| Check | Limit |
+|---|---|
+| `JSHeapUsedSize` of rounds 4, 5 and 6 | The difference between the maximum value and the minimum value is not more than 2% of the minimum value |
+| `JSHeapUsedSize` of round 6 | A maximum of 15% more than round 2 |
+| `Nodes` of rounds 2 to 6 | Not more than round 2 |
+| `geometries` and `textures` of each round | Equal to the sample before round 1 |
+
+- The spec writes the values of each sample to the log, and it attaches them to the result as `memory.json`.

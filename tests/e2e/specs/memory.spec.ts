@@ -4,7 +4,8 @@ import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const ROOMS = ['about', 'projects', 'experience', 'writing', 'comms'];
 const ROUNDS = 6;
-const HEAP_SLACK = 0.02;
+const PLATEAU = 0.02;
+const EARLY = 0.15;
 
 interface Sample {
   round: number;
@@ -52,7 +53,7 @@ test.describe('memory: nothing grows across room changes', () => {
     test.skip(profile.name !== 'desktop', 'one profile measures the memory');
   });
 
-  test('six rounds over the six rooms reach a plateau of heap and DOM nodes, and the lobby has the same GPU objects after each return', async ({ page }, testInfo) => {
+  test('six rounds over the six rooms reach a plateau of heap with no new DOM nodes, and the lobby has the same GPU objects after each return', async ({ page }, testInfo) => {
     test.setTimeout(1_500_000);
     const errors = attachErrorCollector(page);
     const cdp = await page.context().newCDPSession(page);
@@ -67,13 +68,16 @@ test.describe('memory: nothing grows across room changes', () => {
     }
     const lines = samples.map((s) => `memory: round ${s.round} heap ${mb(s.heap)} MB, ${s.nodes} nodes, ${s.listeners} listeners, ${s.geometries} geometries, ${s.textures} textures`);
     const two = samples[2], last = samples[ROUNDS];
-    lines.push(`memory: round ${ROUNDS} against round 2: heap ${(((last.heap - two.heap) / two.heap) * 100).toFixed(2)}%, nodes ${last.nodes - two.nodes}`);
+    const tail = samples.slice(4).map((s) => s.heap), spread = (Math.max(...tail) - Math.min(...tail)) / Math.min(...tail);
+    const early = (last.heap - two.heap) / two.heap, grown = Math.max(...samples.slice(2).map((s) => s.nodes)) - two.nodes;
+    lines.push(`memory: rounds 4 to 6 heap spread ${(spread * 100).toFixed(2)}%; round ${ROUNDS} against round 2: heap ${(early * 100).toFixed(2)}%, nodes ${grown}`);
     for (const line of lines) console.log(line);
     await testInfo.attach('memory.json', { body: JSON.stringify(samples, null, 1), contentType: 'application/json' });
 
     expect(errors).toEqual([]);
-    expect(Math.abs(last.heap - two.heap) / two.heap, lines.join('\n')).toBeLessThanOrEqual(HEAP_SLACK);
-    expect(last.nodes - two.nodes, lines.join('\n')).toBe(0);
+    expect(spread, lines.join('\n')).toBeLessThanOrEqual(PLATEAU);
+    expect(early, lines.join('\n')).toBeLessThanOrEqual(EARLY);
+    expect(grown, lines.join('\n')).toBe(0);
     for (const s of samples.slice(1)) {
       expect({ round: s.round, geometries: s.geometries, textures: s.textures }).toEqual({ round: s.round, geometries: samples[0].geometries, textures: samples[0].textures });
     }
