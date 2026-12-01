@@ -1,0 +1,239 @@
+// End-to-end spec of the cover, the offer and the failures: the progress of a room, the visitor who asked to save data, the visitor who scrolled, the page without WebGL, and the end of each failure.
+import type { Page } from '@playwright/test';
+import { attachErrorCollector, expect, test, type SiteData } from '../fixtures/site.ts';
+
+const LONG = { timeout: 150_000 };
+const chunk = (stem: string) => new RegExp('/app/' + stem + '-[\\w-]{8}\\.js$');
+const exhibited = (d: SiteData) => d.projects.find((p) => (d.content.rooms.projects.exhibits as string[]).includes(p.slug))!;
+const unexhibited = (d: SiteData) => d.projects.find((p) => !(d.content.rooms.projects.exhibits as string[]).includes(p.slug))!;
+const place = (d: SiteData) => String(d.content.rooms.projects.place);
+const words = (d: SiteData) => d.content.reader as Record<string, string>;
+
+const mode = (p: Page) => p.evaluate(() => document.documentElement.className);
+const reading = (p: Page) => p.waitForFunction(() => (window as any).__lobby?.reader.state() === 'open', undefined, LONG);
+const failed = (p: Page) => p.waitForFunction(() => document.querySelector('#loader')?.getAttribute('data-failed') === 'true', undefined, LONG);
+
+function pageErrors(p: Page): string[] {
+  const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  return errors;
+}
+
+async function plainNotice(p: Page) {
+  return p.evaluate(() => {
+    const note = document.getElementById('nogl')!;
+    const shown = (el: Element | null) => !!el && (el as HTMLElement).getClientRects().length > 0;
+    return {
+      mode: document.documentElement.className,
+      text: note.innerText.trim(),
+      shown: shown(note),
+      nav: shown(document.getElementById('pagenav')),
+      loader: getComputedStyle(document.getElementById('loader')!).display,
+      hud: document.querySelectorAll('#hud').length,
+    };
+  });
+}
+
+function desktopOnly(name: string) {
+  test.skip(name !== 'desktop', 'one browser is enough for a failure');
+}
+
+test.describe('cover', () => {
+  test('shows the progress of the room in the page layer and lifts when the room is ready', async ({ page, siteData, profile }) => {
+    const errors = attachErrorCollector(page);
+    await page.goto('/');
+    await page.waitForFunction(() => document.querySelectorAll('#loader').length === 1 && !!document.querySelector('#app #loader'), undefined, LONG);
+    const label = String(siteData.content.rooms.lobby.loading);
+    await expect(page.getByRole('progressbar', { name: label })).toBeAttached(LONG);
+    await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'lobby' && !!document.querySelector('#loader.done'), undefined, LONG);
+    const s = await page.evaluate(() => ({
+      what: document.getElementById('what')!.textContent,
+      pct: document.getElementById('pct')!.textContent,
+      width: (document.getElementById('progress') as HTMLElement).style.width,
+      failed: document.getElementById('loader')!.hasAttribute('data-failed'),
+      pulse: getComputedStyle(document.querySelector('#loader .mark')!).animationName,
+      hidden: document.querySelector('#loader .label')!.getAttribute('aria-hidden'),
+    }));
+    expect(s).toEqual({ what: label, pct: '100', width: '100%', failed: false, pulse: profile.still ? 'none' : 'pulse', hidden: 'true' });
+    expect(await mode(page)).toBe('station');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('offer', () => {
+  test('a visitor who asked to save data is offered the room before any of the room loads, and reads there after the offer', async ({ page, siteData }) => {
+    const errors = attachErrorCollector(page);
+    const rooms: string[] = [];
+    page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/assets/')) rooms.push(r.url()); });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+    const article = exhibited(siteData);
+    await page.goto(article.url);
+    expect(await mode(page)).toBe('reading');
+    const offer = page.locator('button#stepin');
+    await expect(offer).toBeVisible(LONG);
+    await expect(offer.locator('small')).toHaveText(words(siteData).offer.replace('{place}', place(siteData)));
+    await page.waitForTimeout(1500);
+    expect(rooms, 'no file of the room before the visitor accepts').toEqual([]);
+    expect(await mode(page)).toBe('reading');
+    await expect(page.locator('#page article')).toBeVisible();
+    await offer.click();
+    await reading(page);
+    expect(await mode(page)).toBe('station');
+    expect(rooms.length).toBeGreaterThan(0);
+    await expect(page.locator('#stepin')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__lobby.reader.slug())).toBe(article.slug);
+    expect(errors).toEqual([]);
+  });
+
+  test('a visitor who scrolled stays on the page and is offered the room when it is ready', async ({ page, siteData }) => {
+    const errors = attachErrorCollector(page);
+    const article = exhibited(siteData);
+    await page.goto(article.url, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => scrollTo(0, 400));
+    const offer = page.locator('button#stepin');
+    await expect(offer).toBeVisible(LONG);
+    await expect(offer.locator('small')).toHaveText(words(siteData).ready.replace('{place}', place(siteData)));
+    expect(await mode(page)).toBe('reading');
+    const box = (await offer.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await offer.click();
+    await reading(page);
+    expect(await mode(page)).toBe('station');
+    await expect(page.locator('#stepin')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('a visitor who did not touch the page goes into the room without an offer', async ({ page, siteData }) => {
+    const errors = attachErrorCollector(page);
+    let offered = false;
+    await page.exposeFunction('__offered', () => { offered = true; });
+    await page.addInitScript(() => new MutationObserver(() => { if (document.getElementById('stepin')) (window as any).__offered(); }).observe(document, { childList: true, subtree: true }));
+    await page.goto(exhibited(siteData).url);
+    await reading(page);
+    expect(await mode(page)).toBe('station');
+    expect(offered).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('an article that the room does not show stays a plain page with no offer', async ({ page, siteData }) => {
+    const errors = attachErrorCollector(page);
+    await page.goto(unexhibited(siteData).url);
+    await page.waitForFunction(() => document.documentElement.className === '', undefined, LONG);
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#stepin')).toHaveCount(0);
+    await expect(page.locator('#page article')).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('loader')!).display)).toBe('none');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('failures', () => {
+  test('without WebGL 2 an article stays a plain page with the notice and no offer', async ({ page, siteData }, info) => {
+    desktopOnly(info.project.name);
+    const errors = attachErrorCollector(page);
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return type === 'webgl2' ? null : (get as any).call(this, type, ...rest);
+      } as typeof get;
+    });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+    await page.goto(exhibited(siteData).url);
+    await failed(page);
+    const s = await plainNotice(page);
+    expect(s.mode).toBe('');
+    expect(s.shown && s.nav).toBe(true);
+    expect(s.text).toContain('WebGL2');
+    expect(s.text).not.toContain('did not load');
+    expect(s.loader).toBe('none');
+    await expect(page.locator('#stepin')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [what, stem] of [['station code', 'shell'], ['page layer', 'main']] as const) {
+    for (const path of ['/', '/about/']) {
+      test('when the ' + what + ' does not load, ' + path + ' is a plain page with a notice', async ({ page }, info) => {
+        desktopOnly(info.project.name);
+        const errors = pageErrors(page);
+        await page.route(chunk(stem), (r) => r.abort());
+        await page.goto(path);
+        await failed(page);
+        await page.waitForTimeout(500);
+        const s = await plainNotice(page);
+        expect(s.mode).toBe('');
+        expect(s.shown && s.nav).toBe(true);
+        expect(s.text).toContain('did not load');
+        expect(s.text).not.toContain('WebGL2');
+        expect(s.loader).toBe('none');
+        expect(s.hud).toBe(0);
+        expect(await page.evaluate(() => (window as any).__lobby === undefined)).toBe(true);
+        expect(errors).toEqual([]);
+      });
+    }
+  }
+
+  test('when the reader does not load on the page of an article, the page stays plain and offers nothing', async ({ page, siteData }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.route(chunk('Reader'), (r) => r.abort());
+    await page.goto(exhibited(siteData).url);
+    await failed(page);
+    await page.waitForTimeout(4000);
+    expect(await mode(page)).toBe('');
+    await expect(page.locator('#page article')).toBeVisible();
+    await expect(page.locator('#stepin')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('when the reader does not load in a room, the page of the room becomes plain', async ({ page, siteData }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.goto('/portfolio/');
+    await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'projects' && !!document.querySelector('#loader.done'), undefined, LONG);
+    await page.route(chunk('Reader'), (r) => r.abort());
+    await page.evaluate((u) => (window as any).__lobby.reader.read(u), exhibited(siteData).url);
+    await failed(page);
+    expect(await mode(page)).toBe('');
+    await expect(page.locator('#page')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('when the room does not load at /, the cover shows the failure in an alert', async ({ page }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.route('**/assets/lobby/scene.json', (r) => r.fulfill({ status: 404, body: 'Not found' }));
+    await page.goto('/');
+    await failed(page);
+    await page.waitForTimeout(800);
+    const s = await page.evaluate(() => {
+      const loader = document.getElementById('loader')!;
+      const css = (sel: string) => getComputedStyle(loader.querySelector(sel)!);
+      return {
+        mode: document.documentElement.className,
+        opacity: getComputedStyle(loader).opacity,
+        done: loader.classList.contains('done'),
+        what: document.getElementById('what')!.textContent,
+        role: loader.querySelector('.label')!.getAttribute('role'),
+        bar: css('.bar').display,
+        pct: css('.percentage').display,
+        pulse: css('.mark').animationName,
+      };
+    });
+    expect(s).toMatchObject({ mode: 'station', opacity: '1', done: false, role: 'alert', bar: 'none', pct: 'none', pulse: 'none' });
+    expect(s.what).toMatch(/^ERROR: /);
+    await expect(page.getByRole('alert')).toContainText('ERROR');
+    expect(errors).toEqual([]);
+  });
+
+  test('when the room does not load at /about/, the page becomes plain', async ({ page }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.route('**/assets/about/scene.json', (r) => r.fulfill({ status: 404, body: 'Not found' }));
+    await page.goto('/about/');
+    await failed(page);
+    expect(await mode(page)).toBe('');
+    await expect(page.locator('#page')).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('loader')!).display)).toBe('none');
+    expect(errors).toEqual([]);
+  });
+});
