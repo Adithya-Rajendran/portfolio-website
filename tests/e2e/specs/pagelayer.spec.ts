@@ -4,9 +4,10 @@ import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
 const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
-const THINGS = ['Things', 'use-primitive', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
+const COVER = ['Progress', 'use-primitive'];
+const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
-const AT_REST = [...EAGER, ...THINGS, ...HUD_LATER];
+const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
 const READING = [...INSPECTING, 'Reader', 'pointer', 'popup'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
@@ -26,11 +27,7 @@ const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allow
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
-  addEventListener('DOMContentLoaded', () => {
-    const loader = document.getElementById('loader');
-    if (!loader) return;
-    new MutationObserver(() => { if (loader.classList.contains('done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(loader, { attributes: true, attributeFilter: ['class'] });
-  });
+  new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
 };
 
 const startedBeforeDone = (page: Page) =>
@@ -44,14 +41,14 @@ async function ready(page: Page, room = 'lobby') {
 }
 
 test.describe('page layer', () => {
-  test('loads only the eager scripts while the first room loads, and no buttons of the things', async ({ page }) => {
+  test('loads only the eager scripts and the progress of the cover while the first room loads, and no buttons of the things', async ({ page }) => {
     const seen = scripts(page);
     await page.route('**/assets/**', () => {});
     await page.goto('/');
     await page.waitForFunction(() => !!document.getElementById('cue'), undefined, { timeout: 60_000 });
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as any).__station?.room.get().status ?? 'loading')).not.toBe('ready');
-    expect(outside(seen(), EAGER)).toEqual([]);
+    expect(outside(seen(), [...EAGER, ...COVER])).toEqual([]);
     expect(seen()).toContain('main');
     expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
   });
@@ -67,7 +64,7 @@ test.describe('page layer', () => {
       await page.waitForTimeout(1000);
       await page.waitForLoadState('networkidle');
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];
-      expect(outside(before, [...EAGER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
+      expect(outside(before, [...EAGER, ...COVER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
       expect(before, 'the page layer').toContain('main');
       expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
       expect(seen()).toContain('Things');

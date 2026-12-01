@@ -34,7 +34,7 @@ function show(room: string | null = 'lobby', volumes = 1) {
   fake.values.room.set({ id: room, status: room ? 'ready' : 'loading', progress: room ? 1 : 0, label: '' } as RoomStatus);
   fake.values.picks.set([{ id: 'p1', name: 'CONSOLE', verb: 'OPEN', kind: 'thing', cta: true } as unknown as StationPick]);
   Object.assign(fake.station, { focus, volumesCount: volumes });
-  const page: PageCalls = { content: words(), enter: vi.fn(), readPost: vi.fn(), urlFor: (id) => words().rooms[id].path + '?x=1' };
+  const page: PageCalls = { content: words(), enter: vi.fn(), readPost: vi.fn(), urlFor: (id) => words().rooms[id].path + '?x=1', fail: vi.fn() };
   const view = render(() => (
     <StationContext value={{ station: fake.station, state: stationState(fake.station) }}>
       <PageContext value={page}>

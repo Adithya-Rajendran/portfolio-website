@@ -13,6 +13,11 @@ html, body { height: 100%; background: #04060a; overflow: hidden; color: var(--f
 #loader .bar { width: 220px; height: 2px; background: #16222c; }
 #loader .bar i { display: block; height: 100%; width: 0; background: var(--cy); box-shadow: 0 0 12px var(--cy); transition: width .2s; }
 #loader .label { font-size: 11px; letter-spacing: .45em; color: #7d94a3; }
+#loader[data-failed] .mark { animation: none; }
+#loader[data-failed] .bar, #loader[data-failed] .percentage { display: none; }
+#nogl.cover { position: fixed; left: 0; right: 0; top: calc(50% + 56px); z-index: 6; margin: 0 auto; text-align: center; font-size: 15px; }
+#nogl.cover [data-why] { display: none; }
+@media (prefers-reduced-motion: reduce) { #loader .mark { animation: none; } }
 @keyframes pulse { 50% { opacity: .35; transform: scale(.92); } }
 
 #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;

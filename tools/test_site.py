@@ -230,7 +230,9 @@ class Site(unittest.TestCase):
                 if js.endswith('.tsx'):
                     made |= set(re.findall(r'<\w+(?: [^>]*?)? id="([a-z-]+)"', js_text))
                 made |= set(re.findall(r"(?:createElement|cloneNode)\([^)]*\), \{ id: '([^']+)'", js_text)) | set(re.findall(r'`<\w+ id="([a-z-]+)"', js_text))
-        self.assertEqual(made, set(s.RUNTIME_IDS))
+        with open(os.path.join(s.ROOT, 'index.html'), encoding='utf-8') as f:
+            shell = set(re.findall(r'\bid="([^"]+)"', f.read()))
+        self.assertEqual(made - shell, set(s.RUNTIME_IDS))
 
     def test_nested_lists(self):
         body = self.tree.one('div', 'post-body')

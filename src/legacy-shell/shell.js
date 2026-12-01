@@ -1,4 +1,4 @@
-// The page code of the station: the keys, the pointer, the addresses and the loader, over the Station.
+// The page code of the station: the keys, the pointer, the addresses, the steps into the room and the failures, over the Station.
 import { createStation } from '../engine/station.ts';
 import { params, DEV } from '../engine/dev.js';
 import { reducedMotion } from '../engine/kit/motion.ts';
@@ -10,18 +10,19 @@ import { readerPort } from '../app/reader/port.ts';
 
 const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
-export async function boot(stayPlain, data, page) {
+export async function boot({ stayPlain, showFailure, coverFailure, failureWords }, data, page) {
   const { drawn } = page;
   const Q = params();
-  const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  const canvas = $('#scene'), loader = $('#loader');
+  const $ = (sel) => document.querySelector(sel);
+  const canvas = $('#scene');
   const html = document.documentElement, plain = () => !html.classList.contains('station');
-  function fail(msg) {
-    if (loader.dataset.failed) return;
-    if ($('#page')) { loader.dataset.failed = 'true'; html.className = ''; console.error(msg); return; }
-    loader.dataset.failed = 'true'; loader.classList.remove('done'); $('#what').textContent = msg;
-    $('#loader .percentage').hidden = true;
-    $('#loader .bar').style.display = 'none'; $('#loader .mark').style.animation = 'none';
+  let st = null, layer = null, failed = false;
+  function fail(detail) {
+    if (failed || $('#loader')?.dataset.failed) return;
+    failed = true; st?.setActive(false); console.error(detail);
+    if ($('#page')) window.stationPlain('load');
+    if (layer) layer.fail(failureWords()); else showFailure();
+    if (!$('#page')) coverFailure();
   }
   addEventListener('error', (e) => fail('ERROR: ' + (e.message || 'failed to start')));
   addEventListener('unhandledrejection', (e) => fail('ERROR: ' + (e.reason?.message || e.reason || 'failed to load')));
@@ -29,7 +30,6 @@ export async function boot(stayPlain, data, page) {
   furnish(content, site);
   const titles = new Map([...site.posts, ...site.projects].map((p) => [p.url, p.title]));
 
-  let st = null;
   const host = {
     onLink: (href) => { if (onLink(href) === false && href) window.open(href, '_blank', 'noopener'); },
     onShown: () => { if (!busy()) syncUrl(); },
@@ -54,8 +54,7 @@ export async function boot(stayPlain, data, page) {
     if (!drawn('addresses') && f?.url?.split('#')[0] === path && !f.title && !titles.has(path)) document.title = title;
   });
 
-  let layer = null;
-  let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
+  let inflight = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
   const isRoom = (id) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const { roomAt, route: routeOf } = addresses(content.rooms);
@@ -63,8 +62,10 @@ export async function boot(stayPlain, data, page) {
   const roomInUrl = () => route().id;
   const query = () => { const p = new URLSearchParams(Q); p.delete('room'); return `${p}` ? `?${p}` : ''; };
   const urlFor = (id) => content.rooms[id].path + query();
-  layer = await page.mount(station, Q.get('ui'), { content, enter: (id) => { enter(id); }, readPost: (url) => { readPost(url, false); }, urlFor })
-    .catch((e) => { console.error('The page layer did not start: ' + (e?.message ?? e)); return null; });
+  let why = 'no region';
+  layer = await page.mount(station, Q.get('ui'), { content, enter: (id) => { enter(id); }, readPost: (url) => { readPost(url, false); }, urlFor, fail })
+    .catch((e) => { why = e?.message ?? String(e); return null; });
+  if (!layer) { station.dispose(); stayPlain('The page layer did not start: ' + why, 'load'); return; }
   const display = createDisplay({ station });
   let focusNow = null;
 
@@ -107,10 +108,8 @@ export async function boot(stayPlain, data, page) {
     else { if (to.read) history.pushState(null, '', to.read.split('#')[0] + query() + u.hash); enter(to.id, !to.read); }
   }
   function back() { station.back(); }
-  const progress = (f) => { if (drawn('cover')) return; $('#progress').style.width = `${f * 100}%`; $('#pct').textContent = Math.round(f * 100); };
   station.room.subscribe((s) => {
     if (s.status !== 'loading') return;
-    progress(s.progress);
     if (s.id === null && pushNext) {
       const id = pushNext; pushNext = null;
       unturn?.(); unturn = null;
@@ -122,12 +121,10 @@ export async function boot(stayPlain, data, page) {
     inflight = true; pushNext = push ? id : null;
     const willPush = push && location.pathname + location.search !== urlFor(id);
     const loading = station.enter(id, { want: willPush ? undefined : route().read?.split('/')[2] });
-    if (!drawn('cover')) { $('#what').textContent = content.rooms[id].loading; progress(0); loader.classList.remove('done'); }
-    try { await loading; } catch (e) { failed = true; inflight = false; throw e; }
+    try { await loading; } catch (e) { inflight = false; fail('ERROR: ' + (e?.message ?? e)); return; }
     if (station.turn) unturn = turning(station.turn);
     showTitle(id);
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
-    if (!drawn('cover')) loader.classList.add('done');
     inflight = false;
     if (roomInUrl() !== id) enter(roomInUrl(), false);
     else if (route().read && !plain()) readPost(route().read, false);
@@ -226,11 +223,9 @@ export async function boot(stayPlain, data, page) {
 
   initLive(content);
   let touched = false;
-  const offer = () => new Promise((yes) => {
-    const words = Object.fromEntries(Object.entries(content.reader).map(([k, v]) => [k, v.replace('{place}', content.rooms[route().id].place ?? '')])), b = Object.assign(document.createElement('button'), { id: 'stepin', type: 'button' });
-    b.innerHTML = `<small>${esc(station.room.get().id ? words.ready : words.offer)}</small>${esc(words.enter)}`; b.addEventListener('click', () => { b.remove(); yes(undefined); }); document.body.append(b);
-  });
+  const offer = () => layer.offer(route().id);
   async function stepIn() {
+    if (failed) return;
     const read = route().read, at = [...document.querySelectorAll('#page .post-body h2[id]')].filter((h) => h.getBoundingClientRect().top < innerHeight * 0.4).pop()?.id;
     setMode('station'); scrollTo(0, 0); size(); station.setView('wide', { now: true });
     if (at) readerPort.scrollTo(at);
@@ -241,6 +236,7 @@ export async function boot(stayPlain, data, page) {
     if (navigator.connection?.saveData) await offer();
   }
   await enter(roomInUrl(), false);
+  if (failed) return;
   if (plain()) {
     if (!station.reads(route().read)) setMode('');
     else if (!touched && scrollY < 80) stepIn(); else offer().then(stepIn);

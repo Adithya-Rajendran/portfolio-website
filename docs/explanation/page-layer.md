@@ -13,8 +13,8 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `hud`, `reader`, `picks`, `contact` and `bar`.
-Solid draws the head-up display, the reader, the room's things, the links of Contact and the inspect bar.
+The list has the regions `hud`, `reader`, `picks`, `contact`, `cover` and `bar`.
+Solid draws the head-up display, the reader, the room's things, the links of Contact, the cover and the inspect bar.
 The legacy shell draws the other regions.
 
 ## Start
@@ -25,9 +25,10 @@ After the engine makes the `Station`, the legacy shell calls the `mount` functio
 That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
 `mount()` gives back the state of the display lock and of the cue, which `display.state()` of the legacy shell adds to its state.
 
-The legacy shell also gives the words of the rooms and three of its functions: `enter`, `readPost` and `urlFor`.
+The legacy shell also gives the words of the rooms and four of its functions: `enter`, `readPost`, `urlFor` and `fail`.
 `src/app/state/page.ts` gives these to the components in `PageContext`.
 The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
+If the page layer does not load, the legacy shell stops the `Station` and keeps the plain page with the notice `#nogl`.
 
 ## The values of the Station
 
@@ -119,6 +120,25 @@ Until the field is open and does not move, the links are out of the window and t
 - When the keys open the field, the keys go to the first link after 900 ms.
 - When the field closes, the keys go back to the control that opened it.
 - A click on the canvas on a link goes to `host.onLink`, which opens the address of the link in a new tab.
+
+## The cover
+
+`Cover` in `src/app/components/Cover.tsx` draws `#loader`. Then `mount()` removes the `#loader` of `index.html`.
+The cover shows the label of the room that loads, and a bar with the part of the room that the loader has.
+The cover has the class `done` when the status of the room is `'ready'`.
+The bar of UI SDK loads after the first draw of the cover. Until then, the cover shows a bar with the same look.
+
+`mount()` gives two functions to the legacy shell: `offer` and `fail`.
+`offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and the legacy shell waits for the click on the button.
+`fail` shows the message of a failure on the cover and sets `data-failed` on `#loader`.
+When the reader or the button `#stepin` does not load, the region calls `fail` of the legacy shell.
+
+The legacy shell writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
+At `/`, the cover also shows the links of `#nogl` under the message, and the shell sets the attribute `inert` on the other parts of the page.
+The text of the cover is in `#what`, which has the role `status` at all times. A screen reader reads the label of the room and the message of a failure.
+
+The script in the head of `index.html` makes the page plain when the entry of the page does not start.
+The script does this check when the browser has the full document, and again after 15 seconds.
 
 ## UI SDK
 
