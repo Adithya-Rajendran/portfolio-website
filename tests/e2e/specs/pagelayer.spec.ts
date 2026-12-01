@@ -25,11 +25,7 @@ const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allow
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
-  addEventListener('DOMContentLoaded', () => {
-    const loader = document.getElementById('loader');
-    if (!loader) return;
-    new MutationObserver(() => { if (loader.classList.contains('done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(loader, { attributes: true, attributeFilter: ['class'] });
-  });
+  new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
 };
 
 const startedBeforeDone = (page: Page) =>
