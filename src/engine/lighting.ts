@@ -189,7 +189,7 @@ const COMPOSE = `
   #ifdef FX_LENS
   vec2 rq = vUv - 0.5, ro = rq*dot(rq, rq)*uCA;
   #ifdef FX_CA
-  c = vec3(fetch(vUv + ro).r, c.g, fetch(vUv - ro).b);
+  c.rb = mix(c.rb, vec2(fetch(vUv + ro).r, fetch(vUv - ro).b), smoothstep(0.75, 2.0, length(ro/uPx)));
   #endif
   bl = vec3(texture2D(tBloom, vUv + ro*3.0).r, bl.g, texture2D(tBloom, vUv - ro*3.0).b);
   c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
