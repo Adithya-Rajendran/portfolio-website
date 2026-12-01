@@ -47,10 +47,16 @@ export function InspectBar(props: ControlsProps): JSX.Element {
   };
   createEffect(() => [f(), folded()], () => measure());
 
+  let was: number | null = null;
+  const down = (e: PointerEvent) => {
+    const i = optionOf(e);
+    was = i !== null && i === station.focused.get()?.current ? i : null;
+  };
   const press = (e: MouseEvent) => {
-    const i = optionOf(e), now = station.focused.get();
+    const i = optionOf(e), now = station.focused.get(), held = was;
+    was = null;
     if (i === null || !now) return;
-    if (i === now.current && matchMedia(PHONE).matches) setOpened(opened() === now.pick ? null : now.pick);
+    if (i === held && i === now.current && matchMedia(PHONE).matches) setOpened(opened() === now.pick ? null : now.pick);
     else setOpened(null);
   };
 
@@ -104,7 +110,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
         <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span>
         <Tool id="next" label="Next" onPress={() => station.step(1)}>›</Tool>
       </Toolbar>
-      <span id="ways" class={{ list: !!f()?.list, chosen: folded() }} onClick={press}>
+      <span id="ways" class={{ list: !!f()?.list, chosen: folded() }} onPointerDown={down} onClick={press}>
         <Show when={f()?.ways.length === 1 ? f()!.ways[0] : null}>
           {(way) => (
             <button type="button" data-to={way().to} disabled={!way().to} onClick={() => { if (way().to) station.travel(way().to); }}>

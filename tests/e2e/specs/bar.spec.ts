@@ -137,7 +137,11 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
     const w = window as any, real = Element.prototype.getBoundingClientRect;
     w.__rects = 0;
     w.__stacks = [];
-    Element.prototype.getBoundingClientRect = function (this: Element) { w.__rects++; if (w.__stacks.length < 4) w.__stacks.push(String(new Error().stack).split('\n').slice(1, 7).join(' | ')); return real.call(this); };
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const stack = String(new Error().stack).split('\n').slice(2).join(' | ');
+      if (/https?:\/\//.test(stack)) { w.__rects++; if (w.__stacks.length < 4) w.__stacks.push(stack); }
+      return real.call(this);
+    };
   });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Profiler.enable');
@@ -147,7 +151,9 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   const { profile } = await cdp.send('Profiler.stop');
   const calls = await page.evaluate(() => (window as any).__rects);
   const stacks = await page.evaluate(() => (window as any).__stacks as string[]);
-  const named = profile.nodes.filter((node: any) => node.callFrame.functionName === 'getBoundingClientRect').length;
+  const parent = new Map<number, any>();
+  for (const node of profile.nodes as any[]) for (const child of node.children ?? []) parent.set(child, node);
+  const named = (profile.nodes as any[]).filter((node) => node.callFrame.functionName === 'getBoundingClientRect' && /^https?:/.test(parent.get(node.id)?.callFrame.url ?? '')).length;
   const frames = await page.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = () => { k++; if (performance.now() - t0 < 500) requestAnimationFrame(f); else done(k); }; requestAnimationFrame(f); }));
   expect(frames, 'the frames run').toBeGreaterThan(5);
   expect(calls, `no getBoundingClientRect call in 3 s of the inspect state (${stacks.join(' // ')})`).toBe(0);

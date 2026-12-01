@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 const EAGER = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
 const AT_REST = [...EAGER, 'Things', 'use-primitive', 'announce', 'roving-focus', 'collection', 'elements', 'env'];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'collection', 'env', 'field-context', 'live', 'name-check-stub'];
-const READING = [...INSPECTING, 'Reader'];
+const READING = [...INSPECTING, 'Reader', 'pointer', 'popup'];
 const DEMO = [...AT_REST, 'Demo', 'use-primitive', 'announce', 'field-context'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');

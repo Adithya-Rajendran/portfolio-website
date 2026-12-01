@@ -230,7 +230,7 @@ export async function boot(stayPlain, data, page) {
     if (e.gamma != null && !hand?.on) station.tilt(e.gamma, e.beta);
   });
   addEventListener('click', (e) => {
-    if (!station.room.get().id || busy() || plain() || !(e.target instanceof Element) || e.target.closest('#hud nav, #inspectbar, #reader, a, button')) return;
+    if (!station.room.get().id || busy() || plain() || !(e.target instanceof Element) || !e.target.isConnected || e.target.closest('#hud nav, #inspectbar, #reader, a, button')) return;
     if (swept || (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > CLICK)) return;
     station.tap(e.clientX, e.clientY);
   });
