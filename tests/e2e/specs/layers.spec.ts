@@ -1,11 +1,15 @@
-// Check of the streamed textures of the room loader
-import { chromium } from 'playwright';
-import { streamAbort } from './reqfail.mjs';
+// End-to-end spec of the streamed textures: the sky and orrery layers, refused files, save data, a room left early and the whole-array path
+// @ts-nocheck
+import { expect, test } from '../fixtures/site.ts';
+import { ORIGIN, streamAbort } from '../helpers/kit.ts';
 
-const origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, '');
+test('layers: the streamed sky and orrery layers', async ({ browser, profile }) => {
+  test.skip(profile.name !== 'desktop', 'the streamed layers are checked once, on the desktop');
+  test.setTimeout(1_200_000);
+  const origin = ORIGIN;
 let failed = 0;
-const ok = (c, msg) => { console.log(`${c ? '  ok  ' : '  FAIL'} ${msg}`); if (!c) failed++; };
-const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const ok = (c, msg) => { console.log(`${c ? '  ok  ' : '  FAIL'} ${msg}`); if (!c) { failed++; fails.push(msg); } };
+const b = browser, fails = [];
 
 async function open(q, setup) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }), p = await ctx.newPage(), errors = [];
@@ -140,7 +144,5 @@ for (const [room, path] of [['lobby', ''], ['about', 'about/']]) {
   ok(!errors.length, `rgba: no page error ${errors.join(' | ')}`);
   await ctx.close();
 }
-
-await b.close();
-console.log(failed ? `layers: ${failed} FAIL` : 'layers: all ok');
-process.exit(failed ? 1 : 0);
+  expect(fails, `${failed} checks fail`).toEqual([]);
+});

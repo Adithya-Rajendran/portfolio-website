@@ -9,14 +9,14 @@ import { humanDate, listing, portfolioJson, profileJson, versioned } from './dat
 import { ContentError, Exit } from './errors.ts';
 import { buildExtras, resume } from './extras.tsx';
 import { encode, imageFile, imageInfo } from './images.ts';
+import { RESERVED_PREFIXES, RUNTIME_IDS } from './ids.ts';
 import { Doc, renderMarkdown } from './markdown.ts';
 import type { Site } from './pages.tsx';
 import { aboutPage, contactPage, experiencePage, listPage, portfolioPage, postPage, projectPage } from './pages.tsx';
 import { DATA, ROOT, SHELL } from './paths.ts';
 import { codePointCompare, dumps, quote, startsWith, strip } from './py.ts';
 
-export const RUNTIME_IDS = ['reader', 'stepin', 'enter', 'comms', 'cue', 'hud', 'brand', 'inspectbar', 'named', 'back', 'prev', 'count', 'next',
-  'ways'];
+export { RESERVED_PREFIXES, RUNTIME_IDS };
 export const KEEP = Symbol('keep');
 export const RECORD = '.generated-files';
 export const OWNED = ['blog/', 'portfolio/', 'about/', 'experience/', 'contact/', 'media/', 'profile.json'];

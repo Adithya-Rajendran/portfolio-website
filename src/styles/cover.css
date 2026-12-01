@@ -1,0 +1,18 @@
+/* The cover over the station while a room loads, the notice when the station fails, and the cover on a page that is read. */
+#loader { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: #04060a; transition: opacity .45s ease; z-index: 5; }
+#loader.done { opacity: 0; pointer-events: none; transition-duration: 1.2s; }
+#loader .mark { font-size: 44px; color: var(--cy); animation: pulse 1.6s ease-in-out infinite; }
+#loader .bar { width: 220px; height: 2px; background: #16222c; }
+#loader .bar i { display: block; height: 100%; width: 0; background: var(--cy); box-shadow: 0 0 12px var(--cy); transition: width .2s; }
+#loader .label { font-size: 11px; letter-spacing: .45em; color: #7d94a3; }
+#loader[data-failed] .mark { animation: none; }
+#loader[data-failed] .bar, #loader[data-failed] .percentage { display: none; }
+#nogl.cover { position: fixed; left: 0; right: 0; top: calc(50% + 56px); z-index: 6; margin: 0 auto; text-align: center; font-size: 15px; }
+#nogl.cover [data-why] { display: none; }
+@media (prefers-reduced-motion: reduce) { #loader .mark { animation: none; } }
+@keyframes pulse { 50% { opacity: .35; transform: scale(.92); } }
+html.reading #loader { inset: auto 18px 18px auto; display: flex; gap: 12px; align-items: center; padding: 11px 14px; background: rgba(4,8,13,.86); border: 1px solid var(--rule); z-index: 6; }
+html.reading #loader .mark, html.reading #loader .bar { display: none; }
+html.reading #loader.done { opacity: 0; }
+html.reading #loader:has(~ #stepin) { visibility: hidden; }

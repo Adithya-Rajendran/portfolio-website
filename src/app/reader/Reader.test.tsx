@@ -19,8 +19,10 @@ const HERE = location.pathname;
 const FILLER = '<p>' + 'Words of the post. '.repeat(400) + '</p>';
 
 beforeAll(async () => {
-  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/src/styles/post.css' });
-  await new Promise((done) => { css.addEventListener('load', done); css.addEventListener('error', done); document.head.append(css); });
+  for (const sheet of ['tokens', 'post', 'reader']) {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/src/styles/${sheet}.css` });
+    await new Promise((done) => { css.addEventListener('load', done); css.addEventListener('error', done); document.head.append(css); });
+  }
   const page = document.createElement('main');
   page.id = 'page';
   page.innerHTML = '<article class="post" data-slug="first"><h1>The first post</h1><div class="post-body">'

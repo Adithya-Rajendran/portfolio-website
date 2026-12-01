@@ -314,19 +314,23 @@ docs_rules() {
 
 tier="${1:?usage: tools/ci/run.sh <tier> [args...]}"; shift
 
+static_checks() {
+  (
+    cd "$ROOT" || exit 1
+    rc=0
+    python3 tools/content.py || rc=1
+    for t in tools/test_*.py; do python3 -m unittest -q "$t" || rc=1; done
+    node --test tools/test_*.mjs || rc=1
+    docs_rules || rc=1
+    js_checks || rc=1
+    pnpm_cmd pages > /dev/null || rc=1
+    exit "$rc"
+  )
+}
+
 case "$tier" in
   static)
-    (
-      cd "$ROOT" || exit 1
-      rc=0
-      python3 tools/content.py || rc=1
-      for t in tools/test_*.py; do python3 -m unittest -q "$t" || rc=1; done
-      node --test tools/test_*.mjs || rc=1
-      docs_rules || rc=1
-      js_checks || rc=1
-      pnpm_cmd pages > /dev/null || rc=1
-      exit "$rc"
-    )
+    static_checks
     ;;
   smoke)
     assets
@@ -342,18 +346,6 @@ case "$tier" in
     assets
     site || exit 1
     gpu dt "$@"
-    ;;
-  suite)
-    assets
-    suite_all() {
-      local rc=0
-      ( cd "$ROOT" && OUT="$OUT" ASSETS="$ASSETS" tools/check.sh ) || rc=1
-      echo
-      echo "=== e2e"
-      run_e2e || rc=1
-      return "$rc"
-    }
-    gpu suite_all
     ;;
   bench)
     assets
@@ -705,7 +697,14 @@ case "$tier" in
       exit "${PIPESTATUS[0]}"
     )
     ;;
-  e2e)
+  e2e|suite)
+    static_rc=0
+    if [ "$tier" = suite ]; then
+      echo "=== static"
+      static_checks || static_rc=1
+      echo
+      echo "=== e2e"
+    fi
     assets
     site || exit 1
     log_dir="${CI_JOB:-$OUT}"
@@ -723,7 +722,8 @@ case "$tier" in
         exit 1
       }
     fi
-    gpu run_e2e "$@"
+    gpu run_e2e "$@" || exit 1
+    exit "$static_rc"
     ;;
   *)
     echo "ci: unknown tier '$tier'" >&2

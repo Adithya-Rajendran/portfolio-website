@@ -1,14 +1,17 @@
-// Check of deep links to rooms on desktop and phone
-import { PROFILES, ORIGIN, load, suite, launch, context, spy, until, snap, frameChecks, leaveAndSnap, inRoom, sleep } from './rooms.kit.mjs';
-import { streamAbort } from './reqfail.mjs';
-const which = process.argv.slice(2).find((a) => a !== '-v') || 'all', S = suite('rooms.deeplink'), { chk, note } = S;
-const D = await load(), { projects, profile, content } = D, b = await launch();
-const exhibited = new Set(content.rooms.projects.exhibits), withExhibit = projects.find((q) => exhibited.has(q.slug) && q.slug === 'homelab') ?? projects.find((q) => exhibited.has(q.slug)), without = projects.find((q) => !exhibited.has(q.slug) && q.slug !== 'personal-website') ?? projects.find((q) => !exhibited.has(q.slug));
+// End-to-end spec of the deep links: a project read as a page and then in Fabrication, an entry of Navigation, and the rooms' own addresses
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, frameChecks, inRoom, leaveAndSnap, load, profileOf, snap, spy, streamAbort, until } from '../helpers/kit.ts';
 
-async function run(name) {
-  S.profile(name); const P = PROFILES[name], phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
+test('rooms.deeplink: deep links to projects, entries and rooms', async ({ context, profile: prof }) => {
+  test.skip(prof.name === 'reduced', 'the deep links run on the desktop and the phone');
+  test.setTimeout(1_200_000);
+  const S = checklist(prof.name), { chk, note } = S, name = prof.name;
+  const D = await load(), { projects, profile, content } = D;
+  const exhibited = new Set(content.rooms.projects.exhibits), withExhibit = projects.find((q) => exhibited.has(q.slug) && q.slug === 'homelab') ?? projects.find((q) => exhibited.has(q.slug)), without = projects.find((q) => !exhibited.has(q.slug) && q.slug !== 'personal-website') ?? projects.find((q) => !exhibited.has(q.slug));
+  const P = profileOf(prof), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
   console.log(`\n=== ${name} ${W}x${H}`);
-  const ctx = await context(b, P); await ctx.addInitScript(spy); await ctx.addInitScript(() => {
+  const ctx = context; await ctx.addInitScript(spy); await ctx.addInitScript(() => {
     const r = window.__placed = { frames: 0, big: 0, shownBig: 0, worst: null }, raf = window.requestAnimationFrame.bind(window);
     const look = () => { const h = document.querySelector('#reader'), m = h && !h.hidden && /^matrix3d\((.*)\)$/.exec(h.style.transform);
       if (m) { const e = m[1].split(',').map(Number), w = parseFloat(h.style.width), ht = parseFloat(h.style.height); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, flat = false;
@@ -17,7 +20,7 @@ async function run(name) {
         if (area > 4 * innerWidth * innerHeight) { r.big++; if (getComputedStyle(h).visibility !== 'hidden') { r.shownBig++; r.worst = flat ? 'w <= 0' : Math.round(area); } } }
       raf(look); };
     raf(look); });
-  const shot = (p, n) => p.screenshot({ path: `/out/rooms-${name}-deep-${n}.png` }).catch(() => {});
+  const shot = async (_p, _n) => {};
   const page = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
     p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()}`)); p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()} ${r.url()}`); }); return p; };
 
@@ -47,7 +50,7 @@ async function run(name) {
     const s = await snap(p), st = await p.evaluate(() => ({ cls: document.documentElement.className, inPage: !!document.querySelector('#page article'), inReader: !!document.querySelector('#reader article.post.project'), tf: document.querySelector('#reader').style.transform,
       pageShown: getComputedStyle(document.querySelector('#page')).display !== 'none', top: Math.round(document.querySelector('.reader-scroll').scrollTop) }));
     chk(8, ok && s.room === 'projects' && s.url === pr.url && s.path === pr.url && s.shown === pr.slug && s.title === pr.title, `${tag}: the room (Fabrication) takes over and reads it (${Date.now() - t0} ms)`, { room: s.room, state: s.state, url: s.url, path: s.path, title: s.title });
-    chk(8, st.cls === 'station' && !st.inPage && st.inReader && /^translate\(/.test(st.tf) && !st.pageShown, `${tag}: html.station, the article moved from the page into the hologram, at rest`, st);
+    chk(8, st.cls === 'station' && !st.inPage && st.inReader && st.tf.startsWith('translate(') && !st.pageShown, `${tag}: html.station, the article moved from the page into the hologram, at rest`, st);
     for (const [fok, what, detail] of await frameChecks(p, W, H)) chk(8, fok, `${tag}: ${what}`, detail);
     if (scrolled) {
       const pos = await p.evaluate((id) => { const h = document.querySelector(`#reader [id="${id}"]`), sc = document.querySelector('.reader-scroll').getBoundingClientRect(); return h && [Math.round(h.getBoundingClientRect().top - sc.top), Math.round(sc.height)]; }, target);
@@ -87,7 +90,5 @@ async function run(name) {
     const p = await ctx.newPage(), r = await p.goto(`${ORIGIN}/portfolio/no-such-project/`); chk(8, r.status() === 404, '/portfolio/no-such-project/ answers 404', r.status()); await p.close();
   }
   chk(8, errs.length === 0, 'no pageerror, console error or failed request through the whole run', [...new Set(errs)].slice(0, 8));
-  await ctx.close();
-}
-try { for (const name of which === 'all' ? ['desktop', 'phone'] : [which]) await run(name); } finally { await b.close(); }
-S.finish();
+  S.finish();
+});
