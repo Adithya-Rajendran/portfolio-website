@@ -26,10 +26,11 @@ export function Cover(props: CoverProps): JSX.Element {
     import('./Offer.tsx').then((m) => setOffer(() => m.Offer), (e: unknown) => page.fail('ERROR: the offer did not load: ' + why(e)));
   });
   const failed = () => props.failure !== null;
+  const done = () => state.room().status === 'ready' && !failed();
   return (
     <>
-      <div id="loader" class={{ done: state.room().status === 'ready' && !failed() }} data-failed={failed() ? 'true' : undefined}>
-        <div class="mark">◯</div>
+      <div id="loader" class={{ done: done() }} data-failed={failed() ? 'true' : undefined} aria-hidden={done() ? 'true' : undefined}>
+        <div class="mark" aria-hidden="true">◯</div>
         <Show when={state.room().label} fallback={<div class="bar" />}>
           {(label) => {
             const plain = () => <div class="bar"><i id="progress" style={{ width: `${state.room().progress * 100}%` }} /></div>;

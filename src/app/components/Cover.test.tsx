@@ -60,9 +60,12 @@ describe('Cover', () => {
     expect(bar.classList.contains('bar')).toBe(true);
     expect(bar.getAttribute('aria-valuenow')).toBe('40');
     expect(loader().querySelector('.label')!.getAttribute('aria-hidden')).toBe('true');
+    expect(loader().hasAttribute('aria-hidden')).toBe(false);
+    expect(loader().querySelector('.mark')!.getAttribute('aria-hidden')).toBe('true');
     values.room.set({ id: 'writing', status: 'ready', progress: 1, label: 'LIGHTING THE LAMPS' });
     await now();
     expect(loader().classList.contains('done')).toBe(true);
+    expect(loader().getAttribute('aria-hidden')).toBe('true');
     expect(loader().hasAttribute('data-failed')).toBe(false);
     values.room.set(loading(0, 'DOCKING'));
     await now();
@@ -87,6 +90,7 @@ describe('Cover', () => {
     await now();
     expect(loader().dataset.failed).toBe('true');
     expect(loader().classList.contains('done')).toBe(false);
+    expect(loader().hasAttribute('aria-hidden')).toBe(false);
     expect(document.getElementById('what')!.textContent).toBe('ERROR: the room did not load');
     const label = loader().querySelector('.label')!;
     expect(label.getAttribute('role')).toBe('alert');

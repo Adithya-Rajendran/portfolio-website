@@ -44,15 +44,16 @@ test.describe('cover', () => {
     await page.goto('/');
     await page.waitForFunction(() => document.querySelectorAll('#loader').length === 1 && !!document.querySelector('#app #loader'), undefined, LONG);
     const label = String(siteData.content.rooms.lobby.loading);
-    await expect(page.getByRole('progressbar', { name: label })).toBeAttached(LONG);
     await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'lobby' && !!document.querySelector('#loader.done'), undefined, LONG);
+    await page.waitForFunction(() => document.querySelector('#loader [role="progressbar"]')?.getAttribute('aria-valuenow') === '100', undefined, LONG);
+    expect(await page.evaluate(() => document.querySelector('#loader [role="progressbar"]')!.getAttribute('aria-label'))).toBe(label);
     const s = await page.evaluate(() => ({
       what: document.getElementById('what')!.textContent,
       pct: document.getElementById('pct')!.textContent,
       width: (document.getElementById('progress') as HTMLElement).style.width,
       failed: document.getElementById('loader')!.hasAttribute('data-failed'),
       pulse: getComputedStyle(document.querySelector('#loader .mark')!).animationName,
-      hidden: document.querySelector('#loader .label')!.getAttribute('aria-hidden'),
+      hidden: document.getElementById('loader')!.getAttribute('aria-hidden'),
     }));
     expect(s).toEqual({ what: label, pct: '100', width: '100%', failed: false, pulse: profile.still ? 'none' : 'pulse', hidden: 'true' });
     expect(await mode(page)).toBe('station');
@@ -85,11 +86,12 @@ test.describe('offer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a visitor who scrolled stays on the page and is offered the room when it is ready', async ({ page, siteData }) => {
+  test('a visitor who scrolled or pressed a key stays on the page and is offered the room when it is ready', async ({ page, siteData }) => {
     const errors = attachErrorCollector(page);
     const article = exhibited(siteData);
     await page.goto(article.url, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => scrollTo(0, 400));
+    await page.keyboard.press('Shift');
     const offer = page.locator('button#stepin');
     await expect(offer).toBeVisible(LONG);
     await expect(offer.locator('small')).toHaveText(words(siteData).ready.replace('{place}', place(siteData)));
