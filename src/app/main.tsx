@@ -2,6 +2,7 @@
 import { render } from '@solidjs/web';
 import { createSignal, type Component } from 'solid-js';
 import type { Content, RoomId, Station } from '../engine/types.ts';
+import { Bar } from './components/Bar.tsx';
 import { Cover } from './components/Cover.tsx';
 import type { OfferAsk } from './components/Offer.tsx';
 import { Hud } from './components/Hud.tsx';
@@ -43,6 +44,7 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
           {drawn('picks') ? <Picks mirror={marks} /> : null}
           {drawn('contact') ? <ContactRegion /> : null}
           {drawn('cover') ? <Cover failure={failure()} offer={asked()} /> : null}
+          {drawn('bar') ? <Bar /> : null}
           {Demo ? <Demo /> : null}
         </PageContext>
       </ContentContext>

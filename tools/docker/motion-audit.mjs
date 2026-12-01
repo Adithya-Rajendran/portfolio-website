@@ -40,7 +40,7 @@ try {
     const idle=await sample(); console.log(JSON.stringify({room,phase:'idle',...idle}));
     if(room==='writing'){
       await page.evaluate(()=>{const l=window.__lobby;l.setFocus(l.picks.find(p=>p.options));});
-      await page.click('#ways button[data-option="1"]');
+      await page.click('#ways [data-option="1"]');
       console.log(JSON.stringify({room,phase:'request to page opening',...await sample(true)}));
     }
   }

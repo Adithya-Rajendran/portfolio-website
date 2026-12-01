@@ -145,8 +145,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   }
   function back() { setFocus(focus.pick?.back?.() ?? null); }
   function clearance(x0: number, x1: number) {
-    if (covered) return covered.right > x0 && covered.left < x1 ? H - covered.top : 0;
-    return host.clearance?.(x0, x1) ?? 0;
+    return covered && covered.right > x0 && covered.left < x1 ? H - covered.top : 0;
   }
 
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
