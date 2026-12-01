@@ -1,5 +1,5 @@
 extends: occurrence
-message: "The sentence has more than 20 words (procedure)."
+message: "The sentence has more than 20 words (tutorial or how-to guide)."
 level: error
 scope: sentence
 max: 20

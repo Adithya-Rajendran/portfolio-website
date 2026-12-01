@@ -1,7 +1,7 @@
 ---
 type: reference
 title: The source files
-depends: [docs/reference/room-files.md, docs/reference/bake-runners.md, docs/explanation/content-sources.md, docs/explanation/page-generator.md, docs/reference/review-pages.md, docs/explanation/vite-output.md, docs/explanation/page-layer.md]
+depends: [docs/reference/room-files.md, docs/reference/bake-runners.md, docs/reference/content-sources.md, docs/explanation/page-generator.md, docs/reference/review-pages.md, docs/explanation/vite-output.md, docs/explanation/page-layer.md]
 ---
 # The source files
 
@@ -28,7 +28,7 @@ This reference gives the directories of the repository and the files that the si
 | `assets-src/<room>/` | The bake files of each room, which Git keeps. |
 | `blender/` | The Blender scripts that make the rooms, bake them and make the probes and the backdrops. |
 | `blender/remote/` | The scripts for the bake machines. See [the bake runners](bake-runners.md). |
-| `data/` | The content of the portfolio. See [the content sources](../explanation/content-sources.md). |
+| `data/` | The content of the portfolio. See [the content sources](content-sources.md). |
 | `tools/` | The tools that pack the rooms, make the pages and run the checks. |
 | `tools/migrate/` | `f1-layout.sh`, which moved the files of the site from `public/` to `src/`, and `f1-map.txt`, the list of the paths before and after the move. |
 | `tests/e2e/` | The Playwright tests. |

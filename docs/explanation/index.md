@@ -1,7 +1,7 @@
 ---
 type: index
 title: Explanation
-depends: [docs/explanation/site.md, docs/explanation/station.md, docs/explanation/page-modes.md, docs/explanation/reading.md, docs/explanation/display.md, docs/explanation/page-layer.md, docs/explanation/content-sources.md, docs/explanation/page-generator.md, docs/explanation/vite-output.md, docs/explanation/lighting.md, docs/explanation/room-kit.md, docs/explanation/ci-host.md, docs/explanation/suite.md]
+depends: [docs/explanation/site.md, docs/explanation/station.md, docs/explanation/page-modes.md, docs/explanation/reading.md, docs/explanation/display.md, docs/explanation/page-layer.md, docs/explanation/page-generator.md, docs/explanation/vite-output.md, docs/explanation/lighting.md, docs/explanation/room-kit.md, docs/explanation/ci-host.md, docs/explanation/suite.md]
 ---
 # Explanation
 
@@ -15,10 +15,6 @@ This index gives the explanations of the project.
 - [The reader](reading.md)
 - [The display of the visitor](display.md)
 - [The page layer](page-layer.md)
-
-## The content
-
-- [The content sources](content-sources.md)
 
 ## The generated pages
 

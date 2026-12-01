@@ -23,8 +23,6 @@ ENTRY = "README.md"
 GLOSSARY = "glossary.md"
 EXCLUDED = ("data/posts/", "data/projects/", "tools/testdata/", "public/vendor/")
 KEYS = ("type", "title", "depends")
-HOW_TO_SECTIONS = ["Prerequisites", "Steps", "Verification", "Troubleshooting", "Next steps", "Additional resources"]
-TUTORIAL_RESULT = "Result"
 GLOSSARY_HEADER = ["Term", "Kind", "Forms", "Meaning"]
 GLOSSARY_KINDS = ("name", "verb")
 MIN_SENTENCE_WORDS = 6
@@ -48,6 +46,9 @@ SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\[(\"'" + BT + r"])")
 NUMBERED = re.compile(r"^\s*\d+[.)]\s+")
 BULLET = re.compile(r"^\s*[-*+]\s+")
 MULTI_ACTION = re.compile(r";")
+TOKEN = re.compile(BT + r"[^" + BT + r"]*" + BT + r"|[A-Za-z][\w-]*|:")
+OBJECT_STARTS = {"the", "a", "an", "each", "all", "every", "this", "that", "these", "those", "your", "its", "their", "it", "them",
+                 "one", "two", "no", "any", "only", "both", "with", "to", "in", "on", "at", "from", "for", "into", "out", "up", "again"}
 JOINED = re.compile(r"(?:\b(?:and|or|then)\b|,)\s+(?:then\s+)?([A-Za-z]+)", re.IGNORECASE)
 
 
@@ -250,9 +251,21 @@ def first_word(text):
     return words[0] if words else ""
 
 
-def is_instruction(text, verbs):
-    word = first_word(text)
-    return bool(word) and word[0].isupper() and word.lower() in verbs
+def instruction_in(text, verbs):
+    plain = REF_USE.sub(lambda m: m.group(1), LINK.sub(lambda m: m.group(2), text)).strip()
+    for s in [x.strip() for x in SENTENCE_END.split(plain) if x.strip()]:
+        tokens = TOKEN.findall(s)
+        m = re.match(r"^To\s+[a-z]+\b[^,]*,\s*", s)
+        if m:
+            tokens = TOKEN.findall(s[m.end():])
+            if tokens:
+                tokens[0] = tokens[0][:1].upper() + tokens[0][1:]
+        if len(tokens) < 2 or not (tokens[0][0].isupper() and tokens[0].lower() in verbs):
+            continue
+        nxt = tokens[1]
+        if nxt.startswith(BT) or nxt.lower() in OBJECT_STARTS:
+            return tokens[0]
+    return None
 
 
 def check_steps(doc, steps, verbs):
@@ -280,8 +293,8 @@ def no_steps(doc, body, kind):
 def check_index(doc, body):
     paras = [b for b in body if b["kind"] == "paragraph"]
     others = [b for b in body if b["kind"] not in ("paragraph", "item", "linkdef") and not (b["kind"] == "heading" and b["level"] == 2)]
-    if len(paras) != 1 or len(sentences(paras[0]["text"])) != 1:
-        doc.problems.append("line %d: an index has one paragraph of one sentence (its purpose)" % (paras[1]["line"] if len(paras) > 1 else doc.meta_end + 1))
+    if len(paras) > 1 or (paras and len(sentences(paras[0]["text"])) != 1):
+        doc.problems.append("line %d: an index has at most one paragraph of one sentence (its purpose)" % (paras[1]["line"] if len(paras) > 1 else paras[0]["line"]))
     for b in others:
         doc.problems.append("line %d: an index contains only its title, its purpose, second-level headings and lists of links" % b["line"])
     items = [b for b in body if b["kind"] == "item"]
@@ -301,68 +314,52 @@ def check_index(doc, body):
 
 def check_how_to(doc, body, verbs):
     h2 = [b for b in body if b["kind"] == "heading" and b["level"] == 2]
-    names = [b["text"] for b in h2]
-    order = [HOW_TO_SECTIONS.index(x) if x in HOW_TO_SECTIONS else -1 for x in names]
-    if "Steps" not in names or -1 in order or order != sorted(set(order)):
-        doc.problems.append("line %d: a how-to guide has a Steps section, and only these sections in this sequence: %s (found %s)" % (h2[0]["line"] if h2 else doc.meta_end + 1, ", ".join(HOW_TO_SECTIONS), ", ".join(names) or "none"))
-    intro = body[:body.index(h2[0])] if h2 else body
-    for x, b in enumerate(intro):
-        if x > 0 or b["kind"] != "paragraph" or len(sentences(b["text"])) > 2:
-            doc.problems.append("line %d: a how-to guide can start with one short introduction paragraph (two sentences at most) and nothing else" % b["line"])
-    if "Steps" not in names:
-        return
-    k = names.index("Steps")
-    i = body.index(h2[k])
-    j = body.index(h2[k + 1]) if k + 1 < len(h2) else len(body)
-    section = body[i + 1:j]
-    steps = [b for b in section if b["kind"] == "item" and b["numbered"]]
+    steps = [b for b in body if b["kind"] == "item" and b["numbered"]]
     if not steps:
-        doc.problems.append("line %d: the Steps section must have a numbered list of steps" % body[i]["line"])
-    last = None
-    for b in section:
-        if b in steps:
-            last = "step"
-            continue
-        if b["kind"] == "code" and b["indent"] >= 2 and last in ("step", "code"):
-            last = "code"
-            continue
-        doc.problems.append("line %d: the Steps section contains only numbered steps, with code blocks indented under a step" % b["line"])
+        doc.problems.append("line %d: a how-to guide has numbered steps" % (doc.meta_end + 1))
+    names = [b["text"] for b in h2]
+    if "Steps" in names:
+        k = names.index("Steps")
+        i = body.index(h2[k])
+        j = body.index(h2[k + 1]) if k + 1 < len(h2) else len(body)
+        section = body[i + 1:j]
+        last = None
+        for b in section:
+            if b in steps:
+                last = "step"
+                continue
+            if b["kind"] == "code" and b["indent"] >= 2 and last in ("step", "code"):
+                last = "code"
+                continue
+            doc.problems.append("line %d: the Steps section contains only numbered steps, with code blocks indented under a step" % b["line"])
+        no_steps(doc, [b for b in body if b not in section and b is not h2[k]], "a how-to guide outside its Steps section")
+        steps = [b for b in steps if b in section]
     check_steps(doc, steps, verbs)
-    no_steps(doc, [b for b in body if b not in section and b is not h2[k]], "a how-to guide outside its Steps section")
 
 
 def check_tutorial(doc, body, verbs):
-    h2 = [b for b in body if b["kind"] == "heading" and b["level"] == 2]
     steps = [b for b in body if b["kind"] == "item" and b["numbered"]]
     if not steps:
         doc.problems.append("line %d: a tutorial has numbered steps" % (doc.meta_end + 1))
-    if not h2 or h2[-1]["text"] != TUTORIAL_RESULT:
-        doc.problems.append("line %d: the last section of a tutorial is %r, which tells the working result" % (h2[-1]["line"] if h2 else doc.meta_end + 1, TUTORIAL_RESULT))
-        result = []
-    else:
-        result = body[body.index(h2[-1]) + 1:]
-    if h2 and h2[-1]["text"] == TUTORIAL_RESULT and not [b for b in result if b["kind"] in ("paragraph", "item")]:
-        doc.problems.append("line %d: the Result section tells what the reader of the tutorial has now" % h2[-1]["line"])
-    no_steps(doc, result, "the Result section")
-    check_steps(doc, [b for b in steps if b not in result], verbs)
+    check_steps(doc, steps, verbs)
 
 
 def check_reference(doc, body, verbs):
-    if not any(b["kind"] in ("table", "item") for b in body):
-        doc.problems.append("line %d: a reference gives its facts in tables or lists" % (doc.meta_end + 1))
     no_steps(doc, body, "a reference")
     for b in body:
         if b["kind"] == "paragraph" and len(sentences(b["text"])) > 1:
             doc.problems.append("line %d: a paragraph in a reference is one sentence" % b["line"])
-        if b["kind"] in ("paragraph", "item") and is_instruction(b["text"], verbs):
-            doc.problems.append("line %d: a reference states facts and gives no instructions (found %r)" % (b["line"], first_word(b["text"])))
+        word = instruction_in(b["text"], verbs) if b["kind"] in ("paragraph", "item") else None
+        if word:
+            doc.problems.append("line %d: a reference states facts and gives no instructions (found %r)" % (b["line"], word))
 
 
 def check_explanation(doc, body, verbs):
     no_steps(doc, body, "an explanation")
     for b in body:
-        if b["kind"] in ("paragraph", "item") and is_instruction(b["text"], verbs):
-            doc.problems.append("line %d: an explanation tells why and how a thing works and gives no instructions (found %r)" % (b["line"], first_word(b["text"])))
+        word = instruction_in(b["text"], verbs) if b["kind"] in ("paragraph", "item") else None
+        if word:
+            doc.problems.append("line %d: an explanation tells how a thing works and gives no instructions (found %r)" % (b["line"], word))
 
 
 def check_type(doc, verbs):

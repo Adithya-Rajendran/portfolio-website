@@ -57,5 +57,5 @@ Only the files in `src/app/ui/` can use `@ui-sdk/solid`. A rule in `.oxlintrc.js
 ## The demo
 
 The demo shows the camera view of the `Station` in a control of UI SDK, with the two items `WIDE` and `CLOSE`.
-Open `/?ui=demo` on a DEV host to see it.
+On a DEV host, the address `/?ui=demo` shows it.
 The component tests of the demo use `checkPattern` of UI SDK and the checks of `@solidjs/diagnostics`.

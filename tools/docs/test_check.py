@@ -151,7 +151,8 @@ class DocsCheckTest(unittest.TestCase):
         self.assertProblem(with_index(files, index.replace("(explanation/station.md)", "(explanation/station.md) and more")), "docs/index.md", "one link to a documentation page")
         grouped = index.replace("- [glossary]", "## Words\n\n- [glossary]").replace("- [station]", "## Places\n\n- [station]")
         self.assertClean(with_index(files, grouped), "docs/index.md")
-        self.assertProblem(with_index(files, index.replace("This index gives the pages.\n\n", "")), "docs/index.md", "one paragraph of one sentence")
+        self.assertClean(with_index(files, index.replace("This index gives the pages.\n\n", "")), "docs/index.md")
+        self.assertProblem(with_index(files, index.replace("This index gives the pages.", "This index gives the pages. It is long.")), "docs/index.md", "one paragraph of one sentence")
 
     def test_directory_index_links_only_to_its_directory(self):
         good = fm("index", "Explanation", STATION) + "This index gives the explanations.\n\n- [The station](station.md)\n"
@@ -174,10 +175,12 @@ class DocsCheckTest(unittest.TestCase):
         self.assertClean(files(optional), path)
         more = HOW_TO + "\n## Troubleshooting\n\n- Bake the room again.\n\n## Next steps\n\n- Pack the room.\n\n## Additional resources\n\n- The glossary.\n"
         self.assertClean(files(more), path)
-        self.assertProblem(files(HOW_TO.replace("## Steps", "## Procedure")), path, "sections in this sequence")
-        bad = HOW_TO.replace("## Prerequisites\n\n- The room has a model.\n\n", "") + "\n## Prerequisites\n\n- The room has a model.\n"
-        self.assertProblem(files(bad), path, "sections in this sequence")
-        self.assertProblem(files(HOW_TO.replace("## Verification", "## Notes")), path, "sections in this sequence")
+        self.assertClean(files(HOW_TO.replace("## Steps", "## Procedure")), path)
+        self.assertClean(files(HOW_TO.replace("## Verification", "## Notes")), path)
+        bare = fm("how-to", "Bake a room") + "1. Bake the room.\n2. Check the textures.\n"
+        self.assertClean(files(bare), path)
+        self.assertProblem(files(fm("how-to", "Bake a room") + "The room has textures.\n"), path, "a how-to guide has numbered steps")
+        self.assertProblem(files(HOW_TO.replace("1. Bake the room.\n", "1. Bake the room.\n\nThe bake is slow.\n\n")), path, "contains only numbered steps")
         self.assertProblem(files(HOW_TO.replace("- The room has textures.", "1. Open the room.")), path, "outside its Steps section has no steps")
         code = HOW_TO.replace("1. Bake the room.\n", "1. Bake the room.\n\n   " + FENCE + "sh\n   python3 tools/pack.py\n   " + FENCE + "\n\n")
         self.assertClean(files(code), path)
@@ -186,8 +189,6 @@ class DocsCheckTest(unittest.TestCase):
         for joined in ["Open the file and run the check.", "Open the file, run the check.", "Open the file or run the check.", "Bake the room and then check the textures."]:
             self.assertProblem(files(HOW_TO.replace("2. Check the textures.", "2. " + joined)), path, "one action")
         self.assertClean(files(HOW_TO.replace("# Bake a room\n\n", "# Bake a room\n\nThis guide bakes one room.\n\n")), path)
-        self.assertProblem(files(HOW_TO.replace("# Bake a room\n\n", "# Bake a room\n\nThis bakes a room. It takes time. It uses the GPU.\n\n")), path, "one short introduction")
-        self.assertProblem(files(HOW_TO.replace("# Bake a room\n\n", "# Bake a room\n\nThis bakes a room.\n\nIt uses the GPU.\n\n")), path, "one short introduction")
         self.assertClean(files(HOW_TO.replace("2. Check the textures.", "2. Compare the old and new textures.")), path)
         self.assertProblem(files(HOW_TO.replace("2. Check the textures.", "2. The textures are good.")), path, "approved verb")
         self.assertProblem(files(HOW_TO.replace("2. Check the textures.", "2. Check the textures. Bake the room.")), path, "one sentence")
@@ -201,31 +202,31 @@ class DocsCheckTest(unittest.TestCase):
         self.assertClean(files(TUTORIAL), path)
         no_steps = TUTORIAL.replace("1. Open the room.\n2. Bake the room.\n", "- Open the room.\n- Bake the room.\n")
         self.assertProblem(files(no_steps), path, "a tutorial has numbered steps")
-        self.assertProblem(files(TUTORIAL.replace("## Result", "## The end")), path, "the last section of a tutorial is 'Result'")
-        self.assertProblem(files(TUTORIAL + "\n## More\n\nThe room is new.\n"), path, "the last section of a tutorial is 'Result'")
-        self.assertProblem(files(TUTORIAL.replace("The room has the light of the station.\n", "")), path, "the Result section tells")
-        self.assertProblem(files(TUTORIAL + "\n1. Pack the room.\n"), path, "the Result section has no steps")
+        self.assertClean(files(TUTORIAL.replace("## Result\n\nThe room has the light of the station.\n", "")), path)
         self.assertProblem(files(TUTORIAL.replace("2. Bake the room.", "2. The room bakes.")), path, "approved verb")
         self.assertProblem(files(TUTORIAL.replace("2. Bake the room.", "2. Bake the room and check the textures.")), path, "one action")
 
     def test_explanation_has_no_steps_or_instructions(self):
         for extra in ["1. Bake the room.", "> 1. Bake the room.", "## Steps\n\nThe room has a path.", "Step 1: bake the room."]:
             self.assertProblem(base_files(**{STATION: EXPLANATION + "\n" + extra + "\n"}), STATION, "an explanation has no steps")
-        for extra in ["Run the bake before you pack the room.", "- Open the room first."]:
+        for extra in ["Run the bake before you pack the room.", "- Open the room first.", "The bake is slow. Run it at night.", "To make the textures, run the bake.", "Remove `dist/` before a build."]:
             self.assertProblem(base_files(**{STATION: EXPLANATION + "\n" + extra + "\n"}), STATION, "gives no instructions")
-        self.assertClean(base_files(**{STATION: EXPLANATION + "\nThe bake runs before the pack, because the pack reads the textures.\n"}), STATION)
+        for fact in ["The bake runs before the pack, because the pack reads the textures.", "Change is slow on the host, so the bake runs at night.", "- Run time: ten minutes."]:
+            self.assertClean(base_files(**{STATION: EXPLANATION + "\n" + fact + "\n"}), STATION)
 
     def test_reference_rules(self):
         path = "docs/reference/rooms.md"
         ref = fm("reference", "Rooms") + "The rooms are on this list. Each room has a path.\n"
         got = self.problems(base_files(**{path: ref}), path)
-        self.assertTrue(any("tables or lists" in p for p in got))
+        self.assertFalse(any("tables or lists" in p for p in got))
         self.assertTrue(any("one sentence" in p for p in got))
         good = fm("reference", "Rooms") + "This reference gives the rooms.\n\n| Room | Path |\n|---|---|\n| Atrium | / |\n\n- The bake runs before the pack.\n"
         self.assertClean(base_files(**{path: good}), path)
         self.assertProblem(base_files(**{path: good + "\n1. Bake the room.\n"}), path, "a reference has no steps")
         self.assertProblem(base_files(**{path: good + "\n- Run the bake before the pack.\n"}), path, "gives no instructions (found 'Run')")
         self.assertProblem(base_files(**{path: good + "\nUse the table to find a room.\n"}), path, "gives no instructions (found 'Use')")
+        for fact in ["- Run time: ten minutes.", "- Start time is midnight.", "- Change log: none.", "- Open ports are 8080 and 8081.", "- Use count: 3."]:
+            self.assertClean(base_files(**{path: good + "\n" + fact + "\n"}), path)
 
     def test_depends_must_equal_links(self):
         self.assertProblem(base_files(**{STATION: EXPLANATION.replace("depends: []", "depends: [glossary.md]")}), STATION, "has no link to it")
@@ -334,7 +335,7 @@ class DocsCheckTest(unittest.TestCase):
             self.assertIn(BT + p + BT, agents)
         for t in dc.TYPES:
             self.assertIn(BT + t + BT, agents)
-        for s in dc.HOW_TO_SECTIONS + [dc.TUTORIAL_RESULT]:
+        for s in ["Prerequisites", "Steps", "Verification", "Troubleshooting", "Next steps", "Additional resources", "Result"]:
             self.assertIn('"%s"' % s, agents)
         self.assertTrue(dc.in_scope("node_modules/x.md"))
 

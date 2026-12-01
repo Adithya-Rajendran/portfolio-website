@@ -472,7 +472,6 @@ This table gives the approved technical names and technical verbs of the project
 | PowerShell | name | - | The shell language of the scripts that run on the bake machine. |
 | precision | name | - | The part of a date that the page shows: the year or the month. |
 | predict | verb | predicts | To calculate a value before you measure it. |
-| prefix | name | prefixes | The first part of a file name, for example `proc_`. |
 | prerequisite | name | prerequisites | A condition that must be true before you start the steps of a how-to guide. |
 | press | name | - | A push on a button or on the screen. |
 | pressure | name | - | The force for each unit of area in a ring. |
@@ -646,6 +645,7 @@ This table gives the approved technical names and technical verbs of the project
 | talk | name | talks | An item of `talks_and_papers` in the profile. |
 | tank | name | tanks | A large container for water. |
 | target | name | targets | The file or the heading that a link goes to. |
+| teach | verb | teaches, taught | To show a new person how a part of the project works, through a task that the person does. |
 | Technical | name | - | Only in "Simplified Technical English". |
 | technology | name | technologies | A tool or a language that a project uses. |
 | telephone | name | - | A number to call a person. |
@@ -682,7 +682,7 @@ This table gives the approved technical names and technical verbs of the project
 | TSV | name | - | A text format of a table, with a tab between the values. |
 | tube | name | - | A long container with a section that is a circle. |
 | turn | verb | turns, turned | To move around an axis. |
-| tutorial | name | tutorials | A documentation page that gives a new person the steps of a full task, to a result that works. |
+| tutorial | name | tutorials | A documentation page that teaches a new person through a task that the person does, with a result that works. |
 | TypeScript | name | - | The JavaScript language with types. |
 | UI SDK | name | - | The library of components that the page layer uses with Solid. |
 | unfold | verb | unfolds | To open as a sheet that comes out of a route stop. |

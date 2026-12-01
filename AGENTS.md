@@ -95,12 +95,14 @@ depends: [AGENTS.md, docs/reference/doc-checks.md]
 
 ### Contents of each type
 
-1. In a tutorial, give a new person the steps of a full task, to a result that works. Write numbered steps. Make the last second-level section "Result". In it, tell what the person has at the end.
-2. In a how-to guide, give the steps of one task. Write for a person who uses the project, not for a new person. Write the section "Steps". You can start with one short paragraph of introduction. You can also write these sections, in this sequence: "Prerequisites" before it, and "Verification", "Troubleshooting", "Next steps" and "Additional resources" after it.
+Each type has one purpose. Do not put the content of two types in one page. Write a section or a page only when it has content.
+
+1. In a tutorial, teach a new person through a task that the person does. Write numbered steps. At the end, the person has a result that works. Tell the person what the result is, for example in a last section "Result".
+2. In a how-to guide, give the steps of one task to a person who uses the project. Write a numbered list of steps. If the guide has other sections, put the steps in the section "Steps". You can use these sections, in this sequence: "Prerequisites", "Steps", "Verification", "Troubleshooting", "Next steps" and "Additional resources".
 3. In the "Steps" section, write only a numbered list of steps. You can put a code block under a step. Do not write numbered lists in the other sections.
 4. In the steps of a tutorial or a how-to guide, write one action in each step, in one sentence. Do not put "and", "or", "then" or a comma between two actions.
-5. In a reference, give the facts in tables or lists. Use only one sentence in a paragraph. Do not write steps or instructions.
-6. In an explanation, tell how a thing works and the reasons for it. Do not write steps or instructions.
+5. In a reference, give the facts. Use tables or lists when they make the facts clear. Use only one sentence in a paragraph. Do not write steps or instructions.
+6. In an explanation, tell how a thing works and the reasons for it. Do not write steps or instructions. Put lists of facts in a reference.
 7. In an index, write the title, one sentence that tells the purpose, and lists of links to pages. You can put second-level headings between the lists. Do not add other text. The index of a directory links only to the pages in its directory.
 
 ### Dependency graph
@@ -140,7 +142,7 @@ This table shows the rules that a tool checks and the rules that a review checks
 | Code comments 1 and 3, the file types, the directives and the exceptions | `tools/comments/check.py` |
 | Code comments 2 | Review. `tools/comments/check.py` finds some words of explanation and history. |
 | Types and directories 1 to 6 | `tools/docs/check.py` |
-| Contents of each type 1 to 7 | `tools/docs/check.py` finds steps, instructions and sections that are not correct for the type. Review checks the purpose of each page. |
+| Contents of each type 1 to 7 | `tools/docs/check.py` finds the problems in the list under this table. Review finds the other problems. |
 | Code and documentation 1 and 2 | Review |
 | Dependency graph 2 to 6 | `tools/docs/check.py` |
 | Dependency graph 1 | Review. `tools/docs/check.py` finds the duplicates that rule 6 tells about. |
@@ -148,6 +150,16 @@ This table shows the rules that a tool checks and the rules that a review checks
 | Language 7 | Vale finds some forms of the passive. Review finds the other forms. |
 | Language 6 and 8, in the steps of a tutorial or a how-to guide | `tools/docs/check.py` |
 | Language 2, 3, 10, 11 and 12 | Review |
+
+For the contents of each type, `tools/docs/check.py` finds only these problems:
+
+- A tutorial or a how-to guide with no numbered list.
+- A numbered list or a heading for steps in a reference or an explanation.
+- In a how-to guide with a "Steps" section, a numbered list out of that section, or other text in that section.
+- In a reference or an explanation, a sentence that starts with an approved verb, and then a word such as "the", "a", "to" or code.
+- An index with text that is not a list of links, or the index of a directory with a link out of the directory.
+
+Review finds the other problems. Examples are a page with the content of two types, instructions in other forms, and lists of facts in an explanation.
 
 ### Legacy list
 
