@@ -960,7 +960,7 @@ test('the lighting effects stay on at tier 0 and in a room that fits, and a pin 
   assert.equal(pinned.fx, true);
 });
 
-test('a room keeps the lighting effects off for the next visit whether its tier is held or not', () => {
+test('a room keeps the lighting effects off for the next visit only together with a held tier', () => {
   const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
   gov.reset({ tier: 1, scale: 1, warm: 600, held: true, heldAt: 1000 });
@@ -972,26 +972,49 @@ test('a room keeps the lighting effects off for the next visit whether its tier 
   const back = loadRoomMode(storage, 'lobby', { now: 3000 });
   assert.equal(back.fx, false);
   assert.equal(back.fxHeld, true);
+  assert.equal(loadRoomMode(storage, 'lobby', { now: 2000 + HELD_MS }).fx, undefined);
   const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
   next.reset({ tier: back.tier, scale: back.scale, held: true, heldAt: back.at, fx: back.fx !== false, fxHeld: back.fxHeld, fxAt: back.fxAt });
   assert.equal(next.fx, false);
   assert.deepEqual(runFx(next, (g) => (g.fx ? 9 : 5), 120000).flips, []);
-  const loose = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
-  loose.reset({ tier: 1, scale: 1, warm: 600 });
-  runFx(loose, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 60000);
-  assert.equal(loose.fx, false);
-  assert.equal(loose.tierHeld, false);
-  const unheld = loose.savedMode(5000);
-  assert.equal(unheld.held, undefined);
-  assert.equal(unheld.fx, false);
-  assert.equal(unheld.fxHeld, undefined);
-  assert.ok(saveRoomMode(storage, 'about', unheld));
-  const again = loadRoomMode(storage, 'about', { now: 6000 });
-  assert.equal(again.fx, false);
-  assert.equal(again.fxHeld, undefined);
-  assert.equal(loadRoomMode(storage, 'about', { now: 6000 + HELD_MS }).fx, undefined);
   assert.ok(saveRoomMode(storage, 'writing', { tier: 1, scale: 1, fx: false }));
   assert.equal(loadRoomMode(storage, 'writing', { now: 3000 }).fx, undefined);
+});
+
+test('a busy visit without a held tier saves no effects state, and the next visit on a light GPU keeps the effects at tier 0', () => {
+  const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const busy = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  busy.reset({ tier: 1, scale: 1, warm: 600 });
+  runFx(busy, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 60000);
+  assert.equal(busy.fx, false);
+  assert.equal(busy.tierHeld, false);
+  const mode = busy.savedMode(5000);
+  assert.equal(mode.held, undefined);
+  assert.equal(mode.fx, undefined);
+  assert.ok(saveRoomMode(storage, 'about', mode));
+  assert.ok(saveRoomMode(storage, 'writing', { tier: 1, scale: 1, fx: false, fxAt: 5000 }));
+  assert.equal(loadRoomMode(storage, 'writing', { now: 6000 }).fx, undefined);
+  const back = loadRoomMode(storage, 'about', { now: 6000 });
+  assert.equal(back.tier, 0);
+  assert.equal(back.fx, undefined);
+  const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  next.reset({ tier: back.tier, scale: back.scale, fx: back.fx !== false, fxAt: back.fxAt ?? null });
+  assert.equal(next.fx, true);
+  assert.equal(next.tier, 0);
+  const { flips } = runFx(next, (g) => (g.fx ? 9 : 5), 120000);
+  assert.deepEqual(flips, []);
+  assert.equal(next.fx, true);
+  assert.equal(next.tier, 0);
+});
+
+test('at tier 1 the probe back to tier 0 waits until the lighting effects are on again', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600, fx: false, fxAt: 1000 });
+  const seen = [];
+  for (let i = 0; i < 7200; i++) if (gov.update(16.67, gov.fx ? 6 : 5)) seen.push({ tier: gov.tier, fx: gov.fx });
+  assert.ok(seen.length > 0, 'expected an upgrade');
+  assert.ok(seen.every((s) => s.tier === 1 || s.fx), 'tier 0 only with the effects on');
+  assert.equal(seen[0].fx, true);
 });
 
 test('a room that starts with the lighting effects off tries them again once there is headroom', () => {

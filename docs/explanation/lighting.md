@@ -49,7 +49,8 @@ The post passes add four effects of light to the image of the room.
 - When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
 - When the sun shafts are on, the sunlight mesh shows only in the mirror, because the mirror does not show the sun shafts.
 - The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
-- The saved mode of the room keeps the effects off for the next visit, for a maximum of 7 days. On that visit, the governor can start them again one time.
+- The saved mode of the room keeps the effects off for the next visit only when it also keeps `tier=1`, for a maximum of 7 days. On that visit, the governor can start them again one time.
+- At `tier=1`, the governor starts the effects again before it tries `tier=0`.
 - The query `fx` selects effects on a DEV host, for example `fx=shafts,haze` or `fx=none`. The governor does not change the effects when the query has `fx`.
 
 ## Reflections

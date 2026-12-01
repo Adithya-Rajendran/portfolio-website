@@ -39,7 +39,7 @@ export function loadRoomMode(storage: Pick<Storing, 'getItem'> | null | undefine
     const fxAt = 'fxAt' in data ? data.fxAt : undefined;
     const fxOff = 'fx' in data && data.fx === false && typeof fxAt === 'number' && Number.isFinite(fxAt) && fxAt <= now && now - fxAt <= HELD_MS;
     const fx = fxOff ? { fx: false as const, fxAt, ...('fxHeld' in data && data.fxHeld === true && { fxHeld: true as const }) } : {};
-    return held ? { tier, scale, held: true, at, ...fx } : { tier: 0, scale, ...fx };
+    return held ? { tier, scale, held: true, at, ...fx } : { tier: 0, scale };
   } catch {
     return null;
   }
@@ -53,7 +53,7 @@ export function saveRoomMode(storage: Pick<Storing, 'setItem'> | null | undefine
   const scale = Math.round(clamp(mode.scale, min, max) * 10000) / 10000;
   try {
     const held = mode.held === true && Number.isFinite(mode.at) ? { held: true, at: mode.at, ...(mode.bake !== undefined && { bake: mode.bake }) } : {};
-    const fx = mode.fx === false && typeof mode.fxAt === 'number' && Number.isFinite(mode.fxAt) ? { fx: false, fxAt: mode.fxAt, ...(mode.fxHeld === true && { fxHeld: true }) } : {};
+    const fx = 'held' in held && mode.fx === false && typeof mode.fxAt === 'number' && Number.isFinite(mode.fxAt) ? { fx: false, fxAt: mode.fxAt, ...(mode.fxHeld === true && { fxHeld: true }) } : {};
     storage.setItem(storageKey(roomId), JSON.stringify({ v: 1, tier, scale, ...held, ...fx }));
     return true;
   } catch {
@@ -277,12 +277,12 @@ export class Governor {
 
   savedMode(now: number): RoomMode {
     const tier = this.tierHeld ? this.tier : Math.min(this.tier, this._startTier);
+    if (!this.tierHeld || tier !== 1) return { tier, scale: this.scale };
     let fx = {};
     if (!this.fx && !this.fxPinned) {
       this.fxAt ??= now;
       fx = { fx: false, fxAt: this.fxAt, ...(this.fxHeld && { fxHeld: true }) };
     }
-    if (!this.tierHeld || tier !== 1) return { tier, scale: this.scale, ...fx };
     this.heldAt ??= now;
     return { tier, scale: this.scale, held: true, at: this.heldAt, ...fx };
   }
@@ -535,7 +535,7 @@ export class Governor {
       return this._changed(this.gpuUpCoolMs);
     }
 
-    if (this.tier === 1 && !this.tierPinned && !this.tierHeld && this.scale >= this.max
+    if (this.tier === 1 && !this.tierPinned && !this.tierHeld && this.scale >= this.max && (this.fx || this.fxPinned)
       && (this._tier0Gpu !== null ? this._tier0Gpu < this.gpuSlow : g * this.tierCost < this.gpuFast)) {
       this._probeMs += this.fitMs;
       if (this._probeMs >= this.tierProbeMs) {
