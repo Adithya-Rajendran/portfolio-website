@@ -127,10 +127,13 @@ const SHAFT = `uniform sampler2D tDepth, tShadow; uniform highp sampler3D tNoise
   }`;
 
 const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSunUv, uNF;
-  uniform float uRays, uLen, uDecay, uTaps, uEdge, uHaze, uHazeK, uHazeMask, uDirt, uUpK, uUpFloor; varying vec2 vUv;
+  uniform float uRays, uLen, uDecay, uTaps, uEdge, uHaze, uHazeK, uHazeMask, uDirt, uUpK, uUpFloor, uCrease; varying vec2 vUv;
   float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  float zAt(vec2 uv){ float zn = texture2D(tDepth, uv).r*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
   void main(){
-    float zn = texture2D(tDepth, vUv).r*2.0 - 1.0, z = 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x));
+    float z = zAt(vUv), iz = 1.0/max(z, 1e-3);
+    float crease = max(abs(1.0/max(zAt(vUv - vec2(px.x, 0.0)), 1e-3) + 1.0/max(zAt(vUv + vec2(px.x, 0.0)), 1e-3) - 2.0*iz),
+      abs(1.0/max(zAt(vUv - vec2(0.0, px.y)), 1e-3) + 1.0/max(zAt(vUv + vec2(0.0, px.y)), 1e-3) - 2.0*iz))*z;
     vec3 c = vec3(0.0);
     #ifdef FX_SHAFTS
     c = texture2D(t, vUv).rgb*4.0; float w = 4.0;
@@ -162,19 +165,21 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     c += wide*texture2D(tDirt, vUv).rgb*uDirt;
     #endif
     c *= 1.0 - uHazeMask*smoothstep(80.0, 200.0, z);
-    gl_FragColor = vec4(c, z);
+    gl_FragColor = vec4(c, crease > uCrease ? -z : z);
   }`;
 
 const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor; uniform vec2 uNF;
   float viewZ(vec2 uv){ float zn = texture2D(tDepth, uv).r*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
-  vec3 fxAt(vec2 uv, float z){
-    ivec2 n = textureSize(tFx, 0); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
+  vec3 fxAt(vec2 uv){
+    ivec2 n = textureSize(tFx, 0);
+    if (texelFetch(tFx, clamp(ivec2(uv*vec2(n)), ivec2(0), n - 1), 0).a >= 0.0) return texture2D(tFx, uv).rgb;
+    float z = viewZ(uv); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
     vec3 sum = vec3(0.0); float ws = 0.0;
     for (int k = 0; k < 4; k++) {
       ivec2 o = ivec2(k - 2*(k/2), k/2);
       vec4 s = texelFetch(tFx, clamp(i + o, ivec2(0), n - 1), 0);
       vec2 b = mix(1.0 - f, f, vec2(o));
-      float w = b.x*b.y*max(exp(-uUpK*abs(s.a - z)/max(z, 1e-3)), uUpFloor);
+      float w = b.x*b.y*max(exp(-uUpK*abs(abs(s.a) - z)/max(z, 1e-3)), uUpFloor);
       sum += s.rgb*w; ws += w;
     }
     return sum/max(ws, 1e-6);
@@ -191,7 +196,7 @@ const COMPOSE = `
   #endif
   c += bl*uBloom;
   #ifdef FX_BUFFER
-  c += fxAt(vUv, viewZ(vUv));
+  c += fxAt(vUv);
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
@@ -200,7 +205,7 @@ const COMPOSE = `
 
 const FX_LAYER = 7;
 
-type DepthEntry = { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] };
+type DepthEntry = { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[]; shown: boolean };
 
 export class Lighting implements PostEffects {
   readonly asked: Set<FxName>;
@@ -240,7 +245,7 @@ export class Lighting implements PostEffects {
     px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uNF: uni(new THREE.Vector2(0.3, 3000)),
     uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(16), uEdge: uni(1.6),
     uHaze: uni(0.06 * num('hazek', 1)), uHazeK: uni(0.05), uHazeMask: uni(num('hazemask', 0) > 0 ? 1 : 0), uDirt: uni(0.08 * num('dirtk', 1)),
-    uUpK: uni(num('upk', 6)), uUpFloor: uni(num('upfloor', 0.04)),
+    uUpK: uni(num('upk', 6)), uUpFloor: uni(num('upfloor', 0.04)), uCrease: uni(num('crease', 0.03)),
   };
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
   private readonly up = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), gain: uni(0.92) };
@@ -251,6 +256,8 @@ export class Lighting implements PostEffects {
     uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor,
   };
   private readonly sunAt = new THREE.Vector4();
+  private readonly eye = new THREE.Vector3();
+  private readonly ball = new THREE.Vector3();
   private size = { w: 0, h: 0, level: 'off' };
 
   constructor(fmt: Format, asked = askedEffects()) {
@@ -366,7 +373,7 @@ export class Lighting implements PostEffects {
       if (!(o instanceof THREE.Mesh)) return;
       if (!this.writesDepth(o.material)) { o.layers.disable(FX_LAYER); return; }
       o.layers.enable(FX_LAYER);
-      list.push({ mesh: o, material: o.material });
+      list.push({ mesh: o, material: o.material, shown: o.visible });
     });
     this.depthList = list;
     this.tagged = scene;
@@ -383,14 +390,26 @@ export class Lighting implements PostEffects {
     if (this.level !== 'full' || !this.buffer() || !camera) return;
     this.fit(post);
     if (this.tagged !== scene || ++this.sinceTag >= 60) this.tag(scene);
-    for (const e of this.depthList) { e.material = e.mesh.material; e.mesh.material = Array.isArray(e.material) ? e.material.map((m) => this.depthFor(m)) : this.depthFor(e.material); }
+    const minPx = num('depthpx', 10), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
+    for (const e of this.depthList) {
+      e.material = e.mesh.material; e.shown = e.mesh.visible;
+      if (e.shown && !(e.mesh instanceof THREE.InstancedMesh) && minPx > 0) {
+        const g = e.mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+        const s = g.boundingSphere;
+        if (s) {
+          const r = s.radius * e.mesh.matrixWorld.getMaxScaleOnAxis(), d = this.ball.copy(s.center).applyMatrix4(e.mesh.matrixWorld).distanceTo(eye);
+          if (r * k < minPx * Math.max(d - r, camera.near)) e.mesh.visible = false;
+        }
+      }
+      e.mesh.material = Array.isArray(e.material) ? e.material.map((m) => this.depthFor(m)) : this.depthFor(e.material);
+    }
     const mask = camera.layers.mask, clearColor = renderer.autoClearColor;
     camera.layers.set(FX_LAYER); renderer.autoClearColor = false;
     try {
       renderer.setRenderTarget(this.depthRT); renderer.render(scene, camera);
     } finally {
       renderer.autoClearColor = clearColor; camera.layers.mask = mask;
-      for (const e of this.depthList) e.mesh.material = e.material;
+      for (const e of this.depthList) { e.mesh.material = e.material; e.mesh.visible = e.shown; }
     }
   }
 
