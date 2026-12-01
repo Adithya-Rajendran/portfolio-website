@@ -26,8 +26,8 @@ The lines of the engine that use the page are in [the page parts that the engine
 
 | Function | Used by | Contents |
 |---|---|---|
-| `onLink(href)` | The reader, for a link in an article and for CLOSE | The page goes to the address, or goes back when `href` is `null`. |
-| `onShown()` | The reader, when it shows an article | The page writes the address of the article. |
+| `onLink(href)` | Not used. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. |
+| `onShown()` | The reader, when the page tells it that the article is in `#reader` | The page writes the address of the article. |
 | `travel(to)` | `Station.travel` and a door with one stop | The page loads the room `to`, with a new address. |
 | `clearance(x0, x1)` | The reader, for the READ glyph | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
 
@@ -46,7 +46,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `gliding` | `focus` and each frame | `display.state()` | `true` until the camera is at the pick in focus, or back at the room. |
 | `wideAtRest` | Each frame | The cue | `true` when the full view of the room does not move and no pick is in focus. |
 | `hintTurnDone` | Each frame | The hint | `true` after the visitor turns the route map. |
-| `reader` | Each frame | `window.__lobby.reader` | `{ state, url, title, phone }`. `state` is `'closed'`, `'scanning'` or `'open'`. |
+| `reader` | Each frame | The reader region and `window.__lobby.reader` | `{ state, url, title, phone }`. `state` is `'closed'`, `'scanning'` or `'open'`. `title` is the title of the post or the project at `url`, or `null`. |
 | `contact` | Each frame | Not read yet | `{ open, links }` for the links of Comms. |
 | `view` | `setView`, `focus` and each frame | Not read yet | `'wide'` or `'close'`. |
 | `volumesCount` | `enter` | The facts of the room | The count of books on the shelf of the Library. |
@@ -62,14 +62,16 @@ Each value has `get()` and `subscribe(fn)`.
 | `back()`, `step(d)`, `choose(i)`, `travel(to)` | The inspect bar and the keys | The actions of BACK, of the tour, of an item of the list and of a door. |
 | `read(id)` | The `Enter` key, the READ button and the buttons of the room's things | The reader opens the pick in focus, or the pick `id`. The result is `false` when the pick has no article. |
 | `readAt(url, { fly })` | The address of an article, the hero button | The reader opens the article at `url`. |
-| `jump(anchor)`, `readerScrollTo(anchor)` | The address | The reader goes to a heading, or goes to a heading when it opens. |
+| `jump(anchor)`, `readerScrollTo(anchor)` | Not used | These functions do not change a value. The reader region of the page layer goes to the headings. |
 | `closeReader()` | Not used yet, for `U5` | The reader closes. |
 | `reads(url)` | The page that a visitor reads without the station | `true` when the room can show the article at `url`. |
 | `rectOf(id)` | The display lock, the cue and the buttons of the room's things | The `Rect` of a pick in CSS px. |
-| `frameOf('reader')`, `contactLinkRect(i)` | Not used yet, for `U5` and `U6` | The size and the transform of the reader, or the `Rect` of a link of Comms in CSS px. |
+| `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the page tells the engine that the article is in `#reader`. |
+| `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
+| `contactLinkRect(i)` | Not used yet, for `U6` | The `Rect` of a link of Comms in CSS px. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
-| `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. |
+| `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. The READ glyph shows when the pointer is above it. |
 | `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. |
 | `setActive(on)` | The class of `<html>` | The engine draws only when the page is in the station mode. |
 | `resize(width, height, dpr)`, `setHidden(hidden)` | The window | The size of the image, and a new start of the GPU times. |

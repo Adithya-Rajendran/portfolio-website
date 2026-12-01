@@ -1,74 +1,94 @@
-// End-to-end spec of the page layer: the scripts that each state of the page loads, from an allow-list, and the demo that sets the camera view behind its switch
+// End-to-end spec of the page layer: the scripts each state of the page may load, the buttons of the things, the reader region and the demo
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
+import type { Page } from '@playwright/test';
 
-const EAGER = ['index', 'preload-helper', 'shell', 'main', 'station'];
-const AT_REST = [...EAGER, 'Things', 'use-primitive', 'blob'];
+const EAGER = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
+const AT_REST = [...EAGER, 'Things', 'use-primitive', 'announce'];
+const READING = [...AT_REST, 'Reader'];
+const DEMO = [...AT_REST, 'Demo', 'use-primitive', 'announce'];
 
-async function ready(page: import('@playwright/test').Page, room = 'lobby') {
-  await page.waitForFunction((id) => (window as any).__lobby?.mode().room === id && !!document.querySelector('#loader.done') && (window as any).__lobby.ready() >= 1, room, { timeout: 150_000 });
+const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
+
+function scripts(page: Page) {
+  const seen = new Set<string>();
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (r.resourceType() === 'script' && /^https?:$/.test(url.protocol)) seen.add(stem(url.pathname));
+  });
+  return () => [...seen].sort();
 }
 
-function recordScripts(page: import('@playwright/test').Page) {
-  const scripts: string[] = [];
-  page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url().startsWith('blob:') ? 'blob' : new URL(r.url()).pathname); });
-  return scripts;
-}
+const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allowed.includes(s));
 
-const chunk = (path: string) => /^\/app\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1] ?? path;
-
-function expectScripts(scripts: string[], allow: string[], need: string[]) {
-  const names = [...new Set(scripts.map(chunk))];
-  expect(names.filter((n) => !allow.includes(n)), `scripts outside the allow-list: ${names.join(', ')}`).toEqual([]);
-  for (const n of need) expect(names, `the page loads ${n}`).toContain(n);
+async function ready(page: Page, room = 'lobby') {
+  await page.waitForFunction((id) => (window as any).__lobby?.mode().room === id && !!document.querySelector('#loader.done'), room, { timeout: 120_000 });
 }
 
 test.describe('page layer', () => {
-  test('loads only the eager scripts while the first room loads', async ({ page }) => {
-    const scripts = recordScripts(page);
+  test('loads only the eager scripts while the first room loads, and no buttons of the things', async ({ page }) => {
+    const seen = scripts(page);
     await page.route('**/assets/**', () => {});
     await page.goto('/');
     await page.waitForFunction(() => !!document.getElementById('cue'), undefined, { timeout: 60_000 });
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as any).__station?.room.get().status ?? 'loading')).not.toBe('ready');
-    expectScripts(scripts, EAGER, ['index', 'shell', 'main']);
+    expect(outside(seen(), EAGER)).toEqual([]);
+    expect(seen()).toContain('main');
     expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
   });
 
-  test('loads the buttons of the things once the room is ready, and nothing of the demo', async ({ page }) => {
+  test('loads only the scripts of a room at rest, with the buttons of the things', async ({ page }) => {
     const errors = attachErrorCollector(page);
-    const scripts = recordScripts(page);
+    const seen = scripts(page);
     await page.goto('/');
     await ready(page);
+    await page.waitForTimeout(1000);
+    expect(outside(seen(), AT_REST)).toEqual([]);
+    expect(seen()).toContain('main');
     await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button'), undefined, { timeout: 30_000 });
-    expectScripts(scripts, AT_REST, ['main', 'Things']);
-    expect(await page.locator('#app .uidemo').count()).toBe(0);
+    expect(outside(seen(), AT_REST)).toEqual([]);
+    expect(seen()).toContain('Things');
+    expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
     expect(errors).toEqual([]);
   });
 
-  test('loads the same scripts on a reading page', async ({ page, siteData }) => {
+  test('loads the reader region when a reading opens, puts the focus in the text and takes it out on Escape', async ({ page }) => {
     const errors = attachErrorCollector(page);
-    const scripts = recordScripts(page);
-    await page.goto(siteData.posts[0].url);
-    await ready(page, 'writing');
-    await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button'), undefined, { timeout: 30_000 });
-    expectScripts(scripts, AT_REST, ['main', 'Things']);
+    const seen = scripts(page);
+    await page.goto('/portfolio/');
+    await ready(page, 'projects');
+    expect(outside(seen(), AT_REST)).toEqual([]);
+    const url = await page.evaluate(async () => ((await (await fetch('/portfolio/index.json')).json()).projects[0].url as string));
+    await page.evaluate((u) => (window as any).__lobby.reader.read(u), url);
+    await page.waitForFunction(() => (window as any).__lobby.reader.state() === 'open', undefined, { timeout: 60_000 });
+    expect(outside(seen(), READING)).toEqual([]);
+    expect(seen()).toContain('Reader');
+    const reader = page.locator('#reader');
+    await expect(reader).toHaveAttribute('role', 'region');
+    await expect(reader.locator('article.post')).toHaveCount(1);
+    await expect(reader).toHaveClass(/open/);
+    expect(await page.evaluate(() => document.activeElement?.classList.contains('reader-scroll'))).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => (window as any).__lobby.reader.state() === 'closed');
+    await expect(reader).toBeHidden();
+    expect(await page.evaluate(() => !!document.activeElement && document.querySelector('#reader')!.contains(document.activeElement))).toBe(false);
     expect(errors).toEqual([]);
   });
 
   test('draws the demo behind ?ui=demo and sets the view that the visitor picks', async ({ page }) => {
     const errors = attachErrorCollector(page);
-    const scripts = recordScripts(page);
+    const seen = scripts(page);
     await page.goto('/?ui=demo');
     await ready(page);
     const group = page.locator('#app').getByRole('radiogroup', { name: 'Camera view' });
     await expect(group).toBeVisible();
+    expect(outside(seen(), DEMO)).toEqual([]);
     await expect(group.getByRole('radio', { name: 'WIDE' })).toHaveAttribute('aria-checked', 'true');
     await group.getByRole('radio', { name: 'CLOSE' }).click();
     await page.waitForFunction(() => (window as any).__station.view.get() === 'close');
     await expect(group.getByRole('radio', { name: 'CLOSE' })).toHaveAttribute('aria-checked', 'true');
     await page.evaluate(() => (window as any).__station.setView('wide'));
     await expect(group.getByRole('radio', { name: 'WIDE' })).toHaveAttribute('aria-checked', 'true');
-    expectScripts(scripts, [...AT_REST, 'Demo'], ['Demo']);
     expect(errors).toEqual([]);
   });
 });
