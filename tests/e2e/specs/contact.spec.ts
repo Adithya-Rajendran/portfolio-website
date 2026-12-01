@@ -1,4 +1,4 @@
-// End-to-end spec of Contact: the field's words, its three links over their drawings, the targets on a phone, the keyboard, the new tabs and the contrast over the bright room
+// End-to-end spec of Contact: the words of the field, its three links, the targets, the keyboard, the new tabs and the contrast
 import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
