@@ -166,7 +166,7 @@ export function canonical(html: string, xml = false, inner: (tag: string, text: 
       const special = inner(open[open.length - 1] ?? '', t.text);
       if (special !== null) out.push(special);
       else if (t.raw || pre > 0 || exact) out.push(JSON.stringify(t.text));
-      else if (squash(t.text)) out.push(JSON.stringify(squash(t.text)));
+      else out.push(JSON.stringify(t.text.replace(/\s+/g, ' ')));
     }
   }
   return out;
