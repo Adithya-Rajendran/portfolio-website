@@ -65,8 +65,8 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     const again = (e: KeyboardEvent) => {
       const i = optionOf(e), now = station.focused.get();
       if (e.key !== 'Enter' || i === null || !now || i !== now.current) return;
-      if (matchMedia(PHONE).matches && opened() !== now.pick) setOpened(now.pick);
-      else if (now.canRead) station.read();
+      if (now.canRead) station.read();
+      else if (matchMedia(PHONE).matches && opened() !== now.pick) setOpened(now.pick);
       else return;
       e.preventDefault();
       e.stopPropagation();
