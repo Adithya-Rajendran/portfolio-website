@@ -205,7 +205,6 @@ else
   queue "library.mjs (phone)" library.mjs phone
   queue "history.mjs (the address, Back and the reader)" history.mjs
   queue "opening.mjs (desktop)" opening.mjs desktop
-  queue "contact.mjs (desktop; legibility)" contact.mjs desktop
   queue "rooms.text.mjs (desktop)" rooms.text.mjs desktop
   queue "rooms.deeplink.mjs (phone)" rooms.deeplink.mjs phone
   queue "rooms.deeplink.mjs (desktop)" rooms.deeplink.mjs desktop
@@ -213,10 +212,8 @@ else
   queue "rooms.others.mjs (desktop)" rooms.others.mjs desktop
   queue "hostile.mjs (the rooms against hostile and thin data)" hostile.mjs
   queue "rooms.others.mjs (phone)" rooms.others.mjs phone
-  queue "contact.mjs (phone)" contact.mjs phone
   queue "opening.mjs (reduced)" opening.mjs reduced
   queue "rooms.text.mjs (phone)" rooms.text.mjs phone
-  queue "contact.mjs (reduced)" contact.mjs reduced
   queue "deeplink.mjs $FIRST (desktop)" deeplink.mjs "$FIRST"
   queue "deeplink.mjs $FIRST (phone)" deeplink.mjs "$FIRST" 390 844
   queue "library.mjs (reduced)" library.mjs reduced

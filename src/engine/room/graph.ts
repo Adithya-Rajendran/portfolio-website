@@ -67,7 +67,7 @@ export function dressModel(id: string, k: Look, model: THREE.Group, scene: THREE
   return { screenMeshes, pivots, liveCam };
 }
 
-export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, volumes: Book[], base: string, { SUN }: { SUN: THREE.Vector3 }) {
+export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, volumes: Book[], base: string, { SUN, view }: { SUN: THREE.Vector3; view: () => [number, number] }) {
   const { info, probe, shadow, uSunVP, uSunDir, uSunE, visibility } = k;
   const sunlit = (root: THREE.Object3D) => { if (probe && shadow && !SKIP.has('sunlight')) receiveWindowSun(root,{uSunVP,uSunDir,uSunE,tShadow:{value:shadow.rt.depthTexture}},visibility); };
   const hologram = info.holo && text.hologram && !SKIP.has('holo')
@@ -75,7 +75,7 @@ export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, vo
   const drone = info.drone ? createDrone({ scene, dock: B(info.drone.dock), deliver: B(info.drone.deliver), slots: info.drone.slots.map(B), volumes }) : null;
   if (drone) sunlit(drone.root);
   const routeMap = info.map && text.stations?.length ? createRouteMap({ scene, center: B(info.map.c), stops: text.stations, radius: info.map.r, gain: num('map', 1.6) }) : null;
-  const comms = info.comms && text.comms ? createComms({ scene, center: B(info.comms.c), facing: B(info.comms.facing).setY(0).normalize(), text: text.comms }) : null;
+  const comms = info.comms && text.comms ? createComms({ scene, center: B(info.comms.c), facing: B(info.comms.facing).setY(0).normalize(), text: text.comms, view }) : null;
   if (comms) sunlit(comms.drone);
   return { hologram, drone, routeMap, comms };
 }
