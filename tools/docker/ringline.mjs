@@ -10,9 +10,10 @@ const origin = (process.argv[2] || process.env.ORIGIN || 'http://127.0.0.1:8080'
 await p.goto(`${origin}/?shot=hero`); await arrive('lobby');
 console.log('picks:', await p.evaluate(() => window.__lobby.picks.map((q) => q.door?.label || 'hologram').join(', ')));
 await clickDoor('RING LINE');
-console.log('ring line buttons:', await p.evaluate(() => [...document.querySelectorAll('#ways button')].map((e) => e.textContent.trim() + (e.disabled ? ' [off]' : '')).join(' | ')), '| still in', await p.evaluate(() => window.__lobby.mode().room));
+await p.click('#ways .stops'); await p.waitForSelector('#ways [role="menu"]');
+console.log('ring line stops:', await p.evaluate(() => [...document.querySelectorAll('#ways [role="menuitem"]')].map((e) => e.textContent.trim() + (e.getAttribute('aria-disabled') === 'true' ? ' [off]' : '')).join(' | ')), '| still in', await p.evaluate(() => window.__lobby.mode().room));
 await p.screenshot({ path: '/out/ring_stops.png' });
-await p.click('#ways button[data-to="experience"]'); await arrive('experience'); console.log('stop NAVIGATION ->', await p.evaluate(() => window.__lobby.mode().room), p.url());
+await p.click('#ways [role="menuitem"][data-to="experience"]'); await arrive('experience'); console.log('stop NAVIGATION ->', await p.evaluate(() => window.__lobby.mode().room), p.url());
 await p.evaluate(() => window.__lobby.enter('lobby')); await arrive('lobby');
 await clickDoor('LOUNGE'); await arrive('about'); console.log('door LOUNGE ->', await p.evaluate(() => window.__lobby.mode().room), p.url());
 await b.close();
