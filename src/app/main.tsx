@@ -14,6 +14,7 @@ import { PageContext, type PageCalls } from './state/page.ts';
 import { StationContext, stationState } from './state/station.ts';
 import { ReaderRegion } from './reader/region.tsx';
 import { ContactRegion } from './contact/region.tsx';
+import { agentLater } from './agent/later.ts';
 import type { AddressSink } from './routes/Router.tsx';
 
 export interface MountOptions {
@@ -57,8 +58,9 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
     </StationContext>
   ), root);
   before?.remove();
+  const unagent = agentLater(station, page, options.content);
   return {
-    dispose,
+    dispose: () => { unagent(); dispose(); },
     display: () => marks.state(),
     fail: (message) => setFailure((now) => now ?? message),
     offer: (room) => new Promise<void>((yes) => setAsked({ room, accept: () => { setAsked(null); yes(); } })),
