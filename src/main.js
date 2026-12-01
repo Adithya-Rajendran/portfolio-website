@@ -22,7 +22,7 @@ async function start() {
   async function mount(station, ui, page) {
     if (!wantsPage(ui)) return;
     const [layer, demo] = await Promise.all([early ?? import('./app/main.tsx'), ui === 'demo' ? import('./app/components/Demo.tsx') : null]);
-    layer.mount(document.getElementById('app'), { station, page, demo: demo?.Demo ?? null });
+    layer.mount(document.getElementById('app'), { station, page, demo: demo?.Demo ?? null, content: page.content });
   }
   let shell;
   try { shell = await import('./legacy-shell/shell.js'); } catch (e) { return stayPlain('The station code did not load: ' + (e instanceof Error ? e.message : String(e))); }

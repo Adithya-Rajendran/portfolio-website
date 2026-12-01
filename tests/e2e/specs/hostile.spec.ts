@@ -50,12 +50,21 @@ test.describe('hostile: the rooms with hostile or thin data', () => {
           if (out === 404) return r.fulfill({ status: 404, body: 'no' });
           return r.fulfill({ response: res, json: out });
         });
+        await p.addInitScript(() => {
+          const sinks: string[] = ((window as any).__sinks = []);
+          const note = (v: unknown) => { if (String(v).includes('onerror')) sinks.push(String(new Error().stack).split('\n').slice(2, 5).join(' | ')); };
+          const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!;
+          Object.defineProperty(Element.prototype, 'innerHTML', { ...d, set(v: string) { note(v); d.set!.call(this, v); } });
+          const adj = Element.prototype.insertAdjacentHTML;
+          Element.prototype.insertAdjacentHTML = function (this: Element, w: InsertPosition, v: string) { note(v); return adj.call(this, w, v); };
+        });
         if (content) await p.route(/\/content\.json/, async (r) => { const res = await r.fetch(); return r.fulfill({ response: res, json: content(await res.json()) }); });
         await p.goto(path + '?shot=hero');
         const ok = await p.waitForFunction(() => (window as any).__lobby?.ready() >= 1 && !!document.querySelector('#loader.done'), undefined, { timeout: 150_000 }).then(() => true, () => false);
         await p.waitForTimeout(1200);
         const r = await p.evaluate(() => ({
           xss: (window as any).__xss ?? 0,
+          sinks: (window as any).__sinks,
           imgs: document.querySelectorAll('#hud img, #hud script, #inspectbar img').length,
           sub: document.querySelector('.sub')?.textContent?.slice(0, 90),
           cta: document.querySelector('.hero .cta')?.textContent ?? null,
