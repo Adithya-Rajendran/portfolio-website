@@ -30,7 +30,7 @@ async function inspectList(station: StationPage): Promise<{ id: string; count: n
   return { id: '', count: 0 };
 }
 
-test('an agent reads the room, inspects the catalogue, chooses a volume, opens and closes the reading, and is refused a link that leaves the site', async ({ context }, info) => {
+test('an agent reads the room, inspects the catalogue, chooses a volume, opens and closes the reading, and is refused a step that its rules do not allow', async ({ context }, info) => {
   test.skip(info.project.name !== 'desktop', 'the bridge does not depend on the viewport');
   test.setTimeout(300_000);
   const errors: string[] = [];
@@ -53,17 +53,12 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   const list = await inspectList(station);
   expect(list.count, 'the room has a list of volumes').toBeGreaterThan(1);
 
-  const asked: string[] = [];
-  page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss(); });
-  const away = await act(page, [{ ref: 'Inspect controls', action: 'press', args: ['https://elsewhere.example/'] }]);
-  expect(away.ok, 'a link that leaves the site is refused when the person says no').toBe(false);
-  expect(away.error?.message, 'the agent is told why').toBeTruthy();
-  expect(asked.join('\n'), 'a person is asked first').toContain('https://elsewhere.example/');
-  expect(new URL(page.url()).pathname).toBe('/blog/');
-  expect(await page.evaluate(() => (window as any).__station.focused.get()?.pick), 'the refused step changes nothing').toBe(list.id);
-
   expect(await station.until(() => !!document.querySelector('[role="listbox"]'), undefined, 30_000), 'the list of volumes shows').toBe(true);
   const before = await page.evaluate(() => (window as any).__station.focused.get().current);
+  const cleared = await act(page, [{ ref: 'Catalogue volumes', action: 'clear' }]);
+  expect(cleared.ok, 'an action that the rules do not allow is refused').toBe(false);
+  expect(cleared.error?.message, 'the agent is told that the page refused it').toContain('refused');
+  expect(await page.evaluate(() => (window as any).__station.focused.get()?.current), 'the refused step changes nothing').toBe(before);
   const want = before === 1 ? 0 : 1;
   const chose = await act(page, [{ ref: 'Catalogue volumes', action: 'setValue', args: [String(want)] }]);
   expect(chose.ok, JSON.stringify(chose.error)).toBe(true);

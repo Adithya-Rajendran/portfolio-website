@@ -11,7 +11,8 @@ import { StationContext, stationState } from '../state/station.ts';
 import { fakeStation, rectAt } from '../test/fake-station.ts';
 import { AGENT_GLOBAL, ROOMS_LABEL, connect } from './Agent.tsx';
 import { SegmentedControl } from './SegmentedControl.tsx';
-import { Tool, Toolbar } from './Toolbar.tsx';
+import { Button } from './Button.tsx';
+import { Listbox } from './Listbox.tsx';
 
 (globalThis as { __UI_SDK_STRICT__?: boolean }).__UI_SDK_STRICT__ = true;
 
@@ -45,10 +46,13 @@ async function show(ask = vi.fn(() => false)) {
   const enter = vi.fn((id: string) => fake.values.room.set({ id, status: 'ready', progress: 1, label: '' } as RoomStatus));
   const page = { content: content(true), enter, readPost: vi.fn(), urlFor: (id: string) => `/${id}/`, fail: vi.fn() } as unknown as PageCalls;
   const setView = vi.fn();
+  const choose = vi.fn();
+  const leave = vi.fn();
   render(() => (
     <StationContext value={{ station: fake.station, state: stationState(fake.station) }}>
       <Things />
-      <Toolbar label="Inspect controls"><Tool id="back" onPress={() => fake.station.back()}>BACK</Tool></Toolbar>
+      <Listbox label="Catalogue volumes" choices={[{ label: 'FIRST' }, { label: 'SECOND' }]} current={0} onChoose={choose} />
+      <div data-agent-confirm="Opens a page on another site"><Button onClick={leave}>ELSEWHERE</Button></div>
       <SegmentedControl label="Camera view" value="wide" choices={[{ value: 'wide', label: 'WIDE' }, { value: 'close', label: 'CLOSE' }]} onChange={setView} />
     </StationContext>
   ));
@@ -56,7 +60,7 @@ async function show(ask = vi.fn(() => false)) {
   await settle();
   flush();
   const agent = (window as unknown as Record<string, Bridge>)[AGENT_GLOBAL];
-  return { ...fake, closeReader, page, enter, setView, ask, agent };
+  return { ...fake, closeReader, page, enter, setView, choose, leave, ask, agent };
 }
 
 describe('the agent bridge', () => {
@@ -96,20 +100,27 @@ describe('the agent bridge', () => {
   });
 
   it('refuses an action that its rules do not allow, and says so to the agent', async () => {
-    const { agent, setView } = await show();
+    const { agent, setView, choose } = await show();
     const result = await agent.act({ steps: [{ ref: 'Camera view', action: 'setValue', args: ['close'] }] });
     expect(result.ok).toBe(false);
-    expect(result.error?.message).toBeTruthy();
+    expect(result.error?.message).toContain('refused');
     expect(setView).not.toHaveBeenCalled();
+    const cleared = await agent.act({ steps: [{ ref: 'Catalogue volumes', action: 'clear' }] });
+    expect(cleared.ok).toBe(false);
+    expect(cleared.error?.message).toContain('refused');
+    const chosen = await agent.act({ steps: [{ ref: 'Catalogue volumes', action: 'setValue', args: ['SECOND'] }] });
+    expect(chosen.ok, JSON.stringify(chosen.error)).toBe(true);
+    expect(choose).toHaveBeenCalledWith(1);
   });
 
-  it('asks a person before a link that leaves the site, and refuses it when the person says no', async () => {
+  it('asks a person before a control marked for a person, and refuses it when the person says no', async () => {
     const ask = vi.fn(() => false);
-    const { agent, back } = await show(ask);
-    const result = await agent.act({ steps: [{ ref: 'Inspect controls', action: 'press', args: ['https://elsewhere.test/'] }] });
+    const { agent, leave } = await show(ask);
+    const result = await agent.act({ steps: [{ ref: 'ELSEWHERE', action: 'press' }] });
     expect(result.ok).toBe(false);
-    expect(ask).toHaveBeenCalledWith(expect.stringContaining('https://elsewhere.test/'));
-    expect(back).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledWith('Opens a page on another site');
+    expect(result.error?.message).toContain('said no');
+    expect(leave).not.toHaveBeenCalled();
     const unknown = await agent.act({ steps: [{ ref: ROOMS_LABEL, action: 'enter', args: ['https://elsewhere.test/'] }] });
     expect(unknown.ok, 'a room that the station does not have is refused').toBe(false);
   });
