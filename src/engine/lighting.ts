@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Q, num, uTime, VERT_CLIP } from './kit/index.ts';
 import type { Format, Post, PostEffects } from './post.ts';
-import type { RoomLight } from './types.ts';
+import type { RoomLight, SunState } from './types.ts';
 
 export type FxLevel = 'full' | 'cheap' | 'off';
 export type FxName = 'shafts' | 'haze' | 'streaks' | 'lens';
@@ -33,45 +33,40 @@ function seeded(seed: number) {
   return () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
 }
 
-export function lensDirt(width = 512, height = 288): THREE.DataTexture {
-  const rnd = seeded(1234567), rgb = new Float32Array(width * height * 3).fill(11 / 255), tint = [1, 248 / 255, 236 / 255];
-  const over = (i: number, a: number, col: readonly number[]) => { for (let c = 0; c < 3; c++) rgb[i * 3 + c] += (col[c] - rgb[i * 3 + c]) * a; };
-  for (let n = 0; n < 140; n++) {
-    const x = rnd() * width, y = rnd() * height, r = 3 + rnd() ** 3 * 46, a = 0.05 + rnd() * 0.22;
-    for (let py = Math.max(0, Math.floor(y - r)); py < Math.min(height, Math.ceil(y + r)); py++) {
-      for (let px = Math.max(0, Math.floor(x - r)); px < Math.min(width, Math.ceil(x + r)); px++) {
-        const d = Math.hypot(px + 0.5 - x, py + 0.5 - y) / r;
-        if (d < 1) over(py * width + px, d < 0.7 ? a + (a * 0.6 - a) * (d / 0.7) : a * 0.6 * (1 - (d - 0.7) / 0.3), tint);
-      }
-    }
-  }
-  const white = [1, 1, 1];
-  for (let n = 0; n < 10; n++) {
-    const lw = 6 + rnd() * 20, x0 = rnd() * width, y0 = rnd() * height;
+export function lensDirtParams(): THREE.DataTexture {
+  const rnd = seeded(1234567), rows = 11, cols = 140, data = new Float32Array(cols * rows * 4);
+  for (let n = 0; n < 140; n++) data.set([rnd() * 512, rnd() * 288, 3 + rnd() ** 3 * 46, 0.05 + rnd() * 0.22], n * 4);
+  for (let s = 0; s < 10; s++) {
+    const lw = 6 + rnd() * 20, x0 = rnd() * 512, y0 = rnd() * 288;
     const cx = x0 + rnd() * 160 - 80, cy = y0 + rnd() * 90 - 45, x1 = x0 + rnd() * 240 - 120, y1 = y0 + rnd() * 120 - 60;
-    const pts: [number, number][] = Array.from({ length: 17 }, (_, i) => { const t = i / 16, u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; });
-    const lo = [Math.min(...pts.map((p) => p[0])) - lw, Math.min(...pts.map((p) => p[1])) - lw], hi = [Math.max(...pts.map((p) => p[0])) + lw, Math.max(...pts.map((p) => p[1])) + lw];
-    for (let py = Math.max(0, Math.floor(lo[1])); py < Math.min(height, Math.ceil(hi[1])); py++) {
-      for (let px = Math.max(0, Math.floor(lo[0])); px < Math.min(width, Math.ceil(hi[0])); px++) {
-        let best = Infinity;
-        for (let i = 0; i < 16; i++) {
-          const [ax, ay] = pts[i], [bx, by] = pts[i + 1], ex = bx - ax, ey = by - ay, len = ex * ex + ey * ey;
-          const t = len > 0 ? Math.min(1, Math.max(0, ((px + 0.5 - ax) * ex + (py + 0.5 - ay) * ey) / len)) : 0;
-          best = Math.min(best, Math.hypot(px + 0.5 - ax - ex * t, py + 0.5 - ay - ey * t));
-        }
-        if (best < lw / 2) over(py * width + px, 0.06 * Math.min(1, lw / 2 - best), white);
-      }
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16, u = 1 - t;
+      data.set([u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1, lw, 0], ((s + 1) * cols + i) * 4);
     }
   }
-  const data = new Uint8Array(width * height * 4);
-  for (let i = 0; i < width * height; i++) {
-    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(Math.min(1, rgb[i * 3 + c]) * 255);
-    data[i * 4 + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
-  t.flipY = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  const t = new THREE.DataTexture(data, cols, rows, THREE.RGBAFormat, THREE.FloatType);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
   return t;
 }
+
+const DIRT = `uniform sampler2D tP; varying vec2 vUv;
+  void main(){
+    vec2 p = gl_FragCoord.xy; vec3 c = vec3(11.0/255.0), tint = vec3(1.0, 248.0/255.0, 236.0/255.0);
+    for (int n = 0; n < 140; n++) {
+      vec4 b = texelFetch(tP, ivec2(n, 0), 0); float d = length(p - b.xy)/b.z;
+      if (d < 1.0) c += (tint - c)*(d < 0.7 ? b.w + (b.w*0.6 - b.w)*(d/0.7) : b.w*0.6*(1.0 - (d - 0.7)/0.3));
+    }
+    for (int s = 1; s <= 10; s++) {
+      float lw = texelFetch(tP, ivec2(0, s), 0).z, best = 1e9;
+      for (int i = 0; i < 16; i++) {
+        vec2 a = texelFetch(tP, ivec2(i, s), 0).xy, e = texelFetch(tP, ivec2(i + 1, s), 0).xy - a; float len = dot(e, e);
+        float t = len > 0.0 ? clamp(dot(p - a, e)/len, 0.0, 1.0) : 0.0;
+        best = min(best, length(p - a - e*t));
+      }
+      if (best < lw*0.5) c += (vec3(1.0) - c)*0.06*min(1.0, lw*0.5 - best);
+    }
+    gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
+  }`;
 
 export function dustNoise(size = 32): THREE.Data3DTexture {
   const rnd = seeded(7654321), data = new Uint8Array(size * size * size);
@@ -132,7 +127,7 @@ const SHAFT = `uniform sampler2D tDepth, tShadow; uniform highp sampler3D tNoise
   }`;
 
 const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSunUv, uNF;
-  uniform float uRays, uLen, uDecay, uTaps, uEdge, uHaze, uHazeK, uDirt; varying vec2 vUv;
+  uniform float uRays, uLen, uDecay, uTaps, uEdge, uHaze, uHazeK, uHazeMask, uDirt, uUpK, uUpFloor; varying vec2 vUv;
   float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
   void main(){
     float zn = texture2D(tDepth, vUv).r*2.0 - 1.0, z = 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x));
@@ -141,7 +136,7 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     c = texture2D(t, vUv).rgb*4.0; float w = 4.0;
     for (int k = 0; k < 4; k++) {
       vec4 s = texture2D(t, vUv + px*(vec2(float(k - 2*(k/2)), float(k/2))*3.0 - 1.5));
-      float ws = 1.0/(1.0 + 20.0*abs(s.a - z)/max(z, 1e-3));
+      float ws = max(exp(-uUpK*abs(s.a - z)/max(z, 1e-3)), uUpFloor);
       c += s.rgb*ws; w += ws;
     }
     c /= w;
@@ -161,7 +156,7 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     vec3 wide = texture2D(tWide, vUv).rgb;
     #endif
     #ifdef FX_HAZE
-    c += wide*uHaze*(1.0 - exp(-min(z, 60.0)*uHazeK));
+    c += wide*uHaze*(1.0 - exp(-min(z, 60.0)*uHazeK))*(1.0 - uHazeMask*smoothstep(80.0, 200.0, z));
     #endif
     #ifdef FX_LENS
     c += wide*texture2D(tDirt, vUv).rgb*uDirt;
@@ -169,7 +164,7 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     gl_FragColor = vec4(c, z);
   }`;
 
-const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA; uniform vec2 uNF;
+const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor; uniform vec2 uNF;
   float viewZ(vec2 uv){ float zn = texture2D(tDepth, uv).r*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
   vec3 fxAt(vec2 uv, float z){
     ivec2 n = textureSize(tFx, 0); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
@@ -178,7 +173,7 @@ const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHa
       ivec2 o = ivec2(k - 2*(k/2), k/2);
       vec4 s = texelFetch(tFx, clamp(i + o, ivec2(0), n - 1), 0);
       vec2 b = mix(1.0 - f, f, vec2(o));
-      float w = b.x*b.y/(1e-3 + abs(s.a - z)/max(z, 1e-3));
+      float w = b.x*b.y*max(exp(-uUpK*abs(s.a - z)/max(z, 1e-3)), uUpFloor);
       sum += s.rgb*w; ws += w;
     }
     return sum/max(ws, 1e-6);
@@ -194,15 +189,17 @@ const COMPOSE = `
   c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
   #endif
   c += bl*uBloom;
-  #if defined(FX_BUFFER) && defined(FX_SHARP)
+  #ifdef FX_BUFFER
   c += fxAt(vUv, viewZ(vUv));
-  #elif defined(FX_BUFFER)
-  c += texture2D(tFx, vUv).rgb;
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
   #endif
 `;
+
+const FX_LAYER = 7;
+
+type DepthEntry = { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] };
 
 export class Lighting implements PostEffects {
   readonly asked: Set<FxName>;
@@ -215,31 +212,42 @@ export class Lighting implements PostEffects {
   private readonly fogA: THREE.WebGLRenderTarget;
   private readonly fogB: THREE.WebGLRenderTarget;
   private readonly depthRT: THREE.WebGLRenderTarget;
-  private readonly depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  private readonly dirtRT: THREE.WebGLRenderTarget;
   private readonly streak: THREE.WebGLRenderTarget[];
-  private readonly dirt: THREE.DataTexture | null;
-  private readonly noise: THREE.Data3DTexture | null;
+  private readonly depthMats = new Map<THREE.Side, THREE.MeshBasicMaterial>();
+  private readonly cutMats = new WeakMap<THREE.Material, THREE.MeshBasicMaterial>();
+  private readonly cutList: THREE.MeshBasicMaterial[] = [];
+  private depthList: DepthEntry[] = [];
+  private tagged: THREE.Scene | null = null;
+  private sinceTag = 0;
+  private dirtReady = false;
+  private noise: THREE.Data3DTexture | null = null;
   private readonly mShaft: THREE.ShaderMaterial;
   private readonly mCombine: THREE.ShaderMaterial;
   private readonly mStrDown: THREE.ShaderMaterial;
   private readonly mStrUp: THREE.ShaderMaterial;
+  private readonly mDirt: THREE.ShaderMaterial;
+  private readonly sun: SunState = { sunVP: new THREE.Matrix4(), sunE: new THREE.Vector3(), sun: new THREE.Vector3(), portal: new THREE.Vector3(), axis: new THREE.Vector3() };
   private readonly sh = {
     tDepth: uni<THREE.Texture | null>(null), tShadow: uni<THREE.Texture | null>(null), tNoise: uni<THREE.Texture | null>(null),
-    uInvProj: uni(new THREE.Matrix4()), uCamW: uni(new THREE.Matrix4()), uSunVP: uni(new THREE.Matrix4()),
-    uCam: uni(new THREE.Vector3()), uSunDir: uni(new THREE.Vector3()), uSunE: uni(new THREE.Vector3()), uPortal: uni(new THREE.Vector3()), uAxis: uni(new THREE.Vector3()),
+    uInvProj: uni(new THREE.Matrix4()), uCamW: uni(new THREE.Matrix4()), uSunVP: uni(this.sun.sunVP),
+    uCam: uni(new THREE.Vector3()), uSunDir: uni(this.sun.sun), uSunE: uni(this.sun.sunE), uPortal: uni(this.sun.portal), uAxis: uni(this.sun.axis),
     uK: uni(0.0022), uMax: uni(40), uBias: uni(0.002), uSteps: uni(32), uTime, uDust: uni(0.5), uReach: uni(6),
   };
   private readonly comb = {
     t: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null), tWide: uni<THREE.Texture | null>(null), tDirt: uni<THREE.Texture | null>(null),
     px: uni(new THREE.Vector2()), uSunUv: uni(new THREE.Vector2()), uNF: uni(new THREE.Vector2(0.3, 3000)),
     uRays: uni(0), uLen: uni(0.6), uDecay: uni(0.96), uTaps: uni(16), uEdge: uni(1.6 * num('edgek', 1)),
-    uHaze: uni(0.06 * num('hazek', 1)), uHazeK: uni(0.05), uDirt: uni(0.08 * num('dirtk', 1)),
+    uHaze: uni(0.06 * num('hazek', 1)), uHazeK: uni(0.05), uHazeMask: uni(num('hazemask', 0) > 0 ? 1 : 0), uDirt: uni(0.08 * num('dirtk', 1)),
+    uUpK: uni(num('upk', 6)), uUpFloor: uni(num('upfloor', 0.04)),
   };
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
   private readonly up = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), gain: uni(0.92) };
+  private readonly dirtU = { tP: uni<THREE.Texture | null>(null) };
   private readonly fin = {
     tFx: uni<THREE.Texture | null>(null), tStreak: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null),
     uStreak: uni(0.016 * num('streakk', 1)), uHal: uni(0.2 * num('halk', 1)), uCA: uni(0.006 * num('cak', 1)), uNF: uni(new THREE.Vector2(0.3, 3000)),
+    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor,
   };
   private readonly sunAt = new THREE.Vector4();
   private size = { w: 0, h: 0, level: 'off' };
@@ -249,14 +257,13 @@ export class Lighting implements PostEffects {
     const rt = (opts: THREE.RenderTargetOptions) => new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: false, ...opts });
     this.fogA = rt({ type: THREE.HalfFloatType }); this.fogB = rt({ type: THREE.HalfFloatType });
     this.depthRT = rt({ format: THREE.RedFormat, depthBuffer: true, depthTexture: new THREE.DepthTexture(2, 2) });
+    this.dirtRT = rt({ type: THREE.UnsignedByteType }); this.dirtRT.setSize(512, 288);
     this.streak = Array.from({ length: QUALITY.full.streaks }, () => rt({ ...fmt }));
-    this.dirt = asked.has('lens') ? lensDirt() : null;
-    this.noise = asked.has('shafts') ? dustNoise() : null;
-    this.sh.tNoise.value = this.noise;
-    this.comb.tDirt.value = this.dirt;
+    this.comb.tDirt.value = this.dirtRT.texture;
     this.uniforms = { ...this.fin };
     this.mShaft = mat(SHAFT, this.sh);
     this.mCombine = mat(COMBINE, this.comb);
+    this.mDirt = mat(DIRT, this.dirtU);
     this.mStrDown = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr; varying vec2 vUv; ${LUMA}
       void main(){ vec3 c = (texture2D(t, vUv + vec2(-1.5*px.x, 0.0)).rgb + texture2D(t, vUv + vec2(-0.5*px.x, 0.0)).rgb
         + texture2D(t, vUv + vec2(0.5*px.x, 0.0)).rgb + texture2D(t, vUv + vec2(1.5*px.x, 0.0)).rgb)*0.25;
@@ -270,20 +277,42 @@ export class Lighting implements PostEffects {
   private shafts() { return this.on('shafts') && !!this.room; }
   private buffer() { return this.shafts() || this.on('haze') || this.on('lens'); }
 
-  defines(): Record<string, boolean> {
-    return { FX_BUFFER: this.buffer(), FX_STREAKS: this.on('streaks'), FX_LENS: this.on('lens'), FX_CA: this.on('lens') && this.level === 'full', FX_SHARP: this.buffer() && this.level === 'full' };
+  private definesAt(level: FxLevel): Record<string, boolean> {
+    const was = this.level; this.level = level;
+    const d = { FX_BUFFER: this.buffer(), FX_STREAKS: this.on('streaks'), FX_LENS: this.on('lens'), FX_CA: this.on('lens') && level === 'full' };
+    this.level = was;
+    return d;
+  }
+
+  defines(): Record<string, boolean> { return this.definesAt(this.level); }
+
+  variants(): Record<string, boolean>[] {
+    return [{ ...this.definesAt('full'), FXAA: false }, { ...this.definesAt('cheap'), FXAA: true }, { ...this.definesAt('off'), FXAA: true }, { ...this.definesAt('off'), FXAA: false }];
+  }
+
+  targets(): Record<string, THREE.WebGLRenderTarget[]> {
+    return { 'fx-depth': [this.depthRT], 'fx-shafts': [this.fogA], 'fx-combine': [this.fogB], 'fx-streaks': this.streak, 'fx-dirt': [this.dirtRT] };
   }
 
   setLevel(level: FxLevel, post: Post) {
     this.level = level;
     if (level !== 'off') { this.sh.uSteps.value = QUALITY[level].steps; this.comb.uTaps.value = QUALITY[level].taps; }
+    else this.release();
     this.apply(post);
   }
 
   setRoom(room: RoomLight | null, post: Post) {
     this.room = room;
+    this.tagged = null;
+    this.depthList = [];
     if (room) { this.sh.uK.value = 0.0022 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
     this.apply(post);
+  }
+
+  private release() {
+    for (const t of [this.fogA, this.fogB, this.depthRT, this.dirtRT, ...this.streak]) t.dispose();
+    this.dirtReady = false;
+    this.size = { w: 0, h: 0, level: 'off' };
   }
 
   private apply(post: Post) {
@@ -294,27 +323,74 @@ export class Lighting implements PostEffects {
     if (this.on('haze')) defines.FX_HAZE = 1;
     if (this.on('lens')) defines.FX_LENS = 1;
     if (JSON.stringify(defines) !== JSON.stringify(this.mCombine.defines ?? {})) { this.mCombine.defines = defines; this.mCombine.needsUpdate = true; }
-    if (this.room) { if (this.room.cone) this.room.cone.visible = !this.shafts(); this.room.beams.value = this.shafts() ? 1 : 0; }
+    this.room?.showCone(!this.shafts());
+    this.room?.litDust(this.shafts());
     this.size.level = 'off';
   }
 
   use(camera: THREE.PerspectiveCamera) { this.camera = camera; }
 
-  hideCone() {
-    const cone = this.room?.cone;
-    if (!cone || !this.shafts()) return () => {};
-    cone.visible = false;
-    return () => { cone.visible = true; };
+  mirror(draw: () => void) {
+    const room = this.room, swap = !!room && this.shafts();
+    if (swap) room.showCone(true);
+    try { draw(); } finally { if (swap) room.showCone(false); }
+  }
+
+  async precompile(renderer: THREE.WebGLRenderer) {
+    const scene = new THREE.Scene(), quad = new THREE.PlaneGeometry(2, 2), cam = new THREE.Camera();
+    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp, this.mDirt]) { const q = new THREE.Mesh(quad, m); q.frustumCulled = false; scene.add(q); }
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.fogA);
+    const done = renderer.compileAsync(scene, cam);
+    renderer.setRenderTarget(was);
+    await done;
+    quad.dispose();
+  }
+
+  private depthFor(material: THREE.Material): THREE.Material {
+    const map = 'map' in material && material.map instanceof THREE.Texture ? material.map : null;
+    if (material.alphaTest > 0 && map) {
+      let cut = this.cutMats.get(material);
+      if (!cut) { cut = new THREE.MeshBasicMaterial({ map, alphaTest: material.alphaTest, colorWrite: false, side: material.side }); this.cutMats.set(material, cut); this.cutList.push(cut); }
+      return cut;
+    }
+    let plain = this.depthMats.get(material.side);
+    if (!plain) { plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: material.side }); this.depthMats.set(material.side, plain); }
+    return plain;
+  }
+
+  private tag(scene: THREE.Scene) {
+    const list: DepthEntry[] = [];
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (!this.writesDepth(o.material)) { o.layers.disable(FX_LAYER); return; }
+      o.layers.enable(FX_LAYER);
+      list.push({ mesh: o, material: o.material });
+    });
+    this.depthList = list;
+    this.tagged = scene;
+    this.sinceTag = 0;
+  }
+
+  private writesDepth(material: THREE.Material | THREE.Material[]) {
+    const all = Array.isArray(material) ? material : [material];
+    return all.length > 0 && all.every((m) => m.depthWrite && m.depthTest && m.visible);
   }
 
   prepass(renderer: THREE.WebGLRenderer, scene: THREE.Scene, post: Post) {
     const camera = this.camera;
     if (this.level !== 'full' || !this.buffer() || !camera) return;
     this.fit(post);
+    if (this.tagged !== scene || ++this.sinceTag >= 60) this.tag(scene);
+    for (const e of this.depthList) { e.material = e.mesh.material; e.mesh.material = Array.isArray(e.material) ? e.material.map((m) => this.depthFor(m)) : this.depthFor(e.material); }
     const mask = camera.layers.mask, clearColor = renderer.autoClearColor;
-    camera.layers.set(1); scene.overrideMaterial = this.depthMat; renderer.autoClearColor = false;
-    renderer.setRenderTarget(this.depthRT); renderer.render(scene, camera);
-    renderer.autoClearColor = clearColor; scene.overrideMaterial = null; camera.layers.mask = mask;
+    camera.layers.set(FX_LAYER); renderer.autoClearColor = false;
+    try {
+      renderer.setRenderTarget(this.depthRT); renderer.render(scene, camera);
+    } finally {
+      renderer.autoClearColor = clearColor; camera.layers.mask = mask;
+      for (const e of this.depthList) e.mesh.material = e.material;
+    }
   }
 
   private fit(post: Post) {
@@ -325,7 +401,8 @@ export class Lighting implements PostEffects {
     const q = QUALITY[this.level], at = (k: number): [number, number] => [Math.max(2, Math.round(s.width * k)), Math.max(2, Math.round(s.height * k))];
     const [fw, fh] = at(q.fx); this.fogA.setSize(fw, fh); this.fogB.setSize(fw, fh);
     if (q.depth) { const [dw, dh] = at(q.depth); this.depthRT.setSize(dw, dh); }
-    let w = b0.width; for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, b0.height); }
+    let w = b0.width; const h = Math.max(2, b0.height >> 1);
+    for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, h); }
   }
 
   bloom(post: Post) {
@@ -343,6 +420,11 @@ export class Lighting implements PostEffects {
     const camera = this.camera;
     if (this.level === 'off' || !this.buffer() || !camera) return;
     this.fit(post);
+    if (this.on('lens') && !this.dirtReady) {
+      const params = lensDirtParams(); this.dirtU.tP.value = params;
+      post._pass(this.mDirt, this.dirtRT);
+      params.dispose(); this.dirtU.tP.value = null; this.dirtReady = true;
+    }
     const f = this.fin, cb = this.comb, b = post.bloom, depth = this.level === 'full' ? this.depthRT.depthTexture : post.scene.depthTexture;
     f.tDepth.value = depth; cb.tDepth.value = depth;
     f.uNF.value.set(camera.near, camera.far); cb.uNF.value.copy(f.uNF.value);
@@ -351,11 +433,12 @@ export class Lighting implements PostEffects {
     const room = this.room;
     if (this.shafts() && room) {
       const u = this.sh;
+      this.noise ??= dustNoise(); u.tNoise.value = this.noise;
+      room.readSun(this.sun);
       u.tDepth.value = depth; u.tShadow.value = room.shadow;
       u.uInvProj.value.copy(camera.projectionMatrixInverse); u.uCamW.value.copy(camera.matrixWorld); u.uCam.value.setFromMatrixPosition(camera.matrixWorld);
-      u.uSunVP.value.copy(room.sunVP); u.uSunDir.value.copy(room.sun); u.uSunE.value.copy(room.sunE); u.uPortal.value.copy(room.portal); u.uAxis.value.copy(room.axis);
       post._pass(this.mShaft, this.fogA);
-      const at = this.sunAt.set(room.sun.x, room.sun.y, room.sun.z, 0).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+      const s = this.sun.sun, at = this.sunAt.set(s.x, s.y, s.z, 0).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
       cb.uRays.value = at.w > 1e-3 ? 0.65 * num('raysk', 1) : 0;
       if (at.w > 1e-3) cb.uSunUv.value.set(at.x / at.w * 0.5 + 0.5, at.y / at.w * 0.5 + 0.5);
     }
@@ -365,8 +448,10 @@ export class Lighting implements PostEffects {
   }
 
   dispose() {
-    this.fogA.dispose(); this.fogB.dispose(); this.depthRT.dispose(); this.depthMat.dispose(); this.streak.forEach((t) => t.dispose());
-    this.dirt?.dispose(); this.noise?.dispose();
-    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp]) m.dispose();
+    this.release();
+    for (const m of this.depthMats.values()) m.dispose();
+    for (const m of this.cutList) m.dispose();
+    this.noise?.dispose();
+    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp, this.mDirt]) m.dispose();
   }
 }

@@ -38,16 +38,18 @@ The post passes add four effects of light to the image of the room.
 | Sun shafts | Sunlight that shows in the room, with the shadows of the window frame, and dust that moves. | A pass goes along the ray of each pixel in steps, in the box of the shadow map. At each step, it reads the shadow map of the window. |
 | Depth haze | Haze that increases with the distance. | The last pass adds the bloom level with the most blur. The depth of the pixel sets the quantity. |
 | Streaks | Lines of light along the x axis of the image, from the lamps. | Some passes apply a blur to the first bloom level along the x axis only. |
-| Lens | Marks on the lens, more light around the bloom, and colors that move apart near the edges of the image. | A fixed texture of marks changes the bloom level with the most blur. The last pass moves two colors of light apart near the edges. |
+| Lens | Marks on the lens, more light around the bloom, and colors that move apart near the edges of the image. | The GPU draws a texture of marks one time, when the lens effect starts. This texture changes the bloom level with the most blur. The last pass moves two colors of light apart near the edges. |
 
 - The sun shafts stop at the window and at the first surface on the ray.
 - The pass of the sun shafts has a lower resolution than the image. The last pass uses the depth of each pixel to select the texels of the shafts. Then the shafts do not cross the edges of objects.
-- At `tier=0`, the effects use a small pass that writes only the depth. This pass costs less than a copy of the depth of the image.
+- At `tier=0`, the effects use a small pass that writes only the depth. This pass draws each mesh that writes depth in the image. This pass costs less than a copy of the depth of the image.
 - At `tier=1`, the effects use the depth of the image, with less steps and a lower resolution. The lens does not move the colors apart.
 - `scene.json` sets the quantity of sunlight in the shafts and the quantity of dust in each room. See [the scene file](../reference/scene-json.md#shafts).
 - The dust uses a fixed texture of noise. Its motion uses the clock of the page. With a fixed clock, the image is the same each time.
 - When the GPU time is more than the limit at `tier=1` and at the minimum `scale`, the governor stops the effects. The room then shows the sunlight mesh and the dust from before.
-- The governor starts the effects again one time when the GPU time is much less than the limit. If the effects go over the limit again, they are off until the end of the visit. The saved mode of the room keeps them off.
+- When the sun shafts are on, the sunlight mesh shows only in the mirror, because the mirror does not show the sun shafts.
+- The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
+- The saved mode of the room keeps the effects off for the next visit, for a maximum of 7 days. On that visit, the governor can start them again one time.
 - The query `fx` selects effects on a DEV host, for example `fx=shafts,haze` or `fx=none`. The governor does not change the effects when the query has `fx`.
 
 ## Reflections

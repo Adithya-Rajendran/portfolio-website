@@ -17,6 +17,7 @@ export interface PostEffects {
   compose: string;
   bloom(post: Post): void;
   final(post: Post): void;
+  targets(): Record<string, THREE.WebGLRenderTarget[]>;
 }
 export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look; effects?: PostEffects | null }
 
@@ -28,6 +29,7 @@ export class Post {
   mPre: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial;
   declare fxaa?: boolean;
   effects: PostEffects | null; sceneDepth = false; defines: Record<string, boolean> = {};
+  private readonly warm = new Map<string, THREE.ShaderMaterial>();
 
   constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {}, effects = null }: PostOptions = {}) {
     this.renderer = renderer; this.hdr = hdr; this.msaa = msaa; this.levels = levels; this.effects = effects;
@@ -138,6 +140,23 @@ export class Post {
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
 
+  async precompile(variants: Record<string, boolean>[]) {
+    const scene = new THREE.Scene();
+    for (const v of variants) {
+      const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
+      if (this.warm.has(key)) continue;
+      const m = this.mFinal.clone(); m.defines = Object.fromEntries(on.map((k) => [k, 1]));
+      this.warm.set(key, m);
+      const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
+    }
+    if (!scene.children.length) return;
+    const was = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(null);
+    const done = this.renderer.compileAsync(scene, this.cam);
+    this.renderer.setRenderTarget(was);
+    await done;
+  }
+
   setSize(w: number, h: number) {
     w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
     if (w === this.scene.width && h === this.scene.height) return;
@@ -169,7 +188,7 @@ export class Post {
     r.autoClear = autoClear;
   }
 
-  dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); }
+  dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const m of this.warm.values()) m.dispose(); this.warm.clear(); }
 }
 
 export { Governor } from './governor.ts';

@@ -18,7 +18,7 @@ import { store, polled } from './readable.ts';
 import type { Content, ContactInfo, Focused, Pick, PickId, PickKind, PointerHow, ReaderInfo, Rect, Room, RoomId, RoomStatus,
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
-type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; fx?: boolean } | null;
+type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; fx?: boolean; fxHeld?: boolean; fxAt?: number } | null;
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
@@ -77,11 +77,9 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     if (!SKIP.has('sunlight')) r.prepass?.(renderer);
     r.capture?.(renderer);
     r.chart?.draw(renderer, r.scene, camera);
-    if (!SKIP.has('mirror')) renderMirror(renderer, mirror, r, camera);
+    if (!SKIP.has('mirror')) { if (lighting) lighting.mirror(() => renderMirror(renderer, mirror, r, camera)); else renderMirror(renderer, mirror, r, camera); }
     lighting?.prepass(renderer, r.scene, post);
-    const showCone = lighting?.hideCone();
     renderer.setRenderTarget(post.scene); renderer.render(r.scene, camera);
-    showCone?.();
     post.render(t, SKIP.has('bloom'));
   }
   function brightness(n: number) {
@@ -184,9 +182,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     const remembered = loadRoomMode(safeStorage(), id, asked) as Saved;
     const startTier = TIER_PINNED ? PINNED_TIER : (remembered ? remembered.tier : 0);
     const startScale = PINNED_SCALE != null ? PINNED_SCALE : (remembered ? remembered.scale : gov.max);
-    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false });
+    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
     setTier(gov.tier);
     lighting?.setRoom(room.light, post);
+    if (lighting) { void post.precompile(lighting.variants()); void lighting.precompile(renderer); }
     post.setExposure(room.exposure); resize(); timer.reset();
     tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
     busy = false;

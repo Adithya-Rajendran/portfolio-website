@@ -27,8 +27,9 @@ try {
     window.__measuring = true;
     const L = window.__lobby, R = L.renderer, gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), px = new Uint8Array(4);
     const mode = L.mode(), [mw, mh] = mode.mirror.split('x').map(Number);
-    const label = (rt) => (rt === null ? 'final' : rt === L.post.scene ? 'scene' : L.post.bloom.includes(rt) ? 'bloom' : rt.isWebGLCubeRenderTarget ? 'livecube' : rt.depthTexture ? 'shadow'
-      : rt.texture.colorSpace === 'srgb' ? 'screens' : rt.width === mw && rt.height === mh ? 'mirror' : 'chart');
+    const fx = Object.entries(L.post.effects?.targets?.() ?? {});
+    const label = (rt) => (rt === null ? 'final' : fx.find(([, list]) => list.includes(rt))?.[0] ?? (rt === L.post.scene ? 'scene' : L.post.bloom.includes(rt) ? 'bloom' : rt.isWebGLCubeRenderTarget ? 'livecube' : rt.depthTexture ? 'shadow'
+      : rt.texture.colorSpace === 'srgb' ? 'screens' : rt.width === mw && rt.height === mh ? 'mirror' : 'chart'));
     const S = {}, pend = [], render = R.render.bind(R), reset = R.info.reset.bind(R.info); let frames = 0, disjoint = 0;
     const at = (k) => (S[k] ??= { gpu: 0, q: 0, cpu: 0, renders: 0, calls: 0, tris: 0 });
     R.info.reset = () => { reset(); frames++; };
