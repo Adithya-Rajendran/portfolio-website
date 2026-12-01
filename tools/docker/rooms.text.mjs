@@ -58,7 +58,7 @@ async function run(name) {
         if (!phone) { await sleep(600); const s = await dstate(p), cur = await p.evaluate(() => document.querySelector('#scene').style.cursor); chk('W', !s.lock && cur !== 'pointer', `${id}: the pointer resting on wall screen ${w.screen} brings no lock and no pointer cursor`, { lock: s.lock, cursor: cur, at: [Math.round(w.at.x), Math.round(w.at.y)] }); }
         if (phone) await p.touchscreen.tap(w.at.x, w.at.y); else { await p.mouse.down(); await p.mouse.up(); }
         await sleep(2000);
-        const s = await p.evaluate(() => ({ named: window.__lobby.display.state().named, count: document.querySelector('#count').textContent, bar: !document.querySelector('#inspectbar').hidden, gliding: window.__lobby.display.state().gliding, eye: window.__lobby.camera.position.toArray(), reader: window.__lobby.reader.state() }));
+        const s = await p.evaluate(() => ({ named: window.__lobby.display.state().named, count: document.querySelector('#count')?.textContent ?? '', bar: !(document.querySelector('#inspectbar')?.hidden ?? true), gliding: window.__lobby.display.state().gliding, eye: window.__lobby.camera.position.toArray(), reader: window.__lobby.reader.state() }));
         chk('W', s.named === '' && s.count === '' && !s.bar && !s.gliding && s.reader === 'closed' && Math.hypot(s.eye[0] - eye0[0], s.eye[1] - eye0[1], s.eye[2] - eye0[2]) < 0.6, `${id}: a ${phone ? 'tap' : 'click'} on wall screen ${w.screen} (${Math.round(w.at.x)}, ${Math.round(w.at.y)}) does nothing: nothing in focus, no bar, nothing read, the camera has not come`, s);
       }
     }

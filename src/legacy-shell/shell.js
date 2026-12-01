@@ -1,4 +1,4 @@
-// The page code of the station: the inspect bar, the keys, the pointer, the addresses, the steps into the room and the failures, over the Station.
+// The page code of the station: the keys, the pointer, the addresses, the steps into the room and the failures, over the Station.
 import { createStation } from '../engine/station.ts';
 import { params, DEV } from '../engine/dev.js';
 import { reducedMotion } from '../engine/kit/motion.ts';
@@ -13,8 +13,8 @@ const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', '
 export async function boot({ stayPlain, showFailure, coverFailure, failureWords }, data, page) {
   const { drawn } = page;
   const Q = params();
-  const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  const canvas = $('#scene'), bar = $('#inspectbar');
+  const $ = (sel) => document.querySelector(sel);
+  const canvas = $('#scene');
   const html = document.documentElement, plain = () => !html.classList.contains('station');
   let st = null, layer = null, failed = false;
   function fail(detail) {
@@ -34,7 +34,6 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     onLink: (href) => { if (onLink(href) === false && href) window.open(href, '_blank', 'noopener'); },
     onShown: () => { if (!busy()) syncUrl(); },
     travel: (to) => { enter(to); },
-    clearance,
   };
   try {
     st = createStation(canvas, content, site, host);
@@ -74,23 +73,10 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     const same = (f?.pick ?? null) === (focusNow?.pick ?? null);
     focusNow = f;
     if (same) return;
-    display.focused(f);
-    if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
-    if (!f || drawn('bar')) return;
-    $('#back').textContent = f.backLabel;
-    $('#count').textContent = `${f.tour.index + 1} / ${f.tour.count}`;
-    $('#ways').innerHTML = f.ways.map(({ label, to }) => `<button data-to="${to}"${to ? '' : ' disabled'}>${label}${to ? '  →' : '  ·  NOT YET OPEN'}</button>`).join('')
-      + (f.options || []).map(({ label, sub }, i) => `<button data-option="${i}"${f.current === i ? ' aria-current="true"' : ''}>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`).join('');
-    $('#ways').classList.toggle('list', f.list); $('#ways').classList.toggle('chosen', f.current >= 0);
-    if (f.readLabel) $('#ways').insertAdjacentHTML('beforeend', `<button id="enter" hidden aria-label="${esc(content.reader.readThis)}">${esc(f.readLabel)}</button>`);
-    tick();
   }
   station.focused.subscribe(focusChanged);
 
-  const tick = () => {
-    const b = $('#enter'); if (b) b.hidden = !station.focused.get()?.canRead;
-  };
   function showTitle(id) {
     document.title = content.rooms[id].title;
   }
@@ -121,16 +107,7 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     } else if (to.id === here) back();
     else { if (to.read) history.pushState(null, '', to.read.split('#')[0] + query() + u.hash); enter(to.id, !to.read); }
   }
-  function clearance(x0, x1) {
-    if (bar.hidden) return 0;
-    let top = innerHeight;
-    for (const el of bar.querySelectorAll('button, #named')) { const r = el.getBoundingClientRect(); if (r.width && r.right > x0 && r.left < x1) top = Math.min(top, r.top); }
-    return innerHeight - top;
-  }
-  function back() {
-    const wasReads = !!station.focused.get()?.reads; station.back();
-    if (wasReads) (bar.querySelector('[aria-current], #enter:not([hidden]), [data-option]') ?? $('.hero .cta') ?? $('#back'))?.focus({ preventScroll: true });
-  }
+  function back() { station.back(); }
   station.room.subscribe((s) => {
     if (s.status !== 'loading') return;
     if (s.id === null && pushNext) {
@@ -229,7 +206,7 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     if (e.gamma != null && !hand?.on) station.tilt(e.gamma, e.beta);
   });
   addEventListener('click', (e) => {
-    if (!station.room.get().id || busy() || plain() || !(e.target instanceof Element) || e.target.closest('#hud nav, #inspectbar, #reader, a, button')) return;
+    if (!station.room.get().id || busy() || plain() || !(e.target instanceof Element) || !e.target.isConnected || e.target.closest('#hud nav, #inspectbar, #reader, a, button')) return;
     if (swept || (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > CLICK)) return;
     station.tap(e.clientX, e.clientY);
   });
@@ -238,26 +215,13 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
     if (PICK_KEYS.has(e.key) && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
-    if (e.key === 'Escape') back();
+    if (e.key === 'Escape') { if (!e.defaultPrevented) back(); }
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if ((e.key === 'v' || e.key === 'V') && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) station.setView(station.view.get() === 'close' ? 'wide' : 'close');
     else if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
   });
-  bar.addEventListener('click', (e) => {
-    if (drawn('bar')) return;
-    if (e.target.dataset.to) station.travel(e.target.dataset.to);
-    if (e.target.id === 'enter' && station.focused.get()?.canRead) return station.read();
-    const option = e.target.closest('[data-option]');
-    if (option) {
-      const ways = $('#ways'), again = ways.classList.contains('chosen') && option.hasAttribute('aria-current') && matchMedia('(max-width: 720px)').matches;
-      ways.classList.toggle('chosen', !again); if (again) return;
-      for (const b of bar.querySelectorAll('[data-option]')) { if (b === option) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
-      station.choose(+option.dataset.option);
-    }
-    else ({ back, prev: () => station.step(-1), next: () => station.step(1) })[e.target.id]?.();
-  });
 
-  initLive(content); setInterval(tick, 500);
+  initLive(content);
   let touched = false;
   const offer = () => layer.offer(route().id);
   async function stepIn() {

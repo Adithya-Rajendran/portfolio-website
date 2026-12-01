@@ -50,8 +50,9 @@ The Blender scripts make the `.blend` files.
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
 | `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
-| `src/legacy-shell/shell.js` | The inspect bar, the keys, the pointer, the addresses and the failures. |
+| `src/legacy-shell/shell.js` | The keys, the pointer, the addresses and the failures. |
 | `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
+| `src/app/components/Bar.tsx` | The inspect bar: the bar and `#named`. The controls are in `InspectBar.tsx` and the menu of stops is in `Stops.tsx`. |
 | `src/app/components/Cover.tsx` | The cover `#loader` and the message of a failure. `Offer.tsx` has the offer `#stepin`. |
 | `src/legacy-shell/plain.js` | The plain page with the notice `#nogl`, and the message of a failure before the page layer draws the cover. At `/`, a failure sets `inert` on the page under the cover. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
@@ -67,7 +68,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/engine/lighting.ts` | The effects of light after the render: the sun shafts, the depth haze, the streaks and the lens. |
-| `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue and the caption of the bar. |
+| `src/legacy-shell/display.js` | The state of the display that the tests read. |
 | `src/engine/comms.ts` | The field of Comms, the image of each link and the place of each link on the screen. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |

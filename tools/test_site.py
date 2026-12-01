@@ -212,12 +212,13 @@ class Site(unittest.TestCase):
 
     def test_heading_ids_avoid_the_pages_ids(self):
         post = ('---\ntitle: "Ids"\ndescription: "Headings named like parts of the page."\npublished: 2026-03-01\n---\n\n'
-                '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n')
+                '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n\n## Back\n\n## Ways\n')
         out = self.fresh_out()
         generate(self.posts_dir(ids=post), out)
         with open(os.path.join(out, 'blog', 'index.json'), encoding='utf-8') as f:
             sections = next(p['sections'] for p in json.load(f)['posts'] if p['slug'] == 'ids')
-        self.assertEqual([x['id'] for x in sections], ['reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2'])
+        self.assertEqual([x['id'] for x in sections],
+                         ['reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2', 'back-2', 'ways-2'])
         with open(os.path.join(out, 'blog', 'ids', 'index.html'), encoding='utf-8') as f:
             t = Tree(f.read())
         self.assertEqual(len(t.ids), len(set(t.ids)))

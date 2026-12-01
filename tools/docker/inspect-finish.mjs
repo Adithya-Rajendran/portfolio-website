@@ -18,7 +18,7 @@ try {
       if(!choice)throw new Error(`Missing actual inspect target in ${r}`);l.setFocus(choice);window.__reviewPick=choice;return choice.options?.length;
     },room);
     if(room==='writing'){
-      assert.equal(count,5);await p.locator('#ways button[data-option="1"]').click();
+      assert.equal(count,5);await p.locator('#ways [data-option="1"]').click();
       await p.waitForFunction(()=>{let n=0;window.__lobby.scene.traverseVisible(o=>{if(o.morphTargetInfluences?.[0]>.96)n++;});return n===2;},null,{timeout:90000});
     }
     const result=await p.evaluate(r=>{const l=window.__lobby,pose=window.__reviewPick.pose(),t=18,save=eye=>{l.lightFrame(eye.toArray(),pose.tgt.toArray(),t);return l.renderer.domElement.toDataURL('image/png').split(',')[1];};

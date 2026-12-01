@@ -29,7 +29,6 @@ The lines of the engine that use the page are in [the page parts that the engine
 | `onLink(href)` | A click on the canvas on a link of the open field of Comms. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. The page opens an address that is not a room or an article in a new tab. |
 | `onShown()` | The reader, when the page tells it that the article is in `#reader` | The page writes the address of the article. |
 | `travel(to)` | `Station.travel` and a door with one stop | The page loads the room `to`, with a new address. |
-| `clearance(x0, x1)` | The reader, for the READ glyph | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
 
 ## Values that the page reads
 
@@ -70,7 +69,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
 | `contactLinkRect(i)` | The Contact region, in each frame | The `Rect` of the link `i` of Comms in CSS px. The result is `null` until the field is open and does not move. |
 | `setContactLinkState(i, { hover, focusVisible })` | The Contact region | The field draws the fill of the link `i` when `hover` is `true`, and its ring when `focusVisible` is `true`. With `i` `null`, the field draws no fill and no ring. |
-| `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
+| `setCovered('bar', rect)` | The inspect bar, when it shows, hides or changes | The `Rect` that the inspect bar covers, or `null`. The reader keeps the READ glyph above it. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
 | `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. The READ glyph shows when the pointer is above it. |
 | `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. On a link of the open field of Comms, the engine gives the address of the link to `host.onLink`. |
