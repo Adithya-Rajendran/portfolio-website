@@ -1,7 +1,7 @@
 ---
 type: explanation
 title: The page layer
-depends: [docs/reference/station.md, docs/explanation/display.md]
+depends: [docs/reference/station.md]
 ---
 # The page layer
 
@@ -13,7 +13,8 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `hud`, `reader` and `picks`, so Solid draws the head-up display, the reader and the room's things, and the legacy shell draws the other regions.
+The list has the regions `hud`, `reader` and `picks`.
+Solid draws the head-up display, the reader and the room's things, and the legacy shell draws the other regions.
 
 ## Start
 
@@ -43,7 +44,7 @@ The components receive the `Station` and the accessors from `StationContext`.
 - `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
 - In the nav, the keys `ArrowUp` and `ArrowDown` move the focus to the next link of a room. The key `V` changes the camera view. The keys `ArrowLeft` and `ArrowRight` go to the next stop of the tour.
 - `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
-- `Facts` draws the facts of the room, and `Hint` draws the hint. See [the display of the visitor](display.md#the-hint).
+- `Facts` draws the facts of the room, and `Hint` draws the hint.
 - The components write the words of the data as text, and not as HTML.
 
 ## The room's things
