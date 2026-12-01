@@ -17,7 +17,7 @@ See [the browser scripts](browser-scripts.md) for the scripts that are in `tools
 |---|---|
 | `python3 tools/content.py` | The `static` tier |
 | `python3 -m unittest tools/test_*.py` | The `static` tier |
-| `python3 tools/site.py` | The `static` tier, and the setup of `e2e` |
+| `pnpm pages` | The `static` tier, and the setup of `e2e` |
 | `page.mjs /blog/<slug>/` | `tests/e2e/specs/page.spec.ts` |
 | `page.mjs /about/ /portfolio/ /experience/ /contact/` | `tests/e2e/specs/page.spec.ts` |
 | `page.mjs /portfolio/<slug>/` | `tests/e2e/specs/page.spec.ts` |

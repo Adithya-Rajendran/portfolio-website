@@ -10,8 +10,8 @@ const BIN = join(ROOT, 'node_modules/.bin');
 const isTest = (f) => /\.test\.tsx?$/.test(f);
 export const PROJECTS = [
   { config: 'tsconfig.json', owns: (f) => /^src\/.*\.jsx?$/.test(f) && !f.startsWith('src/app/') },
-  { config: 'tsconfig.strict.json', owns: (f) => f.startsWith('src/') && !isTest(f) && (f.startsWith('src/app/') || /\.tsx?$/.test(f)) },
-  { config: 'tsconfig.node.json', owns: (f) => isTest(f) || /^[^/]+\.ts$/.test(f) || /^tests\/.*\.ts$/.test(f) },
+  { config: 'tsconfig.strict.json', owns: (f) => f.startsWith('src/') && !isTest(f) && !f.startsWith('src/pages/site/') && (f.startsWith('src/app/') || /\.tsx?$/.test(f)) },
+  { config: 'tsconfig.node.json', owns: (f) => isTest(f) || f.startsWith('src/pages/site/') || /^[^/]+\.ts$/.test(f) || /^tests\/.*\.ts$/.test(f) },
 ];
 
 const KINDS = {

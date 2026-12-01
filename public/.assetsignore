@@ -1,4 +1,4 @@
-# kept out of the upload: the generator's own record of what it wrote (tools/site.py)
+# kept out of the upload: the generator's own record of what it wrote (src/pages/site)
 .generated-files
 
 # developer and review pages: the previews and the test server serve them, the deployed site never does
