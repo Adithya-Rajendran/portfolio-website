@@ -51,8 +51,8 @@ describe('roomAt', () => {
 
 describe('the switches of an address', () => {
   test('a room query names nothing and is not kept', () => {
-    expect(keptSearch(new URLSearchParams('room=about&shot=hero'))).toBe('?shot=hero');
-    expect(keptSearch(new URLSearchParams('room=about'))).toBe('');
+    expect(keptSearch(new URLSearchParams([['room', 'about'], ['shot', 'hero']]))).toBe('?shot=hero');
+    expect(keptSearch(new URLSearchParams([['room', 'about']]))).toBe('');
   });
 
   test('the address of a room keeps the switches', () => {
