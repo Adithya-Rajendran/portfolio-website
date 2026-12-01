@@ -29,7 +29,6 @@ The lines of the engine that use the page are in [the page parts that the engine
 | `onLink(href)` | A click on the canvas on a link of the open field of Comms. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. The page opens an address that is not a room or an article in a new tab. |
 | `onShown()` | The reader, when the page tells it that the article is in `#reader` | The page writes the address of the article. |
 | `travel(to)` | `Station.travel` and a door with one stop | The page loads the room `to`, with a new address. |
-| `clearance(x0, x1)` | Not used. The inspect bar gives its `Rect` to `setCovered`. | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
 
 ## Values that the page reads
 

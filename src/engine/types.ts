@@ -140,7 +140,6 @@ export interface StationHost {
   onLink(href: string | null): boolean | void;
   onShown?(): void;
   travel?(to: RoomId): void;
-  clearance?(x0: number, x1: number): number;
 }
 
 export interface Pose {
