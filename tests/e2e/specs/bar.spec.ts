@@ -16,7 +16,7 @@ async function terminal(station: StationPage) {
   return n;
 }
 
-const active = (page: Page) => page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el?.id || (el?.dataset.option !== undefined ? `option ${el.dataset.option}` : el?.tagName ?? null); });
+const active = (page: Page) => page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el?.dataset.option !== undefined ? `option ${el.dataset.option}` : el?.id || el?.tagName || null; });
 
 test('the Library list: Up and Down move through the books, Enter calls one, a second Enter reads it, and Escape gives the focus back to it', async ({ context }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'the phone folds the list; the phone test covers it');
@@ -92,7 +92,8 @@ test("the Ring Line's stops are a menu, and a stop takes the visitor to its room
   const stops = await menu.getByRole('menuitem').evaluateAll((els) => els.map((el) => [el.getAttribute('data-to'), el.getAttribute('aria-disabled')]));
   expect(stops.length, 'the menu lists the stops').toBeGreaterThan(1);
   await menu.locator('[role="menuitem"][data-to="experience"]').click();
-  expect(await station.inRoom('experience'), 'the stop takes the visitor to Navigation').toBe(true);
+  const after = await page.evaluate(() => ({ menu: !!document.querySelector('#ways [role="menu"]'), presentation: document.querySelector('#ways [data-presentation]')?.getAttribute('data-presentation') ?? null, room: (window as any).__station.room.get(), focused: (window as any).__station.focused.get()?.name ?? null }));
+  expect(await station.inRoom('experience'), `the stop takes the visitor to Navigation (${JSON.stringify(after)})`).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -109,7 +110,9 @@ test('on a phone the Library list folds to the chosen book and opens again as a 
   const slug = await page.evaluate(() => (window as any).__lobby.volumes()[0].slug);
   await page.locator('#ways [data-option="0"]').tap();
   expect(await station.until((s) => (window as any).__lobby.held() === s, slug, 60_000), 'a tap calls the book').toBe(true);
-  expect(await station.until(() => document.getElementById('ways')!.classList.contains('chosen'), undefined, 10_000), 'the list folds').toBe(true);
+  const folds = await station.until(() => document.getElementById('ways')!.classList.contains('chosen'), undefined, 10_000);
+  const why = await page.evaluate(() => ({ ways: document.getElementById('ways')!.className, current: (window as any).__station.focused.get()?.current, pick: (window as any).__station.focused.get()?.pick, phone: matchMedia('(max-width: 720px)').matches }));
+  expect(folds, `the list folds (${JSON.stringify(why)})`).toBe(true);
   const shown = () => page.evaluate(() => [...document.querySelectorAll('#ways [data-option]')].filter((el) => el.getClientRects().length > 0).map((el) => (el as HTMLElement).dataset.option));
   expect(await shown(), 'only the chosen book shows').toEqual(['0']);
   await page.screenshot({ path: testInfo.outputPath('phone-folded.png') });
@@ -133,7 +136,8 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   await page.evaluate(() => {
     const w = window as any, real = Element.prototype.getBoundingClientRect;
     w.__rects = 0;
-    Element.prototype.getBoundingClientRect = function (this: Element) { w.__rects++; return real.call(this); };
+    w.__stacks = [];
+    Element.prototype.getBoundingClientRect = function (this: Element) { w.__rects++; if (w.__stacks.length < 4) w.__stacks.push(String(new Error().stack).split('\n').slice(1, 7).join(' | ')); return real.call(this); };
   });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Profiler.enable');
@@ -142,10 +146,11 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   await sleep(3000);
   const { profile } = await cdp.send('Profiler.stop');
   const calls = await page.evaluate(() => (window as any).__rects);
+  const stacks = await page.evaluate(() => (window as any).__stacks as string[]);
   const named = profile.nodes.filter((node: any) => node.callFrame.functionName === 'getBoundingClientRect').length;
   const frames = await page.evaluate(() => new Promise<number>((done) => { let k = 0; const t0 = performance.now(); const f = () => { k++; if (performance.now() - t0 < 500) requestAnimationFrame(f); else done(k); }; requestAnimationFrame(f); }));
   expect(frames, 'the frames run').toBeGreaterThan(5);
-  expect(calls, 'no getBoundingClientRect call in 3 s of the inspect state').toBe(0);
+  expect(calls, `no getBoundingClientRect call in 3 s of the inspect state (${stacks.join(' // ')})`).toBe(0);
   expect(named, 'no getBoundingClientRect in the profile of the inspect state').toBe(0);
   expect(errors).toEqual([]);
 });
