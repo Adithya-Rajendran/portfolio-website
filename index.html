@@ -9,8 +9,8 @@
 <!--site:head-->
 <link rel="stylesheet" href="/src/styles/style.css">
 <link rel="stylesheet" href="/src/styles/post.css">
-<script>document.documentElement.className = /^\/(blog|portfolio)\/[^/]+\/?$/.test(location.pathname) ? 'reading' : 'station';</script>
-<script>window.stationPlain=function(why){var l=document.getElementById('loader'),n=document.getElementById('nogl');if(!l||!n){document.addEventListener('DOMContentLoaded',function(){window.stationPlain(why)},{once:true});return}if(l.dataset.failed)return;document.documentElement.className='';l.dataset.failed='true';n.querySelectorAll('[data-why]').forEach(function(p){p.hidden=p.getAttribute('data-why')!==why});var g=document.getElementById('page');if(g)g.prepend(n);n.hidden=false};document.addEventListener('DOMContentLoaded',function(){if(!window.stationStarted)window.stationPlain('load')});setTimeout(function(){if(!window.stationStarted)window.stationPlain('load')},15000);</script>
+<script>document.documentElement.className = /^\/(blog|portfolio)\/[^/]+\/?$/.test(location.pathname) ? 'reading' : 'station';
+window.stationPlain=function(why){var l=document.getElementById('loader'),n=document.getElementById('nogl');if(!l||!n){document.addEventListener('DOMContentLoaded',function(){window.stationPlain(why)},{once:true});return}if(l.dataset.failed)return;document.documentElement.className='';l.dataset.failed='true';n.querySelectorAll('[data-why]').forEach(function(p){p.hidden=p.getAttribute('data-why')!==why});var g=document.getElementById('page');if(g)g.prepend(n);n.hidden=false};document.addEventListener('DOMContentLoaded',function(){if(!window.stationStarted)window.stationPlain('load')});setTimeout(function(){if(!window.stationStarted)window.stationPlain('load')},15000);</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
