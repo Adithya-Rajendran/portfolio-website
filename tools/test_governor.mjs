@@ -1,7 +1,7 @@
 // Unit tests for the adaptive quality governor and its per-room mode storage (node --test).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Governor, loadRoomMode, saveRoomMode, storageKey } from '../src/engine/governor.ts';
+import { Governor, HELD_MS, loadRoomMode, saveRoomMode, storageKey } from '../src/engine/governor.ts';
 
 function simulateTrace(gov, frames) {
   let elapsed = 0;
@@ -960,22 +960,63 @@ test('the lighting effects stay on at tier 0 and in a room that fits, and a pin 
   assert.equal(pinned.fx, true);
 });
 
-test('a held tier 1 mode keeps the lighting effects off for the room, and an unheld mode does not', () => {
+test('a room keeps the lighting effects off for the next visit whether its tier is held or not', () => {
   const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
   gov.reset({ tier: 1, scale: 1, warm: 600, held: true, heldAt: 1000 });
   runFx(gov, (g) => (g.fx ? 18 : 5), 600000);
   const mode = gov.savedMode(2000);
   assert.equal(mode.fx, false);
+  assert.equal(mode.fxHeld, true);
   assert.ok(saveRoomMode(storage, 'lobby', mode));
   const back = loadRoomMode(storage, 'lobby', { now: 3000 });
   assert.equal(back.fx, false);
+  assert.equal(back.fxHeld, true);
   const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
-  next.reset({ tier: back.tier, scale: back.scale, held: true, heldAt: back.at, fx: back.fx !== false });
+  next.reset({ tier: back.tier, scale: back.scale, held: true, heldAt: back.at, fx: back.fx !== false, fxHeld: back.fxHeld, fxAt: back.fxAt });
   assert.equal(next.fx, false);
-  next.reset({ tier: 1, scale: 1, held: false, fx: false });
-  assert.equal(next.fx, true);
-  assert.ok(saveRoomMode(storage, 'about', { tier: 1, scale: 1, fx: false }));
-  assert.equal(loadRoomMode(storage, 'about', { now: 3000 }).fx, undefined);
+  assert.deepEqual(runFx(next, (g) => (g.fx ? 9 : 5), 120000).flips, []);
+  const loose = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  loose.reset({ tier: 1, scale: 1, warm: 600 });
+  runFx(loose, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 60000);
+  assert.equal(loose.fx, false);
+  assert.equal(loose.tierHeld, false);
+  const unheld = loose.savedMode(5000);
+  assert.equal(unheld.held, undefined);
+  assert.equal(unheld.fx, false);
+  assert.equal(unheld.fxHeld, undefined);
+  assert.ok(saveRoomMode(storage, 'about', unheld));
+  const again = loadRoomMode(storage, 'about', { now: 6000 });
+  assert.equal(again.fx, false);
+  assert.equal(again.fxHeld, undefined);
+  assert.equal(loadRoomMode(storage, 'about', { now: 6000 + HELD_MS }).fx, undefined);
+  assert.ok(saveRoomMode(storage, 'writing', { tier: 1, scale: 1, fx: false }));
+  assert.equal(loadRoomMode(storage, 'writing', { now: 3000 }).fx, undefined);
+});
+
+test('a room that starts with the lighting effects off tries them again once there is headroom', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 0, scale: 1, warm: 600, fx: false, fxAt: 1000 });
+  const { flips } = runFx(gov, (g) => (g.fx ? 9 : 5), 120000);
+  assert.deepEqual(flips.map((f) => f.fx), [true]);
+});
+
+test('the lighting effects come back at a capped scale once that scale is stable, with the same hysteresis', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 0.5, warm: 600, fx: false, fxAt: 1000 });
+  gov.capScale = 0.7;
+  gov.capMs = Infinity;
+  const { flips, changes } = runFx(gov, (g) => 12 * g.scale * g.scale + (g.fx ? 2 : 0), 300000);
+  assert.ok(gov.scale < 1 && gov.scale >= 0.6, JSON.stringify(changes.slice(0, 8)));
+  assert.deepEqual(flips.map((f) => f.fx), [true]);
+  const scaleAtReturn = changes.find((c) => c.fx)?.scale;
+  assert.equal(scaleAtReturn, gov.scale);
+  const again = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  again.reset({ tier: 1, scale: 0.5, warm: 600, fx: false, fxAt: 1000 });
+  again.capScale = 0.7;
+  again.capMs = Infinity;
+  const r = runFx(again, (g) => 12 * g.scale * g.scale + (g.fx ? 40 : 0), 300000);
+  assert.deepEqual(r.flips.map((f) => f.fx), [true, false]);
+  assert.equal(again.fxHeld, true);
 });
 
