@@ -67,40 +67,50 @@ The rules apply to each Markdown file in the repository, with these exceptions:
 - The posts and the projects in `data/posts/` and `data/projects/`.
 - The test data in `tools/testdata/`, and the files in `public/vendor/`.
 
-### Modules
+### Code and documentation
 
-The modules follow the Red Hat modular documentation guide.
+1. Read the code to find how the system works. Do not use the documentation for this. When the code and the documentation do not agree, the code is correct.
+2. When your change makes a documentation page incorrect, correct the page in the same pull request.
 
-1. Put one module in each file.
-2. Give each module one type: concept, procedure, reference or assembly.
-3. Start the file name with the prefix of its type: `con_`, `proc_`, `ref_` or `assembly_`. Use the name `glossary.md` for the glossary, which is a reference.
-4. Start each module with a front matter block. Use only the keys `type`, `title` and `depends`.
+### Types and directories
+
+The documentation follows Diátaxis, at <https://diataxis.fr/>.
+
+1. Give each documentation page one type: tutorial, how-to guide, reference, explanation or index.
+2. Put each page in the directory of its type: `docs/tutorial/`, `docs/how-to/`, `docs/reference/` or `docs/explanation/`. Do not make directories below these directories.
+3. Use the name `index.md` for the index of a directory. Use `docs/index.md` for the index of all the documentation. `README.md` is an index that links to `docs/index.md`. `glossary.md` is a reference.
+4. Start each page with a front matter block. Use only the keys `type`, `title` and `depends`. The value of `type` is `tutorial`, `how-to`, `reference`, `explanation` or `index`, and agrees with the directory.
 5. Use one first-level heading, at the start. Make it the same as the title.
-6. In a concept, tell what a thing is and how it works. Do not write steps in a concept.
-7. In a procedure, write the section "Procedure". You can start with one short paragraph of introduction. You can also write these sections, in this sequence: "Prerequisites" before it, and "Verification", "Troubleshooting", "Next steps" and "Additional resources" after it.
-8. In the "Procedure" section, write only a numbered list of steps. You can put a code block under a step. Write one action in each step, in one sentence. Do not put "and", "or", "then" or a comma between two actions.
-9. In a reference, give the facts in tables or lists. Use only one sentence in a paragraph.
-10. In an assembly, write the title, one sentence that tells the purpose, and a list of links to modules. Do not add other text.
-11. Do not write comments in a module. A link definition with no target, or that no link uses, is a comment.
+6. Do not write comments in a page. A link definition with no target, or that no link uses, is a comment.
 
 This block is an example of front matter:
 
 ```markdown
 ---
-type: procedure
+type: how-to
 title: Remove a file from the legacy list
-depends: [AGENTS.md, docs/ref_doc-checks.md]
+depends: [AGENTS.md, docs/reference/doc-checks.md]
 ---
 ```
 
+### Contents of each type
+
+1. In a tutorial, give a new person the steps of a full task, to a result that works. Write numbered steps. Make the last second-level section "Result". In it, tell what the person has at the end.
+2. In a how-to guide, give the steps of one task. Write for a person who uses the project, not for a new person. Write the section "Steps". You can start with one short paragraph of introduction. You can also write these sections, in this sequence: "Prerequisites" before it, and "Verification", "Troubleshooting", "Next steps" and "Additional resources" after it.
+3. In the "Steps" section, write only a numbered list of steps. You can put a code block under a step. Do not write numbered lists in the other sections.
+4. In the steps of a tutorial or a how-to guide, write one action in each step, in one sentence. Do not put "and", "or", "then" or a comma between two actions.
+5. In a reference, give the facts in tables or lists. Use only one sentence in a paragraph. Do not write steps or instructions.
+6. In an explanation, tell how a thing works and the reasons for it. Do not write steps or instructions.
+7. In an index, write the title, one sentence that tells the purpose, and lists of links to pages. You can put second-level headings between the lists. Do not add other text. The index of a directory links only to the pages in its directory.
+
 ### Dependency graph
 
-1. Write each fact in one module only. In other modules, link to that module.
-2. In `depends`, write the path of each Markdown file that the module links to, and no other path. Use paths from the root of the repository.
+1. Write each fact in one page only. In other pages, link to that page.
+2. In `depends`, write the path of each Markdown file that the page links to, and no other path. Use paths from the root of the repository.
 3. Do not make a cycle in the `depends` graph.
-4. Make each module available through links from [the documentation index](docs/assembly_index.md).
+4. Make each page available through links from [the documentation index](docs/index.md).
 5. Make sure that each link goes to a file and a heading that exist.
-6. Do not write the same sentence or paragraph in two modules. The check also finds sentences and paragraphs that are almost the same.
+6. Do not write the same sentence or paragraph in two pages. The check also finds sentences and paragraphs that are almost the same.
 
 ### Language
 
@@ -110,11 +120,11 @@ These rules are a subset of STE that a tool or a review can check.
 1. Use only approved words. In a word with a hyphen, use an approved word for each part. The approved words are the general words in `.vale/styles/config/dictionaries/ste.dic` and the terms in [the glossary](glossary.md).
 2. Use each word with its one meaning.
 3. Before you use a new technical name or technical verb, add it to the glossary with one meaning.
-4. Write a maximum of 20 words in a sentence of a procedure. Write a maximum of 25 words in a sentence of other text.
+4. Write a maximum of 20 words in a sentence of a tutorial or a how-to guide. Write a maximum of 25 words in a sentence of other text.
 5. Write a maximum of six sentences in a paragraph.
 6. Write one instruction in each sentence.
 7. Use the active voice.
-8. Use the imperative in the steps of a procedure.
+8. Use the imperative in the steps of a tutorial or a how-to guide.
 9. Do not use idioms or slang.
 10. Use a maximum of three nouns in a noun cluster.
 11. Use only the simple tenses: the past, the present and the future.
@@ -129,12 +139,14 @@ This table shows the rules that a tool checks and the rules that a review checks
 |---|---|
 | Code comments 1 and 3, the file types, the directives and the exceptions | `tools/comments/check.py` |
 | Code comments 2 | Review. `tools/comments/check.py` finds some words of explanation and history. |
-| Modules 1 to 11 | `tools/docs/check.py` |
+| Types and directories 1 to 6 | `tools/docs/check.py` |
+| Contents of each type 1 to 7 | `tools/docs/check.py` finds steps, instructions and sections that are not correct for the type. Review checks the purpose of each page. |
+| Code and documentation 1 and 2 | Review |
 | Dependency graph 2 to 6 | `tools/docs/check.py` |
 | Dependency graph 1 | Review. `tools/docs/check.py` finds the duplicates that rule 6 tells about. |
 | Language 1, 4, 5 and 9 | Vale, with the rules in `.vale/`. `tools/docs/check.py` checks the parts of words with a hyphen. |
 | Language 7 | Vale finds some forms of the passive. Review finds the other forms. |
-| Language 6 and 8, in the steps of a procedure | `tools/docs/check.py` |
+| Language 6 and 8, in the steps of a tutorial or a how-to guide | `tools/docs/check.py` |
 | Language 2, 3, 10, 11 and 12 | Review |
 
 ### Legacy list

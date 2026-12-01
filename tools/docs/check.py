@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Documentation checker: modules, front matter, dependency graph, links, duplicates, glossary and the Vale language check.
+# Documentation checker: Diátaxis types and folders, front matter, dependency graph, links, duplicates, glossary and the Vale language check.
 import argparse
 import json
 import os
@@ -14,15 +14,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import legacy as legacy_list  # noqa: E402
 
 BT = chr(96)
-TYPES = {"concept": "con_", "procedure": "proc_", "reference": "ref_", "assembly": "assembly_"}
-FIXED = {"glossary.md": "reference", "README.md": "assembly"}
+TYPES = ("tutorial", "how-to", "reference", "explanation", "index")
+FOLDERS = {"docs/tutorial/": "tutorial", "docs/how-to/": "how-to", "docs/reference/": "reference", "docs/explanation/": "explanation"}
+FIXED = {"glossary.md": "reference", "README.md": "index", "docs/index.md": "index"}
 RULE_FILES = ("AGENTS.md", "CLAUDE.md")
-INDEX = "docs/assembly_index.md"
+INDEX = "docs/index.md"
 ENTRY = "README.md"
 GLOSSARY = "glossary.md"
 EXCLUDED = ("data/posts/", "data/projects/", "tools/testdata/", "public/vendor/")
 KEYS = ("type", "title", "depends")
-PROCEDURE_SECTIONS = ["Prerequisites", "Procedure", "Verification", "Troubleshooting", "Next steps", "Additional resources"]
+HOW_TO_SECTIONS = ["Prerequisites", "Steps", "Verification", "Troubleshooting", "Next steps", "Additional resources"]
+TUTORIAL_RESULT = "Result"
 GLOSSARY_HEADER = ["Term", "Kind", "Forms", "Meaning"]
 GLOSSARY_KINDS = ("name", "verb")
 MIN_SENTENCE_WORDS = 6
@@ -68,7 +70,19 @@ def in_scope(path):
 def kind_of(path):
     if path in RULE_FILES:
         return "rules"
-    return "module"
+    return "page"
+
+
+def expected_type(path):
+    if path in FIXED:
+        return FIXED[path]
+    for folder, t in FOLDERS.items():
+        if path.startswith(folder):
+            rest = path[len(folder):]
+            if "/" in rest:
+                return None
+            return "index" if rest == "index.md" else t
+    return None
 
 
 def parse_list(value):
@@ -156,7 +170,7 @@ def parse_body(doc, start):
         for m in HTML_LINK.finditer(spaced):
             doc.links.append((n + 1, m.group(1)))
         if "<!--" in INLINE_CODE.sub("", line):
-            doc.problems.append("line %d: a module must not contain comments" % (n + 1))
+            doc.problems.append("line %d: a documentation page must not contain comments" % (n + 1))
         if not line.strip():
             current = None
             continue
@@ -231,82 +245,147 @@ def resolve(doc_path, target):
     return joined, anchor
 
 
+def first_word(text):
+    words = re.findall(r"[A-Za-z][\w-]*", strip_code(LINK.sub(lambda m: m.group(2), text)))
+    return words[0] if words else ""
+
+
+def is_instruction(text, verbs):
+    word = first_word(text)
+    return bool(word) and word[0].isupper() and word.lower() in verbs
+
+
+def check_steps(doc, steps, verbs):
+    for b in steps:
+        text = strip_code(LINK.sub(lambda m: m.group(2), b["text"]))
+        if len(sentences(b["text"])) != 1:
+            doc.problems.append("line %d: a step is one sentence" % b["line"])
+        if MULTI_ACTION.search(text) or any(m.group(1).lower() in verbs for m in JOINED.finditer(text)):
+            doc.problems.append("line %d: a step has one action" % b["line"])
+        word = first_word(b["text"])
+        if not word or word.lower() not in verbs:
+            doc.problems.append("line %d: a step starts with an approved verb in the imperative (found %r)" % (b["line"], word))
+
+
+def no_steps(doc, body, kind):
+    for b in body:
+        if b["kind"] == "item" and b["numbered"]:
+            doc.problems.append("line %d: %s has no steps (numbered lists)" % (b["line"], kind))
+        elif b["kind"] == "heading" and STEP_HEADING.match(b["text"]):
+            doc.problems.append("line %d: %s has no steps (a heading for steps)" % (b["line"], kind))
+        elif b["kind"] in ("paragraph", "item") and re.match(r"^step\s+\d+\b", strip_code(b["text"]), re.IGNORECASE):
+            doc.problems.append("line %d: %s has no steps (Step N)" % (b["line"], kind))
+
+
+def check_index(doc, body):
+    paras = [b for b in body if b["kind"] == "paragraph"]
+    others = [b for b in body if b["kind"] not in ("paragraph", "item", "linkdef") and not (b["kind"] == "heading" and b["level"] == 2)]
+    if len(paras) != 1 or len(sentences(paras[0]["text"])) != 1:
+        doc.problems.append("line %d: an index has one paragraph of one sentence (its purpose)" % (paras[1]["line"] if len(paras) > 1 else doc.meta_end + 1))
+    for b in others:
+        doc.problems.append("line %d: an index contains only its title, its purpose, second-level headings and lists of links" % b["line"])
+    items = [b for b in body if b["kind"] == "item"]
+    if not items:
+        doc.problems.append("line %d: an index must have a list of links" % (doc.meta_end + 1))
+    for b in items:
+        if not re.fullmatch(r"\[[^\]]+\](?:\([^)\s]+\.md(#[^)]*)?\)|\[[^\]]*\])", b["text"]):
+            doc.problems.append("line %d: each item of an index is one link to a documentation page, and nothing else" % b["line"])
+    if paras and body and body.index(paras[0]) != 0:
+        doc.problems.append("line %d: the purpose comes before the links" % paras[0]["line"])
+    folder = os.path.dirname(doc.path) + "/"
+    if folder in FOLDERS:
+        for path in check_links_targets(doc):
+            if os.path.dirname(path) + "/" != folder:
+                doc.problems.append("the index of %s links only to pages in %s, not to %s" % (folder, folder, path))
+
+
+def check_how_to(doc, body, verbs):
+    h2 = [b for b in body if b["kind"] == "heading" and b["level"] == 2]
+    names = [b["text"] for b in h2]
+    order = [HOW_TO_SECTIONS.index(x) if x in HOW_TO_SECTIONS else -1 for x in names]
+    if "Steps" not in names or -1 in order or order != sorted(set(order)):
+        doc.problems.append("line %d: a how-to guide has a Steps section, and only these sections in this sequence: %s (found %s)" % (h2[0]["line"] if h2 else doc.meta_end + 1, ", ".join(HOW_TO_SECTIONS), ", ".join(names) or "none"))
+    intro = body[:body.index(h2[0])] if h2 else body
+    for x, b in enumerate(intro):
+        if x > 0 or b["kind"] != "paragraph" or len(sentences(b["text"])) > 2:
+            doc.problems.append("line %d: a how-to guide can start with one short introduction paragraph (two sentences at most) and nothing else" % b["line"])
+    if "Steps" not in names:
+        return
+    k = names.index("Steps")
+    i = body.index(h2[k])
+    j = body.index(h2[k + 1]) if k + 1 < len(h2) else len(body)
+    section = body[i + 1:j]
+    steps = [b for b in section if b["kind"] == "item" and b["numbered"]]
+    if not steps:
+        doc.problems.append("line %d: the Steps section must have a numbered list of steps" % body[i]["line"])
+    last = None
+    for b in section:
+        if b in steps:
+            last = "step"
+            continue
+        if b["kind"] == "code" and b["indent"] >= 2 and last in ("step", "code"):
+            last = "code"
+            continue
+        doc.problems.append("line %d: the Steps section contains only numbered steps, with code blocks indented under a step" % b["line"])
+    check_steps(doc, steps, verbs)
+    no_steps(doc, [b for b in body if b not in section and b is not h2[k]], "a how-to guide outside its Steps section")
+
+
+def check_tutorial(doc, body, verbs):
+    h2 = [b for b in body if b["kind"] == "heading" and b["level"] == 2]
+    steps = [b for b in body if b["kind"] == "item" and b["numbered"]]
+    if not steps:
+        doc.problems.append("line %d: a tutorial has numbered steps" % (doc.meta_end + 1))
+    if not h2 or h2[-1]["text"] != TUTORIAL_RESULT:
+        doc.problems.append("line %d: the last section of a tutorial is %r, which tells the working result" % (h2[-1]["line"] if h2 else doc.meta_end + 1, TUTORIAL_RESULT))
+        result = []
+    else:
+        result = body[body.index(h2[-1]) + 1:]
+    if h2 and h2[-1]["text"] == TUTORIAL_RESULT and not [b for b in result if b["kind"] in ("paragraph", "item")]:
+        doc.problems.append("line %d: the Result section tells what the reader of the tutorial has now" % h2[-1]["line"])
+    no_steps(doc, result, "the Result section")
+    check_steps(doc, [b for b in steps if b not in result], verbs)
+
+
+def check_reference(doc, body, verbs):
+    if not any(b["kind"] in ("table", "item") for b in body):
+        doc.problems.append("line %d: a reference gives its facts in tables or lists" % (doc.meta_end + 1))
+    no_steps(doc, body, "a reference")
+    for b in body:
+        if b["kind"] == "paragraph" and len(sentences(b["text"])) > 1:
+            doc.problems.append("line %d: a paragraph in a reference is one sentence" % b["line"])
+        if b["kind"] in ("paragraph", "item") and is_instruction(b["text"], verbs):
+            doc.problems.append("line %d: a reference states facts and gives no instructions (found %r)" % (b["line"], first_word(b["text"])))
+
+
+def check_explanation(doc, body, verbs):
+    no_steps(doc, body, "an explanation")
+    for b in body:
+        if b["kind"] in ("paragraph", "item") and is_instruction(b["text"], verbs):
+            doc.problems.append("line %d: an explanation tells why and how a thing works and gives no instructions (found %r)" % (b["line"], first_word(b["text"])))
+
+
 def check_type(doc, verbs):
     t = doc.meta.get("type")
     blocks = [b for b in doc.blocks]
     h1 = [b for b in blocks if b["kind"] == "heading" and b["level"] == 1]
     if len(h1) != 1:
-        doc.problems.append("line %d: a module must have exactly one first-level heading" % (h1[1]["line"] if len(h1) > 1 else doc.meta_end + 1))
+        doc.problems.append("line %d: a documentation page must have exactly one first-level heading" % (h1[1]["line"] if len(h1) > 1 else doc.meta_end + 1))
     elif blocks and blocks[0] is not h1[0]:
         doc.problems.append("line %d: the first-level heading must come first" % h1[0]["line"])
     if h1 and doc.meta.get("title") and h1[0]["text"] != doc.meta["title"]:
         doc.problems.append("line %d: the heading %r is not the title %r" % (h1[0]["line"], h1[0]["text"], doc.meta["title"]))
     body = [b for b in blocks if b not in h1]
-    if t == "assembly":
-        paras = [b for b in body if b["kind"] == "paragraph"]
-        others = [b for b in body if b["kind"] not in ("paragraph", "item", "linkdef")]
-        if len(paras) != 1 or len(sentences(paras[0]["text"])) != 1:
-            doc.problems.append("line %d: an assembly has one paragraph of one sentence (its purpose)" % (paras[1]["line"] if len(paras) > 1 else doc.meta_end + 1))
-        for b in others:
-            doc.problems.append("line %d: an assembly contains only its title, its purpose and a list of links" % b["line"])
-        items = [b for b in body if b["kind"] == "item"]
-        if not items:
-            doc.problems.append("line %d: an assembly must have a list of links" % (doc.meta_end + 1))
-        for b in items:
-            if not re.fullmatch(r"\[[^\]]+\](?:\([^)\s]+\.md(#[^)]*)?\)|\[[^\]]*\])", b["text"]):
-                doc.problems.append("line %d: each item of an assembly is one link to a module, and nothing else" % b["line"])
-        if paras and body and body.index(paras[0]) != 0:
-            doc.problems.append("line %d: the purpose comes before the links" % paras[0]["line"])
-    elif t == "procedure":
-        h2 = [b for b in body if b["kind"] == "heading" and b["level"] == 2]
-        names = [b["text"] for b in h2]
-        order = [PROCEDURE_SECTIONS.index(x) if x in PROCEDURE_SECTIONS else -1 for x in names]
-        if "Procedure" not in names or -1 in order or order != sorted(set(order)):
-            doc.problems.append("line %d: a procedure has a Procedure section, and only these sections in this sequence: %s (found %s)" % (h2[0]["line"] if h2 else doc.meta_end + 1, ", ".join(PROCEDURE_SECTIONS), ", ".join(names) or "none"))
-        intro = body[:body.index(h2[0])] if h2 else body
-        for x, b in enumerate(intro):
-            if x > 0 or b["kind"] != "paragraph" or len(sentences(b["text"])) > 2:
-                doc.problems.append("line %d: a procedure can start with one short introduction paragraph (two sentences at most) and nothing else" % b["line"])
-        if "Procedure" in names:
-            k = names.index("Procedure")
-            i = body.index(h2[k])
-            j = body.index(h2[k + 1]) if k + 1 < len(h2) else len(body)
-            section = body[i + 1:j]
-            steps = [b for b in section if b["kind"] == "item" and b["numbered"]]
-            if not steps:
-                doc.problems.append("line %d: the Procedure section must have a numbered list of steps" % body[i]["line"])
-            last = None
-            for b in section:
-                if b in steps:
-                    last = "step"
-                    continue
-                if b["kind"] == "code" and b["indent"] >= 2 and last in ("step", "code"):
-                    last = "code"
-                    continue
-                doc.problems.append("line %d: the Procedure section contains only numbered steps, with code blocks indented under a step" % b["line"])
-            for b in steps:
-                text = strip_code(LINK.sub(lambda m: m.group(2), b["text"]))
-                if len(sentences(b["text"])) != 1:
-                    doc.problems.append("line %d: a step is one sentence" % b["line"])
-                if MULTI_ACTION.search(text) or any(m.group(1).lower() in verbs for m in JOINED.finditer(text)):
-                    doc.problems.append("line %d: a step has one action" % b["line"])
-                words = re.findall(r"[A-Za-z][\w-]*", text)
-                if not words or words[0].lower() not in verbs:
-                    doc.problems.append("line %d: a step starts with an approved verb in the imperative (found %r)" % (b["line"], words[0] if words else ""))
-    elif t == "concept":
-        for b in body:
-            if b["kind"] == "item" and b["numbered"]:
-                doc.problems.append("line %d: a concept has no steps (numbered lists)" % b["line"])
-            elif b["kind"] == "heading" and STEP_HEADING.match(b["text"]):
-                doc.problems.append("line %d: a concept has no steps (a heading for steps)" % b["line"])
-            elif b["kind"] in ("paragraph", "item") and re.match(r"^step\s+\d+\b", strip_code(b["text"]), re.IGNORECASE):
-                doc.problems.append("line %d: a concept has no steps (Step N)" % b["line"])
+    if t == "index":
+        check_index(doc, body)
+    elif t == "how-to":
+        check_how_to(doc, body, verbs)
+    elif t == "tutorial":
+        check_tutorial(doc, body, verbs)
     elif t == "reference":
-        if not any(b["kind"] in ("table", "item") for b in body):
-            doc.problems.append("line %d: a reference gives its facts in tables or lists" % (doc.meta_end + 1))
-        for b in body:
-            if b["kind"] == "paragraph" and len(sentences(b["text"])) > 1:
-                doc.problems.append("line %d: a paragraph in a reference is one sentence" % b["line"])
+        check_reference(doc, body, verbs)
+    elif t == "explanation":
+        check_explanation(doc, body, verbs)
 
 
 def sort_key(term):
@@ -350,7 +429,10 @@ def words(text):
 
 def units(doc):
     out = []
+    links_only = doc.meta is not None and doc.meta.get("type") == "index"
     for b in doc.blocks:
+        if links_only and b["kind"] == "item":
+            continue
         if b["kind"] in ("paragraph", "item"):
             out.append((b["line"], b["kind"], b["text"]))
         elif b["kind"] == "table":
@@ -567,7 +649,7 @@ def check(root, files, vale=None, legacy=None, base=None, legacy_name="tools/ci/
     docs = {}
     for p in paths:
         d = Doc(p, datas[p].decode("utf-8", errors="replace"))
-        if kind_of(p) == "module":
+        if kind_of(p) == "page":
             parse_front_matter(d)
         parse_body(d, d.meta_end)
         docs[p] = d
@@ -583,47 +665,43 @@ def check(root, files, vale=None, legacy=None, base=None, legacy_name="tools/ci/
         if kind_of(p) == "rules":
             check_links(d, root, docs, exists)
             continue
-        base_name = os.path.basename(p)
         if d.meta is not None:
             t = d.meta.get("type")
-            want = FIXED.get(p)
-            if want:
-                if t != want:
-                    d.problems.append("line 1: %s is %s %s" % (p, "an" if want[0] in "aeiou" else "a", want))
-            elif t in TYPES and not base_name.startswith(TYPES[t]):
-                d.problems.append("line 1: the file name of a %s starts with %r" % (t, TYPES[t]))
-            elif not any(base_name.startswith(x) for x in TYPES.values()):
-                d.problems.append("line 1: the file name starts with con_, proc_, ref_ or assembly_")
+            want = expected_type(p)
+            if want is None:
+                d.problems.append("line 1: a documentation page is in docs/tutorial/, docs/how-to/, docs/reference/ or docs/explanation/, or is %s" % ", ".join(sorted(FIXED)))
+            elif t in TYPES and t != want:
+                d.problems.append("line 1: the type %r does not agree with the place of the file: %s is %s %s" % (t, p, "an" if want[0] in "aeiou" else "a", want))
             if t in TYPES:
                 check_type(d, verbs)
         linked = check_links(d, root, docs, exists)
         if d.meta is not None and isinstance(d.meta.get("depends"), list):
             deps = set(d.meta["depends"])
             for dep in sorted(deps - linked):
-                d.problems.append("line 1: depends lists %s, but the module has no link to it" % dep)
+                d.problems.append("line 1: depends lists %s, but the page has no link to it" % dep)
             for dep in sorted(linked - deps):
-                d.problems.append("line 1: the module links to %s, but depends does not list it" % dep)
+                d.problems.append("line 1: the page links to %s, but depends does not list it" % dep)
     active = {p: d for p, d in docs.items() if p not in frozen}
-    modules = {p: d for p, d in active.items() if kind_of(p) == "module" and d.meta is not None}
-    graph = {p: set(d.meta.get("depends") or []) for p, d in modules.items()}
+    pages = {p: d for p, d in active.items() if kind_of(p) == "page" and d.meta is not None}
+    graph = {p: set(d.meta.get("depends") or []) for p, d in pages.items()}
     for cyc in cycles(graph):
         docs[cyc[0]].problems.append("line 1: depends makes a cycle: %s" % " -> ".join(cyc))
-    if any(kind_of(p) == "module" for p in active):
-        if INDEX not in modules:
-            for p in sorted(x for x in active if kind_of(x) == "module" and x != INDEX):
-                docs[p].problems.append("the docs index %s is not available, so the module is not reachable" % INDEX)
+    if any(kind_of(p) == "page" for p in active):
+        if INDEX not in pages:
+            for p in sorted(x for x in active if kind_of(x) == "page" and x != INDEX):
+                docs[p].problems.append("the docs index %s is not available, so the page is not reachable" % INDEX)
         else:
             reach, todo = {INDEX}, [INDEX]
             while todo:
                 cur = todo.pop()
                 for nxt in check_links_targets(docs[cur]):
-                    if nxt in modules and nxt not in reach:
+                    if nxt in pages and nxt not in reach:
                         reach.add(nxt)
                         todo.append(nxt)
-            for p in sorted(modules):
+            for p in sorted(pages):
                 if p not in reach and p != ENTRY:
-                    docs[p].problems.append("no link path from %s goes to this module" % INDEX)
-            if ENTRY in modules and INDEX not in check_links_targets(docs[ENTRY]):
+                    docs[p].problems.append("no link path from %s goes to this page" % INDEX)
+            if ENTRY in pages and INDEX not in check_links_targets(docs[ENTRY]):
                 docs[ENTRY].problems.append("line 1: %s links to the docs index %s" % (ENTRY, INDEX))
     for d, msg in duplicates(list(docs.values()), set(active)):
         d.problems.append(msg)

@@ -30,7 +30,7 @@ This table gives the approved technical names and technical verbs of the project
 | article | name | articles | The `<article>` element of a page, which holds the text of a post, a project or an entry. |
 | artifact | name | artifacts | A file that a test writes, for example a screenshot or a report. |
 | ASD-STE100 | name | ASD, STE100 | The standard for Simplified Technical English. |
-| assembly | name | assemblies | A module that gives a sequence of links to other modules, with a title and a purpose. |
+| assembly | name | assemblies | A group of parts that the code makes as one object. |
 | asset | name | assets | A model or a file that the site or a room uses. |
 | atlas | name | atlases | One texture that holds the light or the images of many surfaces. |
 | Atrium | name | - | The room at the path `/`, where a visitor starts. |
@@ -119,7 +119,6 @@ This table gives the approved technical names and technical verbs of the project
 | compartment | name | compartments | A part of a ring between two bulkheads. |
 | compile | verb | compiles, compiled | To change source code into code that a device can run. |
 | component | name | components | A function of Solid or of UI SDK that makes a part of the page. |
-| concept | name | concepts | A module that tells what a thing is and how it works. |
 | console | name | - | The part of a browser that shows the messages and the errors of a page. |
 | constant | name | constants | A name in code that has a value that does not change. |
 | construct | name | constructs | One form of Markdown, for example a heading or a list. |
@@ -146,8 +145,8 @@ This table gives the approved technical names and technical verbs of the project
 | definition | name | definitions | Only in "link definition": a line that gives the target of a link with a label. |
 | delivery | name | - | Only in "delivery pose": a pose of the drone when it gives a book to the visitor. |
 | demo | name | - | A part of the page that shows a function of the page layer when a switch turns it on. |
-| dependency | name | dependencies | A link from one module to a module that it uses. |
-| depends | name | - | The front matter key that lists the Markdown files that a module links to. |
+| dependency | name | dependencies | A link from one documentation page to a page that it uses. |
+| depends | name | - | The front matter key that lists the Markdown files that a documentation page links to. |
 | deploy | verb | deploys, deployed | To publish the site to Cloudflare. |
 | deployment | name | - | The step that sends the site to Cloudflare. |
 | depth | name | depths | The distance from a camera to a surface. |
@@ -156,6 +155,7 @@ This table gives the approved technical names and technical verbs of the project
 | designation | name | - | The Sanity field of a project that gives its order. |
 | DEV | name | - | Only in "DEV switch": the switch that turns on the tools for developers. |
 | developer | name | developers | A person who changes the code of the site. |
+| Diátaxis | name | - | The documentation system that has four types of pages: tutorial, how-to guide, reference and explanation. |
 | dict | name | dicts | The Python type of an object with keys and values. |
 | difference | name | - | Only in "pixel difference": the change between two images, pixel by pixel. |
 | digit | name | digits | One of the characters 0 to 9. |
@@ -171,6 +171,7 @@ This table gives the approved technical names and technical verbs of the project
 | docstring | name | docstrings | A string at the start of a Python module, class or function. |
 | document | name | documents | A record in Sanity. |
 | documentation | name | - | The Markdown files that tell how the product works and how to use it. |
+| documentation page | name | documentation pages | A Markdown file of the documentation that has one type: tutorial, how-to guide, reference, explanation or index. |
 | DOM | name | - | The structure of the elements of a page in a browser. |
 | domain | name | - | Only in "public domain": free for each person to use. |
 | door | name | doors | A model of a door that sends the visitor to a different room. |
@@ -203,6 +204,7 @@ This table gives the approved technical names and technical verbs of the project
 | exit | name | - | Only in "exit code": the number that a program gives when it stops. |
 | Experience | name | - | The label of Navigation in the navigation of the site. |
 | expiry | name | - | The date at which a credential stops. |
+| explanation | name | explanations | A documentation page that tells how a thing works and the reasons for it, with no steps. |
 | export | name | exports | The copy of the Sanity documents that `tools/sanity-export.py` makes. |
 | extinguisher | name | extinguishers | A device that stops a fire. |
 | eye | name | eyes | The point from which the engine renders a view. |
@@ -247,14 +249,14 @@ This table gives the approved technical names and technical verbs of the project
 | Git | name | - | The version control program of the repository. |
 | GitHub | name | - | The service that keeps the public copy of the repository and its pull requests. |
 | glass | name | - | A material that light goes through. |
-| glossary | name | - | This module, the list of approved technical names and technical verbs. |
+| glossary | name | - | This reference, the list of approved technical names and technical verbs. |
 | glossy | name | - | Only in "glossy lobe": the clear reflection of a surface. |
 | GLSL | name | - | The language of the shaders. |
 | glyph | name | - | Only in "READ glyph": the mark that the reader shows under a thing that a visitor can read. |
 | golden | name | - | Only in "golden picture": a picture of a commit that the `pictures` tier keeps to compare with. |
 | governor | name | - | The part of the engine that changes the render quality to keep the frame time in its limit. |
 | GPU | name | GPUs | The device that draws the images of the rooms. |
-| graph | name | graphs | The modules and the links between them. |
+| graph | name | graphs | The documentation pages and the links between them. |
 | gzip | name | - | A format that makes files small. |
 | hall | name | - | The large area of the Atrium. |
 | hardware | name | - | The parts on a door or on furniture that a person moves to open it. |
@@ -281,6 +283,7 @@ This table gives the approved technical names and technical verbs of the project
 | host | name | hosts | A computer on the network, for example the CI host. |
 | hostile | name | - | Only in "hostile data": data that can break the page. |
 | hotspot | name | hotspots | A point on a 3D model that a viewer marks. |
+| how-to guide | name | how-to guides | A documentation page that gives the steps of one task to a person who uses the project. |
 | HTML | name | - | The language of the pages of the site. |
 | HTTP | name | - | The protocol that browsers and servers use. |
 | hub | name | - | The center of the station, which does not turn. |
@@ -294,7 +297,7 @@ This table gives the approved technical names and technical verbs of the project
 | imperative | name | - | The form of a verb that gives an instruction, for example "Run". |
 | incidence | name | - | Only in "normal incidence": the direction of light along the normal of a surface. |
 | indent | name | indents | Spaces at the start of a line. |
-| index | name | - | The assembly `docs/assembly_index.md`, where the links to all modules start. |
+| index | name | indexes | A documentation page that gives only lists of links to other pages, for example `docs/index.md`, where the links to all pages start. |
 | infinity | name | - | A distance that is too large to measure. |
 | inherited | name | - | Only in "inherited transform": the transform that a node has from its parent. |
 | inline | name | - | Only in "inline Markdown" and "inline script": inside a line of text or inside the page. |
@@ -376,8 +379,7 @@ This table gives the approved technical names and technical verbs of the project
 | mirror | name | mirrors | A surface that reflects light. |
 | mistake | name | mistakes | An incorrect value in a content file. |
 | mode | name | modes | A state of the page: none, `reading` or `station`. |
-| modular | name | - | Only in "modular documentation": documentation that has modules. |
-| module | name | modules | A documentation file of one type: concept, procedure, reference or assembly. |
+| module | name | modules | A JavaScript, TypeScript or Python file that other files use. |
 | month | name | months | One of the 12 parts of a year. |
 | motion | name | - | A move of a thing on the page or in the room. |
 | mount | verb | mounts | To attach a directory into a container. |
@@ -471,13 +473,12 @@ This table gives the approved technical names and technical verbs of the project
 | precision | name | - | The part of a date that the page shows: the year or the month. |
 | predict | verb | predicts | To calculate a value before you measure it. |
 | prefix | name | prefixes | The first part of a file name, for example `proc_`. |
-| prerequisite | name | prerequisites | A condition that must be true before you start a procedure. |
+| prerequisite | name | prerequisites | A condition that must be true before you start the steps of a how-to guide. |
 | press | name | - | A push on a button or on the screen. |
 | pressure | name | - | The force for each unit of area in a ring. |
 | preview | name | previews | A copy of the site that the CI host serves for review. |
 | print | verb | printed | To put text or an image on a sheet. |
 | probe | name | probes | A panorama that a room uses for reflections. |
-| procedure | name | procedures | A module that gives the steps of a task. |
 | process | name | processes | A program that runs. |
 | processor | name | - | The part of a computer that runs programs. |
 | profile | name | profiles | The data about the owner in `data/profile.json`. |
@@ -508,9 +509,8 @@ This table gives the approved technical names and technical verbs of the project
 | receive | name | - | The way that a thing opens for the reader when the thing has no model in the room. |
 | recipe | name | recipes | The settings that make a material in Blender. |
 | recorder | name | - | A test helper that records the meshes of the reader in each frame. |
-| Red Hat | name | - | The company that published the modular documentation guide. |
 | reduced | name | - | Only in "reduced motion". |
-| reference | name | references | A module that gives facts in tables or lists. |
+| reference | name | references | A documentation page that gives facts in tables or lists, with no instructions. |
 | reflect | verb | reflects, reflected | To send light back from a surface. |
 | reflectance | name | - | The part of the light that a surface reflects. |
 | reflection | name | reflections | An image of a thing on a mirror or on a polished surface. |
@@ -677,10 +677,11 @@ This table gives the approved technical names and technical verbs of the project
 | transform | name | transforms | The position, the direction and the size of a node. |
 | trap | name | - | A shell function that runs when a signal comes. |
 | triangle | name | triangles | A face with three corners. |
-| troubleshooting | name | - | The section of a procedure that tells how to correct a problem. |
+| troubleshooting | name | - | The section of a how-to guide that tells how to correct a problem. |
 | TSV | name | - | A text format of a table, with a tab between the values. |
 | tube | name | - | A long container with a section that is a circle. |
 | turn | verb | turns, turned | To move around an axis. |
+| tutorial | name | tutorials | A documentation page that gives a new person the steps of a full task, to a result that works. |
 | TypeScript | name | - | The JavaScript language with types. |
 | UI SDK | name | - | The library of components that the page layer uses with Solid. |
 | unfold | verb | unfolds | To open as a sheet that comes out of a route stop. |
@@ -696,7 +697,7 @@ This table gives the approved technical names and technical verbs of the project
 | variable | name | variables | A name with a value in a shell or a program. |
 | vehicle | name | - | A thing that moves persons or cargo. |
 | venue | name | - | The place of a talk. |
-| verification | name | - | The last section of a procedure, which tells how to make sure that the steps have the correct result. |
+| verification | name | - | The section of a how-to guide that tells how to make sure that the steps have the correct result. |
 | vertex | name | vertices | A corner of a triangle. |
 | vertical | name | - | Up and down. |
 | view | name | views | What the camera shows. |
