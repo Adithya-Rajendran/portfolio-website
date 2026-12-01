@@ -1,0 +1,31 @@
+---
+type: reference
+title: The build commands and files
+depends: [docs/reference/review-pages.md]
+---
+# The build commands and files
+
+This reference gives the commands of `pnpm build`, their output and the files that hold the configuration of the build.
+
+## Commands
+
+`pnpm build` runs these three commands, in this sequence:
+
+| Command | Output |
+|---|---|
+| `vite build` | `dist/index.html`, the bundles and the CSS files in `dist/app/`, and a copy of each file of `public/` |
+| `vite build --mode review` | The review pages `dist/blueprint.html` and `dist/asset.html`, with their scripts in `dist/app/review/` |
+| `python3 tools/site.py --shell dist/index.html --out dist` | The pages, the JSON files and the endpoints, from the shell that Vite wrote |
+
+- [The review pages](review-pages.md) tells which pages the upload does not include.
+
+## Files
+
+- three.js 0.181.2 comes from the `three` package.
+- The Basis transcoder is not in the bundle. The KTX2 loader reads its two files from `public/vendor/basis/`.
+- `public/404.html` does not move. After `vite build`, `pnpm build` changes its two links to CSS files into the link to the CSS file in `dist/app/`.
+- `vite.config.ts` holds the configuration of the two Vite commands.
+- Vite also writes a source map of the bundle in `dist/app/`. The page does not link to it, and `public/.assetsignore` keeps it out of the upload. The pictures tier reads the source map to find the function that contains each call to `Math.random`. Each of these functions has a fixed sequence of numbers. A table in `tools/docker/detsnap.mjs` gives one sequence to some functions, so a move of a function to a different file does not change the pictures. If the source map is not there, the pictures tier fails.
+- `package.json` gives the scripts `dev`, `build` and `preview`, and the versions of the packages.
+- `pnpm-lock.yaml` records the versions of all packages.
+- The CI host installs the packages with `pnpm install --frozen-lockfile --ignore-scripts`, so no package runs a script when it installs.

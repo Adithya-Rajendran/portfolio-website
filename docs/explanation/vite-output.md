@@ -1,0 +1,35 @@
+---
+type: explanation
+title: The Vite output
+depends: [docs/reference/build-files.md, docs/explanation/page-generator.md, docs/reference/endpoints.md, docs/reference/test-hooks.md, docs/explanation/page-layer.md]
+---
+# The Vite output
+
+`pnpm build` makes the site that the servers send and that Cloudflare publishes.
+It writes all files into `dist/`, and Git does not keep this directory.
+[The build commands and files](../reference/build-files.md) gives the commands of `pnpm build`, their output and the configuration files.
+[The page generator](page-generator.md) tells how the generator makes a page from the shell.
+
+## The bundles
+
+Vite makes a small bundle from `src/main.js`.
+Vite makes a second bundle from `src/legacy-shell/shell.js`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
+
+The two bundles share no file, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
+
+Vite also makes a bundle from `src/app/main.tsx` and Solid, and a bundle from the demo, its CSS file and UI SDK.
+`src/main.js` loads these two bundles only for the page layer. See [the page layer](page-layer.md#start).
+
+Vite makes one CSS file from `src/styles/style.css` and `src/styles/post.css`.
+The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.
+For this reason, the cache rule of `/app/*` is `immutable`. See [the cache rules](../reference/endpoints.md#cache-rules).
+
+## The server of Vite
+
+`pnpm dev` writes the pages into `public/` with `tools/site.py --shell index.html --out public`.
+Then it starts the server of Vite, which serves `index.html`, `src/` and `public/`.
+These pages load `/src/main.js` from the server of Vite, so a change to a script shows after a new load of the page.
+For a path with no file, the server of Vite sends the status 404, as the published site does.
+The server of Vite shows the review pages at `/src/pages/blueprint.html` and `/src/pages/asset.html`.
+
+On the server of Vite and on each DEV host, `src/legacy-shell/shell.js` also sets `window.__modules` for the tests. See [the test hooks](../reference/test-hooks.md#modules-for-the-tests).
