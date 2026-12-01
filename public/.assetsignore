@@ -2,7 +2,7 @@
 .generated-files
 
 # developer and review pages: the previews and the test server serve them, the deployed site never does
-# (docs/ref_review-pages.md). The build puts their scripts under /app/review/.
+# (docs/reference/review-pages.md). The build puts their scripts under /app/review/.
 /blueprint.html
 /blueprint/
 /asset.html
