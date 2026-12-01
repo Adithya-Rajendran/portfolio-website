@@ -34,7 +34,7 @@
       "system": "Departure boards and HUD",
       "mode": "display",
       "parts": "At idle, fixed panels redraw the countdown and blinking status, fade through messages, advance the roster highlight, update the boarding bar and nudge the crossing marker. The manifest is fixed; the HUD countdown also updates. The panels are not selectable.",
-      "evidence": "public/content.json: rooms.lobby.screens, rooms.lobby.sub; src/engine/screens.ts: LAYOUTS, FIGURES.crossing, createScreens.update; src/engine/room/picks.ts: screen picks; src/legacy-shell/shell.js: tick"
+      "evidence": "public/content.json: rooms.lobby.screens, rooms.lobby.sub; src/engine/screens.ts: LAYOUTS, FIGURES.crossing, createScreens.update; src/engine/room/picks.ts: screen picks; src/app/components/Hero.tsx: live values"
     },
     {
       "system": "Lounge door and Ring Line access",

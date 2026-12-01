@@ -1,10 +1,10 @@
-// Unit tests of addresses(): the room and the reading that an address names.
+// Unit tests of the room and the reading that an address names, and of the switches that an address keeps.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { addresses } from './address.js';
+import { addresses, keptSearch, split } from './address.ts';
 
-const content = JSON.parse(readFileSync(new URL('../../public/content.json', import.meta.url), 'utf8'));
-const { roomAt, route } = addresses(content.rooms);
+const content = JSON.parse(readFileSync(new URL('../../../public/content.json', import.meta.url), 'utf8'));
+const { roomAt, route, urlFor } = addresses(content.rooms, '?shot=hero');
 const at = (pathname: string, hash = '') => route({ pathname, hash });
 
 describe('route', () => {
@@ -35,6 +35,10 @@ describe('route', () => {
   test('an unknown path is the lobby with nothing to read', () => {
     expect(at('/nowhere/at-all/')).toEqual({ id: 'lobby', read: null });
   });
+
+  test('a fragment of the lobby is a place in the page, not a reading', () => {
+    expect(at('/', '#top')).toEqual({ id: 'lobby', read: null });
+  });
 });
 
 describe('roomAt', () => {
@@ -42,5 +46,21 @@ describe('roomAt', () => {
     expect(roomAt('/blog/my-homelab/')).toEqual(['writing', '/blog/']);
     expect(roomAt('/')).toEqual([null, '/']);
     expect(roomAt('/nowhere/')).toEqual([null, '/nowhere/']);
+  });
+});
+
+describe('the switches of an address', () => {
+  test('a room query names nothing and is not kept', () => {
+    expect(keptSearch(new URLSearchParams('room=about&shot=hero'))).toBe('?shot=hero');
+    expect(keptSearch(new URLSearchParams('room=about'))).toBe('');
+  });
+
+  test('the address of a room keeps the switches', () => {
+    expect(urlFor('writing')).toBe('/blog/?shot=hero');
+    expect(addresses(content.rooms).urlFor('lobby')).toBe('/');
+  });
+
+  test('split gives the parts of an address', () => {
+    expect(split('/blog/a/?shot=hero#b')).toEqual({ pathname: '/blog/a/', search: '?shot=hero', hash: '#b' });
   });
 });

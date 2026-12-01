@@ -159,7 +159,7 @@ test.describe('failures', () => {
     expect(errors).toEqual([]);
   });
 
-  for (const [what, stem] of [['station code', 'shell'], ['page layer', 'main']] as const) {
+  for (const [what, stem] of [['station code', 'boot'], ['page layer', 'main']] as const) {
     for (const path of ['/', '/about/']) {
       test('when the ' + what + ' does not load, ' + path + ' is a plain page with a notice', async ({ page }, info) => {
         desktopOnly(info.project.name);
@@ -207,7 +207,7 @@ test.describe('failures', () => {
     expect(errors).toEqual([]);
   });
 
-  for (const stem of ['index', 'preload-helper', 'regions']) {
+  for (const stem of ['index', 'preload-helper', 'plain']) {
     test('when the entry file ' + stem + ' does not load, / is a plain page with a notice', async ({ page }, info) => {
       desktopOnly(info.project.name);
       const errors = pageErrors(page);

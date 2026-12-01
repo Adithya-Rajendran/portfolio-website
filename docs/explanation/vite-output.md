@@ -13,11 +13,11 @@ It writes all files into `dist/`, and Git does not keep this directory.
 ## The bundles
 
 Vite makes a small bundle from `src/main.js`.
-Vite makes a second bundle from `src/legacy-shell/shell.js`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
+Vite makes a second bundle from `src/app/shell/boot.ts`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
 
 The two bundles share no file, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
 
-Vite also makes a bundle from `src/app/main.tsx` and Solid.
+Vite also makes a bundle from `src/app/main.tsx`, Solid and `@solidjs/router`.
 It makes a bundle from the demo and its CSS file, and a bundle for each part of UI SDK.
 `src/main.js` loads the bundle of `src/app/main.tsx` when it starts, because Solid draws the head-up display.
 The head-up display loads the bundle of the button of UI SDK after the first room loads.
@@ -35,4 +35,4 @@ These pages load `/src/main.js` from the server of Vite, so a change to a script
 For a path with no file, the server of Vite sends the status 404, as the published site does.
 The server of Vite shows the review pages at `/src/pages/blueprint.html` and `/src/pages/asset.html`.
 
-On the server of Vite and on each DEV host, `src/legacy-shell/shell.js` also sets `window.__modules` for the tests. See [the test hooks](../reference/test-hooks.md#modules-for-the-tests).
+On the server of Vite and on each DEV host, `src/app/shell/boot.ts` also sets `window.__modules` for the tests. See [the test hooks](../reference/test-hooks.md#modules-for-the-tests).

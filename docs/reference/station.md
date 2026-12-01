@@ -9,7 +9,7 @@ This reference gives the parts of `Station`, which `createStation(canvas, conten
 
 The types are in `src/engine/types.ts`.
 
-The page code in `src/legacy-shell/` and the page layer in `src/app/` use only `Station` to control the engine.
+The page layer in `src/app/` uses only `Station` to control the engine.
 
 The lines of the engine that use the page are in [the page parts that the engine uses](engine-dom.md).
 
@@ -17,10 +17,10 @@ The lines of the engine that use the page are in [the page parts that the engine
 
 | Argument | Set by | Contents |
 |---|---|---|
-| `canvas` | `src/legacy-shell/shell.js` | The `<canvas id="scene">` element. |
-| `content` | `src/legacy-shell/shell.js` | The data of `content.json` after `furnish()` of `src/content/site.js`. |
-| `site` | `src/legacy-shell/shell.js` | The posts, the projects and the profile from `loadSite()` of `src/content/load.js`. |
-| `host` | `src/legacy-shell/shell.js` | The functions of the page that the engine calls. See the list below. |
+| `canvas` | `src/app/shell/boot.ts` | The `<canvas id="scene">` element. |
+| `content` | `src/app/shell/boot.ts` | The data of `content.json` after `furnish()` of `src/content/site.js`. |
+| `site` | `src/app/shell/boot.ts` | The posts, the projects and the profile from `loadSite()` of `src/content/load.js`. |
+| `host` | `src/app/shell/boot.ts` | The functions of the page that the engine calls. See the list below. |
 
 ## Functions of host
 
