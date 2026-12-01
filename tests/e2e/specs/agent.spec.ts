@@ -1,4 +1,4 @@
-// End-to-end spec of the agent bridge: an agent reads the room, inspects a thing, opens a reading, chooses a volume, moves between rooms and is refused, and the switch that keeps the bridge out
+// End-to-end spec of the agent bridge: reading, inspecting, choosing a volume, moving between rooms, a refused step, and the switch.
 import { expect, test, ROOM_OF } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 

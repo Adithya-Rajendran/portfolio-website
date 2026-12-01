@@ -20,7 +20,7 @@ This reference gives the directories of the repository and the files that the si
 | `src/app/components/` | The components of the page layer. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
 | `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
-| `src/app/agent/` | The switch of the agent bridge and the rules that allow, ask a person or refuse each action. |
+| `src/app/agent/` | The switch of the agent bridge and its rules: the actions that it allows, the actions that a person must accept, and the actions that it refuses. |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](review-pages.md). |
 | `src/styles/` | The CSS files. |

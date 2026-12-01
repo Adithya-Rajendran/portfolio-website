@@ -16,7 +16,7 @@ This table gives the approved technical names and technical verbs of the project
 | adaptive | name | - | Only in "adaptive threshold" and "adaptive quality": a value that the program changes while it runs. |
 | agency | name | - | An organization, for example NASA. |
 | agent | name | agents | A program that does a task in the repository for the owner. |
-| agent bridge | name | agent bridges | The page code that lets a program in the browser read the components of the page and use their actions. |
+| agent bridge | name | agent bridges | The page code that gives the components of the page and their actions to a program in the browser. |
 | alt | name | - | Only in "alt text": the text that tells what an image shows, for a person who cannot see it. |
 | angle | name | angles | The difference in direction between two lines. |
 | angular | name | - | Only in "angular pass": a bake pass for one angle of the sky or one position of the orrery. |
