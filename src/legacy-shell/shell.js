@@ -8,6 +8,8 @@ import { addresses } from './address.js';
 import { createDisplay } from './display.js';
 import { readerPort } from '../app/reader/port.ts';
 
+const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
 export async function boot(stayPlain, data, page) {
   const { drawn } = page;
   const Q = params();
@@ -256,7 +258,7 @@ export async function boot(stayPlain, data, page) {
     if (!station.room.get().id || busy() || plain()) return;
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
-    if (e.key !== 'Escape' && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
+    if (PICK_KEYS.has(e.key) && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }

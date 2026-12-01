@@ -69,6 +69,9 @@ describe('scene-picks', () => {
     expect(document.activeElement).toBe(item('c'));
     const up = press('c', 'ArrowUp');
     expect(up.defaultPrevented).toBe(true);
+    const view_ = press('c', 'v');
+    expect(view_.defaultPrevented, 'V goes on to the page, which switches the view').toBe(false);
+    expect(document.activeElement).toBe(item('c'));
   });
 
   it('inspects on the first Enter and reads on the second', async () => {

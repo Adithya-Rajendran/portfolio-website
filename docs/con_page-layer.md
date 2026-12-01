@@ -46,7 +46,7 @@ The components receive the `Station` and the accessors from `StationContext`.
 
 - `Tab` goes to one button of the group. That button is on a pick that shows.
 - An arrow key moves to the next pick that shows in the direction of the key on the screen. `Home` and `End` go to the first pick and the last pick.
-- An arrow key on a button of the group does not step the tour.
+- An arrow key on a button of the group does not step the tour. Other keys, for example `V`, go on to the page.
 - The first `Enter` on a button selects the pick, as a click does. The second `Enter` reads the pick, if the pick has an article. If the pick has no article, the page does not change on the second `Enter`.
 - `Escape` goes back to the room. When no pick is in focus, `Escape` removes the keys from the button. `Escape` also removes the last words of the group from the live region.
 - When the keys go to a button, a screen reader tells the name and the verb of its pick.
