@@ -274,8 +274,10 @@ async function run(name) {
     const k = await open(ctx, '/blog/', P);
     await k.evaluate(TERMINAL); await until(k, (n) => document.querySelectorAll('#ways.list [data-option]').length === n, posts.length, 20000); await k.waitForTimeout(1800);
     await k.evaluate(() => document.activeElement?.blur());
-    let reached = 0; for (; reached < 60; reached++) { await k.keyboard.press('Tab'); if (await k.evaluate(() => document.activeElement?.dataset?.option === '1')) break; }
-    chk(8, reached < 60, 'Tab reaches the second volume in the list', `after ${reached + 1} presses`);
+    let reached = 0; for (; reached < 60; reached++) { await k.keyboard.press('Tab'); if (await k.evaluate(() => document.activeElement?.dataset?.option !== undefined)) break; }
+    for (let d = 0; d < posts.length && reached < 60 && !(await k.evaluate(() => document.activeElement?.dataset?.option === '1')); d++) await k.keyboard.press('ArrowDown');
+    const second = await k.evaluate(() => document.activeElement?.dataset?.option === '1');
+    chk(8, reached < 60 && second, 'Tab reaches the list and Down reaches the second volume', `after ${reached + 1} presses of Tab`);
     await k.keyboard.press('Enter');
     const heldOk = await until(k, (s) => window.__lobby.held() === s, posts[1].slug, 120000);
     chk(8, heldOk, 'Enter on a volume brings it', await k.evaluate(() => window.__lobby.held()));
