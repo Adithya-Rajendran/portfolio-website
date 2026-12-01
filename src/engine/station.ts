@@ -154,7 +154,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     const label = content.rooms[id].loading;
     busy = true; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
-    if (room) { await sleep(500); room.dispose(); room = null; seen = null; }
+    if (room) { await sleep(500); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); }
     roomState.set({ id: null, status: 'loading', progress: 0, label });
     let next: Room;
     try {
