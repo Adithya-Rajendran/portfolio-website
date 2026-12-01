@@ -1,0 +1,4 @@
+/* The custom properties of the site: its colours, its edge and its type faces. */
+:root { --cy: #7fe3ff; --am: #ff9a4a; --fg: #e9f4fa; --soft: #a9c0cd; --edge: clamp(16px, 3vw, 40px);
+  --ink: #dcecf5; --rule: rgba(127,227,255,.22); --text: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; }

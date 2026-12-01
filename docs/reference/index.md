@@ -1,7 +1,7 @@
 ---
 type: index
 title: Reference
-depends: [docs/reference/rooms.md, docs/reference/urls.md, docs/reference/source-files.md, docs/reference/content-json.md, docs/reference/scene-json.md, docs/reference/test-hooks.md, docs/reference/station.md, docs/reference/engine-dom.md, docs/reference/review-pages.md, docs/reference/content-sources.md, docs/reference/post-file.md, docs/reference/project-file.md, docs/reference/profile-file.md, docs/reference/sanity-archive.md, docs/reference/sanity-conversion.md, docs/reference/generator-output.md, docs/reference/blog-pages.md, docs/reference/room-pages.md, docs/reference/page-head.md, docs/reference/site-json.md, docs/reference/endpoints.md, docs/reference/room-files.md, docs/reference/build-files.md, docs/reference/bake-runners.md, docs/reference/model-tools.md, docs/reference/lighting-checks.md, docs/reference/ci-host.md, docs/reference/ci-tiers.md, docs/reference/ci-jobs.md, docs/reference/local-runs.md, docs/reference/suite.md, docs/reference/hd630-runner.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/python-tests.md, docs/reference/browser-scripts.md, docs/reference/e2e-files.md, docs/reference/e2e-map.md]
+depends: [docs/reference/rooms.md, docs/reference/urls.md, docs/reference/source-files.md, docs/reference/content-json.md, docs/reference/scene-json.md, docs/reference/test-hooks.md, docs/reference/station.md, docs/reference/engine-dom.md, docs/reference/review-pages.md, docs/reference/content-sources.md, docs/reference/post-file.md, docs/reference/project-file.md, docs/reference/profile-file.md, docs/reference/sanity-archive.md, docs/reference/sanity-conversion.md, docs/reference/generator-output.md, docs/reference/blog-pages.md, docs/reference/room-pages.md, docs/reference/page-head.md, docs/reference/site-json.md, docs/reference/endpoints.md, docs/reference/room-files.md, docs/reference/build-files.md, docs/reference/bake-runners.md, docs/reference/model-tools.md, docs/reference/lighting-checks.md, docs/reference/ci-host.md, docs/reference/ci-tiers.md, docs/reference/ci-jobs.md, docs/reference/local-runs.md, docs/reference/hd630-runner.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/python-tests.md, docs/reference/browser-scripts.md, docs/reference/e2e-files.md, docs/reference/e2e-map.md]
 ---
 # Reference
 
@@ -54,7 +54,6 @@ This index gives the reference pages of the project.
 - [The check tiers](ci-tiers.md)
 - [The job directory and the caches](ci-jobs.md)
 - [Local runs of the tiers](local-runs.md)
-- [The suite reference](suite.md)
 - [The HD 630 runner](hd630-runner.md)
 - [Documentation and comment checks](doc-checks.md)
 - [The type check, the lint check and the unit tests](js-checks.md)

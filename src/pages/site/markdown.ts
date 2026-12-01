@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA } from './paths.ts';
 import { ContentError } from './errors.ts';
+import { RESERVED_PREFIXES } from './ids.ts';
 import { displaySize, imageFile, mediaName } from './images.ts';
 import { WS, bisectLeft, bisectRight, isSpace, lstrip, quote, startsWith, strip } from './py.ts';
 
@@ -84,7 +85,8 @@ export class Doc {
   }
 
   uniqueId(text: string): string {
-    const base = text.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-') || 'section';
+    const plain = text.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-') || 'section';
+    const base = RESERVED_PREFIXES.some((p) => plain.startsWith(p)) ? 'h-' + plain : plain;
     let id = base, n = 1;
     while (this.ids.has(id)) {
       n += 1;

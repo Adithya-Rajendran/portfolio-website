@@ -26,4 +26,4 @@ This reference gives the files that the page generator (`src/pages/site/`) write
 - The only inline `<script>` that it writes is the JSON-LD, in which each `<` is `\u003c`.
 - It permits only the links that start with `http:`, `https:`, `mailto:` or `/`. Other links change to their text, with no link. External links have `target="_blank" rel="noopener"`.
 - A link to a project goes to the page of the project, `/portfolio/<slug>/`.
-- The ids of the headings of a page are unique. No id is an id of the shell or of `RUNTIME_IDS` in `src/pages/site/build.ts`.
+- The ids of the headings of a page are unique. No id is an id of the shell or of `RUNTIME_IDS` in `src/pages/site/ids.ts`, and no id starts with a text of `RESERVED_PREFIXES` in the same file.

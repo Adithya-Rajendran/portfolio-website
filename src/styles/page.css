@@ -1,0 +1,19 @@
+/* The plain page: the article without the station, its nav and the notice about the station. */
+#page { display: none; }
+html:not(.station) { height: auto; overflow: auto; background: #04060a; }
+html:not(.station) body { height: auto; overflow: visible; background: radial-gradient(1200px 700px at 50% -200px, rgba(40,110,150,.22), rgba(4,6,10,0) 70%) no-repeat #04060a; }
+html:not(.station) #page { display: block; max-width: 760px; margin: 0 auto; padding: clamp(84px, 12vh, 130px) 22px 120px; }
+html:not(.station) #scene, html:not(.station) #hud, html:not(.station) #inspectbar { visibility: hidden; pointer-events: none; }
+html:not(.station):not(.reading) #loader { display: none; }
+body:has(> #page) > noscript { display: none; }
+#nogl { max-width: 760px; margin: clamp(112px, 14vh, 140px) auto 0; padding: 0 22px; font: 17px/1.7 var(--text); color: #b9d2df; }
+#nogl a { color: var(--cy); text-underline-offset: 3px; }
+html:not(.station) body:not(:has(> #page)) { display: flow-root; min-height: 100vh; }
+#page > #nogl { margin: 0 0 34px; padding: 10px 0 10px 20px; border-left: 2px solid var(--am); font-size: 15px; }
+#pagenav { display: none; }
+html:not(.station) #pagenav { display: flex; flex-wrap: wrap; gap: 12px 26px; position: absolute; left: 0; right: 0; top: 0; max-width: 760px; margin: 0 auto; padding: 26px 22px 0;
+  font: 600 12px "Eurostile", "Michroma", "Segoe UI", "Helvetica Neue", Arial, sans-serif; letter-spacing: .32em; }
+#pagenav a { color: var(--fg); text-decoration: none; padding-bottom: 7px; border-bottom: 1px solid rgba(127,227,255,.5); }
+#pagenav a:hover, #pagenav a:focus-visible { color: var(--cy); border-bottom-color: var(--cy); }
+#pagenav a + a { color: var(--soft); }
+@media (max-width: 720px) { html:not(.station) #pagenav { gap: 10px 18px; font-size: 11px; letter-spacing: .24em; } html:not(.station) #page { padding-top: 112px; } }
