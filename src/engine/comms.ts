@@ -11,7 +11,7 @@ interface Layout {
   W: number; H: number; size: [number, number]; lift: number; drone: [number, number]; m: number; standby: [number, number, number]; invite: [number, number];
   T: { top: number; kick: number; lede: number; ledeMax: number; body: number; btn: number; sub: number; gap: number; links: number };
 }
-interface Link { label: string; url: string; strong: boolean; sub: string; el: HTMLAnchorElement }
+interface Link { label: string; url: string; strong: boolean; sub: string }
 type Uniforms = { tMap: { value: THREE.Texture | null }; uOpen: { value: number }; uLife: { value: number }; uGain: { value: number }; uSize: { value: THREE.Vector2 } };
 
 const INK = { fg: '#f4faff', soft: 'rgba(224,240,255,0.93)', line: 'rgba(150,215,255,0.62)', cy: '#9be6ff', warm: '#ffdcae',
@@ -24,7 +24,6 @@ const LAYOUT: { land: Layout; port: Layout } = {
           T: { top: 96, kick: 32, lede: 60, ledeMax: 4, body: 42, btn: 48, sub: 30, gap: 20, links: 150 } },
 };
 const STANDBY = 0.62, REACH = 0.45, HALO = 0.16;
-const focusable = (e: Element | null): e is HTMLElement | SVGElement => e instanceof HTMLElement || e instanceof SVGElement;
 const still = reducedMotion();
 const inside = ([x0, y0, x1, y1]: Rect, x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const UNFOLD = `float ox = smoothstep(0.0, 0.45, uOpen), oy = smoothstep(0.25, 1.0, uOpen);`;
@@ -70,7 +69,7 @@ function halo(uniforms: Uniforms) {
   });
 }
 
-export function createComms({ scene, center, facing, text }: CommsOptions): Comms {
+export function createComms({ scene, center, facing, text, view }: CommsOptions): Comms {
   const root = new THREE.Group(); root.position.copy(center); root.lookAt(center.clone().add(facing)); scene.add(root);
   const web = (k: [string, string]) => { try { return /^https?:$/.test(new URL(k[1], location.href).protocol); } catch { return false; } };
   const kept = (text.links || []).filter(web).slice(0, 6);
@@ -82,7 +81,7 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(), halo(U)); glow.renderOrder = 6; root.add(glow);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ visible: false })); root.add(hit);
   function layout() {
-    const next = LAYOUT[innerWidth < innerHeight * 0.9 ? 'port' : 'land']; if (next === shown) return false;
+    const [vw, vh] = view(), next = LAYOUT[vw < vh * 0.9 ? 'port' : 'land']; if (next === shown) return false;
     shown = L = next; T = L.T; W = cv.width = L.W; H = cv.height = L.H; U.uSize.value.set(...L.size);
     tex?.dispose(); tex = canvasTexture(cv, { anisotropy: 8 }); U.tMap.value = tex;
     for (const m of [dark, panel, hit, glow]) { m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(L.size[0] + (m === glow ? 2 * HALO : 0), L.size[1] + (m === glow ? 2 * HALO : 0)); }
@@ -105,31 +104,14 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   const aura = new THREE.Mesh(shape(0.5, 0.3, 0.4), auraMat);
   drone.add(body, band, aura);
 
-  const dom = Object.assign(document.createElement('section'), { id: 'comms', inert: true }); dom.setAttribute('aria-label', text.title); dom.dataset.mode = 'links';
-  dom.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:1;pointer-events:none;';
-  const OVER = 'position:absolute;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;border-radius:0;background:none;color:transparent;opacity:0;overflow:hidden;font:16px sans-serif;outline:0;-webkit-tap-highlight-color:transparent;cursor:pointer;';
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]>, attrs: Record<string, string> = {}) => { const e = Object.assign(document.createElement(tag), props); for (const k in attrs) e.setAttribute(k, attrs[k]);
-    e.style.cssText = OVER; dom.append(e); return e; };
   const links = kept.map((k, i): Link => {
     const u = new URL(k[1], location.href);
-    const host = u.origin === location.origin ? (u.pathname.match(/\.(\w+)$/)?.[1] ?? '').toUpperCase() : u.hostname.replace(/^www\./, '');
-    const sub = i === 0 && text.writeNote ? `${text.writeNote} · ${host}` : host;
-    const attrs = {
-      ...(text.opens ? { 'aria-label': `${k[0]}, ${text.opens}` } : {}),
-      ...(i === 0 && text.writeNote ? { 'aria-description': text.writeNote } : {}),
-    };
-    return { label: k[0], url: k[1], strong: i === 0, sub, el: el('a', { href: u.href, target: '_blank', rel: 'noopener', textContent: k[0] }, attrs) };
+    const host = u.origin === location.origin ? (u.pathname.match(/[.](\w+)$/)?.[1] ?? '').toUpperCase() : u.hostname.replace(/^www[.]/, '');
+    return { label: k[0], url: k[1], strong: i === 0, sub: i === 0 && text.writeNote ? `${text.writeNote} · ${host}` : host };
   });
-  document.body.append(dom);
-  const pressed = links.map((k) => k.el), zones = new Map<HTMLElement, Rect>();
-  let hover: HTMLElement | null = null, keys = false, opener: Element | null = null;
+  const zones = new Map<number, Rect>();
+  let hover: number | null = null, ring: number | null = null;
   const redraw = () => { draw(); if (tex) tex.needsUpdate = true; };
-  for (const p of pressed) {
-    p.addEventListener('focus', redraw); p.addEventListener('blur', redraw);
-    p.addEventListener('pointerenter', () => { hover = p; redraw(); }); p.addEventListener('pointerleave', () => { if (hover === p) { hover = null; redraw(); } });
-  }
-  const onKey = () => { keys = true; }, onPointer = () => { keys = false; };
-  addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPointer, true);
 
   function font(weight: string | number, size: number, family = SANS, gap = 0) { c.font = `${weight} ${size}px ${family}`; spacing(c, gap); }
   const wrap = (str: string | undefined, width: number, most = 99) => { const ls = (str || '').split('\n').flatMap((para) => wrapWords(c, para.split(/(?<= )/), width, '')).map((l) => l.trim()).filter(Boolean); return ls.length > most ? [...ls.slice(0, most - 1), ls[most - 1].replace(/[\s,;:.]*\S*$/, '…')] : ls; };
@@ -137,20 +119,19 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
     font(600, size, SANS, size * 0.3); c.fillStyle = ink; c.textAlign = align; c.fillText(str.toUpperCase(), x + (align === 'left' ? 0 : size * (align === 'center' ? 0.15 : 0.3)), y); c.textAlign = 'left'; };
   const shrink = (str: string, width: number, size: number, least: number, set: (q: number) => void) => { for (set(size); c.measureText(str).width > width && size > least; set(size -= 2)); return size; };
   const rounded = (x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
-  const focused = (e: Element) => document.activeElement === e && e.matches(':focus-visible');
   function arrow(x: number, y: number, s: number, ink: string) {
     c.strokeStyle = ink; c.lineWidth = Math.max(3, s * 0.15); c.lineCap = c.lineJoin = 'round';
     c.beginPath(); c.moveTo(x, y + s); c.lineTo(x + s, y); c.moveTo(x + s * 0.28, y); c.lineTo(x + s, y); c.lineTo(x + s, y + s * 0.72); c.stroke(); c.lineCap = 'butt'; c.lineJoin = 'miter';
   }
-  function button(e: HTMLElement, [x, y, w, h]: Rect, name: string, { sub = '', out = false, strong = false }: { sub?: string; out?: boolean; strong?: boolean } = {}) {
-    const on = hover === e, ink = strong ? INK.warm : INK.cy, pad = Math.min(36, w * 0.09), s = T.btn, as = s * 0.46, room = w - 2 * pad - (out ? as + 18 : 0), mid = y + h / 2;
+  function button(i: number, [x, y, w, h]: Rect, name: string, { sub = '', out = false, strong = false }: { sub?: string; out?: boolean; strong?: boolean } = {}) {
+    const on = hover === i, ink = strong ? INK.warm : INK.cy, pad = Math.min(36, w * 0.09), s = T.btn, as = s * 0.46, room = w - 2 * pad - (out ? as + 18 : 0), mid = y + h / 2;
     rounded(x, y, w, h, 16); c.fillStyle = on ? INK.lit : INK.fill; c.fill(); c.lineWidth = on || strong ? 4 : 2.5; c.strokeStyle = on || strong ? ink : INK.line; c.stroke();
-    if (focused(e)) { rounded(x - 10, y - 10, w + 20, h + 20, 24); c.lineWidth = 5; c.strokeStyle = INK.warm; c.stroke(); }
+    if (ring === i) { rounded(x - 10, y - 10, w + 20, h + 20, 24); c.lineWidth = 5; c.strokeStyle = INK.warm; c.stroke(); }
     const z = shrink(name, room, s, 24, (q) => font(500, q)), base = sub ? mid + z * 0.04 : mid + z * 0.35;
     c.fillStyle = INK.fg; c.fillText(name, x + pad, base);
     if (sub) { shrink(sub, w - 2 * pad, T.sub, 16, (q) => font(400, q, SANS, 1)); c.fillStyle = INK.soft; c.fillText(sub, x + pad, base + T.sub * 1.55); }
     if (out) arrow(x + w - pad - as, base - z * 0.36 - as / 2, as, on ? INK.fg : ink);
-    zones.set(e, [x, y, x + w, y + h]);
+    zones.set(i, [x, y, x + w, y + h]);
   }
   function invitation() {
     const [y0, y1, kick] = L.standby, s: CommsStandby = text.standby || {}, what = s.invite ?? '', [most, rows] = L.invite, x = W / 2;
@@ -186,13 +167,13 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
     const { m } = L, [cols, rows] = grid(); if (!rows) return;
     if (links.length === 3 && L === LAYOUT.port) {
       const bh = (y1 - y0 - T.gap) / 2, bw = (W - 2 * m - T.gap) / 2;
-      button(links[0].el, [m, y0, W - 2 * m, bh], links[0].label, { sub: links[0].sub, out: true, strong: links[0].strong });
-      button(links[1].el, [m, y0 + bh + T.gap, bw, bh], links[1].label, { sub: links[1].sub, out: true, strong: links[1].strong });
-      button(links[2].el, [m + bw + T.gap, y0 + bh + T.gap, bw, bh], links[2].label, { sub: links[2].sub, out: true, strong: links[2].strong });
+      button(0, [m, y0, W - 2 * m, bh], links[0].label, { sub: links[0].sub, out: true, strong: links[0].strong });
+      button(1, [m, y0 + bh + T.gap, bw, bh], links[1].label, { sub: links[1].sub, out: true, strong: links[1].strong });
+      button(2, [m + bw + T.gap, y0 + bh + T.gap, bw, bh], links[2].label, { sub: links[2].sub, out: true, strong: links[2].strong });
       return;
     }
     const bw = (W - 2 * m - T.gap * (cols - 1)) / cols, bh = (y1 - y0 - T.gap * (rows - 1)) / rows;
-    links.forEach((k, i) => button(k.el, [m + (i % cols) * (bw + T.gap), y0 + Math.floor(i / cols) * (bh + T.gap), bw, bh], k.label, { sub: k.sub, out: true, strong: k.strong }));
+    links.forEach((k, i) => button(i, [m + (i % cols) * (bw + T.gap), y0 + Math.floor(i / cols) * (bh + T.gap), bw, bh], k.label, { sub: k.sub, out: true, strong: k.strong }));
   }
   function draw() {
     const { m } = L, bottom = H - m;
@@ -204,40 +185,26 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
   }
 
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), at = (v: THREE.Vector3, x: number, y: number, eye: THREE.Camera) => v.set((x / W - 0.5) * L.size[0], (0.5 - y / H) * L.size[1], 0).applyMatrix4(hit.matrixWorld).project(eye);
-  function lay() {
-    const live = expanded && !!cam && open.x > 0.9, events = live ? '' : 'none'; if (dom.style.pointerEvents !== events) dom.style.pointerEvents = events;
-    if (!expanded || !cam) return;
-    const eye = cam; eye.updateMatrixWorld(); eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
-    for (const [e, [x0, y0, x1, y1]] of zones) {
-      at(_a, x0, y0, eye); at(_b, x1, y1, eye);
-      const x = (Math.min(_a.x, _b.x) + 1) / 2 * innerWidth, y = (1 - Math.max(_a.y, _b.y)) / 2 * innerHeight, w = Math.abs(_b.x - _a.x) / 2 * innerWidth, h = Math.abs(_b.y - _a.y) / 2 * innerHeight;
-      const key = [x, y, w, h].map(Math.round).join(); if (e.dataset.at === key) continue;
-      e.dataset.at = key; e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.width = `${w.toFixed(1)}px`; e.style.height = `${h.toFixed(1)}px`;
-    }
-  }
-
   layout(); redraw();
   return {
     root, hit, drone, mode: 'links',
     frame: () => ({ size: L.size, beside: L === LAYOUT.land }),
-    setExpanded(on, camera) {
-      const held = dom.contains(document.activeElement);
-      expanded = on; cam = camera ?? cam; dom.inert = !on; hover = null; redraw();
-      if (!on) { if (held) { const now = document.activeElement; if (focusable(opener) && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true }); else if (focusable(now)) now.blur(); } return; }
-      opener = document.activeElement;
-      const first = keys ? pressed[0] : null;
-      if (first && (keys || matchMedia('(pointer: fine)').matches)) setTimeout(() => expanded && first.focus({ preventScroll: true }), 900);
-    },
+    setExpanded(on, camera) { expanded = on; cam = camera ?? cam; hover = ring = null; redraw(); },
     click(uv) {
-      if (!expanded || open.x < 0.9) return;
-      const x = uv.x * W, y = (1 - uv.y) * H, e = [...zones].find(([, r]) => inside(r, x, y))?.[0];
-      e?.click();
+      if (!expanded || open.x < 0.9) return null;
+      const x = uv.x * W, y = (1 - uv.y) * H, i = [...zones].find(([, r]) => inside(r, x, y))?.[0];
+      return i == null ? null : links[i].url;
     },
-    cursor(uv) { const x = uv.x * W, y = (1 - uv.y) * H, e = [...zones].find(([, r]) => inside(r, x, y))?.[0]; return e ? 'pointer' : ''; },
+    cursor(uv) { const x = uv.x * W, y = (1 - uv.y) * H; return [...zones.values()].some((r) => inside(r, x, y)) ? 'pointer' : ''; },
     typing: () => false,
     expanded: () => expanded,
     links: () => links.map((k) => ({ label: k.label, note: k.sub, url: k.url })),
-    linkRect(i) { const r = links[i] && zones.get(links[i].el); if (!r || !expanded || !cam) return null; at(_a, r[0], r[1], cam); at(_b, r[2], r[3], cam); return [(Math.min(_a.x, _b.x) + 1) / 2, (1 - Math.max(_a.y, _b.y)) / 2, Math.abs(_b.x - _a.x) / 2, Math.abs(_b.y - _a.y) / 2]; },
+    linkRect(i) { const r = zones.get(i); if (!r || !expanded || !cam || open.x <= 0.9) return null; at(_a, r[0], r[1], cam); at(_b, r[2], r[3], cam); return [(Math.min(_a.x, _b.x) + 1) / 2, (1 - Math.max(_a.y, _b.y)) / 2, Math.abs(_b.x - _a.x) / 2, Math.abs(_b.y - _a.y) / 2]; },
+    setLinkState(i, { hover: over, focusVisible }) {
+      if (i === null) hover = ring = null;
+      else { if (over) hover = i; else if (hover === i) hover = null; if (focusVisible) ring = i; else if (ring === i) ring = null; }
+      redraw();
+    },
     setEnv(env) { for (const m of [body.material, band.material]) { m.envMap = env; m.needsUpdate = true; } },
     update(t, dt) {
       if (layout()) redraw();
@@ -248,10 +215,9 @@ export function createComms({ scene, center, facing, text }: CommsOptions): Comm
       const k = 1 + REACH * (1 - near);
       for (const m of [dark, panel, hit, glow]) { m.scale.setScalar(k); m.position.y = L.lift * k; } hit.updateMatrixWorld();
       seed.scale.setScalar(1 - 0.5 * open.x); seed.rotation.z = t * 0.4;
-      lay();
       drone.position.x = L.drone[0] * k; drone.position.y = L.drone[1] * k + Math.sin(t * 1.3) * 0.025;
       drone.rotation.y = -0.45 + Math.sin(t * 0.37) * 0.12; drone.rotation.z = Math.sin(t * 0.9) * 0.04;
     },
-    dispose() { dom.remove(); tex?.dispose(); removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPointer, true); },
+    dispose() { tex?.dispose(); },
   };
 }

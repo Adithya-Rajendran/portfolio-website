@@ -13,7 +13,7 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has the regions `reader` and `picks`, so the legacy shell draws the other regions.
+The list has the regions `reader`, `picks` and `contact`, so the legacy shell draws the other regions.
 
 ## Start
 
@@ -71,6 +71,21 @@ The region gives the links and the title of the article to the shell through it.
 The shell gives the headings of the addresses to the region through it.
 A COPY button copies the code and shows `COPIED` for 1600 ms.
 It also shows a toast of UI SDK that a screen reader reads.
+
+## The Contact region
+
+`src/app/contact/region.tsx` loads `src/app/contact/Contact.tsx` when a room with the links of Comms is ready.
+That component makes `section#comms` with one HTML link for each link in the value `contact` of the `Station`.
+The engine draws the field of Comms and the words of each link, and the HTML links are on the drawings.
+The HTML links are not visible, so the field looks the same as before the page layer.
+In each call of `onFrame`, each link moves to the `Rect` that `contactLinkRect` gives.
+While the field is closed or opens, the links are out of the window and the section does not receive the pointer.
+
+- The section is `inert` while the field is closed.
+- When the pointer goes on a link, or a link gets the keys, the region calls `setContactLinkState`. The field then draws the fill or the ring of that link.
+- When the keys open the field, the first link gets the keys after 900 ms.
+- When the field closes, the keys go back to the control that opened it.
+- A click on the canvas on a link goes to `host.onLink`, which opens the address of the link in a new tab.
 
 ## UI SDK
 

@@ -26,7 +26,7 @@ The lines of the engine that use the page are in [the page parts that the engine
 
 | Function | Used by | Contents |
 |---|---|---|
-| `onLink(href)` | Not used. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. |
+| `onLink(href)` | A click on the canvas on a link of the open field of Comms. The reader region of the page layer gives the links of an article to the page. | The page goes to the address, or goes back when `href` is `null`. The page opens an address that is not a room or an article in a new tab. |
 | `onShown()` | The reader, when the page tells it that the article is in `#reader` | The page writes the address of the article. |
 | `travel(to)` | `Station.travel` and a door with one stop | The page loads the room `to`, with a new address. |
 | `clearance(x0, x1)` | The reader, for the READ glyph | The height of the inspect bar above the bottom of the window between `x0` and `x1`, in CSS px. |
@@ -47,7 +47,7 @@ Each value has `get()` and `subscribe(fn)`.
 | `wideAtRest` | Each frame | The cue | `true` when the full view of the room does not move and no pick is in focus. |
 | `hintTurnDone` | Each frame | The hint | `true` after the visitor turns the route map. |
 | `reader` | Each frame | The reader region and `window.__lobby.reader` | `{ state, url, title, phone }`. `state` is `'closed'`, `'scanning'` or `'open'`. `title` is the title of the post or the project at `url`, or `null`. |
-| `contact` | Each frame | Not read yet | `{ open, links }` for the links of Comms. |
+| `contact` | Each frame | The Contact region | `{ open, links }` for the field of Comms. `open` is `true` while the field is open. Each link is `{ label, note, url }`. |
 | `view` | `setView`, `focus` and each frame | Not read yet | `'wide'` or `'close'`. |
 | `volumesCount` | `enter` | The facts of the room | The count of books on the shelf of the Library. |
 | `turn` | `enter` | The drag and the wheel on the route map | `null`, or the functions of the route map that the page uses, with `usable()`, `grip()` and `feel`. |
@@ -68,14 +68,15 @@ Each value has `get()` and `subscribe(fn)`.
 | `rectOf(id)` | The display lock, the cue and the buttons of the room's things | The `Rect` of a pick in CSS px. |
 | `frameOf('reader')` | The reader region, in each frame | The size and the transform of `#reader`, and the part of it that shows. The result is `null` until the page tells the engine that the article is in `#reader`. |
 | `setReaderContentReady(ready, headHeight)` | The reader region | The page tells the engine that the article is in `#reader`, and gives the height of `.reader-head` in CSS px. |
-| `contactLinkRect(i)` | Not used yet, for `U6` | The `Rect` of a link of Comms in CSS px. |
+| `contactLinkRect(i)` | The Contact region, in each frame | The `Rect` of the link `i` of Comms in CSS px. The result is `null` while the field is closed or opens. |
+| `setContactLinkState(i, { hover, focusVisible })` | The Contact region | The field draws the fill of the link `i` when `hover` is `true`, and its ring when `focusVisible` is `true`. With `i` `null`, the field draws no fill and no ring. |
 | `setCovered('bar', rect)` | Not used yet | The `Rect` of the inspect bar, in place of `host.clearance`. |
 | `setView(view, { now })` | The navigation and the step into the station | The camera goes to the full view or to the close view. With `now`, it is there at once. |
 | `pointer(x, y, type, how)`, `pointerGone()`, `tilt(gamma, beta)` | The pointer and the device angle | The camera sways, and in each frame the engine sets the shape of the pointer from the pick under the pointer. The READ glyph shows when the pointer is above it. |
-| `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. |
+| `tap(x, y)` | A click on the canvas | The focus goes to the pick under the point. On a link of the open field of Comms, the engine gives the address of the link to `host.onLink`. |
 | `setActive(on)` | The class of `<html>` | The engine draws only when the page is in the station mode. |
 | `resize(width, height, dpr)`, `setHidden(hidden)` | The window | The size of the image, and a new start of the GPU times. |
-| `onFrame(fn)` | The display lock, the cue and the buttons of the room's things | The engine calls `fn` after it draws a frame, and when it does not draw. |
+| `onFrame(fn)` | The display lock, the cue, the buttons of the room's things, the reader region and the Contact region | The engine calls `fn` after it draws a frame, and when it does not draw. |
 
 ## Fields of a pick in the engine
 
@@ -94,6 +95,6 @@ Only the engine reads these fields.
 | `options`, `current`, `list` | The terminal of the Library | The items of the list in the inspect bar, the current item, and `true` for the list of books. |
 | `enter`, `enterLabel`, `source`, `returnLabel` | `offers()` | The pick that reads this pick, its button and the article. |
 | `reads`, `aside`, `steady`, `live`, `calm`, `typing`, `back`, `backLabel`, `url`, `title` | The pick of the reader | The values of the reader. |
-| `click`, `cursor` | Comms | A click on a link of Comms, and the shape of the pointer above it. |
+| `click`, `cursor` | Comms | The address of the link of Comms under a click, and the shape of the pointer above it. |
 | `station` | A route stop | The index of the route stop. |
 | `onFocus`, `left` | Each pick | The functions that the engine calls when the focus changes. |

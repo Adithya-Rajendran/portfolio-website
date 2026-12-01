@@ -23,5 +23,5 @@ This reference gives the keys of `public/content.json` that the tests read.
 - The screens of Comms have the label `COMMS` and two fields that `src/content/site.js` fills.
 - `rooms.comms.comms` has `title`, `standby`, `openTo`, `resume`, `opens` and `writeNote`.
 - Comms gives three links: `profile.contact.links` and then `profile.resume`.
-- `section#comms[data-mode="links"]` holds HTML links, `a[target=_blank][rel=noopener]`, with the `aria-label` `"<label>, opens in a new tab"`. The links are `inert` until the field opens.
+- The page layer makes `section#comms[data-mode="links"]` with HTML links, `a[target=_blank][rel=noopener]`, with the `aria-label` `"<label>, opens in a new tab"`. The links are `inert` until the field opens.
 - The pick `picks.find(p => p.cta)` has the name `CONTACT`, and its verb is `display.open`.
