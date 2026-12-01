@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
 const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
-const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events', 'locale'];
-const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env', 'trusted'];
+const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events'];
+const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
 const BRIDGE = ['Agent', 'match', 'platform'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...BRIDGE];

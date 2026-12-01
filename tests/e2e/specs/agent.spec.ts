@@ -43,7 +43,9 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   const picks = await page.evaluate(() => (window as any).__station.picks.get().map((p: any) => ({ id: p.id, name: p.name, verb: p.verb })));
   const snap = await page.evaluate(() => (window as any).stationAgent.snapshot());
   const rooms = snap.find((c: any) => c.component === 'station');
-  expect(rooms, 'the snapshot has the rooms').toMatchObject({ label: 'Rooms', value: ROOM_OF['/blog/'], actions: ['enter', 'close'] });
+  expect(rooms, 'the snapshot has the rooms').toMatchObject({ value: ROOM_OF['/blog/'], actions: ['enter', 'close'] });
+  await expect(page.getByRole('group', { name: 'Rooms', exact: true }), 'the element of the bridge has no name and no role').toHaveCount(0);
+  expect(await page.getByRole('navigation', { name: 'Rooms', exact: true }).count(), 'one nav of the rooms at most').toBeLessThanOrEqual(1);
   expect(rooms.items.map((i: any) => i.value)).toEqual(expect.arrayContaining(Object.values(ROOM_OF)));
   const things = snap.find((c: any) => c.component === 'scene-picks');
   expect(things, 'the snapshot has the things of the room').toMatchObject({ label: 'Room things' });
@@ -69,7 +71,7 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   expect(opened.ok, JSON.stringify(opened.error)).toBe(true);
   expect(await station.until(() => (window as any).__station.reader.get().state === 'open', undefined, 60_000), 'read opens the reading').toBe(true);
 
-  const shut = await act(page, [{ ref: 'Rooms', action: 'close' }]);
+  const shut = await act(page, [{ ref: 'station', action: 'close' }]);
   expect(shut.ok, JSON.stringify(shut.error)).toBe(true);
   expect(await station.until(() => (window as any).__station.reader.get().state === 'closed', undefined, 30_000), 'close closes the reading').toBe(true);
   expect(errors).toEqual([]);
@@ -82,11 +84,29 @@ test('an agent moves to another room', async ({ context }, info) => {
   const station = await openRoom(context, '/blog/', errors);
   const page = station.page;
   expect(await station.until(() => !!(window as any).stationAgent, undefined, 30_000)).toBe(true);
-  const moved = await act(page, [{ ref: 'Rooms', action: 'enter', args: ['HOME'] }]);
+  const moved = await act(page, [{ ref: 'station', action: 'enter', args: ['HOME'] }]);
   expect(moved.ok, JSON.stringify(moved.error)).toBe(true);
   expect(await station.inRoom('lobby'), 'the agent moves to the lobby').toBe(true);
   expect(new URL(page.url()).pathname).toBe('/');
   expect(await station.until(() => (window as any).stationAgent.snapshot().find((c: any) => c.component === 'station')?.value === 'lobby', undefined, 30_000), 'the snapshot shows the new room').toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('each link that leaves the site waits for a person', async ({ context }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the bridge does not depend on the viewport');
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  const station = await openRoom(context, '/contact/', errors);
+  const page = station.page;
+  expect(await station.until(() => !!(window as any).stationAgent, undefined, 30_000)).toBe(true);
+  expect(await station.until(() => document.querySelectorAll('section#comms a').length === 3, undefined, 30_000), 'Contact has its links').toBe(true);
+  const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => {
+    const url = new URL(a.getAttribute('href')!, location.href);
+    return { href: url.href, away: url.origin !== location.origin, marked: !!a.closest('[data-agent-confirm]') };
+  }));
+  expect(links.filter((l) => l.away).length, 'Contact has links that leave the site').toBeGreaterThan(0);
+  expect(links.filter((l) => l.away && !l.marked), 'every link that leaves the site is marked for a person').toEqual([]);
+  expect(links.filter((l) => !l.away && l.marked), 'no link of the site is marked').toEqual([]);
   expect(errors).toEqual([]);
 });
 

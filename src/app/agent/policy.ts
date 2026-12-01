@@ -1,4 +1,4 @@
-// The rules of the agent bridge: the steps an agent may take in the rooms, the steps that ask a person, and the steps that it refuses.
+// The rules of the agent bridge: the steps an agent may take in the rooms, the steps that also need a person, and the marks on controls that leave the site.
 export interface AgentAsk {
   component: string;
   action: string;
@@ -21,28 +21,56 @@ export const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 
 const SENDS = new Set(['submit', 'send', 'upload', 'post']);
 const SENDERS = new Set(['form', 'input', 'textarea', 'file-input', 'password-input', 'otp-input', 'number-input']);
+const OFF_SITE = 'a[href], area[href], form[action], button[formaction], input[formaction]';
+const CONTROL = new RegExp('[\\x00-\\x1f\\x7f-\\x9f' + String.fromCharCode(0x2028, 0x2029) + ']+', 'g');
 
-export function leaves(value: unknown, origin: string): boolean {
-  if (typeof value !== 'string') return false;
-  const text = value.trim();
-  if (!/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(text)) return false;
+const target = (value: unknown, base: string): URL | null => {
   try {
-    return new URL(text, origin).origin !== origin;
+    return new URL(String(value), base);
   } catch {
-    return true;
+    return null;
   }
+};
+
+export function leaves(value: unknown, base: string): boolean {
+  const url = target(value, base);
+  return !url || (url.protocol !== 'http:' && url.protocol !== 'https:') || url.origin !== new URL(base).origin;
 }
 
-export function question(step: AgentAsk, origin: string): string | null {
-  if (step.confirm) return step.confirm;
-  const away = (step.args ?? []).find((a) => leaves(a, origin));
-  if (away !== undefined) return `An agent asks to follow a link that leaves the site: ${String(away)}. Allow it?`;
-  if (SENDS.has(step.action) || SENDERS.has(step.component)) return `An agent asks to send data with "${step.label ?? step.component}". Allow it?`;
+const plain = (text: string, max: number): string => {
+  const flat = text.replace(CONTROL, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+
+export function placeOf(value: unknown, base: string): string {
+  const url = target(value, base);
+  if (!url) return 'another site';
+  if (url.protocol === 'http:' || url.protocol === 'https:') return plain(url.host, 60) || 'another site';
+  return `a ${plain(url.protocol.replace(/[^a-z0-9+.:-]/gi, ''), 20)} link`;
+}
+
+export const permitted = (step: AgentAsk): boolean => ALLOWED[step.component]?.includes(step.action) ?? false;
+
+export function question(step: AgentAsk, base: string): string | null {
+  const away = (step.args ?? []).find((a) => leaves(a, base));
+  if (away !== undefined) return `Allow an agent to open ${placeOf(away, base)}?`;
+  if (step.confirm) return `Allow an agent to do this: ${plain(step.confirm, 120)}?`;
+  if (SENDS.has(step.action) || SENDERS.has(step.component)) return 'Allow an agent to send data from this page?';
   return null;
 }
 
-export function decide(step: AgentAsk, origin: string, ask: Ask): boolean | Promise<boolean> {
-  const words = question(step, origin);
-  if (words !== null) return ask(words);
-  return ALLOWED[step.component]?.includes(step.action) ?? false;
+export function decide(step: AgentAsk, base: string, ask: Ask): boolean | Promise<boolean> {
+  if (!permitted(step)) return false;
+  const words = question(step, base);
+  return words === null ? true : ask(words);
+}
+
+const linkOf = (el: Element): string | null => el.getAttribute('href') ?? el.getAttribute('action') ?? el.getAttribute('formaction');
+
+export const offSite = (root: ParentNode, base: string): Element[] => [...root.querySelectorAll(OFF_SITE)].filter((el) => leaves(linkOf(el), base));
+
+export const unmarked = (root: ParentNode, base: string): Element[] => offSite(root, base).filter((el) => !el.closest('[data-agent-confirm]'));
+
+export function markOffSite(root: ParentNode, base: string): void {
+  for (const el of unmarked(root, base)) el.setAttribute('data-agent-confirm', `Opens ${placeOf(linkOf(el), base)}`);
 }
