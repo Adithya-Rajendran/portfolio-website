@@ -22,7 +22,8 @@ The reflections change with the eye, and the engine calculates them for each fra
 
 - The direct sun of the window and its shadow map follow the roll of the station, which is 120 seconds long.
 - The shadow camera points through the window.
-- A 3 × 3 filter compares each texel with the depth of the triangle that the light goes to. It uses the ray of the sun for that texel.
+- A filter of 4 × 4 texels compares each texel with the depth of the triangle that the light goes to. It uses the ray of the sun for that texel.
+- The filter gives each texel a weight for the part of the texel that it covers. As a result, the edge of a shadow does not move in steps of one texel when the sun moves.
 - A bias of some millimeters prevents errors of calculation, and the shadow does not move away from the thing that casts it.
 - The drone and the open book cast the light of the sun and receive it.
 - Their PBR materials also receive the light of the room from the path trace, without the sun. They do not receive a studio lamp or a second copy of the sun.
@@ -37,6 +38,8 @@ The reflections change with the eye, and the engine calculates them for each fra
 - The panorama changes to five levels of roughness in linear radiance.
 - The site projects the reflected ray into a box, and uses the reflectance at normal incidence and the roughness of the material.
 - The polished batches with light from the window also have a directional highlight with a shadow.
+- Where the normal of a polished surface changes much in one pixel, the engine increases the roughness of the highlight of the sun.
+- This prevents a large change of a thin highlight between two frames when the eye moves, in the room and in the mirror.
 - Each room has one static probe. The engine does not calculate the reflections between each pair of objects that move.
 - The baked light keeps the sheen on rough surfaces.
 
