@@ -1,27 +1,11 @@
-// HUD check on desktop, phone and reduced motion
-import { chromium } from 'playwright';
-import { streamAbort } from './reqfail.mjs';
-const ORIGIN = process.env.ORIGIN || 'http://127.0.0.1:8080', which = process.argv[2] || 'all';
-const results = [];
-let profile = '';
-function chk(item, ok, what, detail = '') {
-  results.push({ profile, item, ok: !!ok, what, detail });
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} [${profile} ${item}] ${what}${detail !== '' ? ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : ''}`);
-  return !!ok;
-}
-const note = (m) => console.log(`  note: ${m}`);
-const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const content = await (await fetch(`${ORIGIN}/content.json`)).json();
+// End-to-end spec of the visitor's display in the Library and Fabrication: the READ glyph at rest, the scan, the bar, the names, the verbs and the hint
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, profileOf, streamAbort } from '../helpers/kit.ts';
 
-const PROFILES = {
-  desktop: { viewport: { width: 1280, height: 720 }, phone: false },
-  phone: { viewport: { width: 390, height: 844 }, phone: true },
-  reduced: { viewport: { width: 1280, height: 720 }, phone: false, reducedMotion: 'reduce' },
-};
 const ROOMS = [['lobby', '/'], ['about', '/about/'], ['projects', '/portfolio/'], ['experience', '/experience/'], ['writing', '/blog/'], ['comms', '/contact/']];
 
 const until = (p, fn, arg, timeout = 90000) => p.waitForFunction(fn, arg, { timeout, polling: 150 }).then(() => true, () => false);
-async function guard(item, what, fn) { try { await fn(); } catch (e) { chk(item, false, `${what}: the test could not go on`, String(e.message).split('\n')[0]); } }
 
 const INSTALL = () => {
   const L = () => window.__lobby;
@@ -110,12 +94,15 @@ const barBox = (p) => p.evaluate(() => { const o = {}, W = innerWidth, H = inner
 const hintShown = (p) => p.evaluate(() => { const e = document.querySelector('#hud .hint'); if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e), t = (e.querySelector('.how') ?? e).textContent.trim(); return !e.hidden && !!t && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; });
 const overlap = (a, b) => a && b && a.shown && b.shown && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
 
-async function run(name) {
-  profile = name; const P = PROFILES[name], phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
+test('hud: the READ glyph, the scan, the bar and the words of the display @timing', async ({ context, profile }) => {
+  test.setTimeout(900_000);
+  const S = checklist(profile.name), { chk, note, guard } = S, name = profile.name;
+  const content = await (await fetch(`${ORIGIN}/content.json`)).json();
+  const P = profileOf(profile), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
   console.log(`\n=== ${name} ${W}x${H}${phone ? ' touch' : ''}${P.reducedMotion ? ' reduced-motion' : ''}`);
-  const ctx = await b.newContext({ viewport: P.viewport, ...(phone ? { hasTouch: true, isMobile: true } : {}), ...(P.reducedMotion ? { reducedMotion: P.reducedMotion } : {}) });
+  const ctx = context;
   await ctx.addInitScript(INSTALL);
-  const shot = (p, n) => p.screenshot({ path: `/out/hud-${name}-${n}.png` }).catch(() => {});
+  const shot = async (_p, _n) => {};
   const poke = async (p, sel) => { try { await (phone ? p.tap(sel, { timeout: 15000 }) : p.click(sel, { timeout: 15000 })); return true; } catch (e) { return String(e.message).split('\n')[0]; } };
   const tapAt = (p, x, y) => (phone ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
   const D = content.display ?? null, hintWords = { pointer: D?.hint?.pointer ?? null, touch: D?.hint?.touch ?? null };
@@ -136,7 +123,6 @@ async function run(name) {
     }
   });
 
-  let read = false;
   await guard(1, 'the Library', async () => {
     const lockBefore = await p.evaluate(() => { const l = window.__lobby, q = l.picks.find((x) => x.options); l.setFocus(q); return q?.name ?? null; });
     const listed = await until(p, () => document.querySelectorAll('#ways.list [data-option]').length > 0, null, 30000);
@@ -192,7 +178,7 @@ async function run(name) {
     const open_ = await until(p, () => window.__lobby.reader.state() === 'open', null, 90000);
     chk(1, open_, `READ (${how}) opens the article`);
     if (!open_) return;
-    read = true; const scan = await p.evaluate(() => window.__t.mark());
+    const scan = await p.evaluate(() => window.__t.mark());
     await shot(p, '3-open');
     if (P.reducedMotion) {
       chk(6, scan.fanFound, "'ScanFan' exists in the scene (so that \"never visible\" means something)", { fan: scan.fanFound, sheet: scan.sheetFound });
@@ -311,19 +297,5 @@ async function run(name) {
   });
 
   chk(8, errs.length === 0, 'no console error, page error or failed request', errs.slice(0, 5));
-  await ctx.close();
-}
-
-const todo = which === 'all' ? ['desktop', 'phone', 'reduced'] : [which];
-const t0 = Date.now();
-for (const n of todo) { if (!PROFILES[n]) { console.log(`unknown profile ${n} (desktop|phone|reduced|all)`); process.exitCode = 1; continue; } try { await run(n); } catch (e) { profile = n; chk(0, false, 'the run could not go on', String(e.message).split('\n')[0]); } }
-await b.close();
-console.log('\n=== summary');
-for (const it of [...new Set(results.map((r) => r.item))].sort((a, b) => a - b)) {
-  const rs = results.filter((r) => r.item === it), bad = rs.filter((r) => !r.ok);
-  console.log(`item ${it}: ${bad.length ? 'FAIL' : 'PASS'} (${rs.length - bad.length}/${rs.length})${bad.map((r) => `\n    [${r.profile}] ${r.what}${r.detail !== '' ? ' — ' + (typeof r.detail === 'string' ? r.detail : JSON.stringify(r.detail)) : ''}`).join('')}`);
-}
-const failed = results.filter((r) => !r.ok).length;
-console.log(`\n${results.length - failed} ok, ${failed} FAIL of ${results.length} checks in ${Math.round((Date.now() - t0) / 1000)} s`);
-process.exitCode = failed ? 1 : 0;
-console.log(failed ? 'hud FAILED' : 'hud ok');
+  S.finish();
+});

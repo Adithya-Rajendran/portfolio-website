@@ -1,16 +1,20 @@
-// Check of travel between rooms on desktop and phone
-import { PROFILES, ORIGIN, load, suite, launch, context, spy, open, inRoom, until, poke, snap, sources, readPick, sleep } from './rooms.kit.mjs';
-const which = process.argv.slice(2).find((a) => a !== '-v') || 'all', S = suite('rooms.cross'), { chk, note } = S;
-const D = await load(), { projects, posts, profile, content } = D, P_ = new Map(projects.map((p) => [p.url, p])), B_ = new Map(posts.map((p) => [p.url, p]));
-const linksOf = async (path) => [...new Set([...(await (await fetch(ORIGIN + path)).text()).match(/<main id="page">[\s\S]*<\/main>/)[0].matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]))];
-const b = await launch();
-const what = (u) => P_.get(u) ?? B_.get(u.split('#')[0]) ?? null;
+// End-to-end spec of the links between rooms: what each link opens, and Back and Forward after it
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, load, open, poke, profileOf, readPick, sleep, snap, sources, spy, until } from '../helpers/kit.ts';
 
-async function run(name) {
-  S.profile(name); const P = PROFILES[name], phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
+const linksOf = async (path) => [...new Set([...(await (await fetch(ORIGIN + path)).text()).match(/<main id="page">[\s\S]*<\/main>/)[0].matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]))];
+
+test('rooms.cross: links from one room to another, with Back and Forward', async ({ context, profile: prof }) => {
+  test.skip(prof.name === 'reduced', 'the travel between rooms runs on the desktop and the phone');
+  test.setTimeout(1_200_000);
+  const S = checklist(prof.name), { chk, note } = S, name = prof.name;
+  const D = await load(), { projects, posts, profile, content } = D, P_ = new Map(projects.map((p) => [p.url, p])), B_ = new Map(posts.map((p) => [p.url, p]));
+  const what = (u) => P_.get(u) ?? B_.get(u.split('#')[0]) ?? null;
+  const P = profileOf(prof), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
   console.log(`\n=== ${name} ${W}x${H}`);
-  const ctx = await context(b, P), requests = []; await ctx.addInitScript(spy); ctx.on('request', (q) => requests.push(q.url()));
-  const shot = (p, n) => p.screenshot({ path: `/out/rooms-${name}-cross-${n}.png` }).catch(() => {});
+  const ctx = context, requests = []; await ctx.addInitScript(spy); ctx.on('request', (q) => requests.push(q.url()));
+  const shot = async (_p, _n) => {};
   const roomOf = (url) => ({ '/blog/': 'writing', '/portfolio/': 'projects', '/about/': 'about', '/experience/': 'experience', '/contact/': 'comms' })[`/${url.split('/')[1]}/`];
   const reading = (s, url) => { const [path, hash] = url.split('#'), w = what(url), h1 = w?.title ?? ({ '/about/': profile.name, '/contact/': 'Contact', '/experience/': 'Experience', '/portfolio/': 'Projects' })[path];
     return [s.room === roomOf(url) && s.state === 'open' && s.url === url && s.path === path && s.hash === (hash ? `#${hash}` : '') && s.h1 === h1 && s.readerShown, `room ${s.room}, ${s.state}, url ${s.url}, address ${s.path}${s.hash}, title "${s.title}", h1 "${s.h1}"`]; };
@@ -24,7 +28,7 @@ async function run(name) {
   async function openAbout() { const p = await open(ctx, '/about/', 'about', errs); await poke(p, '.hero .cta', phone); await until(p, () => window.__lobby.reader.state() === 'open', null, 60000); await p.waitForTimeout(1500); return p; }
   const link = async (p, href) => { await p.evaluate((h) => document.querySelector(`#reader a[href="${h}"]`)?.scrollIntoView({ block: 'center' }), href); await p.waitForTimeout(500); return poke(p, `#reader a[href="${href}"]`, phone); };
   async function follow(p, tag, origin, href, { backTo = origin, backOpen = true } = {}) {
-    const t0 = Date.now(), got = await link(p, href); chk(7, got === true, `${tag}: the link ${href} can be pressed`, got === true ? '' : got); if (got !== true) return;
+    const got = await link(p, href); chk(7, got === true, `${tag}: the link ${href} can be pressed`, got === true ? '' : got); if (got !== true) return;
     const [s, ms, ok] = await settle(p, (x) => reading(x, href)); await p.waitForTimeout(800);
     chk(7, ok, `${tag}: following ${href} ends with it read in ${roomOf(href)}, the address, tab title and article agreeing (${ms} ms)`, ok ? '' : reading(s, href)[1]);
     if (await p.evaluate(() => !!document.querySelector('#reader')) && ok) { const w = what(href); if (w) chk(7, s.title === w.title, `${tag}: the tab title is the title of what is read`, s.title); }
@@ -81,7 +85,5 @@ async function run(name) {
     await p.close();
   }
   chk(7, errs.length === 0, 'no pageerror, console error or failed request through the whole run', [...new Set(errs)].slice(0, 8));
-  await ctx.close();
-}
-try { for (const name of which === 'all' ? ['desktop', 'phone'] : [which]) await run(name); } finally { await b.close(); }
-S.finish();
+  S.finish();
+});

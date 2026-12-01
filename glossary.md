@@ -632,7 +632,7 @@ This table gives the approved technical names and technical verbs of the project
 | style | name | styles | A CSS rule for the color, the size or the position of a part of a page. |
 | subcommand | name | subcommands | A word after a command that selects one of its functions. |
 | success | name | - | The result of a run that passes. |
-| suite | name | - | The tier that runs all browser checks with `tools/check.sh`. |
+| suite | name | - | The tier that runs all browser checks, the same Playwright tests as the `e2e` tier. |
 | summary | name | - | A short text about a project, in the field `summary`. |
 | sun | name | - | The star that gives light to Earth and to the station. |
 | sunlight | name | - | The light of the sun. |

@@ -1,16 +1,17 @@
-// Check of the room paths and of reading the projects in Fabrication, on desktop, phone and reduced motion
-import { PROFILES, ORIGIN, load, suite, launch, context, spy, open, inRoom, until, poke, tapAt, snap, readBox, readNow, focus, sources, rayHits, settledBox, frameChecks, leave, sleep, ROOM_OF } from './rooms.kit.mjs';
-const which = process.argv.slice(2).find((a) => a !== '-v') || 'all', S = suite('rooms.read'), { chk, note } = S;
-const D = await load(), { projects, content } = D, byUrl = new Map(projects.map((p) => [p.url, p]));
-const b = await launch();
-const ROOMS = Object.entries(content.rooms).map(([id, r]) => ({ id, path: r.path, title: r.title, alias: id }));
+// End-to-end spec of the room paths, the moves between rooms and the reading of the projects in Fabrication
+// @ts-nocheck
+import { test } from '../fixtures/site.ts';
+import { checklist, focus, frameChecks, inRoom, load, open, poke, profileOf, rayHits, readBox, readNow, settledBox, sleep, snap, sources, spy, tapAt, until } from '../helpers/kit.ts';
 
-
-async function run(name) {
-  S.profile(name); const P = PROFILES[name], phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
+test('rooms.read: the room paths, the exhibits of Fabrication, the list of projects and the keys', async ({ context, profile }) => {
+  test.setTimeout(1_200_000);
+  const S = checklist(profile.name), { chk, note } = S, name = profile.name;
+  const D = await load(), { projects, content } = D, byUrl = new Map(projects.map((p) => [p.url, p]));
+  const ROOMS = Object.entries(content.rooms).map(([id, r]) => ({ id, path: r.path, title: r.title, alias: id }));
+  const P = profileOf(profile), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
   console.log(`\n=== ${name} ${W}x${H}${P.reducedMotion ? ' reduced-motion' : ''}`);
-  const ctx = await context(b, P); await ctx.addInitScript(spy);
-  const shot = (p, n) => p.screenshot({ path: `/out/rooms-${name}-${n}.png` }).catch(() => {});
+  const ctx = context; await ctx.addInitScript(spy);
+  const shot = async (_p, _n) => {};
   const poke_ = (p, sel) => poke(p, sel, phone), snap_ = snap;
 
   if (!P.reducedMotion) {
@@ -70,7 +71,7 @@ async function run(name) {
     chk(2, r.bottom - r.top >= (phone ? 40 : 20), `${pl.what}: the tap area is at least ${phone ? 40 : 20} px tall`, `${(r.bottom - r.top).toFixed(1)} px`);
     chk(2, r.onTop === 'canvas#scene', `${pl.what}: nothing but the canvas lies over the glyph`, r.onTop);
     if (n === 4) await shot(p, 'exhibit');
-    const how = n % 2 ? 'button' : 'glyph', t0 = Date.now(), reads = await p.evaluate(() => window.__lobby.picks.findIndex((q) => q.reads)), hits = await rayHits(p, r.cx, r.cy);
+    const how = n % 2 ? 'button' : 'glyph', reads = await p.evaluate(() => window.__lobby.picks.findIndex((q) => q.reads)), hits = await rayHits(p, r.cx, r.cy);
     chk(2, hits.some((h) => h[0] === reads), `${pl.what}: a ${phone ? 'tap' : 'click'} on the READ glyph reaches the READ pick (main.js gives it the click over anything behind it)`, { at: [Math.round(r.cx), Math.round(r.cy)], hits: hits.slice(0, 3), readPickIs: reads });
     let read = await readNow(p, phone, how);
     chk(2, read.ok, `${pl.what}: READ (${how}) opens the article`, read.ok ? '' : read.pressed !== true ? read.pressed : { tapAt: [Math.round(r.cx), Math.round(r.cy)], nearestPickThere: hits[0], hits: hits.slice(0, 3), readPickIs: reads, focusNow: (await snap_(p)).count });
@@ -92,7 +93,7 @@ async function run(name) {
   await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(1800);
   for (const pl of places) {
     if (!pl.project || !countOf[pl.i]) continue;
-    const at = await p.evaluate(async (i) => { const THREE = window.__modules.THREE, l = window.__lobby, m = l.picks[i].mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+    const at = await p.evaluate(async (i) => { const l = window.__lobby, m = l.picks[i].mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
       m.geometry.computeBoundingSphere(); const v = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld).project(l.camera);
       return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, z: v.z }; }, pl.i);
     if (!(at.x > 4 && at.x < W - 4 && at.y > 4 && at.y < H - 4 && at.z < 1)) { note(`${pl.what} is off the screen in the room's own view (${Math.round(at.x)}, ${Math.round(at.y)}): reached with the arrow keys instead`); continue; }
@@ -198,8 +199,5 @@ async function run(name) {
     chk(10, kerrs.length === 0, 'no pageerror, console error or failed request', [...new Set(kerrs)].slice(0, 6));
     await k.close();
   }
-  await ctx.close();
-}
-
-try { for (const name of which === 'all' ? ['desktop', 'phone', 'reduced'] : [which]) await run(name); } finally { await b.close(); }
-S.finish();
+  S.finish();
+});

@@ -343,18 +343,6 @@ case "$tier" in
     site || exit 1
     gpu dt "$@"
     ;;
-  suite)
-    assets
-    suite_all() {
-      local rc=0
-      ( cd "$ROOT" && OUT="$OUT" ASSETS="$ASSETS" tools/check.sh ) || rc=1
-      echo
-      echo "=== e2e"
-      run_e2e || rc=1
-      return "$rc"
-    }
-    gpu suite_all
-    ;;
   bench)
     assets
     site || exit 1
@@ -705,7 +693,7 @@ case "$tier" in
       exit "${PIPESTATUS[0]}"
     )
     ;;
-  e2e)
+  e2e|suite)
     assets
     site || exit 1
     log_dir="${CI_JOB:-$OUT}"
