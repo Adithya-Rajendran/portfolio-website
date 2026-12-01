@@ -83,9 +83,11 @@ When a pick goes into focus for the first time, the region loads the controls in
 - `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` on the current book opens it in the reader.
 - In a window of 720 px or less, the list shows only the current book. A click on that book opens the full list again, which moves up from the bar.
 - READ is a button after the list.
-- The bar keeps `Enter`, the left and right arrow keys of the toolbar and `Escape` in an open menu. The legacy shell does not receive these keys.
+- The bar keeps `Enter` and the left and right arrow keys of the toolbar. The legacy shell does not receive these keys.
+- In an open menu, `Escape` and the left and right arrow keys close the menu and put the focus on its button. A second `Escape` goes back to the room. `Tab` closes the menu and moves the focus to the next button.
 - When the reader closes, the focus goes back to the bar. It goes to the current book, READ, the first book, the button of the hero or BACK, in that sequence.
-- When the bar shows, hides or changes, it gives the `Rect` that it covers to `setCovered('bar', rect)` of the `Station`. The engine keeps the READ glyph above that `Rect`, so the page does not measure the bar in each frame.
+- When the bar shows, hides or changes, it gives the `Rect` that it covers to `setCovered('bar', rect)` of the `Station` at once. The engine keeps the READ glyph above that `Rect`, so the page does not measure the bar in each frame.
+- The `Rect` has the place of READ also when READ does not show, so the glyph does not move when READ shows. The bar measures the layout without the transform that moves the list up, so the `Rect` is correct while the list moves up.
 
 ## The reader region
 

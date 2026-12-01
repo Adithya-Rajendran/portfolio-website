@@ -18,6 +18,7 @@
 #ways.list [data-option] small { display: block; margin-top: 5px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--soft); pointer-events: none; }
 #ways.list :is(button, [data-option]):hover { color: var(--cy); border-color: var(--cy); }
 #ways.list [data-option][aria-current] { color: #ffd2a8; border-color: var(--am); box-shadow: inset 3px 0 0 var(--am); }
+#ways .stops-wrap { display: contents; }
 #ways .stops-menu { margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 6px; color: var(--fg); background: rgba(2,5,9,.86); border: 1px solid var(--am); backdrop-filter: blur(6px); }
 #ways .stop { font-size: 12px; letter-spacing: .32em; padding: 12px 18px; color: var(--am); cursor: pointer; }
 #ways .stop:is([data-highlighted], :hover) { color: var(--cy); }

@@ -215,7 +215,7 @@ export async function boot({ stayPlain, showFailure, coverFailure, failureWords 
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
     if (PICK_KEYS.has(e.key) && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
-    if (e.key === 'Escape') back();
+    if (e.key === 'Escape') { if (!e.defaultPrevented) back(); }
     else if (e.key === 'Enter' && f?.canRead) station.read();
     else if ((e.key === 'v' || e.key === 'V') && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) station.setView(station.view.get() === 'close' ? 'wide' : 'close');
     else if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }

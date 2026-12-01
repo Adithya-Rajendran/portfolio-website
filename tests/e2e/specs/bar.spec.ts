@@ -164,3 +164,126 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   expect(named, 'no getBoundingClientRect in the profile of the inspect state').toBe(0);
   expect(errors).toEqual([]);
 });
+
+async function watchGlyph(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any, s = w.__station, THREE = w.__modules.THREE;
+    w.__cov = null;
+    w.__glyph = [];
+    const real = s.setCovered.bind(s);
+    s.setCovered = (region: 'bar', rect: any) => { w.__cov = rect ? { ...rect } : null; real(region, rect); };
+    const tick = () => {
+      const l = w.__lobby, q = l.picks.find((x: any) => x.reads), m = q?.mesh, c = w.__cov;
+      if (m && m.parent.visible && c) {
+        l.camera.updateMatrixWorld(true);
+        m.updateWorldMatrix(true, false);
+        const g = m.geometry.parameters;
+        let bottom = -Infinity, left = Infinity, right = -Infinity;
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const v = new THREE.Vector3((x * g.width) / 2, (y * g.height) / 2, 0).applyMatrix4(m.matrixWorld).project(l.camera);
+          const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight;
+          bottom = Math.max(bottom, py); left = Math.min(left, px); right = Math.max(right, px);
+        }
+        const seen = [...document.querySelectorAll('#inspectbar button:not([hidden]), #inspectbar #named, #ways [data-option]')].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height && r.right > left && r.left < right);
+        const dom = seen.length ? Math.min(...seen.map((r) => r.top)) : Infinity;
+        if (right > c.left && left < c.right) w.__glyph.push({ bottom, top: c.top, dom });
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+const frames = (page: Page) => page.evaluate(() => (window as any).__glyph.splice(0) as Array<{ bottom: number; top: number; dom: number }>);
+
+function above(list: Array<{ bottom: number; top: number; dom: number }>, what: string) {
+  const under = list.filter((f) => f.bottom > f.top + 0.5 || f.bottom > f.dom + 0.5);
+  expect(under, `${what}: on each frame the READ glyph is above the bar (${list.length} frames)`).toEqual([]);
+}
+
+test('the READ glyph stays above the bar on each frame when READ shows, and when the phone list opens and folds', async ({ context }, testInfo) => {
+  test.skip(testInfo.project.name === 'reduced', 'the desktop and phone runs cover it');
+  test.setTimeout(300_000);
+  const phone = testInfo.project.name === 'phone';
+  const errors: string[] = [];
+  const { station, page } = await openRoom(context, '/blog/', 'writing', errors);
+  await terminal(station);
+  await watchGlyph(page);
+  const slug = await page.evaluate(() => (window as any).__lobby.volumes()[0].slug);
+  if (phone) await page.locator('#ways [data-option="0"]').tap();
+  else await page.locator('#ways [data-option="0"]').click();
+  expect(await station.until((s) => (window as any).__lobby.held() === s, slug, 60_000), 'the book comes').toBe(true);
+  expect(await station.until(() => { const q = (window as any).__lobby.picks.find((x: any) => x.reads); return !!q?.live() && q.mesh.parent.visible; }, undefined, 60_000), 'the READ glyph shows').toBe(true);
+  expect(await station.camStill(), 'the camera settles').toBe(true);
+  await sleep(800);
+  above(await frames(page), 'READ shows');
+  if (!phone) return;
+  const rest = async () => { await sleep(800); const list = await frames(page); return list.length ? list[list.length - 1] : null; };
+  const folded = await rest();
+  expect(folded, 'the glyph is over the bar of the folded list').not.toBeNull();
+  expect(Math.abs(folded!.top - folded!.bottom - 34), `the glyph rests 34 px above the folded list (${folded!.top - folded!.bottom})`).toBeLessThan(1.5);
+  await page.locator('#ways [data-option][aria-current]').tap();
+  const open = await page.evaluate(() => (window as any).__glyph.slice());
+  const opened = await rest();
+  above([...open, ...(opened ? [opened] : [])], 'the list opens');
+  expect(opened, 'the glyph is over the open list').not.toBeNull();
+  expect(Math.abs(opened!.top - opened!.bottom - 34), `the glyph rests 34 px above the open list (${opened!.top - opened!.bottom})`).toBeLessThan(1.5);
+  await page.locator('#ways [data-option][aria-current]').tap();
+  await sleep(800);
+  above(await frames(page), 'the list folds');
+  expect(errors).toEqual([]);
+});
+
+test("the keys of an open menu: Escape closes it and a second Escape goes back, Tab moves on, Left and Right keep the focus on its button", async ({ context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the keys run once');
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  const { station, page } = await openRoom(context, '/', 'lobby', errors);
+  await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.stops)); });
+  const trigger = page.locator('#ways .stops');
+  await expect(trigger).toHaveCount(1, { timeout: 30_000 });
+  const door = await page.evaluate(() => (window as any).__station.focused.get()?.pick);
+  const menu = page.locator('#ways [role="menu"]');
+  const openMenu = async () => {
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toBeVisible();
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="menu"]')), 'the focus is in the menu').toBe(true);
+  };
+  const onTrigger = () => page.evaluate(() => !!document.activeElement?.classList.contains('stops'));
+  const focusedPick = () => page.evaluate(() => (window as any).__station.focused.get()?.pick ?? null);
+
+  await openMenu();
+  await page.keyboard.press('ArrowRight');
+  await expect(menu).toBeHidden();
+  expect(await onTrigger(), 'Right closes the menu and keeps the focus on its button').toBe(true);
+  expect(await focusedPick(), 'Right in the menu does not step the tour').toBe(door);
+  await openMenu();
+  await page.keyboard.press('ArrowLeft');
+  await expect(menu).toBeHidden();
+  expect(await onTrigger(), 'Left closes the menu and keeps the focus on its button').toBe(true);
+  expect(await focusedPick(), 'Left in the menu does not step the tour').toBe(door);
+
+  const next = await page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>('button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => el.getClientRects().length > 0 && !el.closest('[role="menu"]'));
+    const i = all.findIndex((el) => el.classList.contains('stops'));
+    const at = all[i + 1] ?? all[i];
+    return { tag: at.tagName, id: at.id, cls: at.className, text: at.textContent };
+  });
+  await openMenu();
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeHidden();
+  const now = await page.evaluate(() => { const at = document.activeElement as HTMLElement; return { tag: at.tagName, id: at.id, cls: at.className, text: at.textContent }; });
+  expect(now, 'Tab closes the menu and moves the focus to the next control after its button').toEqual(next);
+  expect(await focusedPick(), 'Tab does not leave the door').toBe(door);
+
+  await openMenu();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  expect(await onTrigger(), 'Escape closes the menu and gives the focus back to its button').toBe(true);
+  await sleep(300);
+  expect(await focusedPick(), 'the first Escape does not leave the door').toBe(door);
+  await page.keyboard.press('Escape');
+  expect(await station.until(() => !(window as any).__station.focused.get(), undefined, 10_000), 'a second Escape goes back').toBe(true);
+  expect(errors).toEqual([]);
+});

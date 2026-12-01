@@ -12,16 +12,35 @@ import type { StopsProps } from './Stops.tsx';
 export const TOOLS_LABEL = 'Inspect controls';
 export const CHOICES_LABEL = 'Catalogue volumes';
 export const PHONE = '(max-width: 720px)';
-const PARTS = 'button, #named, [data-option], [role="menu"]';
+const PARTS = 'button, #named, [role="listbox"], [role="menu"]';
+
+type Box = { left: number; top: number; width: number; height: number };
+
+function laid(el: HTMLElement, root: HTMLElement, at: DOMRect): Box | null {
+  if (!el.offsetWidth || !el.offsetHeight) return null;
+  let x = 0, y = 0, n: HTMLElement | null = el;
+  while (n && n !== root) {
+    x += n.offsetLeft; y += n.offsetTop;
+    const up = n.offsetParent as HTMLElement | null;
+    if (up && up !== root) { x += up.clientLeft; y += up.clientTop; }
+    n = up;
+  }
+  if (n !== root) return el.getBoundingClientRect();
+  return { left: at.left + root.clientLeft + x, top: at.top + root.clientTop + y, width: el.offsetWidth, height: el.offsetHeight };
+}
 
 export function covering(root: HTMLElement): Rect | null {
   if (root.hidden) return null;
+  const read = root.querySelector<HTMLElement>('#enter[hidden]');
+  if (read) read.hidden = false;
+  const at = root.getBoundingClientRect();
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const el of root.querySelectorAll(PARTS)) {
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
-    left = Math.min(left, r.left); top = Math.min(top, r.top); right = Math.max(right, r.right); bottom = Math.max(bottom, r.bottom);
+  for (const el of root.querySelectorAll<HTMLElement>(PARTS)) {
+    const r = laid(el, root, at);
+    if (!r || !r.width || !r.height) continue;
+    left = Math.min(left, r.left); top = Math.min(top, r.top); right = Math.max(right, r.left + r.width); bottom = Math.max(bottom, r.top + r.height);
   }
+  if (read) read.hidden = true;
   return right > left ? { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top } : null;
 }
 
@@ -40,11 +59,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     const now = f();
     return !!now && now.current >= 0 && opened() !== now.pick;
   };
-  let frame = 0;
-  const measure = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => station.setCovered('bar', covering(props.root())));
-  };
+  const measure = () => { station.setCovered('bar', covering(props.root())); };
   createEffect(() => [f(), folded()], () => measure());
 
   let was: number | null = null;
@@ -88,6 +103,8 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     document.addEventListener('keydown', keep);
     addEventListener('resize', measure);
     sized.observe(root);
+    const ways = root.querySelector('#ways');
+    if (ways) sized.observe(ways);
     load(station.focused.get());
     const stop = station.focused.subscribe(load);
     measure();
@@ -97,7 +114,6 @@ export function InspectBar(props: ControlsProps): JSX.Element {
       document.removeEventListener('keydown', keep);
       removeEventListener('resize', measure);
       sized.disconnect();
-      cancelAnimationFrame(frame);
       station.setCovered('bar', null);
     };
   });
