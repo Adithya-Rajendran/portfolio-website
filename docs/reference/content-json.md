@@ -16,6 +16,7 @@ This reference gives the keys of `public/content.json` that the tests read.
 - `display` holds the words of the display: the verbs `read`, `inspect`, `open`, `write`, `enter`, `stops`, `sealed` and `choose`, the names `catalogue` and `exhibit`, and `hint`.
 - `rooms.writing.cue` holds the words of the cue in the Library.
 - `rooms.experience.hint` holds the hint of Navigation.
+- `agent.enabled` is `true`. With `true`, the page layer loads the agent bridge when the first room is ready and the browser is idle. With `false`, the page loads no part of the agent bridge.
 
 ## Comms
 

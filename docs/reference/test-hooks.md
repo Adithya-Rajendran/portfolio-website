@@ -11,6 +11,8 @@ It also gives the values on `window.__modules`.
 
 `window.__station` is the `Station` of the engine, with its types.
 
+`window.stationAgent` is the agent bridge, with `snapshot()`, `act()` and `query()`, after the bridge loads.
+
 ## Hooks
 
 | Hook | Return value |
