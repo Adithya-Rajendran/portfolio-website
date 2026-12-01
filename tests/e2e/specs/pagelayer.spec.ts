@@ -1,10 +1,15 @@
-// End-to-end spec of the page layer: the scripts that each state of the page may load, the reader region, and the demo behind its switch
+// End-to-end spec of the page layer: the scripts each state of the page may load, the head-up display, the buttons of the things, the reader region and the demo
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
-const AT_REST = ['index', 'preload-helper', 'regions', 'shell', 'port', 'main', 'content', 'station'];
-const READING = [...AT_REST, 'Reader', 'use-primitive', 'announce'];
-const DEMO = [...AT_REST, 'Demo', 'use-primitive', 'announce'];
+const ENTRY = ['index', 'preload-helper', 'regions'];
+const EAGER = [...ENTRY, 'shell', 'port', 'main', 'content', 'station', 'live', 'web'];
+const COVER = ['Progress', 'use-primitive'];
+const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements'];
+const HUD_LATER = ['Button', 'action', 'form'];
+const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER];
+const READING = [...AT_REST, 'Reader'];
+const DEMO = [...AT_REST, 'Demo'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
 
@@ -19,20 +24,69 @@ function scripts(page: Page) {
 
 const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allowed.includes(s));
 
+const DONE = () => {
+  performance.setResourceTimingBufferSize(100_000);
+  new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
+};
+
+const startedBeforeDone = (page: Page) =>
+  page.evaluate(() => {
+    const at = (window as any).__doneAt as number;
+    return performance.getEntriesByType('resource').filter((e) => /\/app\/.+\.js$/.test(new URL(e.name).pathname) && e.startTime < at).map((e) => new URL(e.name).pathname);
+  });
+
 async function ready(page: Page, room = 'lobby') {
   await page.waitForFunction((id) => (window as any).__lobby?.mode().room === id && !!document.querySelector('#loader.done'), room, { timeout: 120_000 });
 }
 
 test.describe('page layer', () => {
-  test('loads only the scripts of a room at rest, with no part of UI SDK', async ({ page }) => {
-    const errors = attachErrorCollector(page);
+  test('loads only the eager scripts and the progress of the cover while the first room loads, and no buttons of the things', async ({ page }) => {
     const seen = scripts(page);
+    await page.route('**/assets/**', () => {});
     await page.goto('/');
-    await ready(page);
-    await page.waitForTimeout(1000);
-    expect(outside(seen(), AT_REST)).toEqual([]);
+    await page.waitForFunction(() => !!document.getElementById('cue'), undefined, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__station?.room.get().status ?? 'loading')).not.toBe('ready');
+    expect(outside(seen(), [...EAGER, ...COVER])).toEqual([]);
     expect(seen()).toContain('main');
-    expect(await page.locator('#app').evaluate((el) => [...el.children].map((c) => `${c.id}:${(c as HTMLElement).hidden}:${c.childElementCount}`))).toEqual(['reader:true:0']);
+    expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
+  });
+
+  for (const [path, room] of [['/', 'lobby'], ['/portfolio/', 'projects']]) {
+    test(`the room at ${path} loads only the scripts of a room at rest, with the buttons of the things, and the button of UI SDK of the head-up display after the cover lifts`, async ({ page }) => {
+      const errors = attachErrorCollector(page);
+      await page.addInitScript(DONE);
+      const seen = scripts(page);
+      await page.goto(path);
+      await ready(page, room);
+      await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button') && !!document.querySelector('#hud nav [data-view="1"]'), undefined, { timeout: 30_000 });
+      await page.waitForTimeout(1000);
+      await page.waitForLoadState('networkidle');
+      const before = [...new Set((await startedBeforeDone(page)).map(stem))];
+      expect(outside(before, [...EAGER, ...COVER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
+      expect(before, 'the page layer').toContain('main');
+      expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
+      expect(seen()).toContain('Things');
+      expect(await page.locator('#app #hud').count()).toBe(1);
+      expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('a page without WebGL 2 stays plain and loads no Solid', async ({ page }) => {
+    const errors = attachErrorCollector(page);
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return type === 'webgl2' ? null : (get as any).call(this, type, ...rest);
+      } as typeof get;
+    });
+    const seen = scripts(page);
+    await page.goto('/about/');
+    await page.waitForFunction(() => document.documentElement.className === '', undefined, { timeout: 60_000 });
+    await page.waitForLoadState('networkidle');
+    expect(outside(seen(), ENTRY), 'scripts of a plain page').toEqual([]);
+    expect(await page.locator('#app').evaluate((el) => el.childElementCount)).toBe(0);
     expect(errors).toEqual([]);
   });
 
@@ -59,14 +113,25 @@ test.describe('page layer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('loads the links of Contact only in the room that has them', async ({ page }) => {
+    const errors = attachErrorCollector(page);
+    const seen = scripts(page);
+    await page.goto('/contact/');
+    await ready(page, 'comms');
+    await page.waitForFunction(() => document.querySelectorAll('section#comms a').length === 3, undefined, { timeout: 30_000 });
+    expect(outside(seen(), [...AT_REST, 'Contact'])).toEqual([]);
+    expect(seen()).toContain('Contact');
+    expect(errors).toEqual([]);
+  });
+
   test('draws the demo behind ?ui=demo and sets the view that the visitor picks', async ({ page }) => {
     const errors = attachErrorCollector(page);
     const seen = scripts(page);
     await page.goto('/?ui=demo');
     await ready(page);
-    const group = page.locator('#app').getByRole('radiogroup', { name: 'Camera view' });
+    const group = page.locator('#app .uidemo').getByRole('radiogroup', { name: 'Camera view' });
     await expect(group).toBeVisible();
-    expect(outside(seen(), DEMO)).toEqual([]);
+    expect(outside(seen(), DEMO), 'scripts of the demo').toEqual([]);
     await expect(group.getByRole('radio', { name: 'WIDE' })).toHaveAttribute('aria-checked', 'true');
     await group.getByRole('radio', { name: 'CLOSE' }).click();
     await page.waitForFunction(() => (window as any).__station.view.get() === 'close');

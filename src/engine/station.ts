@@ -326,6 +326,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     setReaderContentReady(ready, headHeight) { room?.reader?.content(ready, headHeight); },
     contact,
     contactLinkRect(i) { const r = room?.comms?.linkRect(i); return r ? toRect(r[0] * W, r[1] * H, r[2] * W, r[3] * H) : null; },
+    setContactLinkState(i, state) { room?.comms?.setLinkState(i, state); },
     setCovered(_region, rect) { covered = rect; },
     view: view$,
     setView(v, how) {
@@ -348,7 +349,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     tap(x, y) {
       if (!room || busy) return;
       const ph = pickHit(room.picks, camera, x, y, W, H), pick = ph?.pick ?? null;
-      if (ph && ph.pick === focus.pick && ph.pick.click) { ph.pick.click(ph.hit.uv!); return; }
+      if (ph && ph.pick === focus.pick && ph.pick.click) { const href = ph.pick.click(ph.hit.uv!); if (href) host.onLink(href); return; }
       if (!pick && focus.pick?.steady) return;
       setFocus(pick);
       if (pick?.door && !pick.door.stops) travel(pick.door.to, 1500);

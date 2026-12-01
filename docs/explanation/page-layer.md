@@ -13,7 +13,8 @@ It uses only the `Station` of the engine. See [the Station of the engine](../ref
 The page has 7 regions: `hud`, `bar`, `picks`, `reader`, `contact`, `cover` and `addresses`.
 `SOLID` in `src/app/regions.ts` is the list of the regions that Solid draws.
 The legacy shell in `src/legacy-shell/shell.js` does not draw a region on that list.
-The list has only the region `reader`, so the legacy shell draws the other regions.
+The list has the regions `hud`, `reader`, `picks`, `contact` and `cover`.
+Solid draws the head-up display, the reader, the room's things, the links of Contact and the cover, and the legacy shell draws the other regions.
 
 ## Start
 
@@ -21,6 +22,12 @@ The list has only the region `reader`, so the legacy shell draws the other regio
 On a host that is not a DEV host, the page does not use the query `ui=demo`.
 After the engine makes the `Station`, the legacy shell calls the `mount` function of `src/main.js`.
 That function gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`, which draws the page layer in `<div id="app">` of `index.html`.
+`mount()` gives back the state of the display lock and of the cue, which `display.state()` of the legacy shell adds to its state.
+
+The legacy shell also gives the words of the rooms and four of its functions: `enter`, `readPost`, `urlFor` and `fail`.
+`src/app/state/page.ts` gives these to the components in `PageContext`.
+The legacy shell waits for `mount()` before it makes the display, because the display finds the words of `#hud`.
+If the page layer does not load, the legacy shell stops the `Station` and keeps the plain page with the notice `#nogl`.
 
 ## The values of the Station
 
@@ -28,6 +35,41 @@ That function gives the `Station` and the content of the site to `mount()` of `s
 Each accessor follows the changes of its value, so the page layer does not read the engine again and again.
 A clock gives the time each 500 ms for the live values of the rooms.
 The components receive the `Station` and the accessors from `StationContext`.
+
+## The head-up display
+
+`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the name of the station, the nav, the hero, the facts and the hint.
+`#hud` has the class `hidden` while a room loads, and the class `inspecting` while a thing is in focus.
+
+- `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
+- `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
+- In the nav, the keys `ArrowUp` and `ArrowDown` move the focus to the next link of a room. The key `V` changes the camera view. The keys `ArrowLeft` and `ArrowRight` go to the next stop of the tour.
+- `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
+- `Facts` draws the facts of the room, and `Hint` draws the hint.
+- The components write the words of the data as text, and not as HTML.
+
+## The room's things
+
+`src/app/components/Picks.tsx` draws the region `picks`.
+
+- `src/app/components/marks.ts` moves the display lock and the cue to the picks in each call of `onFrame`. It reads `rectOf` and the values of the `Station`, and it does not read a Solid signal.
+- `#lock` is in `index.html`. The marks make `#cue` from a copy of `#lock`.
+- The display lock shows on the pick under the pointer, or on the pick of the button that has the keys. It does not show on the pick in focus.
+- After the first room loads, the region loads `src/app/components/Things.tsx`. That component has one button for each live pick, with the name and the verb of the pick as the name of the button.
+- In each frame, each button moves to the `Rect` of its pick. The button is not visible and does not receive the pointer, so a click goes to the canvas.
+- A button of a pick that does not show moves out of the window.
+- `src/app/ui/ScenePicks.tsx` makes `scene-picks` with UI SDK. `scene-picks` gives the keys to the buttons.
+
+## The keys of the room's things
+
+- `Tab` goes to one button of the group. That button is on a pick that shows.
+- An arrow key moves to the next pick that shows in the direction of the key on the screen. `Home` and `End` go to the first pick and the last pick.
+- An arrow key on a button of the group does not step the tour. Other keys, for example `V`, go on to the page.
+- The first `Enter` on a button selects the pick, as a click does. The second `Enter` reads the pick, if the pick has an article. If the pick has no article, the page does not change on the second `Enter`.
+- `Escape` goes back to the room. When no pick is in focus, `Escape` removes the keys from the button. `Escape` also removes the last words of the group from the live region.
+- When the keys go to a button, a screen reader tells the name and the verb of its pick.
+- When a pick goes into focus, `#named` tells its name. The group does not tell the name again.
+- When the group reads a pick, a screen reader tells `Reading` and the name of the pick.
 
 ## The reader region
 
@@ -47,6 +89,40 @@ The region gives the links and the title of the article to the shell through it.
 The shell gives the headings of the addresses to the region through it.
 A COPY button copies the code and shows `COPIED` for 1600 ms.
 It also shows a toast of UI SDK that a screen reader reads.
+
+## The Contact region
+
+`src/app/contact/region.tsx` loads `src/app/contact/Contact.tsx` after a room with the links of Comms loads.
+That component makes `section#comms` with one HTML link for each link in the value `contact` of the `Station`.
+The engine draws the field of Comms and the image of each link, and each HTML link is on its image.
+The HTML links are not visible, so the field looks the same as before the page layer.
+In each call of `onFrame`, each link moves to the `Rect` that `contactLinkRect` gives.
+Until the field is open and does not move, the links are out of the window and the section does not receive the pointer.
+
+- The section is `inert` until the field opens, and again after it closes.
+- When the pointer goes on a link, or the keys go to a link, the region calls `setContactLinkState`. The field then draws the fill or the ring of that link.
+- When the keys open the field, the keys go to the first link after 900 ms.
+- When the field closes, the keys go back to the control that opened it.
+- A click on the canvas on a link goes to `host.onLink`, which opens the address of the link in a new tab.
+
+## The cover
+
+`Cover` in `src/app/components/Cover.tsx` draws `#loader`. Then `mount()` removes the `#loader` of `index.html`.
+The cover shows the label of the room that loads, and a bar with the part of the room that the loader has.
+The cover has the class `done` when the status of the room is `'ready'`.
+The bar of UI SDK loads after the first draw of the cover. Until then, the cover shows a bar with the same look.
+
+`mount()` gives two functions to the legacy shell: `offer` and `fail`.
+`offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and the legacy shell waits for the click on the button.
+`fail` shows the message of a failure on the cover and sets `data-failed` on `#loader`.
+When the reader or the button `#stepin` does not load, the region calls `fail` of the legacy shell.
+
+The legacy shell writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
+At `/`, the cover also shows the links of `#nogl` under the message, and the shell sets the attribute `inert` on the other parts of the page.
+The text of the cover is in `#what`, which has the role `status` at all times. A screen reader reads the label of the room and the message of a failure.
+
+The script in the head of `index.html` makes the page plain when the entry of the page does not start.
+The script does this check when the browser has the full document, and again after 15 seconds.
 
 ## UI SDK
 

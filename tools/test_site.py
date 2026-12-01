@@ -212,22 +212,26 @@ class Site(unittest.TestCase):
 
     def test_heading_ids_avoid_the_pages_ids(self):
         post = ('---\ntitle: "Ids"\ndescription: "Headings named like parts of the page."\npublished: 2026-03-01\n---\n\n'
-                '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n')
+                '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n')
         out = self.fresh_out()
         generate(self.posts_dir(ids=post), out)
         with open(os.path.join(out, 'blog', 'index.json'), encoding='utf-8') as f:
             sections = next(p['sections'] for p in json.load(f)['posts'] if p['slug'] == 'ids')
-        self.assertEqual([x['id'] for x in sections], ['reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3'])
+        self.assertEqual([x['id'] for x in sections], ['reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2'])
         with open(os.path.join(out, 'blog', 'ids', 'index.html'), encoding='utf-8') as f:
             t = Tree(f.read())
         self.assertEqual(len(t.ids), len(set(t.ids)))
         self.assertFalse(set(t.ids) & set(s.RUNTIME_IDS))
         made = set()
-        for js in [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(s.ROOT, 'src')) for f in fs if f.endswith(('.js', '.ts', '.tsx'))]:
+        for js in [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(s.ROOT, 'src')) for f in fs if f.endswith(('.js', '.ts', '.tsx')) and '.test.' not in f]:
             with open(js, encoding='utf-8') as f:
                 js_text = f.read()
-                made |= set(re.findall(r"(?:createElement|cloneNode)\([^)]*\), \{ id: '([^']+)'", js_text)) | set(re.findall(r'`<\w+ id="([a-z-]+)"', js_text)) | set(re.findall(r'^\s*<\w+ id="([a-z-]+)"', js_text, re.M) if js.endswith('.tsx') else [])
-        self.assertEqual(made, set(s.RUNTIME_IDS))
+                if js.endswith('.tsx'):
+                    made |= set(re.findall(r'<\w+(?: [^>]*?)? id="([a-z-]+)"', js_text))
+                made |= set(re.findall(r"(?:createElement|cloneNode)\([^)]*\), \{ id: '([^']+)'", js_text)) | set(re.findall(r'`<\w+ id="([a-z-]+)"', js_text))
+        with open(os.path.join(s.ROOT, 'index.html'), encoding='utf-8') as f:
+            shell = set(re.findall(r'\bid="([^"]+)"', f.read()))
+        self.assertEqual(made - shell, set(s.RUNTIME_IDS))
 
     def test_nested_lists(self):
         body = self.tree.one('div', 'post-body')

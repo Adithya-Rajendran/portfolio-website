@@ -63,6 +63,7 @@ export interface CommsOptions {
   center: THREE.Vector3;
   facing: THREE.Vector3;
   text: CommsText;
+  view(): [number, number];
 }
 
 export interface CommsFrame {
@@ -77,7 +78,7 @@ export interface Comms extends RawContact {
   mode: 'links';
   frame(): CommsFrame;
   setExpanded(on: boolean, camera?: THREE.Camera | null): void;
-  click(uv: THREE.Vector2): void;
+  click(uv: THREE.Vector2): string | null;
   cursor(uv: THREE.Vector2): string;
   typing(): boolean;
   setEnv(env: THREE.Texture): void;

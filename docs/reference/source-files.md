@@ -16,8 +16,10 @@ This reference gives the directories of the repository and the files that the si
 | `src/legacy-shell/` | The page code of the station, which uses only the `Station`. |
 | `src/app/` | The page layer in Solid. See [the page layer](../explanation/page-layer.md). |
 | `src/app/ui/` | One file for each component of UI SDK that the page layer uses. |
-| `src/app/state/` | The values of the `Station` as Solid accessors, and the content of the site. |
+| `src/app/state/` | The values of the `Station` as Solid accessors, the content of the site, and the functions of the legacy shell that the page layer uses. |
+| `src/app/components/` | The components of the page layer. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
+| `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
 | `src/content/` | The scripts that make the words of the rooms from the data, for the engine and for the page. |
 | `src/pages/` | The review pages and their scripts. See [the review pages](review-pages.md). |
 | `src/styles/` | The CSS files. |
@@ -48,7 +50,10 @@ The Blender scripts make the `.blend` files.
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
 | `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
-| `src/legacy-shell/shell.js` | The head-up display, the inspect bar, the keys, the pointer, the addresses and the loader. |
+| `src/legacy-shell/shell.js` | The inspect bar, the keys, the pointer, the addresses and the failures. |
+| `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
+| `src/app/components/Cover.tsx` | The cover `#loader` and the message of a failure. `Offer.tsx` has the offer `#stepin`. |
+| `src/legacy-shell/plain.js` | The plain page with the notice `#nogl`, and the message of a failure before the page layer draws the cover. At `/`, a failure sets `inert` on the page under the cover. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
 | `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
 | `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
@@ -62,8 +67,8 @@ The Blender scripts make the `.blend` files.
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/engine/lighting.ts` | The effects of light after the render: the sun shafts, the depth haze, the streaks and the lens. |
-| `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue, the caption of the bar and the hint. |
-| `src/engine/comms.ts` | The links of Comms. |
+| `src/legacy-shell/display.js` | The display of the visitor: the display lock, the cue and the caption of the bar. |
+| `src/engine/comms.ts` | The field of Comms, the image of each link and the place of each link on the screen. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |
@@ -72,6 +77,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/types-f4c.d.ts` | The types of the reader and of the three ways that a thing opens. |
 | `src/styles/post.css` | The styles of the pages that a visitor reads without the station. |
 | `src/styles/reader.css` | The styles of the note that the reader shows after it copies code. |
+| `src/styles/contact.css` | The styles of `section#comms` and its links. |
 | `src/pages/blueprint.html` | The 3D blueprint of the station. See [the review pages](review-pages.md). |
 | `vite.config.ts`, `package.json`, `pnpm-lock.yaml` | The configuration of Vite, the scripts of pnpm and the versions of the packages. |
 

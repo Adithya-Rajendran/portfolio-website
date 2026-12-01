@@ -27,6 +27,7 @@ This table gives the approved technical names and technical verbs of the project
 | argument | name | arguments | A value that a command or a function starts with. |
 | Ark Aurora | name | - | A ship at a docking port next to the station. |
 | ARM64 | name | - | A type of processor that some GPU computers use. |
+| arrow key | name | arrow keys | One of the four keys of the keyboard that point left, right, up and down. |
 | article | name | articles | The `<article>` element of a page, which holds the text of a post, a project or an entry. |
 | artifact | name | artifacts | A file that a test writes, for example a screenshot or a report. |
 | ASD-STE100 | name | ASD, STE100 | The standard for Simplified Technical English. |
@@ -400,7 +401,7 @@ This table gives the approved technical names and technical verbs of the project
 | None | name | - | The Python value for no value. |
 | normal | name | - | The direction at right angles to a surface. |
 | note | name | notes | A short text in the field `note` of a record. |
-| notice | name | notices | The short text `#nogl` that a page shows when the browser has no WebGL2. |
+| notice | name | notices | The short text `#nogl` that a page shows when the browser has no WebGL2 or the code of the station does not load. |
 | noun | name | nouns | A word that is the name of a thing. |
 | NVIDIA | name | - | A company that makes GPUs. |
 | object | name | objects | A value in code that has fields and functions. |
@@ -552,6 +553,7 @@ This table gives the approved technical names and technical verbs of the project
 | scheme | name | - | The first part of a URL, for example `https:`. |
 | school | name | schools | A place of education. |
 | screen | name | screens | A flat panel on a wall of a room that shows text or images. |
+| screen reader | name | screen readers | A program that tells the text of a page to a person who does not see the screen. |
 | screenshot | name | screenshots | An image of a page that a test records. |
 | script | name | scripts | A file of code that a program runs, for example a shell script. |
 | scroll | verb | scrolls, scrolled | To move the page up or down. |

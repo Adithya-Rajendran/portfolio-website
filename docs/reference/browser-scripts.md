@@ -26,12 +26,11 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 
 | Script | Tests |
 |---|---|
-| `hud.mjs`, with `desktop`, `phone`, `reduced` or `all` | [The display of the visitor](../explanation/display.md): the display lock, the names, the caption of the bar and the hint. The READ glyph and the scan do not move until the visitor requests READ. |
+| `hud.mjs`, with `desktop`, `phone`, `reduced` or `all` | [The display of the visitor](../explanation/display.md): the names, the caption of the bar and the hint. The READ glyph and the scan do not move until the visitor requests READ. |
 | `rooms.text.mjs` | The words of the page (`sub`), and the wall screens that are not picks. |
 | `opening.mjs` | The ways that a thing opens for [the reader](../explanation/reading.md): Fabrication (scan, receive), the books of the Lounge and a route stop that unfolds. |
 | `turn.mjs` | The turn of the route map with a mouse, a pen, touch and a wheel, the tour and the hint of Navigation. |
 | `cue.mjs` | The cue of the Library and the errand of the drone. |
-| `contact.mjs` | The three links of Comms: LinkedIn as the way to write, GitHub and the résumé. Also the keyboard, the new tabs and the contrast of the text. |
 | `rooms.read.mjs` | Each room at its path. |
 | `rooms.others.mjs` | The things that the visitor reads in Fabrication, Navigation and the Lounge, from the profile. |
 | `rooms.cross.mjs` | The links from one article in `#reader` to a different article. |

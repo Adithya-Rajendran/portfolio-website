@@ -1,25 +1,28 @@
-// The page code of the station: the head-up display, the inspect bar, the keys, the pointer, the addresses and the loader, over the Station.
+// The page code of the station: the inspect bar, the keys, the pointer, the addresses, the steps into the room and the failures, over the Station.
 import { createStation } from '../engine/station.ts';
 import { params, DEV } from '../engine/dev.js';
 import { reducedMotion } from '../engine/kit/motion.ts';
 import { furnish } from '../content/site.js';
-import { initLive, live, fill } from '../content/live.js';
+import { initLive } from '../content/live.js';
 import { addresses } from './address.js';
 import { createDisplay } from './display.js';
 import { readerPort } from '../app/reader/port.ts';
 
-export async function boot(stayPlain, data, page) {
+const PICK_KEYS = new Set(['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
+export async function boot({ stayPlain, showFailure, coverFailure, failureWords }, data, page) {
   const { drawn } = page;
   const Q = params();
   const $ = (sel) => document.querySelector(sel), esc = (str) => String(str).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-  const canvas = $('#scene'), loader = $('#loader'), hud = $('#hud'), bar = $('#inspectbar');
+  const canvas = $('#scene'), bar = $('#inspectbar');
   const html = document.documentElement, plain = () => !html.classList.contains('station');
-  function fail(msg) {
-    if (loader.dataset.failed) return;
-    if ($('#page')) { loader.dataset.failed = 'true'; html.className = ''; console.error(msg); return; }
-    loader.dataset.failed = 'true'; loader.classList.remove('done'); $('#what').textContent = msg;
-    $('#loader .percentage').hidden = true;
-    $('#loader .bar').style.display = 'none'; $('#loader .mark').style.animation = 'none';
+  let st = null, layer = null, failed = false;
+  function fail(detail) {
+    if (failed || $('#loader')?.dataset.failed) return;
+    failed = true; st?.setActive(false); console.error(detail);
+    if ($('#page')) window.stationPlain('load');
+    if (layer) layer.fail(failureWords()); else showFailure();
+    if (!$('#page')) coverFailure();
   }
   addEventListener('error', (e) => fail('ERROR: ' + (e.message || 'failed to start')));
   addEventListener('unhandledrejection', (e) => fail('ERROR: ' + (e.reason?.message || e.reason || 'failed to load')));
@@ -27,9 +30,8 @@ export async function boot(stayPlain, data, page) {
   furnish(content, site);
   const titles = new Map([...site.posts, ...site.projects].map((p) => [p.url, p.title]));
 
-  let st = null;
   const host = {
-    onLink: (href) => onLink(href),
+    onLink: (href) => { if (onLink(href) === false && href) window.open(href, '_blank', 'noopener'); },
     onShown: () => { if (!busy()) syncUrl(); },
     travel: (to) => { enter(to); },
     clearance,
@@ -52,25 +54,27 @@ export async function boot(stayPlain, data, page) {
     const f = station.focused.get();
     if (!drawn('addresses') && f?.url?.split('#')[0] === path && !f.title && !titles.has(path)) document.title = title;
   });
-  page.mount(station, Q.get('ui'), content).catch((e) => console.error('The page layer did not start: ' + (e?.message ?? e)));
 
-  let inflight = false, failed = false, silent = 0, pushNext = null, unturn = null;
+  let inflight = false, silent = 0, pushNext = null, unturn = null;
   const busy = () => inflight || failed;
-  const display = createDisplay({ station, words: content.display, choose: (pick) => { if (station.room.get().id && !busy() && !plain()) station.focus(pick.id, { travel: false }); } });
-  let focusNow = null;
   const isRoom = (id) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const { roomAt, route: routeOf } = addresses(content.rooms);
   const route = (u) => routeOf(u ?? location);
   const roomInUrl = () => route().id;
   const query = () => { const p = new URLSearchParams(Q); p.delete('room'); return `${p}` ? `?${p}` : ''; };
   const urlFor = (id) => content.rooms[id].path + query();
+  let why = 'no region';
+  layer = await page.mount(station, Q.get('ui'), { content, enter: (id) => { enter(id); }, readPost: (url) => { readPost(url, false); }, urlFor, fail })
+    .catch((e) => { why = e?.message ?? String(e); return null; });
+  if (!layer) { station.dispose(); stayPlain('The page layer did not start: ' + why, 'load'); return; }
+  const display = createDisplay({ station });
+  let focusNow = null;
 
   function focusChanged(f) {
     const same = (f?.pick ?? null) === (focusNow?.pick ?? null);
     focusNow = f;
     if (same) return;
-    if (!drawn('picks')) display.focused(f);
-    if (!drawn('hud')) hud.classList.toggle('inspecting', !!f);
+    display.focused(f);
     if (!drawn('bar')) { bar.hidden = !f; bar.classList.toggle('aside', !!f?.aside); }
     if (station.room.get().id && !busy()) syncUrl();
     if (!f || drawn('bar')) return;
@@ -85,24 +89,10 @@ export async function boot(stayPlain, data, page) {
   station.focused.subscribe(focusChanged);
 
   const tick = () => {
-    const v = live(); for (const el of document.querySelectorAll('[data-live]')) el.textContent = fill(`{${el.getAttribute('data-live')}}`, v);
     const b = $('#enter'); if (b) b.hidden = !station.focused.get()?.canRead;
   };
-  function fillHud(id) {
-    const r = content.rooms[id];
-    document.title = r.title;
-    if (drawn('hud')) return;
-    $('.kicker').textContent = r.kicker; $('.headline').innerHTML = r.headline.join('<br>');
-    const sub = $('.sub'); sub.hidden = !r.sub.length;
-    sub.innerHTML = r.sub.map(esc).join('<br>').replace(/\{(\w+)\}/g, '<span data-live="$1"></span>');
-    $('.hero .cta')?.remove();
-    if (r.cta) $('.hero').insertAdjacentHTML('beforeend', `<button class="cta">${esc(r.cta)}</button>`);
-    $('#hud nav').innerHTML = Object.entries(content.rooms).map(([k, v]) => `<a href="${urlFor(k)}" data-room="${k}"${k === id ? ' class="here"' : ''}>${v.nav}</a>`).join('')
-      + `<span class="sep"></span><a data-view="0">WIDE</a><a data-view="1">${r.close}</a>`;
-    const shelved = station.volumesCount, facts = r.facts.map(([k, v]) => [k, v.replace('{count} VOLUMES', `${shelved} VOLUME${shelved === 1 ? '' : 'S'}`)]);
-    $('#hud > footer').innerHTML = facts.map(([k, v]) => `<div><b>${esc(k)}</b> ${esc(v)}</div>`).join('')
-      + `<div class="hint"><span class="how"></span>${r.credit ? `<small>${content.credit}</small>` : ''}</div>`;
-    display.paintHint(); tick();
+  function showTitle(id) {
+    document.title = content.rooms[id].title;
   }
   function syncUrl() {
     if (silent || drawn('addresses')) return;
@@ -141,10 +131,8 @@ export async function boot(stayPlain, data, page) {
     const wasReads = !!station.focused.get()?.reads; station.back();
     if (wasReads) (bar.querySelector('[aria-current], #enter:not([hidden]), [data-option]') ?? $('.hero .cta') ?? $('#back'))?.focus({ preventScroll: true });
   }
-  const progress = (f) => { if (drawn('cover')) return; $('#progress').style.width = `${f * 100}%`; $('#pct').textContent = Math.round(f * 100); };
   station.room.subscribe((s) => {
     if (s.status !== 'loading') return;
-    progress(s.progress);
     if (s.id === null && pushNext) {
       const id = pushNext; pushNext = null;
       unturn?.(); unturn = null;
@@ -156,15 +144,10 @@ export async function boot(stayPlain, data, page) {
     inflight = true; pushNext = push ? id : null;
     const willPush = push && location.pathname + location.search !== urlFor(id);
     const loading = station.enter(id, { want: willPush ? undefined : route().read?.split('/')[2] });
-    if (!drawn('cover')) { $('#what').textContent = content.rooms[id].loading; progress(0); loader.classList.remove('done'); }
-    if (!drawn('hud')) hud.classList.add('hidden');
-    try { await loading; } catch (e) { failed = true; inflight = false; throw e; }
+    try { await loading; } catch (e) { inflight = false; fail('ERROR: ' + (e?.message ?? e)); return; }
     if (station.turn) unturn = turning(station.turn);
-    display.room(content.rooms[id].hint);
-    fillHud(id);
+    showTitle(id);
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
-    if (!drawn('cover')) loader.classList.add('done');
-    if (!drawn('hud')) hud.classList.remove('hidden');
     inflight = false;
     if (roomInUrl() !== id) enter(roomInUrl(), false);
     else if (route().read && !plain()) readPost(route().read, false);
@@ -235,12 +218,11 @@ export async function boot(stayPlain, data, page) {
     }
     else if (station.focused.get()?.reads) back();
   });
-  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; station.pointerGone(); display.pointing(e.pointerType); });
+  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; station.pointerGone(); });
   addEventListener('pointerout', (e) => { if (!e.relatedTarget) station.pointerGone(); });
   addEventListener('blur', () => { station.pointerGone(); });
   document.addEventListener('visibilitychange', () => { station.setHidden(document.hidden); });
   addEventListener('pointermove', (e) => {
-    display.pointing(e.pointerType);
     station.pointer(e.clientX, e.clientY, e.pointerType, { scene: e.target === canvas, steer: !hand?.on, at: e.timeStamp });
   });
   addEventListener('deviceorientation', (e) => {
@@ -255,9 +237,11 @@ export async function boot(stayPlain, data, page) {
     if (!station.room.get().id || busy() || plain()) return;
     const f = station.focused.get();
     if (f?.typing && e.key !== 'Escape') return;
+    if (PICK_KEYS.has(e.key) && e.target instanceof Element && e.target.closest('[data-slot="scene-picks"]')) return;
     if (e.key === 'Escape') back();
     else if (e.key === 'Enter' && f?.canRead) station.read();
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
+    else if ((e.key === 'v' || e.key === 'V') && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))) station.setView(station.view.get() === 'close' ? 'wide' : 'close');
+    else if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
   });
   bar.addEventListener('click', (e) => {
     if (drawn('bar')) return;
@@ -272,31 +256,12 @@ export async function boot(stayPlain, data, page) {
     }
     else ({ back, prev: () => station.step(-1), next: () => station.step(1) })[e.target.id]?.();
   });
-  $('.hero').addEventListener('click', (e) => {
-    const id = station.room.get().id;
-    if (drawn('hud') || !e.target.closest('.cta') || !id) return;
-    const reads = content.rooms[id].ctaReads; if (reads) readPost(reads, false); else station.focus(station.picks.get().find((p) => p.cta)?.id ?? null, { travel: false });
-  });
-  $('#hud nav').addEventListener('click', (e) => {
-    const a = e.target.closest('a'); if (drawn('hud') || !a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (a.dataset.room) { e.preventDefault(); enter(a.dataset.room); }
-    else station.setView(+a.dataset.view ? 'close' : 'wide');
-  });
-  station.hintTurnDone.subscribe((on) => { if (on) display.did('turn'); });
-  station.onFrame(() => {
-    if (drawn('picks')) return;
-    if (!station.room.get().id || plain()) return display.frame(null);
-    const id = station.pointed.get(), over = id && station.picks.get().find((p) => p.id === id);
-    display.frame(over && !busy() && id !== focusNow?.pick && !focusNow?.reads && over.name ? over : null, station.wideAtRest.get());
-  });
 
-  initLive(content); if (!drawn('hud')) $('#brand').textContent = content.brand; setInterval(tick, 500);
+  initLive(content); setInterval(tick, 500);
   let touched = false;
-  const offer = () => new Promise((yes) => {
-    const words = Object.fromEntries(Object.entries(content.reader).map(([k, v]) => [k, v.replace('{place}', content.rooms[route().id].place ?? '')])), b = Object.assign(document.createElement('button'), { id: 'stepin', type: 'button' });
-    b.innerHTML = `<small>${esc(station.room.get().id ? words.ready : words.offer)}</small>${esc(words.enter)}`; b.addEventListener('click', () => { b.remove(); yes(undefined); }); document.body.append(b);
-  });
+  const offer = () => layer.offer(route().id);
   async function stepIn() {
+    if (failed) return;
     const read = route().read, at = [...document.querySelectorAll('#page .post-body h2[id]')].filter((h) => h.getBoundingClientRect().top < innerHeight * 0.4).pop()?.id;
     setMode('station'); scrollTo(0, 0); size(); station.setView('wide', { now: true });
     if (at) readerPort.scrollTo(at);
@@ -307,13 +272,14 @@ export async function boot(stayPlain, data, page) {
     if (navigator.connection?.saveData) await offer();
   }
   await enter(roomInUrl(), false);
+  if (failed) return;
   if (plain()) {
     if (!station.reads(route().read)) setMode('');
     else if (!touched && scrollY < 80) stepIn(); else offer().then(stepIn);
   }
   station.start();
   const dbg = station.debug;
-  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: display.state },
+  window.__lobby = { renderer: dbg.renderer, camera: dbg.camera, post: dbg.post, gov: dbg.gov, series: dbg.series, setFocus: dbg.setFocus, step: (d) => station.step(d), enter, ready: dbg.ready, display: { state: () => display.state(layer?.display()) },
     get turn() { return dbg.turn; },
     get scene() { return dbg.room?.scene; }, get picks() { return dbg.room?.picks ?? []; },
     ...(dbg.lightFrame && { lightFrame: dbg.lightFrame }),

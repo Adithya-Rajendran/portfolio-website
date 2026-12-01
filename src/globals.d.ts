@@ -4,6 +4,8 @@ interface Window {
   __lobby?: any;
   __station?: import('./engine/types.ts').Station;
   __bp?: { ready(): boolean };
+  stationStarted?: boolean;
+  stationPlain(why: 'gl' | 'load'): void;
 }
 
 interface Navigator {
