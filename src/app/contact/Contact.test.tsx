@@ -86,7 +86,7 @@ describe('ContactRegion', () => {
     frame();
     expect(section()!.style.pointerEvents).toBe('');
     expect(links().map((a) => [a.style.transform, a.style.width, a.style.height])).toEqual([
-      ['translate(100.0px, 400.0px)', '180.0px', '60.0px'], ['translate(300.0px, 400.0px)', '180.0px', '60.0px'], ['translate(500.0px, 400.0px)', '180.0px', '60.0px']]);
+      ['translate(100px, 400px)', '180px', '60px'], ['translate(300px, 400px)', '180px', '60px'], ['translate(500px, 400px)', '180px', '60px']]);
     values.contact.set({ open: false, links: LINKS });
     await ready();
     frame();
