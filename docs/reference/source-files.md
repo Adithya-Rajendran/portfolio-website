@@ -50,7 +50,7 @@ The Blender scripts make the `.blend` files.
 | `src/main.js` | The entry of the page. Without WebGL 2 it keeps the plain page. With WebGL 2 it loads three.js, the engine, `src/legacy-shell/shell.js` and, when it is necessary, the page layer. |
 | `src/app/main.tsx` | `mount()`, which draws the page layer in `<div id="app">`. |
 | `src/app/regions.ts` | The regions of the page and the list of the regions that Solid draws. |
-| `src/app/ui/Agent.tsx` | The agent bridge: the `station` component with the rooms and `close`, and the WebMCP tools when the browser has WebMCP. |
+| `src/app/ui/Agent.tsx` | The agent bridge: the `station` component with the rooms and `close`, and the WebMCP tools when the browser has WebMCP. The bridge also gives `data-agent-confirm` to each link that goes to another site, so that a person must accept that link. |
 | `src/engine/station.ts` | The renderer, the camera, the draw of each frame, the governor and the moves from room to room. |
 | `src/legacy-shell/shell.js` | The keys, the pointer, the addresses and the failures. |
 | `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |

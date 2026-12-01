@@ -13,6 +13,8 @@ It also gives the values on `window.__modules`.
 
 `window.stationAgent` is the agent bridge, with `snapshot()`, `act()` and `query()`, after the bridge loads.
 
+A step finds the component of the rooms with the ref `station`, because that component has no name.
+
 ## Hooks
 
 | Hook | Return value |
