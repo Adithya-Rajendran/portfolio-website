@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 const ENTRY = ['index', 'preload-helper', 'regions'];
 const AT_REST = [...ENTRY, 'shell', 'port', 'main', 'content', 'live', 'station'];
-const HUD_LATER = ['SegmentedControl', 'Button', 'use-primitive', 'announce'];
+const HUD_LATER = ['Button', 'use-primitive', 'announce'];
 const READING = [...AT_REST, ...HUD_LATER, 'Reader'];
 const DEMO = [...AT_REST, ...HUD_LATER, 'Demo'];
 
@@ -49,6 +49,7 @@ test.describe('page layer', () => {
       await page.goto(path);
       await ready(page, room);
       await page.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });
+      await page.waitForTimeout(500);
       await page.waitForLoadState('networkidle');
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];
       expect(outside(before, AT_REST), 'scripts before the cover lifts').toEqual([]);

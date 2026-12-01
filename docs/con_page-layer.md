@@ -39,8 +39,8 @@ The components receive the `Station` and the accessors from `StationContext`.
 `#hud` has the class `hidden` while a room loads, and the class `inspecting` while a thing is in focus.
 
 - `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
-- `Nav` also draws the camera view in a control of UI SDK, with the items `WIDE` and the close view of the room.
-- On the camera view control, the keys `ArrowLeft`, `ArrowRight`, `ArrowUp` and `ArrowDown` change the view. The control calls `preventDefault`. The keys of the page do not use a key with `defaultPrevented`.
+- `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
+- In the nav, the keys `ArrowUp` and `ArrowDown` move the focus to the next link of a room. The key `V` changes the camera view. The keys `ArrowLeft` and `ArrowRight` go to the next stop of the tour.
 - `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
 - `Facts` draws the facts of the room, and `Hint` draws the hint. See [the display of the visitor](con_display.md#the-hint).
 - The components write the words of the data as text, and not as HTML.

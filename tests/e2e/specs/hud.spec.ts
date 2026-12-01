@@ -31,8 +31,8 @@ test.describe('hud: the words of the head-up display', () => {
         brand: document.getElementById('brand')?.textContent ?? null,
         ring: document.querySelector('#hud .brand .ring')?.getAttribute('aria-hidden') ?? null,
         links: [...document.querySelectorAll<HTMLAnchorElement>('#hud nav a[data-room]')].map((a) => [a.dataset.room, new URL(a.href).pathname, a.classList.contains('here'), a.getAttribute('aria-current')]),
-        group: document.querySelector('#hud nav [role="radiogroup"]')?.getAttribute('aria-label') ?? null,
-        views: [...document.querySelectorAll<HTMLElement>('#hud nav [data-view]')].map((b) => [b.dataset.view, b.getAttribute('role'), b.textContent, b.getAttribute('aria-checked')]),
+        group: document.querySelector('#hud nav [role="group"]')?.getAttribute('aria-label') ?? null,
+        views: [...document.querySelectorAll<HTMLElement>('#hud nav [data-view]')].map((b) => [b.dataset.view, b.tagName.toLowerCase(), b.textContent, b.getAttribute('aria-pressed'), b.getAttribute('aria-keyshortcuts')]),
         heading: [...document.querySelectorAll('[role="heading"][aria-level="1"], h1')].filter((e) => e.closest('#hud')).length,
         kicker: document.querySelector('#hud .kicker')?.textContent ?? null,
         cta: document.querySelector('#hud .hero button.cta')?.textContent ?? null,
@@ -46,7 +46,7 @@ test.describe('hud: the words of the head-up display', () => {
     expect(n.links.map((l) => l[1])).toEqual(Object.values(C.rooms).map((r: any) => r.path));
     expect(n.links.filter((l) => l[2]).map((l) => [l[0], l[3]])).toEqual([['about', 'page']]);
     expect(n.group).toBe('Camera view');
-    expect(n.views.map((v) => v.slice(0, 3))).toEqual([['0', 'radio', 'WIDE'], ['1', 'radio', C.rooms.about.close]]);
+    expect(n.views).toEqual([['0', 'button', 'WIDE', 'true', 'V'], ['1', 'button', C.rooms.about.close, 'false', 'V']]);
     expect(n.heading).toBe(1);
     expect(n.kicker).toBe(C.rooms.about.kicker);
     expect(n.cta).toBe(C.rooms.about.cta);
@@ -62,7 +62,7 @@ test.describe('hud: the words of the head-up display', () => {
       expect(look.gaps.filter((t) => t !== 'a' && t !== 'span'), 'the nav lays out only the links, the line and the view items').toEqual([]);
     }
     const view = () => p.evaluate(() => (window as any).__station.view.get());
-    const checked = () => p.evaluate(() => document.querySelector('#hud nav [data-view][aria-checked="true"]')?.getAttribute('data-view') ?? null);
+    const checked = () => p.evaluate(() => document.querySelector('#hud nav [data-view][aria-pressed="true"]')?.getAttribute('data-view') ?? null);
     if (!profile.phone) {
       await p.click('#hud nav [data-view="1"]');
       await expect.poll(view).toBe('close');
@@ -70,6 +70,17 @@ test.describe('hud: the words of the head-up display', () => {
       await p.click('#hud nav [data-view="0"]');
       await expect.poll(view).toBe('wide');
       await expect.poll(checked).toBe('0');
+      await p.locator('#scene').focus().catch(() => {});
+      await p.keyboard.press('v');
+      await expect.poll(view).toBe('close');
+      await expect.poll(checked).toBe('1');
+      await p.keyboard.press('V');
+      await expect.poll(view).toBe('wide');
+      await p.focus('#hud nav a[data-room="about"]');
+      await p.keyboard.press('ArrowDown');
+      expect(await p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room)).toBe(Object.keys(C.rooms)[2]);
+      await p.keyboard.press('ArrowUp');
+      expect(await p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room)).toBe('about');
       await p.click('#hud nav a[data-room="projects"]');
       expect(await st.inRoom('projects')).toBe(true);
       expect(new URL(p.url()).pathname).toBe('/portfolio/');

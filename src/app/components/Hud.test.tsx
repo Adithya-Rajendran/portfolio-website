@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
-import { checkPattern, settle } from '@ui-sdk/core/testing';
+import { settle } from '@ui-sdk/core/testing';
 import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import type { Content, Focused, RoomStatus, StationPick } from '../../engine/types.ts';
 import { PageContext, type PageCalls } from '../state/page.ts';
@@ -89,37 +89,46 @@ describe('Hud', () => {
     expect(page.enter).toHaveBeenCalledWith('experience');
   });
 
-  it('sets the camera view from the toggle and follows the view of the Station', async () => {
+  it('sets the camera view from its buttons and follows the view of the Station', async () => {
     const { setView, values } = show();
     await ready();
-    const group = document.querySelector<HTMLElement>('#hud nav [role="radiogroup"]')!;
+    const group = document.querySelector<HTMLElement>('#hud nav [role="group"]')!;
     expect(group.getAttribute('aria-label')).toBe('Camera view');
     const wide = document.querySelector<HTMLElement>('#hud nav [data-view="0"]')!;
     const close = document.querySelector<HTMLElement>('#hud nav [data-view="1"]')!;
     expect([wide.textContent, close.textContent]).toEqual(['WIDE', 'THE OCULUS']);
-    expect(wide.getAttribute('aria-checked')).toBe('true');
+    expect([wide.tagName, wide.getAttribute('aria-keyshortcuts'), wide.title]).toEqual(['BUTTON', 'V', 'V']);
+    expect([wide.getAttribute('aria-pressed'), close.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
     await userEvent.click(close);
     flush();
     await settle();
     expect(setView).toHaveBeenCalledTimes(1);
     expect(setView).toHaveBeenLastCalledWith('close');
-    expect(close.getAttribute('aria-checked')).toBe('true');
+    expect([wide.getAttribute('aria-pressed'), close.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
     values.view.set('wide');
     flush();
     await settle();
-    expect(wide.getAttribute('aria-checked')).toBe('true');
+    expect(wide.getAttribute('aria-pressed')).toBe('true');
     await userEvent.click(wide);
+    expect(setView).toHaveBeenCalledTimes(2);
     expect(setView).toHaveBeenLastCalledWith('wide');
-    await checkPattern(group, 'radio-group');
   });
 
-  it('changes the view with the arrow keys of the toggle and marks those keys as handled for the keys of the page', async () => {
+  it('moves through the rooms of the nav with Up and Down, and leaves Left and Right to the tour', async () => {
     const { setView } = show();
     await ready();
+    const links = [...document.querySelectorAll<HTMLElement>('#hud nav a[data-room]')];
     const seen: Array<[string, boolean]> = [];
     const spy = (e: KeyboardEvent) => seen.push([e.key, e.defaultPrevented]);
     addEventListener('keydown', spy);
     try {
+      links[0].focus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(links[1]);
+      await userEvent.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(links[0]);
+      await userEvent.keyboard('{ArrowUp}');
+      expect(document.activeElement).toBe(links[1]);
       document.querySelector<HTMLElement>('#hud nav [data-view="0"]')!.focus();
       await userEvent.keyboard('{ArrowRight}');
       flush();
@@ -127,9 +136,8 @@ describe('Hud', () => {
     } finally {
       removeEventListener('keydown', spy);
     }
-    expect(seen).toEqual([['ArrowRight', true]]);
-    expect(setView).toHaveBeenCalledTimes(1);
-    expect(setView).toHaveBeenLastCalledWith('close');
+    expect(seen).toEqual([['ArrowDown', true], ['ArrowDown', true], ['ArrowUp', true], ['ArrowRight', false]]);
+    expect(setView).not.toHaveBeenCalled();
   });
 
   it('writes the data as text, never as markup', async () => {

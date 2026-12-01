@@ -25,7 +25,7 @@ export function Hud(): JSX.Element {
     <div id="hud" class={{ hidden: state.room().status !== 'ready', inspecting: !!state.focused() }}>
       <header>
         <div class="brand"><span class="ring" aria-hidden="true" /><span id="brand">{page.content.brand}</span></div>
-        <Nav room={shown()} controls={controls()} />
+        <Nav room={shown()} />
       </header>
       <Hero room={shown()} controls={controls()} />
       <Facts room={shown()} />
