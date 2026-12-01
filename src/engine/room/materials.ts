@@ -133,10 +133,12 @@ export function liveMat(k: Look, map: TexUniform, grp: string | null, gain: numb
         vec3 c = dec(texture2D(map, vUv)); ${layerGLSL(grp, 'c')}
         ${LIT.has(grp) ? `c += mix(dec(texture(sk, vec3(vUv, uSky.x))), dec(texture(sk, vec3(vUv, uSky.y))), uSky.z)*${num('sky', 1).toFixed(3)};` : ''}
         c *= ${num('baked', 1).toFixed(3)};
-        vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (dot(N, V) < 0.) N = -N;
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vW), dNx = dFdx(N), dNy = dFdy(N); if (dot(N, V) < 0.) N = -N;
         float nv = clamp(dot(N, V), 1e-3, 1.);
         vec4 fin = texture2D(tFin, vUv);
         float rough = clamp(fin.r, .045, 1.), coatW = vSpec.a, coatR = clamp(vCoat.x, .045, 1.);
+        float widen = min(.5*(dot(dNx, dNx) + dot(dNy, dNy)), .18);
+        float sunA = sqrt(rough*rough*rough*rough + widen), sunCoatA = sqrt(coatR*coatR*coatR*coatR + widen);
         vec3 F0 = vSpec.rgb*(2.*fin.a);
         vec2 ab = envAB(rough, nv), ab1 = envAB(rough, 1.), cb = envAB(coatR, nv), cb1 = envAB(coatR, 1.);
         vec3 E = F0*ab.x + ab.y; float Ec = coatW*(.04*cb.x + cb.y);
@@ -150,11 +152,11 @@ export function liveMat(k: Look, map: TexUniform, grp: string | null, gain: numb
         ${chart ? 'spec += chartLive(vW, N, V, E, rough);' : ''}
         ${LIT.has(grp) ? `float ndl = dot(N, uSunDir), open = windowVisibility(vW, N, ndl);
         if (open > 0.) { vec4 a = texture2D(tAlb, vUv); c += a.rgb*a.rgb*keep*uSunE*(ndl*open);
-          spec += ggx(N, V, uSunDir, F0, max(rough*rough, .002))*uSunE*(3.14159265*open); }` : 'float open = 0.;'}
+          spec += ggx(N, V, uSunDir, F0, max(sunA, .002))*uSunE*(3.14159265*open); }` : 'float open = 0.;'}
         if (coatW > .005) {
           spec = spec*(1. - Ec) + envLobe(env, vW, R, coatR)*Ec*specOcc(fin.g, nv, coatR)*ENV;
           ${lamps.length ? 'spec += lampLobe(vW, N, V, vec3(.04), coatR)*(coatW*fin.b);' : ''}
-          ${LIT.has(grp) ? 'if (open > 0.) spec += ggx(N, V, uSunDir, vec3(.04), max(coatR*coatR, .002))*uSunE*(3.14159265*open*coatW);' : ''}
+          ${LIT.has(grp) ? 'if (open > 0.) spec += ggx(N, V, uSunDir, vec3(.04), max(sunCoatA, .002))*uSunE*(3.14159265*open*coatW);' : ''}
         }
         gl_FragColor = vec4((c + spec*uSpecGain)*uGain, 1.0);
         ${FINISH_VIEW === 8 ? 'gl_FragColor = vec4(N*.5 + .5, 1.);' : FINISH_VIEW ? `gl_FragColor = vec4(vec3(${['fin.r', 'fin.g', 'fin.b', 'fin.a*2.', 'vSpec.a', 'keep', 'open'][FINISH_VIEW - 1]}), 1.);` : ''} ${DIST} }`,
