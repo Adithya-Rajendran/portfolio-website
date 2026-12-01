@@ -1,13 +1,14 @@
 ---
-type: assembly
+type: index
 title: Arcadia Station
-depends: [docs/assembly_index.md, docs/proc_develop.md, docs/proc_prepare-checkout.md, docs/proc_deploy.md]
+depends: [docs/index.md, docs/tutorial/change-room-words.md, docs/how-to/develop.md, docs/how-to/prepare-checkout.md, docs/how-to/deploy.md]
 ---
 # Arcadia Station
 
-This assembly is the start of the documentation of the Arcadia Station site, and it links to the documentation index.
+This index is the start of the documentation of the Arcadia Station site, and it links to the documentation index.
 
-- [Project documentation](docs/assembly_index.md)
-- [How to change the site and see the change](docs/proc_develop.md)
-- [How to make the site and serve it](docs/proc_prepare-checkout.md)
-- [How to publish the site](docs/proc_deploy.md)
+- [Project documentation](docs/index.md)
+- [Change the words of the Atrium](docs/tutorial/change-room-words.md)
+- [How to change the site and see the change](docs/how-to/develop.md)
+- [How to make the site and serve it](docs/how-to/prepare-checkout.md)
+- [How to publish the site](docs/how-to/deploy.md)
