@@ -197,7 +197,7 @@ test('dt fallback: upgrade backoff doubles on rapid re-downgrade up to 120000 ms
 });
 
 test('GPU timer: re-overload right after an upgrade caps the scale below it and doubles the backoff', () => {
-  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
   gov.rest(0);
 
   for (let i = 0; i < 30 && gov.tier === 0; i++) gov.update(16.67, 25);
@@ -647,7 +647,7 @@ test('dt overload with GPU headroom only downgrades once it lasts 3 s and the fi
 });
 
 test('recovery: a room that fits the budget returns to full scale within a few seconds of a GPU spike', () => {
-  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
   gov.reset({ tier: 1, scale: 1, warm: 600 });
   const frames = Array.from({ length: 1800 }, (_, i) => ({ t: 600 + (i + 1) * 16.67, dtMs: 16.67 }));
   const spikeEnd = 600 + 1500;
@@ -1020,3 +1020,13 @@ test('the lighting effects come back at a capped scale once that scale is stable
   assert.equal(again.fxHeld, true);
 });
 
+
+test('at tier 1 the lighting effects go off before the scale drops below 0.75', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 0 });
+  const changes = [];
+  for (let i = 0; i < 900; i++) if (gov.update(16.67, gov.fx ? 4 + 20 * gov.scale * gov.scale : 4 + 17 * gov.scale * gov.scale)) changes.push({ scale: gov.scale, fx: gov.fx });
+  const off = changes.findIndex((c) => c.fx === false);
+  assert.ok(off >= 0, 'expected the effects to go off');
+  assert.ok(changes.slice(0, off + 1).every((c) => c.scale >= 0.75 - 1e-4), 'the scale stays at 0.75 or more while the effects are on');
+});

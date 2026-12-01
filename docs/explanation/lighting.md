@@ -46,7 +46,7 @@ The post passes add four effects of light to the image of the room.
 - At `tier=1`, the effects use the depth of the image, with less steps and a lower resolution. The lens does not move the colors apart.
 - `scene.json` sets the quantity of sunlight in the shafts and the quantity of dust in each room. See [the scene file](../reference/scene-json.md#shafts).
 - The dust uses a fixed texture of noise. Its motion uses the clock of the page. With a fixed clock, the image is the same each time.
-- When the GPU time is more than the limit at `tier=1` and at the minimum `scale`, the governor stops the effects. The room then shows the sunlight mesh and the dust from before.
+- When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
 - When the sun shafts are on, the sunlight mesh shows only in the mirror, because the mirror does not show the sun shafts.
 - The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
 - The saved mode of the room keeps the effects off for the next visit, for a maximum of 7 days. On that visit, the governor can start them again one time.

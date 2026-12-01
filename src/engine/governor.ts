@@ -133,6 +133,7 @@ export class Governor {
   fxHeld = false;
   fxAt: number | null = null;
   fxCost = 1.12;
+  fxFloor = 0.75;
   _fxTried = false;
   _fxProbeMs = 0;
 
@@ -439,7 +440,7 @@ export class Governor {
           }
         }
         changed = true;
-      } else if (this.tier === 1 && this.fx && !this.fxPinned && (this.scale <= this.min + 1e-4 || this.scalePinned)) {
+      } else if (this.tier === 1 && this.fx && !this.fxPinned && (this.scale <= this.min + 1e-4 || this.scalePinned || nextScale < this.fxFloor - 1e-4)) {
         this.fx = false;
         this.fxAt = null;
         if (this._fxTried) this.fxHeld = true;
