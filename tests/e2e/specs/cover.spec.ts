@@ -5,7 +5,6 @@ import { attachErrorCollector, expect, test, type SiteData } from '../fixtures/s
 const LONG = { timeout: 150_000 };
 const chunk = (stem: string) => new RegExp('/app/' + stem + '-[\\w-]{8}\\.js$');
 const exhibited = (d: SiteData) => d.projects.find((p) => (d.content.rooms.projects.exhibits as string[]).includes(p.slug))!;
-const unexhibited = (d: SiteData) => d.projects.find((p) => !(d.content.rooms.projects.exhibits as string[]).includes(p.slug))!;
 const place = (d: SiteData) => String(d.content.rooms.projects.place);
 const words = (d: SiteData) => d.content.reader as Record<string, string>;
 
@@ -62,7 +61,7 @@ test.describe('cover', () => {
 });
 
 test.describe('offer', () => {
-  test('a visitor who asked to save data is offered the room before any of the room loads, and reads there after the offer', async ({ page, siteData }) => {
+  test('a visitor who asked to save data is offered the room before any of the room loads, and again when the room is ready', async ({ page, siteData }) => {
     const errors = attachErrorCollector(page);
     const rooms: string[] = [];
     page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/assets/')) rooms.push(r.url()); });
@@ -78,9 +77,12 @@ test.describe('offer', () => {
     expect(await mode(page)).toBe('reading');
     await expect(page.locator('#page article')).toBeVisible();
     await offer.click();
+    await expect(offer.locator('small')).toHaveText(words(siteData).ready.replace('{place}', place(siteData)), LONG);
+    expect(rooms.length).toBeGreaterThan(0);
+    expect(await mode(page)).toBe('reading');
+    await offer.click();
     await reading(page);
     expect(await mode(page)).toBe('station');
-    expect(rooms.length).toBeGreaterThan(0);
     await expect(page.locator('#stepin')).toHaveCount(0);
     expect(await page.evaluate(() => (window as any).__lobby.reader.slug())).toBe(article.slug);
     expect(errors).toEqual([]);
@@ -117,9 +119,14 @@ test.describe('offer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('an article that the room does not show stays a plain page with no offer', async ({ page, siteData }) => {
+  test('a post that the Library does not hold stays a plain page with no offer', async ({ page, siteData }) => {
     const errors = attachErrorCollector(page);
-    await page.goto(unexhibited(siteData).url);
+    const post = siteData.posts[0];
+    await page.route('**/blog/index.json', async (route) => {
+      const blog = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...blog, posts: blog.posts.filter((p: { slug: string }) => p.slug !== post.slug) } });
+    });
+    await page.goto(post.url);
     await page.waitForFunction(() => document.documentElement.className === '', undefined, LONG);
     await page.waitForTimeout(1000);
     await expect(page.locator('#stepin')).toHaveCount(0);

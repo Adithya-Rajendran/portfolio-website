@@ -6,6 +6,7 @@ import { settle } from '@ui-sdk/core/testing';
 import type { Content } from '../../engine/types.ts';
 import { StationContext, stationState } from '../state/station.ts';
 import { ContentContext } from '../state/content.ts';
+import { PageContext, type PageCalls } from '../state/page.ts';
 import { fakeStation } from '../test/fake-station.ts';
 import { ReaderRegion } from './region.tsx';
 
@@ -20,7 +21,9 @@ describe('ReaderRegion', () => {
     const view = render(() => (
       <StationContext value={{ station, state: stationState(station) }}>
         <ContentContext value={CONTENT}>
-          <ReaderRegion />
+          <PageContext value={{ content: CONTENT, enter: vi.fn(), readPost: vi.fn(), urlFor: () => '/', fail: vi.fn() } satisfies PageCalls}>
+            <ReaderRegion />
+          </PageContext>
         </ContentContext>
       </StationContext>
     ));

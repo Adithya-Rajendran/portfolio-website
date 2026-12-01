@@ -26,7 +26,7 @@ const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allow
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
-  new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
 };
 
 const startedBeforeDone = (page: Page) =>
