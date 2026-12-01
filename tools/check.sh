@@ -239,7 +239,7 @@ else
 
   echo
   echo "=== phase 3: serial motion and stillness checks [+$(( $(date +%s) - SUITE_T0 ))s]"
-  dt_serial "hud.mjs (the visitor's display: the lock, names, caption, hint; still unless READ is asked)" hud.mjs all
+  dt_serial "hud.mjs (the visitor's display: names, caption, hint; the READ glyph still unless READ is asked)" hud.mjs all
   dt_serial "turn.mjs (Navigation's map turns; its hint)" turn.mjs all
   dt_serial "cue.mjs (the Library's cue; the drone's errand)" cue.mjs all
 fi

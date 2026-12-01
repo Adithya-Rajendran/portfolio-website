@@ -25,6 +25,7 @@ export function Things(): JSX.Element {
       canRead={canRead}
       onRead={(id) => station.read(id)}
       blocked={blocked}
+      voiced={() => !!document.querySelector('#named[aria-live]')}
     >
       <For each={state.picks()}>
         {(pick) => <ScenePick class="pick" value={pick.id} name={pick.name} verb={pick.verb} />}

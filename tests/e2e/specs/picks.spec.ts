@@ -1,4 +1,4 @@
-// End-to-end spec of the room's things: the keyboard walk through every room, the names a screen reader hears, the lock, the cue and the stillness
+// End-to-end spec of the room's things: the keyboard walk, reading by Enter, the names a screen reader hears, the lock, the cue and the stillness
 import { expect, test, ROOM_OF } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
 
@@ -58,6 +58,9 @@ for (const path of Object.keys(ROOM_OF)) {
     await page.keyboard.press('Escape');
     expect(await station.until(() => (window as any).__station.focused.get() === null, undefined, 15_000), 'Escape goes back to the room').toBe(true);
     expect(await page.evaluate(() => (window as any).__lobby.mode().room)).toBe(ROOM_OF[path]);
+    await page.keyboard.press('Escape');
+    expect(await station.until((sel) => !document.activeElement?.closest(sel), GROUP, 15_000), 'Escape in the wide view leaves the button').toBe(true);
+    expect(await station.until(() => (window as any).__lobby.display.state().lock === null, undefined, 15_000), 'and the lock goes').toBe(true);
     await sleep(500);
     expect(errors).toEqual([]);
   });
@@ -126,5 +129,95 @@ test('the cue stands on the terminal of the Library at rest, alone, and its word
   await station.tapAt(tag!.x + tag!.width / 2, tag!.y + tag!.height / 2, testInfo.project.name === 'phone');
   expect(await station.until((n) => (window as any).__station.focused.get()?.name === n, s.cue!.name, 30_000), 'the words of the cue open its thing').toBe(true);
   expect(await station.until(() => (window as any).__lobby.display.state().cue === null, undefined, 15_000)).toBe(true);
+  await page.keyboard.press('Escape');
+  expect(await station.until(() => (window as any).__station.focused.get() === null, undefined, 15_000)).toBe(true);
+  await sleep(4000);
+  expect((await station.dstate()).cue, 'the cue does not come back in this visit').toBe(null);
+  expect(errors).toEqual([]);
+});
+
+test('Projects: the arrows move among the things that show, a second Enter reads, and Escape from the reader gives focus back', async ({ context }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  const { station, page } = await openRoom(context, '/portfolio/', errors);
+  const shown = await page.evaluate(() => (window as any).__station.picks.get().filter((p: any) => (window as any).__station.rectOf(p.id)).length);
+  expect(shown, 'more than one thing of Projects shows').toBeGreaterThan(1);
+  let at: string | null = null;
+  for (let i = 0; i < 40 && !at; i++) { await page.keyboard.press('Tab'); at = await activePick(page); }
+  expect(at, 'Tab reaches the things of Projects').not.toBe(null);
+  const seen = new Set([at]);
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'End', 'Home']) {
+    await page.keyboard.press(key);
+    seen.add(await activePick(page));
+  }
+  expect(seen.has(null), 'the arrows keep focus on the things').toBe(false);
+  expect(seen.size, 'the arrows move focus from one thing to another').toBeGreaterThan(1);
+
+  const study = page.getByRole('button', { name: 'DRIVING DETECTION STUDY: READ' });
+  await expect(study).toHaveCount(1);
+  const id = await study.getAttribute('data-pick');
+  expect(await station.until((i) => (window as any).__station.rectOf(i) !== null, id, 30_000), 'the study shows').toBe(true);
+  await study.focus();
+  expect(await activePick(page)).toBe(id);
+  await page.keyboard.press('Enter');
+  expect(await station.until((i) => { const f = (window as any).__station.focused.get(); return f?.pick === i && f.canRead; }, id, 60_000), 'the first Enter inspects the study').toBe(true);
+  expect(await page.evaluate(() => (window as any).__station.reader.get().state), 'the first Enter does not read').toBe('closed');
+  expect(await activePick(page), 'focus stays on the study').toBe(id);
+  await page.keyboard.press('Enter');
+  expect(await station.until(() => (window as any).__station.reader.get().state === 'open', undefined, 90_000), 'the second Enter reads the study').toBe(true);
+  await page.keyboard.press('Escape');
+  expect(await station.until(() => (window as any).__station.reader.get().state === 'closed', undefined, 20_000), 'Escape closes the reader').toBe(true);
+  const back = await page.evaluate(() => {
+    const want = document.querySelector('#ways [aria-current], #enter:not([hidden]), #ways [data-option]') ?? document.querySelector('.hero .cta') ?? document.querySelector('#back');
+    return { ok: !!want && document.activeElement === want, want: want?.id || want?.className || null, now: document.activeElement?.id || document.activeElement?.tagName || null };
+  });
+  expect(back.ok, `Escape from the reader gives focus to the bar (${JSON.stringify(back)})`).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the pointer on a thing brings the lock, off it the lock goes, a press takes it away, and a tap brings none', async ({ context }, testInfo) => {
+  test.setTimeout(300_000);
+  const phone = testInfo.project.name === 'phone';
+  const errors: string[] = [];
+  const { station, page } = await openRoom(context, '/portfolio/', errors);
+  const n = await page.evaluate(() => (window as any).__lobby.picks.length);
+  let c: { x: number; y: number } | null = null;
+  for (let i = 0; i < n && !c; i++) { const q = await station.pickPoint(i); if (q.inside && q.reaches && q.top === 'scene') c = q; }
+  expect(c, 'a thing of Projects can be pointed at').not.toBe(null);
+  const lockNow = () => page.evaluate(() => (window as any).__lobby.display.state().lock);
+  if (phone) {
+    await page.evaluate(() => { const w = window as any; w.__lockEver = false; setInterval(() => { if (w.__lobby.display.state().lock) w.__lockEver = true; }, 8); });
+    await page.touchscreen.tap(c!.x, c!.y);
+    expect(await station.until(() => (window as any).__station.focused.get() !== null, undefined, 25_000), 'the tap inspects the thing').toBe(true);
+    await sleep(1200);
+    expect(await page.evaluate(() => (window as any).__lockEver), 'a tap brings no lock at any moment').toBe(false);
+    expect(errors).toEqual([]);
+    return;
+  }
+  await page.mouse.move(c!.x - 30, c!.y - 30);
+  await page.mouse.move(c!.x, c!.y, { steps: 6 });
+  expect(await station.until(() => !!(window as any).__lobby.display.state().lock, undefined, 20_000), 'the pointer on the thing brings the lock').toBe(true);
+  const [l, t, w, h] = (await lockNow()).rect;
+  expect(c!.x >= l - 0.5 && c!.x <= l + w + 0.5 && c!.y >= t - 0.5 && c!.y <= t + h + 0.5, 'the lock holds the pointer').toBe(true);
+  const dom = await page.evaluate(() => {
+    const e = document.getElementById('lock')!;
+    return { hidden: e.hidden, aria: e.getAttribute('aria-hidden'), takes: [e, ...e.querySelectorAll('*')].filter((x) => getComputedStyle(x).pointerEvents !== 'none').length };
+  });
+  expect(dom, '#lock shows, a screen reader does not hear it, and it takes no pointer').toEqual({ hidden: false, aria: 'true', takes: 0 });
+  const vp = page.viewportSize()!;
+  let off = false;
+  for (const [fx, fy] of [[0.02, 0.5], [0.98, 0.5], [0.5, 0.04], [0.02, 0.96], [0.98, 0.96], [0.02, 0.04], [0.98, 0.04]]) {
+    await page.mouse.move(fx * vp.width, fy * vp.height, { steps: 4 });
+    await sleep(400);
+    if (await page.evaluate(() => (window as any).__station.pointed.get() === null)) { off = true; break; }
+  }
+  expect(off, 'the test found a point off the things').toBe(true);
+  expect(await station.until(() => (window as any).__lobby.display.state().lock === null, undefined, 20_000), 'off the thing the lock goes').toBe(true);
+  await page.mouse.move(c!.x, c!.y, { steps: 6 });
+  expect(await station.until(() => !!(window as any).__lobby.display.state().lock, undefined, 20_000)).toBe(true);
+  await page.mouse.down();
+  expect(await station.until(() => (window as any).__lobby.display.state().lock === null, undefined, 8_000), 'a press on the thing takes the lock away').toBe(true);
+  await page.mouse.up();
+  expect(await station.until(() => (window as any).__station.focused.get() !== null, undefined, 30_000), 'the click inspects the thing').toBe(true);
   expect(errors).toEqual([]);
 });

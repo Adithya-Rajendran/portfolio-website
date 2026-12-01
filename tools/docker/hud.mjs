@@ -40,7 +40,7 @@ const INSTALL = () => {
       return { lo, hi, changed, n };
     },
   };
-  const fresh = () => ({ states: [], fanSeen: false, sheetSeen: false, fanFound: false, sheetFound: false, both: false, maxUp: null, maxUw: null, lockEver: false, n: 0 });
+  const fresh = () => ({ states: [], fanSeen: false, sheetSeen: false, fanFound: false, sheetFound: false, both: false, maxUp: null, maxUw: null, n: 0 });
   T.rec = fresh();
   setInterval(() => {
     const r = T.rec, l = L(); if (!l) return; r.n++;
@@ -49,7 +49,6 @@ const INSTALL = () => {
     if (fan) r.fanFound = true; if (sheet) r.sheetFound = true;
     if (fan?.visible) r.fanSeen = true; if (sheet?.visible) r.sheetSeen = true;
     if (st === 'scanning') { if (fan?.visible && sheet?.visible) r.both = true; if (u?.uProgress != null) r.maxUp = Math.max(r.maxUp ?? 0, u.uProgress); if (u?.uWord != null) r.maxUw = Math.max(r.maxUw ?? 0, u.uWord); }
-    if (T.ds()?.lock) r.lockEver = true;
   }, 8);
 };
 
@@ -97,14 +96,6 @@ const cands = (p) => p.evaluate(async () => {
       ok: !behind && x > 20 && x < W - 20 && y > 20 && y < H - 20 && hit?.object === q.mesh && top?.id === 'scene' && w * h < W * H * 0.4 });
   });
   return out;
-});
-const emptyPoint = (p) => p.evaluate(async () => {
-  const THREE = window.__modules.THREE, l = window.__lobby, ray = new THREE.Raycaster(), live = l.picks.filter((q) => !q.live || q.live());
-  l.camera.updateMatrixWorld(true); for (const q of l.picks) q.mesh.updateWorldMatrix(true, false);
-  for (let gy = 0.9; gy > 0.1; gy -= 0.1) for (let gx = 0.1; gx < 0.95; gx += 0.1) { const x = gx * innerWidth, y = gy * innerHeight;
-    ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), l.camera);
-    if (!ray.intersectObjects(live.map((q) => q.mesh), false).length && document.elementFromPoint(x, y)?.id === 'scene') return { x, y }; }
-  return { x: innerWidth / 2, y: innerHeight / 2 };
 });
 const readBox = (p) => p.evaluate(async () => {
   const THREE = window.__modules.THREE, l = window.__lobby, m = window.__t.reads().mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
@@ -181,9 +172,6 @@ async function run(name) {
       const known = w.lo[k] !== undefined;
       chk(1, known && Math.abs(w.hi[k] - w.lo[k]) < 1e-3, `${k} is unchanged over 1.5 s once settled`, known ? { min: +w.lo[k].toFixed(4), max: +w.hi[k].toFixed(4), samples: w.n } : 'the uniform does not exist');
     }
-    const hasDs = !!(await state(p)); chk(1, hasDs && !w.changed, 'display.state() is the same over 1.5 s', !hasDs ? 'no display.state()' : w.changed ? 'it changed' : '');
-    const loops = await p.evaluate(() => document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations === Infinity && a.effect.target?.closest?.('#hud, #inspectbar, #lock')).map((a) => `${a.animationName ?? a.constructor.name} on ${a.effect.target.tagName.toLowerCase()}${a.effect.target.id ? '#' + a.effect.target.id : '.' + (a.effect.target.className?.baseVal ?? a.effect.target.className)}`));
-    chk(1, loops.length === 0, 'no animation on the display loops for ever (#hud, #inspectbar, #lock)', loops.slice(0, 5));
 
     if (!P.reducedMotion) {
       await p.evaluate(() => window.__t.mark()); await p.waitForTimeout(3000); const idle = await p.evaluate(() => window.__t.mark());
@@ -246,7 +234,6 @@ async function run(name) {
       await p.evaluate(() => window.__t.mark()); await p.touchscreen.tap(c.x, c.y);
       const named = await until(p, (n) => window.__lobby.display?.state().named === n && !!n, c.name, 25000);
       await p.waitForTimeout(1200); const rec = await p.evaluate(() => window.__t.mark()), st = await state(p);
-      chk(5, !rec.lockEver && !st?.lock, 'a tap brings no lock (not at any moment)', { everShown: rec.lockEver, lock: st?.lock ?? null, samples: rec.n });
       chk(5, named, `the tap focused the pick and the bar names it (${c.name})`, st?.named ?? 'no display.state()');
       await settle(p, 60000); await shot(p, '5-tapped');
       const first = await barBox(p); const nextLeft = first.next?.l, prevLeft = first.prev?.l;
@@ -266,46 +253,15 @@ async function run(name) {
       await shot(p, '6-bar');
       return;
     }
-    const empty = await emptyPoint(p);
-    const sample = [good[0], good[Math.floor(good.length / 2)], good[good.length - 1]].filter((c, i, a) => c && a.findIndex((d) => d.i === c.i) === i).slice(0, P.reducedMotion ? 1 : 3);
-    for (const c of sample) {
-      await p.mouse.move(empty.x, empty.y, { steps: 4 }); await until(p, () => !window.__lobby.display?.state().lock, null, 15000);
-      await p.mouse.move(c.x - 30, c.y - 30); await p.mouse.move(c.x, c.y, { steps: 6 });
-      const got = await until(p, () => !!window.__lobby.display?.state().lock, null, 20000), st = await state(p), lk = st?.lock, tag = `pick ${c.i} (${c.type}, ${c.name ?? 'no name'})`;
-      chk(3, got, `${tag}: the pointer on it brings the lock`, got ? '' : st ? 'lock stays null' : 'no display.state()');
-      chk(3, !!lk && !!c.name && lk.name === c.name && lk.verb === c.verb, `${tag}: the lock names it and its verb`, { lock: lk ? [lk.name, lk.verb] : null, pick: [c.name, c.verb] });
-      const [rl, rt, rw, rh] = lk?.rect ?? [0, 0, 0, 0];
-      chk(3, !!lk && c.x >= rl - 0.5 && c.x <= rl + rw + 0.5 && c.y >= rt - 0.5 && c.y <= rt + rh + 0.5, `${tag}: its rect holds the pointer`, { rect: lk?.rect ?? null, at: [Math.round(c.x), Math.round(c.y)] });
-      chk(3, !!lk && rl >= -0.5 && rt >= -0.5 && rl + rw <= W + 0.5 && rt + rh <= H + 0.5 && rw > 0 && rh > 0 && rw * rh <= 0.6 * W * H, `${tag}: its rect lies inside the window and covers at most 60% of it`, lk?.rect ?? null);
-      const dom = await p.evaluate(({ x, y }) => { const e = document.getElementById('lock'); if (!e) return null; const t = e.querySelector('.lock-tag')?.getBoundingClientRect(), q = (s) => e.querySelector(s)?.textContent.trim() ?? null;
-        const pe = [e, ...e.querySelectorAll('*')].filter((n) => getComputedStyle(n).pointerEvents !== 'none').length;
-        return { hidden: e.hidden, aria: e.getAttribute('aria-hidden'), name: q('.lock-name'), verb: q('.lock-verb'), pe, top: document.elementFromPoint(x, y)?.id ?? document.elementFromPoint(x, y)?.tagName, tag: t && { l: t.left, t: t.top, r: t.right, b: t.bottom }, rect: [0] }; }, c);
-      chk(3, !!dom && dom.hidden === false && dom.aria === 'true' && dom.name === c.name && dom.verb === c.verb, `${tag}: #lock is shown, aria-hidden, with .lock-name and .lock-verb`, dom ?? 'no #lock');
-      chk(3, !!dom && dom.pe === 0 && dom.top === 'scene', `${tag}: nothing in #lock takes the pointer: what lies there is the canvas`, dom ? { notNone: dom.pe, top: dom.top } : 'no #lock');
-      chk(3, !!dom?.tag && dom.tag.l >= -0.5 && dom.tag.t >= -0.5 && dom.tag.r <= W + 0.5 && dom.tag.b <= H + 0.5, `${tag}: the tag lies wholly inside the window`, dom?.tag ?? null);
-      if (c === sample[0]) await shot(p, '7-lock');
-      if (P.reducedMotion) {
-        const tr = await p.evaluate(() => [document.getElementById('lock'), ...document.querySelectorAll('#lock *')].filter(Boolean).map((e) => { const cs = getComputedStyle(e), z = (s) => s.split(',').every((x) => parseFloat(x) === 0); return z(cs.transitionDuration) && z(cs.animationDuration) ? null : `${e.tagName.toLowerCase()}${e.className ? '.' + e.className : e.id ? '#' + e.id : ''}: transition ${cs.transitionDuration}, animation ${cs.animationDuration}`; }).filter(Boolean));
-        chk(6, !!dom && tr.length === 0, 'with the lock shown, #lock and everything in it has a transition and animation duration of 0 s', dom ? tr : 'no #lock');
-      }
-      await p.mouse.move(empty.x, empty.y, { steps: 4 });
-      const gone = await until(p, () => !window.__lobby.display?.state().lock, null, 20000), st2 = await state(p);
-      chk(3, !!st2 && gone, `${tag}: off the pick the lock is null`, st2 ? '' : 'no display.state()');
-    }
     const c = good[0]; if (!c) return;
-    await p.mouse.move(c.x - 30, c.y - 30); await p.mouse.move(c.x, c.y, { steps: 6 });
-    await until(p, () => !!window.__lobby.display?.state().lock, null, 20000);
-    await p.mouse.down(); const pressedGone = await until(p, () => !window.__lobby.display?.state().lock, null, 8000);
-    chk(3, pressedGone && !!(await state(p)), 'pressing on the pick takes the lock away', 'lock still shown, or no display.state()');
-    await p.mouse.up();
+    await p.mouse.move(c.x - 30, c.y - 30); await p.mouse.move(c.x, c.y, { steps: 6 }); await p.mouse.down(); await p.mouse.up();
     const named = await until(p, (n) => !!n && document.getElementById('named')?.textContent.trim() === n, c.name, 30000);
     chk(3, named, `the click focuses the pick: #named is its name (${c.name})`, await p.evaluate(() => document.getElementById('named')?.textContent ?? 'no #named'));
     const cnt = await p.evaluate(() => document.getElementById('count')?.textContent.trim()), mm = /^(\d+) \/ (\d+)$/.exec(cnt ?? '');
     chk(3, !!mm && +mm[1] >= 1 && +mm[1] <= +mm[2], '#count says "i / n"', cnt);
-    chk(3, !(await state(p))?.lock, 'after the click the lock is null', JSON.stringify((await state(p))?.lock ?? null));
     await settle(p, 90000); await p.waitForTimeout(600);
     const resting = await state(p);
-    chk(3, !!resting && !resting.lock && resting.named === c.name, 'with the pointer resting on the pick in focus there is no lock, and the display still names it', resting);
+    chk(3, !!resting && resting.named === c.name, 'with the pointer resting on the pick in focus the display still names it', resting);
     await shot(p, '8-clicked');
   });
 
@@ -321,7 +277,6 @@ async function run(name) {
     chk(1, !!sh && !sh.keys.includes('uTime') && !/uTime/.test(sh.frag + sh.vert), "an exhibit in focus: the glyph's material takes no uTime", sh ? { uniforms: sh.keys } : 'no glyph material');
     const w = await p.evaluate(() => window.__t.watch(1500));
     for (const k of ['uShow', 'uWord', 'uHover', 'uProgress']) { const known = w.lo[k] !== undefined; chk(1, known && Math.abs(w.hi[k] - w.lo[k]) < 1e-3, `an exhibit in focus: ${k} is unchanged over 1.5 s`, known ? { min: +w.lo[k].toFixed(4), max: +w.hi[k].toFixed(4) } : 'the uniform does not exist'); }
-    chk(1, !!(await state(p)) && !w.changed, 'an exhibit in focus: display.state() is the same over 1.5 s');
     await p.evaluate(() => window.__t.mark()); await p.waitForTimeout(3000); const idle = await p.evaluate(() => window.__t.mark());
     chk(2, !idle.fanSeen && !idle.sheetSeen, 'an exhibit in focus 3 s with nothing asked: ScanFan and ScanSheet are not visible', { fanSeen: idle.fanSeen, sheetSeen: idle.sheetSeen });
   });

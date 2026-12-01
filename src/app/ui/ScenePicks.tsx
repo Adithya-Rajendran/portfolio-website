@@ -17,6 +17,7 @@ export interface ScenePicksOptions {
   canRead?: (id: string) => boolean;
   onRead?: (id: string) => boolean;
   blocked?: () => boolean;
+  voiced?: () => boolean;
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -24,6 +25,14 @@ const FAR: SpatialRect = { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 };
 const PARK = 'translate(-9999px, -9999px)';
 
 export const thingLabel = (thing: { name: string; verb: string }): string => (thing.verb ? `${thing.name}: ${thing.verb}` : thing.name);
+
+const ids = (options: ScenePicksOptions): string[] => (options.things ?? []).map((t) => t.id);
+
+export function quiet(doc: Document): void {
+  for (const region of doc.querySelectorAll<HTMLElement>('[data-ui-sdk-announcer]')) {
+    if (region.getAttribute('role') === 'alert') { if (!region.textContent) region.remove(); } else region.textContent = '';
+  }
+}
 
 export const scenePicks = definePrimitive({
   name: 'scene-picks',
@@ -36,10 +45,11 @@ export const scenePicks = definePrimitive({
     canRead: 'callback',
     onRead: 'callback',
     blocked: 'callback',
+    voiced: 'callback',
   },
   controlled: ['value'],
-  state: (options: ScenePicksOptions) => ({ value: options.value ?? null, focused: null as string | null }),
-  sync: (options) => (options.value === undefined ? {} : { value: options.value }),
+  state: (options: ScenePicksOptions) => ({ value: options.value ?? null, focused: null as string | null, items: ids(options) }),
+  sync: (options) => (options.value === undefined ? { items: ids(options) } : { value: options.value, items: ids(options) }),
   api: (context) => {
     const opts = () => context.options();
     const rect = (id: string) => opts().rectOf?.(id) ?? null;
@@ -63,7 +73,7 @@ export const scenePicks = definePrimitive({
     function inspect(id: string, event?: Event): void {
       const found = own(id);
       change('value', id, { reason: 'item-press', event });
-      announce(thingLabel(found));
+      if (!opts().voiced?.()) announce(thingLabel(found));
     }
     function tryRead(id: string): boolean {
       const found = own(id);
@@ -75,20 +85,17 @@ export const scenePicks = definePrimitive({
       if (!tryRead(id)) throw new Error(`"${own(id).name}" has nothing to read.`);
     }
     function press(id: string, event?: Event): void {
-      if (context.store.get().value === id && opts().canRead?.(id) && tryRead(id)) return;
-      inspect(id, event);
+      if (context.store.get().value !== id) inspect(id, event);
+      else if (opts().canRead?.(id)) tryRead(id);
     }
     function keydown(event: KeyboardEvent, el: HTMLElement): void {
       if (event.key === 'Escape') {
+        quiet(el.ownerDocument);
         if (context.store.get().value === null) el.blur();
         return;
       }
       if (opts().blocked?.()) return;
-      const moved = roving.keydown(event, el);
-      if (moved && moved.key !== moved.from) {
-        const found = thing(moved.key);
-        if (found) announce(`${found.name}, ${found.verb}`, { priority: 'polite' });
-      }
+      roving.keydown(event, el);
       if (MOVES.has(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) event.preventDefault();
     }
     function reconcile(): void {
@@ -129,15 +136,16 @@ export const scenePicks = definePrimitive({
       keydown,
       frame,
       watch,
-      things: () => (opts().things ?? []).map((t) => ({ value: t.id, label: thingLabel(t) })),
+      items: () => (opts().things ?? []).map((t) => ({ value: t.id, label: thingLabel(t) })),
     };
   },
-  agent: { actions: ['inspect', 'read'], closed: true, items: (api) => api.things() },
+  agent: { actions: ['inspect', 'read'], closed: true, items: (api) => api.items(), shown: (state) => state.items.length > 0 },
   slots: (slot) => ({
     root: slot({
       role: 'group',
       bind: (el, part) => {
         prepareAnnouncements(el.ownerDocument);
+        quiet(el.ownerDocument);
         return part.api.watch();
       },
     }),

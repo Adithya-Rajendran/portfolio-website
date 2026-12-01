@@ -17,7 +17,7 @@ const MARKUP = `<root aria-label="Room things">${THINGS.map((t) => `<item as="bu
 let unmount: (() => void) | null = null;
 afterEach(() => { unmount?.(); unmount = null; });
 
-function setup(readable = new Set(['b'])) {
+function setup(readable = new Set(['b']), voiced = false) {
   const rects = new Map<string, SpatialRect | null>([['a', null], ['b', box(100, 100)], ['c', box(300, 100)]]);
   let tick: (() => void) | null = null;
   const onValueChange = vi.fn();
@@ -29,6 +29,7 @@ function setup(readable = new Set(['b'])) {
     onFrame: (fn: () => void) => { tick = fn; return () => { tick = null; }; },
     canRead: (id: string) => readable.has(id),
     onRead,
+    voiced: () => voiced,
   }, MARKUP);
   unmount = view.unmount;
   const item = (id: string) => view.part('item', id)!;
@@ -62,7 +63,7 @@ describe('scene-picks', () => {
     await view.settle();
     expect(right.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(item('c'));
-    expect(view.announced).toContain('GAMMA, ENTER');
+    expect(view.announced, 'the move of focus reads the name; no live region says it again').toEqual([]);
     const edge = press('c', 'ArrowRight');
     expect(edge.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(item('c'));
@@ -86,12 +87,36 @@ describe('scene-picks', () => {
     expect(view.announced).toContain('Reading BETA');
   });
 
+  it('does nothing on a second Enter on a thing with nothing to read', async () => {
+    const { view, item, press, onValueChange, onRead } = setup();
+    await view.keys('Tab');
+    press('b', 'ArrowRight');
+    expect(document.activeElement).toBe(item('c'));
+    await view.keys('Enter');
+    await view.settle();
+    const said = view.announced.length;
+    await view.keys('Enter');
+    await view.settle();
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onRead).not.toHaveBeenCalled();
+    expect(view.announced.length).toBe(said);
+  });
+
+  it('says nothing on inspect while the page speaks the name itself', async () => {
+    const { view } = setup(new Set(['b']), true);
+    view.api.inspect('c');
+    await view.settle();
+    expect(view.announced).toEqual([]);
+    expect(view.state.value).toBe('c');
+  });
+
   it('refuses to read a thing with nothing to read, and changes nothing', () => {
     const { view, onValueChange, onRead } = setup();
     expect(() => view.api.read('c')).toThrow('"GAMMA" has nothing to read.');
     expect(onValueChange).not.toHaveBeenCalled();
     expect(onRead).not.toHaveBeenCalled();
-    expect(view.api.things()).toEqual([
+    expect(view.state.items).toEqual(['a', 'b', 'c']);
+    expect(view.api.items()).toEqual([
       { value: 'a', label: 'ALPHA: OPEN' },
       { value: 'b', label: 'BETA: READ' },
       { value: 'c', label: 'GAMMA: ENTER' },
@@ -117,11 +142,17 @@ describe('scene-picks', () => {
     expect(document.activeElement).not.toBe(item('c'));
   });
 
-  it('lets Escape leave the group when nothing is inspected', async () => {
+  it('lets Escape leave the group when nothing is inspected, and clears what was said', async () => {
     const { view, item } = setup();
     await view.keys('Tab');
     expect(document.activeElement).toBe(item('b'));
+    const status = Object.assign(document.createElement('div'), { role: 'status', textContent: 'BETA: READ' });
+    const alert = Object.assign(document.createElement('div'), { role: 'alert' });
+    for (const [el, kind] of [[status, ''], [alert, 'assertive']] as const) { el.setAttribute('role', el.role!); el.dataset.uiSdkAnnouncer = kind; document.body.append(el); }
     await view.keys('Escape');
     expect(document.activeElement).not.toBe(item('b'));
+    expect(status.textContent, 'Escape clears the status region').toBe('');
+    expect(alert.isConnected, 'no empty alert is left').toBe(false);
+    status.remove();
   });
 });
