@@ -7,8 +7,10 @@ depends: [docs/reference/content-json.md, docs/explanation/page-layer.md]
 
 The display of the visitor is the set of parts that the page shows on the rooms: `#hud`, `#inspectbar`, `#lock`, the cue, the READ glyph and the scan.
 `src/app/components/marks.ts` makes the display lock and the cue. See [the page layer](page-layer.md#the-rooms-things).
-`src/legacy-shell/display.js` makes the caption of the bar.
+
 `src/app/components/Hint.tsx` makes the hint.
+The page layer makes the bar and its caption. See [the page layer](page-layer.md#the-inspect-bar).
+`src/legacy-shell/display.js` gives the state of the display that the tests read.
 
 ## Parts that do not move
 

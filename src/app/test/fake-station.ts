@@ -33,10 +33,15 @@ export function fakeStation() {
     values.focused.set(pick ? focusedOn(pick) : null);
   });
   const read = vi.fn((_id?: PickId) => true);
+  const step = vi.fn((_direction: 1 | -1) => {});
+  const back = vi.fn(() => {});
+  const choose = vi.fn((_option: number) => {});
+  const travel = vi.fn((_to: string) => {});
+  const setCovered = vi.fn((_region: 'bar', _rect: Rect | null) => {});
   const linkRects = new Map<number, Rect | null>();
   const contactLinkRect = vi.fn((i: number) => linkRects.get(i) ?? null);
   const setContactLinkState = vi.fn((_i: number | null, _state: ContactLinkState) => {});
   const frame = () => { for (const fn of frames) fn(0); };
-  const station = { ...values, setView, rectOf, onFrame, focus, read, contactLinkRect, setContactLinkState } as unknown as Station;
-  return { station, values, setView, rects, frame, focus, read, linkRects, setContactLinkState };
+  const station = { ...values, setView, rectOf, onFrame, focus, read, step, back, choose, travel, setCovered, contactLinkRect, setContactLinkState } as unknown as Station;
+  return { station, values, setView, rects, frame, focus, read, step, back, choose, travel, setCovered, linkRects, setContactLinkState };
 }

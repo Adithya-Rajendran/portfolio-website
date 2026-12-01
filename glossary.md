@@ -347,6 +347,7 @@ This table gives the approved technical names and technical verbs of the project
 | LinkedIn | name | - | A social network. |
 | lint | name | - | Only in "lint check" and "lint problem": a check that finds code that is not safe or not used, with `oxlint`. |
 | Linux | name | - | An operating system. |
+| list box | name | list boxes | A list of items in which the arrow keys move between the items, and `Enter` or a click selects an item. |
 | listener | name | listeners | A function that the browser calls when an event is on an element, on the document or on the window. |
 | lit | name | - | With light on it. |
 | live | name | - | Only in "live pick", "live part" and "live element": a part that the engine changes while the page runs. |
@@ -372,6 +373,7 @@ This table gives the approved technical names and technical verbs of the project
 | matter | name | - | Only in "front matter": the block of keys between two `---` lines at the start of a Markdown file. |
 | measurement | name | measurements | A run that measures a value, for example a frame time. |
 | memory | name | - | The part of a computer that keeps data while a program runs. |
+| menu | name | menus | A list of items that opens from a button and closes when the visitor selects an item. |
 | merge | verb | merges, merged | To put the commits of one branch into a different branch. |
 | mesh | name | meshes | A 3D shape of triangles. |
 | meta | name | - | Only in "meta line": the line of a page with the date, the status or the type. |
@@ -670,6 +672,7 @@ This table gives the approved technical names and technical verbs of the project
 | toast | name | toasts | A short message that the page shows for a short time and that a screen reader reads. |
 | token | name | tokens | A text that gives access to a service. |
 | tone | name | - | Only in "tone mapping": the change of HDR values into the values of the screen. |
+| toolbar | name | toolbars | A row of buttons that has one tab stop, and in which the arrow keys move between the buttons. |
 | total | name | totals | The result when you add numbers. |
 | touch | name | - | The use of a finger on a screen. |
 | tour | name | - | The sequence of picks that `step(d)` moves along. |

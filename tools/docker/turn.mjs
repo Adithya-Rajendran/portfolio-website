@@ -116,7 +116,7 @@ async function run(name) {
   if (N > 1) {
     await p.evaluate(() => window.__lobby.setFocus(null)); await rested(p);
     await p.evaluate(() => { const l = window.__lobby; l.setFocus(null); });
-    const order = []; for (let k = 0; k <= N; k++) { await p.evaluate(() => window.__lobby.step(1)); order.push(await p.evaluate(() => { const d = window.__lobby.display.state(), n = document.querySelector('#count').textContent; return [n, d.named, window.__lobby.picks.find((q) => q.name === d.named)?.station ?? null]; })); }
+    const order = []; for (let k = 0; k <= N; k++) { await p.evaluate(() => window.__lobby.step(1)); await p.waitForFunction(() => !!document.querySelector('#count')?.textContent, undefined, { timeout: 20000 }); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); order.push(await p.evaluate(() => { const d = window.__lobby.display.state(), n = document.querySelector('#count').textContent; return [n, d.named, window.__lobby.picks.find((q) => q.name === d.named)?.station ?? null]; })); }
     chk(4, order.slice(0, N).every((o, k) => o[2] === k && o[0].startsWith(`${k + 1} / `)), `the tour visits the stations in the line's order (0 to ${N - 1}) first`, order.map((o) => o.join(' ')));
     chk(4, order[N][2] === null && order[N][0].startsWith(`${N + 1} / `), 'and then the rest of the room', order[N]);
     for (const k of [N - 1, 1, 0]) {
