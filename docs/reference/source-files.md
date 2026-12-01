@@ -53,7 +53,7 @@ The Blender scripts make the `.blend` files.
 | `src/legacy-shell/shell.js` | The inspect bar, the keys, the pointer, the addresses and the failures. |
 | `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
 | `src/app/components/Cover.tsx` | The cover `#loader` and the message of a failure. `Offer.tsx` has the offer `#stepin`. |
-| `src/legacy-shell/plain.js` | The plain page with the notice `#nogl`, the message of a failure before the page layer draws the cover, and the inert page under a failure at `/`. |
+| `src/legacy-shell/plain.js` | The plain page with the notice `#nogl`, and the message of a failure before the page layer draws the cover. At `/`, a failure sets `inert` on the page under the cover. |
 | `src/engine/room/index.ts` | `loadRoom()`, the loader that makes a room from its packed files. |
 | `src/engine/room/info.ts` | The types of `scene.json`, of the words of a room and of the values that the loader uses. |
 | `src/engine/room/phases.ts` | The angle of the sky and the three phases of the orrery. |
