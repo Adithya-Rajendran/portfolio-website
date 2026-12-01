@@ -1,6 +1,6 @@
 // Component tests of the inspect bar: the toolbar, the ways of a door, the list of choices, READ, the keys it keeps, the area it covers and the Solid diagnostics.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page as view, userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
 import { checkPattern, settle } from '@ui-sdk/core/testing';
@@ -48,6 +48,7 @@ async function until(test: () => boolean) {
 const bar = () => document.getElementById('inspectbar')!;
 const option = (i: number) => bar().querySelector<HTMLElement>(`[data-option="${i}"]`)!;
 
+beforeEach(async () => { await view.viewport(1280, 720); });
 afterEach(cleanup);
 
 describe('Bar', () => {
