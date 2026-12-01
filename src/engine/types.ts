@@ -97,6 +97,11 @@ export interface ContactLink {
   url: string;
 }
 
+export interface ContactLinkState {
+  hover: boolean;
+  focusVisible: boolean;
+}
+
 export interface ContactInfo {
   open: boolean;
   links: ContactLink[];
@@ -180,7 +185,7 @@ export interface Pick {
   live?(): boolean;
   calm?(): boolean;
   typing?(): boolean;
-  click?(uv: THREE.Vector2): void;
+  click?(uv: THREE.Vector2): string | null | void;
   cursor?(uv: THREE.Vector2): string;
   cta?: boolean;
   station?: number;
@@ -270,6 +275,7 @@ export interface RawContact {
   expanded(): boolean;
   links(): ContactLink[];
   linkRect(index: number): [number, number, number, number] | null;
+  setLinkState(index: number | null, state: ContactLinkState): void;
 }
 
 export interface Room {
@@ -361,6 +367,7 @@ export interface Station {
 
   contact: Readable<ContactInfo>;
   contactLinkRect(index: number): Rect | null;
+  setContactLinkState(index: number | null, state: ContactLinkState): void;
 
   setCovered(region: 'bar', rect: Rect | null): void;
 

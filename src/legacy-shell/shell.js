@@ -31,7 +31,7 @@ export async function boot(stayPlain, data, page) {
 
   let st = null;
   const host = {
-    onLink: (href) => onLink(href),
+    onLink: (href) => { if (onLink(href) === false && href) window.open(href, '_blank', 'noopener'); },
     onShown: () => { if (!busy()) syncUrl(); },
     travel: (to) => { enter(to); },
     clearance,
