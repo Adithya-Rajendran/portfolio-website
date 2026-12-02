@@ -60,9 +60,9 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 
 | Check | Limit |
 |---|---|
-| `JSHeapUsedSize` of rounds 4, 5 and 6 | The difference between the maximum value and the minimum value is not more than 2% of the minimum value |
 | `JSHeapUsedSize` of round 6 | A maximum of 15% more than round 2 |
 | `Nodes` of rounds 2 to 6 | Not more than round 2 |
 | `geometries` and `textures` of each round | Equal to the sample before round 1 |
 
 - The spec writes the values of each sample to the log, and it attaches them to the result as `memory.json`.
+- Card `O9` adds a limit on the difference between the `JSHeapUsedSize` values of rounds 4, 5 and 6.
