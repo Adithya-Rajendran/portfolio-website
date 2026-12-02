@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@ui-sdk/core/testing';
 import type { SpatialRect } from '@ui-sdk/core';
-import { scenePicks, type SceneThing } from './ScenePicks.tsx';
+import { freeSpot, scenePicks, type SceneThing } from './ScenePicks.tsx';
 
 (globalThis as { __UI_SDK_STRICT__?: boolean }).__UI_SDK_STRICT__ = true;
 
@@ -142,7 +142,47 @@ describe('scene-picks', () => {
     rects.set('c', null);
     frame();
     await view.settle();
-    expect(document.activeElement).not.toBe(item('c'));
+    expect(document.activeElement, 'with no thing on the screen, focus stays in the group').toBe(item('c'));
+    rects.set('b', box(100, 100));
+    frame();
+    await view.settle();
+    expect(document.activeElement, 'and goes to a thing that shows again').toBe(item('b'));
+  });
+
+  it('finds the lowest free strip of the screen where the whole mark fits, else the lowest strip of 96 px, clear of the given boxes', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+    expect(freeSpot(200, 30, [], 800, 600)).toEqual([16, 554, 200]);
+    expect(freeSpot(200, 30, [box(0, 500, 800, 600)], 800, 600)).toEqual([16, 462, 200]);
+    expect(freeSpot(200, 30, [box(0, 500, 300, 600)], 800, 600)).toEqual([308, 554, 200]);
+    expect(freeSpot(200, 30, [box(0, 0, 600, 600)], 800, 600)).toEqual([608, 554, 176]);
+    expect(freeSpot(200, 30, [box(0, 400, 600, 600)], 800, 600), 'a higher strip where the whole name fits comes before a narrow strip').toEqual([16, 362, 200]);
+    expect(freeSpot(200, 30, [box(0, 0, 700, 600)], 800, 600)).toBe(null);
+  });
+
+  it('gives the tab stop to the first thing while no thing shows, and moves in the order of the things', async () => {
+    const { view, rects, item, press, frame } = setup();
+    rects.set('b', null);
+    rects.set('c', null);
+    frame();
+    await view.settle();
+    expect(THINGS.map((t) => item(t.id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    await view.keys('Tab');
+    expect(document.activeElement).toBe(item('a'));
+    await view.settle();
+    expect(item('a').hasAttribute('data-docked'), 'the thing in focus shows where it can be seen').toBe(true);
+    expect(item('a').style.transform).toMatch(/^translate\(16px, [\d.]+px\)$/);
+    press('a', 'ArrowRight');
+    await view.settle();
+    expect(document.activeElement).toBe(item('b'));
+    expect(item('b').hasAttribute('data-docked')).toBe(true);
+    expect(item('a').hasAttribute('data-docked'), 'a thing that loses focus is parked again').toBe(false);
+    expect(item('a').style.transform).toBe('translate(-9999px, -9999px)');
+    press('b', 'End');
+    await view.settle();
+    expect(document.activeElement).toBe(item('c'));
+    press('c', 'ArrowUp');
+    await view.settle();
+    expect(document.activeElement).toBe(item('b'));
   });
 
   it('lets Escape leave the group when nothing is inspected, and clears what was said', async () => {

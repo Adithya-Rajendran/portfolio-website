@@ -25,7 +25,7 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 |---|---|
 | `tests/e2e/playwright.config.ts` | The projects. |
 | `tests/e2e/serve.mjs` | A static HTTP server for `SITE_DIR` (by default `dist/`) on the loopback address, port `${PORT:-8080}`. For `/assets/*`, it uses `ASSETS`, then `<site_dir>/assets`, then the main checkout from `git rev-parse --git-common-dir`. |
-| `tests/e2e/run.mjs` | Runs the specs without `@timing` in parallel (`--grep-invert @timing`), then the `@timing` specs one at a time (`--grep @timing --workers=1`). |
+| `tests/e2e/run.mjs` | Runs the specs without `@timing` and `@engines` in parallel, then the `@engines` specs one at a time (`--grep @engines --workers=1`), then the `@timing` specs one at a time (`--grep @timing --workers=1`). When `E2E_SKIP` has a tag, for example `@engines`, the runs are only of the tests without that tag. A run with `--grep` and no `--grep-invert` also uses `E2E_SKIP`. |
 | `tests/e2e/fixtures/site.ts` | The loaders of the data of the site (`/portfolio/index.json`, `/profile.json`, `/content.json`, `/blog/index.json`), the profile fixture, the error collector, and the `addInitScript` helpers `canvasSpyInitScript`, `waysRecorderInitScript` and `frameGateInitScript`. |
 | `tests/e2e/pages/station.ts` | `StationPage` and `ReaderPage`, around the `window.__lobby` hooks, with raycasts, the boxes of the glyph after it settles, frame checks, the frame gate and pen pointer helpers. |
 | `tests/e2e/helpers/kit.ts` | The list of checks and the functions of the specs that replace the browser scripts. |
@@ -56,7 +56,7 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 | Number of rounds | 6 |
 | Before each sample | The spec waits until the room has all its textures, then it calls `HeapProfiler.collectGarbage` 4 times |
 | Samples | One in `lobby` before round 1, and one after each return to `lobby` |
-| Values of a sample | `JSHeapUsedSize`, `Nodes` and `JSEventListeners` from `Performance.getMetrics`, and `geometries` and `textures` from `renderer.info.memory` |
+| Values of a sample | `JSHeapUsedSize`, `Nodes` and `JSEventListeners` from `Performance.getMetrics`, `geometries` and `textures` from `renderer.info.memory`, the number of shader programs in `renderer.info.programs`, the number of calls to `linkProgram`, and the number of materials in the scene with `userData.retired` |
 
 | Check | Limit |
 |---|---|
@@ -64,5 +64,8 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 | `Nodes` of rounds 2 to 6 | Not more than round 2 |
 | `JSEventListeners` of rounds 2 to 6 | Not more than round 2 |
 | `geometries` and `textures` of each round | Equal to the sample before round 1 |
+| Shader programs of rounds 2 to 6 | Not more than round 2, and a maximum of 256 |
+| Calls to `linkProgram` in rounds 2 to 6 | 0 |
+| Materials in the scene with `userData.retired` | 0 |
 
 - The spec writes the values of each sample to the log, and it attaches them to the result as `memory.json`.

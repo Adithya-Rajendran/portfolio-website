@@ -221,6 +221,7 @@ run_e2e() {
   fi
   docker run --rm --init --ipc=host "${dev[@]}" \
     -e CI=1 \
+    -e E2E_SKIP="${E2E_SKIP:-}" \
     -e PLAYWRIGHT_OUTPUT_DIR=/out/test-results \
     -e PLAYWRIGHT_HTML_REPORT=/out/playwright-report \
     -e SITE_DIR=/repo/dist \
@@ -794,6 +795,8 @@ case "$tier" in
       static_checks || static_rc=1
       echo
       echo "=== e2e"
+    else
+      export E2E_SKIP=@engines
     fi
     assets
     site || exit 1

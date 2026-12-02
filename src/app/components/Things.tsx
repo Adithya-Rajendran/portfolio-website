@@ -6,6 +6,10 @@ import { ScenePick, ScenePicks } from '../ui/ScenePicks.tsx';
 
 export const THINGS_LABEL = 'Room things';
 
+const COVERS = '#hud:not(.hidden) :is(.brand, nav, .hero > *, footer > *), #inspectbar:not([hidden])';
+
+export const covers = () => [...document.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+
 export function Things(): JSX.Element {
   const { station, state } = useStation();
   const canRead = (id: string) => {
@@ -26,6 +30,7 @@ export function Things(): JSX.Element {
       onRead={(id) => station.read(id)}
       blocked={blocked}
       voiced={() => !!document.querySelector('#named[aria-live]')}
+      avoid={covers}
     >
       <For each={state.picks()}>
         {(pick) => <ScenePick class="pick" value={pick.id} name={pick.name} verb={pick.verb} />}

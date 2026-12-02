@@ -45,6 +45,6 @@ export function createUnfold({ panel, camera, light, ramp, still, uVeil, uGrown 
       const c = station.holder.getWorldPosition(_p), side = _x.crossVectors(UP, s.facing).normalize();
       p.copy(c).addScaledVector(side, -0.24); q.copy(c).addScaledVector(side, 0.24); return true;
     },
-    dispose() { show(true); print.geometry.dispose(); print.material.dispose(); },
+    dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { show(true); print.geometry.dispose(); retire(print.material); },
   };
 }

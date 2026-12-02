@@ -211,6 +211,6 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     settled: () => state === 'open' && uTime.value - t0 > way.REVEAL[1] + 0.8,
     content,
     frame: () => (state === 'closed' || !shown ? null : { width: px.w, height: px.h, transform: placed, reveal: Math.max(uReveal.value, still ? 1 : 0) }),
-    dispose() { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(); anchor.removeFromParent(); },
+    dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(retire); anchor.removeFromParent(); },
   };
 }
