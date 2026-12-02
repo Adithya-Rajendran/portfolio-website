@@ -69,6 +69,7 @@ export class RoomTextures {
   coverSky: Cover | null = null;
   rechosen = 0;
   disposed = false;
+  reserving = false;
   streaming = false;
   updates = 0;
   uploads = 0;
@@ -207,7 +208,7 @@ export class RoomTextures {
     entry.split = true;
     this.pending.push(this.fetchBytes(`${name}.head`).then(async (head) => {
       const small = await this.parse(smallKTX2(head, cut));
-      if (!this.save && !this.disposed && !entry.dead) this.reserve(entry, small, head, cut);
+      if (this.reserving && !this.save && !this.disposed && !entry.dead) this.reserve(entry, small, head, cut);
       this.put(entry, small);
       if (!this.save) { entry.head = head; this.later.push({ entry, tail: name }); }
     }).catch((e: unknown) => { this.fail(`${name}.head`, e); }).then(() => this.got()));

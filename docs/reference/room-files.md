@@ -22,7 +22,7 @@ This reference gives the files that `tools/pack.py` makes for each room in `publ
 - The pack tool cuts each other texture, except the probe, into two files.
 - `<name>.tail.ktx2` holds the levels that are more than a quarter of the full size.
 - `<name>.head.ktx2` holds the other levels. The cover goes away when the room has the head files.
-- While the cover shows, the browser makes space on the GPU for each full texture.
+- On a change of room, the browser makes space on the GPU for each full texture while the cover shows.
 - On a change of room, the station draws the new room one time and waits for the GPU before the cover goes away.
 - The browser loads the tail after the head and joins the two parts. `tex_split` in `scene.json` gives the cuts.
 - After the cover goes away, the browser sends each full texture and each later layer to the GPU in parts.
