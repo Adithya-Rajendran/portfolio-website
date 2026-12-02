@@ -371,14 +371,14 @@ export class RoomTextures {
   work(job: Job) {
     const { entry } = job;
     if (!('k' in job)) {
-      return this.loadWhole(entry, job.tail).then((t) => { if (this.disposed || entry.dead) t.dispose(); else { entry.full = true; return this.place(entry, t); } }).catch((e: unknown) => {
+      return this.loadWhole(entry, job.tail).then((t) => { if (this.disposed || entry.dead) t.dispose(); else { entry.full = true; this.place(entry, t).catch((e: unknown) => { console.warn(`Cannot place ${this.id}/${job.tail}, the small levels stay`, e); }); } }).catch((e: unknown) => {
         this.unreserve(entry);
         if (this.disposed) return;
         entry.head = null; console.warn(`Cannot load ${this.id}/${job.tail}.tail.ktx2, the small levels stay`, e);
       });
     }
     const { k } = job, layer = job.entry.layer;
-    return this.loadLayer(layer.name + k).then((t) => this.placeLayer(job.entry, k, t)).catch((e: unknown) => {
+    return this.loadLayer(layer.name + k).then((t) => { void this.placeLayer(job.entry, k, t); }).catch((e: unknown) => {
       if (this.disposed) return;
       console.warn(`Cannot load ${this.id}/${layer.name}${k}.ktx2, given up`, e); layer.failed.add(k); if (layer.have.size + layer.failed.size === layer.n) layer.parts = null; this.settle();
     });
