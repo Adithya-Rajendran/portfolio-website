@@ -46,7 +46,7 @@ describe('taa', () => {
   it('reports the memory of its targets', () => {
     const taa = new Taa({ type: THREE.HalfFloatType });
     taa.setSize(960, 540, 1920, 1080);
-    expect(taa.bytes(4)).toEqual({ history: 2 * 1920 * 1080 * 8, mask: 960 * 540, compose: 960 * 540 * 4, depth: 960 * 540 * 4 });
+    expect(taa.bytes(4)).toEqual({ history: 2 * 1920 * 1080 * 8, motion: 960 * 540 * 8, compose: 960 * 540 * 4, depth: 960 * 540 * 4 });
     taa.dispose();
   });
 });
