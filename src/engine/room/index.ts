@@ -70,6 +70,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const { probe, probeU, chart, shadow, liveRT, liveBlank } = k;
   if (drone && probe && probeU) drone.setEnv((drone.lit=probeEnvironment(renderer,probeU,probe)).texture);
   const commsLit = comms && probe && probeU ? probeEnvironment(renderer, probeU, probe) : null; if (comms && commsLit) comms.setEnv(commsLit.texture);
+  { const was = renderer.getRenderTarget(); renderer.setRenderTarget(mirror.rt); const built = renderer.compileAsync(scene, camera); renderer.setRenderTarget(was); await built; }
   const shadowDepth = shadow?.rt.depthTexture ?? null;
   const frame = new RoomFrame({ info, tex, phases, k, scene, sky, SUN, sunNow, PORTAL, pivots, liveCam, hologram, routeMap, drone, comms, reader, rp, screens });
   return {
