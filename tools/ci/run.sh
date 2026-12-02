@@ -318,6 +318,7 @@ static_checks() {
   (
     cd "$ROOT" || exit 1
     rc=0
+    python3 tools/ci/newlines.py || rc=1
     python3 tools/content.py || rc=1
     for t in tools/test_*.py; do python3 -m unittest -q "$t" || rc=1; done
     node --test tools/test_*.mjs || rc=1
@@ -687,7 +688,9 @@ case "$tier" in
       fi
       dev=()
       [ -d /dev/dri ] && dev=(--device /dev/dri)
-      gpu docker run --rm --init --ipc=host "${dev[@]}" \
+      webp=()
+      [ -d "$HOME/.local/opt/webp" ] && webp=(-v "$HOME/.local/opt/webp":/tmp/.local/opt/webp:ro)
+      gpu docker run --rm --init --ipc=host "${dev[@]}" "${webp[@]}" \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 \
         -v "$ROOT":/repo \
         "$E2E_IMG" bash -c '

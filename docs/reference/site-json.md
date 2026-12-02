@@ -55,3 +55,16 @@ This reference gives the JSON files that the page generator writes for the rooms
 - `contact.links` are the `contact_links` in their order, or `social_links` without `contact_links`.
 - `contact.routes` are the `contact_routes` in the order of the profile.
 - `resume` is `/resume/<original name, percent-encoded>`, or `null`.
+
+## article.json
+
+```json
+{"kind":"post","slug":"my-homelab","title":"…","description":"…","published":{"iso":"2025-01-02","text":"2 January 2025"},"minutes":7,"body":[…]}
+```
+
+- The page generator writes `article.json` in the directory of the page of each post and each project, and in `/blog/`, `/portfolio/`, `/about/`, `/experience/` and `/contact/`.
+- The file has the data of the article of the page as JSON on one line.
+- The value of `kind` is `post`, `blog`, `project`, `portfolio` or `page`.
+- `src/app/components/article/types.ts` gives the keys of each kind.
+- The components in `src/app/components/article/Article.tsx` draw the same article from the file as the page has.
+- The reader requests the file of a path when it opens the article of that path.
