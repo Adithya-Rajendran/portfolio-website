@@ -19,6 +19,7 @@ The router in the region `addresses` keeps the address of the page.
 When the browser has WebGL 2, `src/main.js` loads the page layer and `boot()` of `src/app/shell/boot.ts` at the same time.
 It also loads the demo when the query has `ui=demo`. On a host that is not a DEV host, the page does not use the query `ui=demo`.
 `boot()` makes the `Station`, and then it gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`.
+`boot()` starts to load the first room before it calls `mount()`, so the room does not wait for the page layer.
 `mount()` draws the page layer in `<div id="app">` of `index.html`, and gives back the state of the display lock and of the cue for the test hooks.
 
 `boot()` also gives the words of the rooms and four of its functions: `enter`, `readPost`, `urlFor` and `fail`.
@@ -31,7 +32,7 @@ If the page layer does not load, `boot()` stops the `Station` and keeps the plai
 
 The router of `@solidjs/router` in `src/app/routes/Router.tsx` keeps the address of the page for all paths.
 `stationHistory()` in `src/app/routes/history.ts` is the only code of the site that writes the history of the browser.
-The page loads the router after the first frame of the room, so the first frame does not wait for the router.
+The page loads the router when the opening of the first room starts, so the first frame does not wait for the router.
 
 Until the router loads, `boot()` writes the history and reads Back and Forward from the browser.
 If the router does not load, the page continues without it in the same way.
@@ -68,7 +69,7 @@ The components receive the `Station` and the accessors from `StationContext`.
 - `src/app/components/marks.ts` moves the display lock and the cue to the picks in each call of `onFrame`. It reads `rectOf` and the values of the `Station`, and it does not read a Solid signal.
 - `#lock` is in `index.html`. The marks make `#cue` from a copy of `#lock`.
 - The display lock shows on the pick under the pointer, or on the pick of the button that has the keys. It does not show on the pick in focus.
-- After the first room loads, the region loads `src/app/components/Things.tsx`. That component has one button for each live pick, with the name and the verb of the pick as the name of the button.
+- After the first frame of the first room, the region loads `src/app/components/Things.tsx`. That component has one button for each live pick, with the name and the verb of the pick as the name of the button.
 - In each frame, each button moves to the `Rect` of its pick. The button is not visible and does not receive the pointer, so a click goes to the canvas.
 - A button of a pick that does not show moves out of the window.
 - `src/app/ui/ScenePicks.tsx` makes `scene-picks` with UI SDK. `scene-picks` gives the keys to the buttons.
@@ -103,8 +104,8 @@ When a pick goes into focus for the first time, the region loads the controls in
 
 ## The reader region
 
-`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` when the reader opens for the first time.
-On the page of an article, it loads the frame at the start.
+`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` after the next frame, when the reader opens for the first time.
+On the page of an article, it loads the frame after the first frame of the room.
 The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
 A bar under the article shows the part of the article above the view.
 
@@ -119,6 +120,7 @@ The region gives the links and the title of the article to `boot()` through it.
 `boot()` gives the headings of the addresses to the region through it.
 A COPY button copies the code and shows `COPIED` for 1600 ms.
 It also shows a toast of UI SDK that a screen reader reads.
+The frame loads the toast when the reader opens.
 
 ## The Contact region
 
