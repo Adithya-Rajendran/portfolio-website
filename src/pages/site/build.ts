@@ -11,9 +11,10 @@ import { buildExtras, resume } from './extras.tsx';
 import { encode, imageFile, imageInfo } from './images.ts';
 import { RESERVED_PREFIXES, RUNTIME_IDS } from './ids.ts';
 import { Doc, renderMarkdown } from './markdown.ts';
-import type { Site } from './pages.tsx';
+import type { Made, Site } from './pages.tsx';
 import { aboutPage, contactPage, experiencePage, listPage, portfolioPage, postPage, projectPage } from './pages.tsx';
 import { DATA, ROOT, SHELL } from './paths.ts';
+import { VIEW_FILE } from '../../app/components/article/types.ts';
 import { codePointCompare, dumps, quote, startsWith, strip } from './py.ts';
 
 export { RESERVED_PREFIXES, RUNTIME_IDS };
@@ -41,6 +42,11 @@ export function bodyStart(path: string): number {
   let k = lines.indexOf('---', 1) + 1;
   while (k < lines.length && lines[k] === '') k += 1;
   return k + 1;
+}
+
+function setPage(outputs: Outputs, dir: string, made: Made): void {
+  outputs.set(dir + 'index.html', Buffer.from(made.text, 'utf8'));
+  outputs.set(dir + VIEW_FILE, Buffer.from(JSON.stringify(made.view) + '\n', 'utf8'));
 }
 
 function pyRel(path: string): string {
@@ -76,7 +82,7 @@ export function build(postsDir: string, out: string, projectsDir: string | null 
     const path = join(postsDir, p.slug + '.md');
     const doc = new Doc(pyRel(path), bodyStart(path), taken, new Set(bySlug.keys()), '/blog/media', new Set(byProject.keys()));
     const [body] = renderMarkdown(p.body, 'post', 1, doc);
-    outputs.set('blog/' + p.slug + '/index.html', Buffer.from(postPage(shell, p, doc, body, profile, bySlug), 'utf8'));
+    setPage(outputs, 'blog/' + p.slug + '/', postPage(shell, p, doc, body, profile, bySlug));
     if (p.image) outputs.set('blog/media/' + p.image, readFileSync(imageFile(p.image)!));
     addFiles(outputs, doc);
     for (const [k, v] of doc.media) media.set(k, v);
@@ -88,25 +94,25 @@ export function build(postsDir: string, out: string, projectsDir: string | null 
   }
   const v = createHash('sha256').update(dumps(entries, { sortKeys: true }), 'utf8').digest('hex').slice(0, 8);
   outputs.set('blog/index.json', Buffer.from(dumps({ v, posts: entries }, { indent: 1 }) + '\n', 'utf8'));
-  outputs.set('blog/index.html', Buffer.from(listPage(shell, entries, profile), 'utf8'));
+  setPage(outputs, 'blog/', listPage(shell, entries, profile));
 
   const cv = resume(profile);
   const site: Site = { taken, posts: bySlug, projects: byProject, resume: cv && '/resume/' + quote(cv[0]) };
   const order = listing(projects).flat();
-  const pages: [string, string, Doc][] = [];
+  const pages: [string, Made, Doc][] = [];
   order.forEach((p, i) => {
     const path = join(projDir, p.slug + '.md');
     const doc = new Doc(pyRel(path), null, site.taken, new Set(site.posts.keys()), '/media', new Set(site.projects.keys()));
     doc.firstLine = bodyStart(path);
     const next = order.length > 1 ? order[(i + 1) % order.length]! : null;
-    pages.push(['portfolio/' + p.slug + '/index.html', ...projectPage(shell, p, doc, profile, site, next)]);
+    pages.push(['portfolio/' + p.slug + '/', ...projectPage(shell, p, doc, profile, site, next)]);
   });
-  for (const [rel, make] of [['portfolio/index.html', portfolioPage], ['about/index.html', aboutPage], ['experience/index.html', experiencePage],
-    ['contact/index.html', contactPage]] as [string, typeof aboutPage][]) {
+  for (const [rel, make] of [['portfolio/', portfolioPage], ['about/', aboutPage], ['experience/', experiencePage],
+    ['contact/', contactPage]] as [string, typeof aboutPage][]) {
     pages.push([rel, ...make(shell, profile, site)]);
   }
-  for (const [rel, text, doc] of pages) {
-    outputs.set(rel, Buffer.from(text, 'utf8'));
+  for (const [dir, made, doc] of pages) {
+    setPage(outputs, dir, made);
     addFiles(outputs, doc);
     for (const [k, val] of doc.media) media.set(k, val);
     warnings.push(...doc.warnings);
