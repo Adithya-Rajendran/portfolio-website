@@ -72,6 +72,7 @@ The Blender scripts make the `.blend` files.
 | `src/engine/screens.ts`, `src/engine/hologram.ts`, `src/engine/routemap.ts` | The wall screens, the hologram and the route map. |
 | `src/engine/post.ts` | The image passes after the render. |
 | `src/engine/lighting.ts` | The effects of light after the render: the sun shafts, the depth haze, the streaks and the lens. |
+| `src/engine/taa.ts` | TAA: the sequence of camera positions, the motion of the things that move, and the pass that adds the frames. |
 | `src/app/shell/lobby.ts` | `window.__lobby` with the state of the display that the tests read. |
 | `src/engine/comms.ts` | The field of Comms, the image of each link and the place of each link on the screen. |
 | `src/engine/kit/` | The functions that the other scripts share, in `index.ts`, `canvas.ts`, `motion.ts` and `view.ts`. |

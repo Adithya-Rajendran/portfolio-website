@@ -653,6 +653,7 @@ This table gives the approved technical names and technical verbs of the project
 | switch | name | - | A setting that turns a function on or off. |
 | symbolic | name | - | Only in "symbolic link": a file that points to a different file. |
 | synthetic | name | - | Only in "synthetic event": an event that a test makes. |
+| TAA | name | - | A post pass that adds each frame to the frames before it, while the camera moves by part of a pixel in each frame. |
 | tab | name | tabs | A page in a browser window. |
 | tag | name | tags | An HTML element in the source of a page, for example `<meta>`. |
 | tagline | name | - | The short text under the name of the owner. |

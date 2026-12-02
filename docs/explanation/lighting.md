@@ -46,13 +46,23 @@ The post passes add four effects of light to the image of the room.
 - At `tier=1`, the effects use the depth of the image, with less steps and a lower resolution. The lens does not move the colors apart.
 - `scene.json` sets the quantity of sunlight in the shafts and the quantity of dust in each room. See [the scene file](../reference/scene-json.md#shafts).
 - The dust uses a fixed texture of noise. Its motion uses the clock of the page. With a fixed clock, the image is the same each time.
-- When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
+- When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below a minimum. With TAA, this minimum is 0.6. Without TAA, it is 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
 - When the sun shafts are on, the sunlight mesh shows only in the mirror, because the mirror does not show the sun shafts.
 - The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
 - The saved mode of the room keeps the effects off for the next visit only when it also keeps `tier=1`, for a maximum of 7 days. On that visit, the governor can start them again one time.
 - At `tier=1`, the governor starts the effects again before it goes to `tier=0`.
 - The haze, the rays and the lens marks do not show over the sky and the window. At `tier=0`, a depth pass of half size gives the edge of this mask, and the last pass reads 4 texels of it for each pixel. At `tier=1`, the depth of the image gives the edge. The query `hazemask=0` shows the effects over the sky on a DEV host, to compare the two looks.
 - The query `fx` selects effects on a DEV host, for example `fx=shafts,haze` or `fx=none`. The governor does not change the effects when the query has `fx`.
+
+## TAA
+
+- TAA adds each frame to the frames before it, with a weight. The camera moves by a different part of a pixel in each frame, in a fixed sequence of 16 positions. As a result, the edges and the thin lines do not flicker.
+- The pass finds the point in the frame before for each pixel from the depth and the two cameras. The things that move, for example the drone, the books and the hologram, also write their motion.
+- Before it adds them, the pass limits the color of the frames before to the colors near the pixel in the new frame. As a result, a thing that moves does not show its positions in the frames before.
+- The sun shafts and the haze go into the frame before TAA. The bloom, the streaks and the lens light come from the image after TAA. Before TAA, a thin edge with much light changes too much between two frames.
+- A step after TAA makes the text and the edges sharp again.
+- At a `scale` below 1, TAA draws the room at the lower resolution and shows it at the full resolution. As a result, the governor can decrease the `scale` before it stops the effects.
+- The query `taa=0` stops TAA on a DEV host. Then the image is the same as before TAA.
 
 ## Reflections
 
