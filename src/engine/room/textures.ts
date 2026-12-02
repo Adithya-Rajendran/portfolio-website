@@ -6,7 +6,7 @@ import { B, num, uTime } from '../kit/index.ts';
 import { smallKTX2 } from '../ktx2small.js';
 import { CH_FIXED, type Phases } from './phases.ts';
 import type { SceneInfo } from './info.ts';
-import { UploadQueue, bands, type Step } from './uploads.ts';
+import { UploadQueue, bands, type Staged, type Step } from './uploads.ts';
 
 export type TexUniform = THREE.IUniform<THREE.Texture | null>;
 type Levels = THREE.CompressedTextureMipmap['data'][];
@@ -72,6 +72,8 @@ export class RoomTextures {
   reserving = false;
   streaming = false;
   updates = 0;
+  frames = 0;
+  streamedAt = 0;
   uploads = 0;
   running = 0;
   arrived = 0;
@@ -160,19 +162,28 @@ export class RoomTextures {
 
   unreserve(entry: TexEntry) { entry.store?.dispose(); entry.store = null; }
 
+  paced() { return Number.isFinite(this.staged.budget) && this.frames > this.streamedAt; }
+
+  queue(s: Staged) {
+    if (this.paced()) { this.staged.add(s); return; }
+    for (const step of s.steps) step.run();
+    s.done();
+  }
+
   place(entry: TexEntry, t: THREE.CompressedTexture) {
-    const format = Number.isFinite(this.staged.budget) ? this.glFormat(t) : null;
+    const format = this.glFormat(t);
     if (format === null || this.disposed || entry.dead) { this.unreserve(entry); this.put(entry, t); return Promise.resolve(); }
     const store = entry.store, cut = entry.cut ?? 0, held = store ? this.handle(store) : null;
     if (store && held && store.format === t.format && store.image.width === t.image.width && store.image.height === t.image.height && store.mipmaps.length === t.mipmaps.length) {
       const steps = t.mipmaps.slice(0, cut).flatMap((l, i) => this.rows(TEXTURE_2D, held, i, l, format));
       for (const m of t.mipmaps) drop(m);
       return new Promise<void>((ok) => {
-        this.staged.add({ steps, dead: () => !!entry.dead, drop: () => { this.unreserve(entry); ok(); },
+        this.queue({ steps, dead: () => !!entry.dead, drop: () => { this.unreserve(entry); ok(); },
           done: () => { const old = entry.u.value; entry.u.value = store; entry.store = null; entry.full = true; this.uploads++; old?.dispose(); ok(); } });
       });
     }
     this.unreserve(entry);
+    if (!this.paced()) { this.put(entry, t); return Promise.resolve(); }
     if (entry.panorama) t.wrapS = THREE.RepeatWrapping;
     t.anisotropy = Math.min(entry.aniso, this.maxAniso);
     const levels = t.mipmaps.map(({ width, height, data }) => ({ width, height, data }));
@@ -189,7 +200,7 @@ export class RoomTextures {
 
   placeLayer(entry: LayerEntry, k: number, lt: THREE.CompressedTexture) {
     const t = entry.u.value, layer = entry.layer, key = layer.name + k;
-    const format = Number.isFinite(this.staged.budget) && t instanceof THREE.CompressedArrayTexture && !layer.whole ? this.glFormat(lt) : null, tex = format !== null && t ? this.handle(t) : null;
+    const format = this.paced() && t instanceof THREE.CompressedArrayTexture && !layer.whole ? this.glFormat(lt) : null, tex = format !== null && t ? this.handle(t) : null;
     if (format === null || !tex || this.disposed || entry.dead) { this.putLayer(entry, k, lt); return Promise.resolve(); }
     if (layer.have.has(k) || this.staging.has(key)) return Promise.resolve();
     this.staging.add(key);
@@ -335,12 +346,13 @@ export class RoomTextures {
   skyIn(k: number) { return this.skyLayers.every((e) => e.dead || e.layer.have.has(k)); }
 
   tick(scene: THREE.Scene) {
+    this.frames++;
     if (!this.streaming && ++this.updates > 1) { this.streaming = true; this.streamRest(scene); }
     if (!this.disposed) this.staged.pump();
   }
 
   streamRest(scene: THREE.Scene) {
-    this.staged.budget = UPLOAD_BYTES;
+    this.staged.budget = UPLOAD_BYTES; this.streamedAt = this.frames;
     this.viewRanks(scene);
     for (const job of this.later) job.rank ??= job.entry.rank ?? 2;
     this.later.sort((a, b) => (a.rank ?? 2) - (b.rank ?? 2));
