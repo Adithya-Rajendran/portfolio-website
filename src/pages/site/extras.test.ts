@@ -288,7 +288,8 @@ describe('Extras', () => {
     for (const m of media) expect(cache('/blog/media/' + m), m).toEqual(m.endsWith('.webp') ? ['public, max-age=31536000, immutable'] : []);
     expect(cache('/blog/files/gui-lxd-profile.yaml')).toEqual([]);
     for (const page of ['/blog/', '/blog/every-construct/', '/blog/index.json', '/portfolio/', '/portfolio/homelab/', '/portfolio/index.json', '/about/',
-      '/experience/', '/contact/', '/profile.json']) {
+      '/experience/', '/contact/', '/profile.json', '/blog/article.json', '/blog/every-construct/article.json', '/portfolio/article.json',
+      '/portfolio/homelab/article.json', '/about/article.json', '/experience/article.json', '/contact/article.json']) {
       expect(cache(page), page).toEqual(['no-cache']);
     }
     const shared = readdirSync(join(one, 'media'));

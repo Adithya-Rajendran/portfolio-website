@@ -325,5 +325,6 @@ info['finish'] = {'groups': FINISHED, 'view': 'above surface', 'glossy': 'live',
 info['lights'] = LIGHTS
 if SPIN: info['spin'] = dict(SPIN, phases=SKY_PHASES, layered=static)
 if HAS_CHAND: info['chand'] = dict(info.get('chand', {}), phases=PHASES, layered=static, spin=dict(chandA=1, chandB=-1))
-json.dump(info, open(os.path.join(OUTD, 'scene.json'), 'w'), indent=1)
+with open(os.path.join(OUTD, 'scene.json'), 'w') as f:
+    f.write(json.dumps(info, indent=1) + '\n')
 print('EXPORTED', os.path.getsize(os.path.join(OUTD, 'room.glb')) // 1024, 'KB')
