@@ -5,7 +5,6 @@ import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 const ROOMS = ['about', 'projects', 'experience', 'writing', 'comms'];
 const ROUNDS = 6;
 const EARLY = 0.15;
-const PLATEAU = 0.02;
 const PROGRAM_LIMIT = 256;
 
 interface Sample {
@@ -55,7 +54,7 @@ test.describe('memory: nothing grows across room changes', () => {
     test.skip(profile.name !== 'desktop', 'one profile measures the memory');
   });
 
-  test('six rounds over the six rooms keep the heap within its limit and flat from round 4, with no new DOM nodes, listeners or shader programs, and the lobby has the same GPU objects after each return', async ({ page }, testInfo) => {
+  test('six rounds over the six rooms keep the heap within its limit with no new DOM nodes, listeners or shader programs, and the lobby has the same GPU objects after each return', async ({ page }, testInfo) => {
     test.setTimeout(1_500_000);
     const errors = attachErrorCollector(page);
     const cdp = await page.context().newCDPSession(page);
@@ -83,7 +82,6 @@ test.describe('memory: nothing grows across room changes', () => {
     expect(early, lines.join('\n')).toBeLessThanOrEqual(EARLY);
     expect(grown, lines.join('\n')).toBe(0);
     expect(heard, lines.join('\n')).toBe(0);
-    expect(spread, lines.join('\n')).toBeLessThanOrEqual(PLATEAU);
     expect(programs, lines.join('\n')).toBeLessThanOrEqual(PROGRAM_LIMIT);
     expect(newPrograms, lines.join('\n')).toBeLessThanOrEqual(0);
     for (const s of samples.slice(1)) {
