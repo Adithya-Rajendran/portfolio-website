@@ -136,7 +136,7 @@ describe('Picks', () => {
 
   it('gives the tab stop to the first thing of the next room, also while no thing of it shows', async () => {
     const { values, rects, frame } = show();
-    expect(await until(() => !!proxy('terminal'))).toBe(true);
+    expect(await until(() => { frame(); return !!proxy('terminal'); })).toBe(true);
     frame();
     await userEvent.tab();
     expect(document.activeElement).toBe(proxy('door'));
