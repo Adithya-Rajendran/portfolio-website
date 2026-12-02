@@ -1,4 +1,4 @@
-// The scripts that each page requests before the first frame of its room, with their sizes in gzip
+// The scripts that each page requests before the first draw call of the first frame of its room, with their sizes in gzip
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -17,13 +17,17 @@ const gz = (path) => {
 
 const WATCH = () => {
   performance.setResourceTimingBufferSize(100_000);
-  let base = -1;
+  const P = WebGL2RenderingContext.prototype;
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const draw = P[name];
+    P[name] = function (...args) {
+      if (window.__drawnAt === undefined && window.__lobby) window.__drawnAt = performance.now();
+      return draw.apply(this, args);
+    };
+  }
   const look = () => {
-    const l = window.__lobby, frame = l?.renderer?.info?.render?.frame;
-    if (l && base < 0) base = frame ?? 0;
-    if (l && window.__drawnAt === undefined && frame > base) window.__drawnAt = performance.now();
-    if (l && window.__introAt === undefined && l.ready() > 0) window.__introAt = performance.now();
-    if (window.__drawnAt === undefined || window.__introAt === undefined) requestAnimationFrame(look);
+    if (window.__lobby?.ready() > 0) window.__introAt = performance.now();
+    else requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 };
@@ -42,6 +46,10 @@ try {
     const r = await p.evaluate(() => ({
       drawn: window.__drawnAt, intro: window.__introAt,
       js: performance.getEntriesByType('resource').filter((e) => /\.m?js$/.test(new URL(e.name).pathname)).map((e) => [new URL(e.name).pathname, e.startTime]),
+      marks: Object.fromEntries([['scripts', /\.m?js$/], ['content', /\/content\.json$/], ['scene', /\/scene\.json$/], ['glb', /\.glb$/], ['ktx2', /\.ktx2$/]].map(([k, re]) => {
+        const es = performance.getEntriesByType('resource').filter((e) => re.test(new URL(e.name).pathname) && e.startTime < window.__drawnAt);
+        return [k, es.length ? [Math.round(Math.min(...es.map((e) => e.startTime))), Math.round(Math.max(...es.map((e) => e.responseEnd)))] : null];
+      })),
     }));
     await ctx.close();
     const first = [...new Set(r.js.filter(([, at]) => at < r.drawn).map(([u]) => u))];
@@ -49,7 +57,7 @@ try {
     const sum = (list) => list.reduce((a, u) => a + (gz(u) ?? 0), 0);
     const missing = first.filter((u) => gz(u) === null);
     if (missing.length) { failed = true; console.error('[missing] ' + path + ' ' + missing.join(' ')); }
-    console.log(JSON.stringify({ path, drawnMs: Math.round(r.drawn), introMs: Math.round(r.intro), gzip: sum(first), files: first.length, introGzip: sum(intro), introFiles: intro.length, first: first.map((u) => [u, gz(u)]) }));
+    console.log(JSON.stringify({ path, drawnMs: Math.round(r.drawn), introMs: Math.round(r.intro), gzip: sum(first), files: first.length, introGzip: sum(intro), introFiles: intro.length, marks: r.marks, first: first.map((u) => [u, gz(u)]) }));
   }
 } finally {
   await b.close();

@@ -13,7 +13,9 @@ for (const [path, h] of head) {
   const limit = b.gzip + above, ok = h.gzip <= limit;
   if (!ok) over = true;
   console.log(`ci: first-frame script ${path}: ${headName} ${h.files} files ${kb(h.gzip)}, ${baseName} ${b.files} files ${kb(b.gzip)}, ${h.gzip >= b.gzip ? '+' : ''}${kb(h.gzip - b.gzip)}, limit ${kb(limit)}: ${ok ? 'within' : 'OVER'}`);
-  console.log(`ci:   before the intro: ${headName} ${h.introFiles} files ${kb(h.introGzip)}, ${baseName} ${b.introFiles} files ${kb(b.introGzip)}; first frame drawn at ${h.drawnMs} ms (${baseName} ${b.drawnMs} ms)`);
+  console.log(`ci:   before the intro: ${headName} ${h.introFiles} files ${kb(h.introGzip)}, ${baseName} ${b.introFiles} files ${kb(b.introGzip)}`);
+  const span = (m) => (m ? `${m[0]}-${m[1]}` : '-');
+  console.log(`ci:   first frame drawn at ${h.drawnMs} ms (${baseName} ${b.drawnMs} ms); start-end in ms of ${Object.keys(h.marks ?? {}).map((k) => `${k} ${span(h.marks[k])} (${span(b.marks?.[k])})`).join(', ')}`);
   const was = new Map(b.first.map(([u, n]) => [u.replace(/-[\w-]{8}\.js$/, ''), n]));
   for (const [u, n] of [...h.first].sort((x, y) => y[1] - x[1])) {
     const stem = u.replace(/-[\w-]{8}\.js$/, ''), old = was.get(stem);
