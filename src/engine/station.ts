@@ -204,7 +204,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     lighting?.setRoom(room.light, post);
     if (lighting) { void post.precompile(lighting.variants()); void lighting.precompile(renderer); }
     post.setExposure(room.exposure); resize();
-    if (change) { warming = true; try { await warm(room); } finally { warming = false; } }
+    if (change) { warming = true; intro = 0; try { await warm(room); } finally { warming = false; } }
     timer.reset();
     tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
     busy = false;
