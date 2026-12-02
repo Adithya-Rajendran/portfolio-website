@@ -237,7 +237,7 @@ test('keyboard: the walk through every room by the keyboard alone', async ({ pag
 });
 
 for (const id of SHORT) {
-  test(`keyboard: ${id} by the keyboard alone from its own link`, async ({ page, context }, testInfo) => {
+  test(`keyboard: ${id} by the keyboard alone from its own link @engines`, async ({ page, context }, testInfo) => {
     test.skip(testInfo.project.name !== 'smoke-webkit', 'desktop Chromium walks every room in one go, and Firefox walks the short walk in one go');
     test.setTimeout(900_000);
     const errors = attachErrorCollector(page);
@@ -247,7 +247,7 @@ for (const id of SHORT) {
   });
 }
 
-test('keyboard: the short walk from the links of About and Contact', async ({ page, context }, testInfo) => {
+test('keyboard: the short walk from the links of About and Contact @engines', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'smoke-firefox', 'WebKit walks these rooms, the Atrium and the Library as one test each');
   test.setTimeout(1_200_000);
   const errors = attachErrorCollector(page);

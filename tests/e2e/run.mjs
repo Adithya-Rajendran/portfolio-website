@@ -32,6 +32,7 @@ if (hasGrep) {
   process.exit(run([]));
 }
 
-const parallelStatus = run(['--grep-invert', '@timing', '--pass-with-no-tests'], 'parallel');
-const serialStatus = run(['--grep', '@timing', '--workers=1', '--pass-with-no-tests'], 'timing');
+const skip = process.env.E2E_SKIP ? `|${process.env.E2E_SKIP}` : '';
+const parallelStatus = run(['--grep-invert', `@timing${skip}`, '--pass-with-no-tests'], 'parallel');
+const serialStatus = run(['--grep', '@timing', ...(skip ? ['--grep-invert', skip.slice(1)] : []), '--workers=1', '--pass-with-no-tests'], 'timing');
 process.exit(parallelStatus !== 0 ? parallelStatus : serialStatus);
