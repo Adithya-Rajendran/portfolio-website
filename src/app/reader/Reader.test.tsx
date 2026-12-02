@@ -1,11 +1,11 @@
-// Component tests of the reader's frame: the article from its view, the contents, the placement in each frame, the copy toast, the links and the focus.
+// Component tests of the reader's frame: the article, the contents, the placement in each frame, the copy toast, the links and the focus.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
 import { settle } from '@ui-sdk/core/testing';
 import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import type { Content, ReaderFrame } from '../../engine/types.ts';
-import type { Block, Inline, PostView } from '../components/article/types.ts';
+import type { PostView } from '../components/article/types.ts';
 import { StationContext, stationState } from '../state/station.ts';
 import { ContentContext } from '../state/content.ts';
 import { fakeStation } from '../test/fake-station.ts';
@@ -17,18 +17,12 @@ import { Reader } from './Reader.tsx';
 const WORDS = { label: 'What is being read', back: 'CLOSE', contents: 'CONTENTS', copy: 'COPY', copied: 'COPIED', copyCode: 'Copy this code', failed: 'This could not be opened.', progress: 'How far this is read', notes: 'Notes' };
 const CONTENT = { brand: 'B', credit: '', reader: WORDS, rooms: { writing: { nav: 'LIBRARY' } }, display: { hint: {} } } as unknown as Content;
 const HERE = location.pathname;
-const FILLER = '<p>' + 'Words of the post. '.repeat(400) + '</p>';
-const WORDS_OF: Block = { kind: 'p', nodes: [['text', 'Words of the post. '.repeat(400)]] };
-const link = (href: string, text: string): Inline => ['link', [href, false], [['text', text]]];
-const FIRST_VIEW: PostView = {
-  kind: 'post', slug: 'first', title: 'The first post', description: 'The lede.', published: { iso: '2026-01-02', text: '2 January 2026' }, minutes: 3,
+const OTHER: PostView = {
+  kind: 'post', slug: 'other', title: 'Another post', description: 'The lede.', published: { iso: '2026-01-02', text: '2 January 2026' }, minutes: 1,
   revised: null, tags: [], takeaways: [], changelog: [], next: null,
-  body: [
-    { kind: 'h', level: 2, id: 'one', nodes: [['text', 'One']] }, WORDS_OF, { kind: 'pre', lang: 'sh', code: 'echo one' },
-    { kind: 'h', level: 2, id: 'two', nodes: [['text', 'Two']] }, WORDS_OF,
-    { kind: 'p', nodes: [link('/blog/other/', 'other'), ['text', ' '], link('#two', 'two'), ['text', ' '], link('/resume/cv.pdf', 'cv')] },
-  ],
+  body: [{ kind: 'h', level: 2, id: 'three', nodes: [['text', 'Three']] }, { kind: 'p', nodes: [['text', 'Words of the other post.']] }],
 };
+const FILLER = '<p>' + 'Words of the post. '.repeat(400) + '</p>';
 
 beforeAll(async () => {
   for (const sheet of ['tokens', 'post', 'reader']) {
@@ -44,8 +38,6 @@ beforeAll(async () => {
 });
 
 function show() {
-  vi.spyOn(window, 'fetch').mockImplementation(async (input) => (String(input).startsWith('no/such/') || !String(input).endsWith('article.json')
-    ? new Response('', { status: 404 }) : new Response(JSON.stringify(FIRST_VIEW))));
   const fake = fakeStation();
   let frame: ReaderFrame | null = null;
   const frames = new Set<(t: number) => void>();
@@ -89,14 +81,13 @@ describe('Reader', () => {
     expect(host().hidden).toBe(true);
   });
 
-  it('renders the article from its view, takes the page\'s own copy away, fills the contents and tells the Station that it is ready', async () => {
+  it('adopts the article, fills the contents and tells the Station that it is ready', async () => {
     const { host, open, ready } = show();
     await open();
     expect(ready.mock.calls[0][0]).toBe(false);
     expect(ready.mock.calls[0][1]).toBeGreaterThan(0);
     expect(host().querySelector('.reader-scroll article.post[data-slug="first"]')).not.toBeNull();
     expect(document.querySelector('#page article')).toBeNull();
-    expect(host().querySelector('.reader-scroll article.post .post-lede')?.textContent).toBe('The lede.');
     expect(host().querySelector('.reader-title')?.textContent).toBe('The first post');
     expect(host().querySelector('.reader-mark')?.textContent).toBe('LIBRARY');
     expect([...host().querySelectorAll('.reader-rail a')].map((a) => a.getAttribute('href'))).toEqual(['#one', '#two']);
@@ -199,6 +190,15 @@ describe('Reader', () => {
     await open('/no/such/page/');
     expect(host().querySelector('.reader-error')?.textContent).toBe(WORDS.failed);
     expect(host().classList.contains('plain')).toBe(true);
+  });
+
+  it('draws the article of another path from its data', async () => {
+    vi.spyOn(window, 'fetch').mockImplementation(async (input) => (String(input) === 'blog/other/article.json' ? new Response(JSON.stringify(OTHER)) : new Response('', { status: 404 })));
+    const { host, open } = show();
+    await open('/blog/other/');
+    expect(host().querySelector('.reader-scroll article.post[data-slug="other"] .post-lede')?.textContent).toBe('The lede.');
+    expect(host().querySelector('.reader-title')?.textContent).toBe('Another post');
+    expect([...host().querySelectorAll('.reader-rail a')].map((a) => a.getAttribute('href'))).toEqual(['#three']);
   });
 
   it('makes no Solid diagnostics and no silent holds', async () => {

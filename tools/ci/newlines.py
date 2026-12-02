@@ -14,14 +14,14 @@ def git_files(root):
         out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
-    return [p for p in out.decode().split("\0") if p]
+    return [os.fsdecode(p) for p in out.split(b"\0") if p]
 
 
 def job_files(home, job):
     sha = os.path.basename(job.rstrip("/")).split("-")[2]
     out = subprocess.run(["git", "--git-dir", os.path.join(home, "repo.git"), "ls-tree", "-r", "-z", "--name-only", sha],
                          capture_output=True, check=True).stdout
-    return [p for p in out.decode().split("\0") if p]
+    return [os.fsdecode(p) for p in out.split(b"\0") if p]
 
 
 def tracked(root):

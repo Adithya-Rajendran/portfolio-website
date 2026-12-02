@@ -1,6 +1,6 @@
 // Component tests of the article components in the browser: each sample view draws the same article as the plain page has for it
 import { describe, expect, it } from 'vitest';
-import { draw } from '../../reader/article.ts';
+import { draw } from '../../reader/views.ts';
 import { SAMPLE, SAMPLE_HTML } from './sample.ts';
 
 function parsed(text: string): Element {

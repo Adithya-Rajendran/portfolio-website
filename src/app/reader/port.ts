@@ -1,7 +1,4 @@
-// The port between the start of the page and the reader region: the first path, the links, titles and headings, and the article data of each path, fetched once.
-import type { View } from '../components/article/types.ts';
-import { VIEW_FILE } from '../components/article/types.ts';
-
+// The port between the start of the page and the reader region: the first path, the links and titles of the article for the addresses, and the headings.
 export type Follow = (href: string | null) => boolean | void;
 
 export interface ReaderView {
@@ -28,19 +25,3 @@ export const readerPort = {
     return () => { if (view === next) view = null; };
   },
 };
-
-const known = new Map<string, Promise<View>>();
-
-export function viewFor(at: string): Promise<View> {
-  const path = at.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
-  let found = known.get(path);
-  if (!found) {
-    found = fetch(path.slice(1) + VIEW_FILE).then((r) => {
-      if (!r.ok) throw new Error(`${path}: ${r.status}`);
-      return r.json() as Promise<View>;
-    });
-    known.set(path, found);
-    found.catch(() => { known.delete(path); });
-  }
-  return found;
-}

@@ -688,7 +688,9 @@ case "$tier" in
       fi
       dev=()
       [ -d /dev/dri ] && dev=(--device /dev/dri)
-      gpu docker run --rm --init --ipc=host "${dev[@]}" \
+      webp=()
+      [ -d "$HOME/.local/opt/webp" ] && webp=(-v "$HOME/.local/opt/webp":/tmp/.local/opt/webp:ro)
+      gpu docker run --rm --init --ipc=host "${dev[@]}" "${webp[@]}" \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 \
         -v "$ROOT":/repo \
         "$E2E_IMG" bash -c '
