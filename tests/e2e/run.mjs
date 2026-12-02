@@ -28,10 +28,15 @@ function run(extra, suffix = '') {
   return res.status ?? 1;
 }
 
+const skip = process.env.E2E_SKIP || '';
+const without = skip ? ['--grep-invert', skip] : [];
+
 if (hasGrep) {
-  process.exit(run([]));
+  const inverted = args.some((a) => a === '--grep-invert' || a.startsWith('--grep-invert='));
+  process.exit(run(inverted ? [] : without));
 }
 
-const parallelStatus = run(['--grep-invert', '@timing', '--pass-with-no-tests'], 'parallel');
-const serialStatus = run(['--grep', '@timing', '--workers=1', '--pass-with-no-tests'], 'timing');
-process.exit(parallelStatus !== 0 ? parallelStatus : serialStatus);
+const parallelStatus = run(['--grep-invert', ['@timing', '@engines', skip].filter(Boolean).join('|'), '--pass-with-no-tests'], 'parallel');
+const enginesStatus = skip.split('|').includes('@engines') ? 0 : run(['--grep', '@engines', ...without, '--workers=1', '--pass-with-no-tests'], 'engines');
+const serialStatus = run(['--grep', '@timing', ...without, '--workers=1', '--pass-with-no-tests'], 'timing');
+process.exit([parallelStatus, enginesStatus, serialStatus].find((status) => status !== 0) ?? 0);

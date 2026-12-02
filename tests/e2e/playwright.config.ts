@@ -10,7 +10,7 @@ const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(ROOT, 'test-res
 const reportDir = process.env.PLAYWRIGHT_HTML_REPORT || path.join(ROOT, 'playwright-report');
 
 const GPU_ARGS = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
-const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|page|plaincheck|plainpage|view)\.spec\.ts/;
+const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|keyboard|page|plaincheck|plainpage|view)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './specs',
@@ -32,6 +32,23 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
+    {
+      name: 'smoke-firefox',
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      use: {
+        browserName: 'firefox',
+        viewport: { width: 960, height: 540 },
+        headless: !process.env.DISPLAY,
+      },
+    },
+    {
+      name: 'smoke-webkit',
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 960, height: 540 },
+      },
+    },
     {
       name: 'desktop',
       use: {
@@ -62,23 +79,6 @@ export default defineConfig({
         reducedMotion: 'reduce',
         permissions: ['clipboard-read', 'clipboard-write'],
         launchOptions: { args: GPU_ARGS },
-      },
-    },
-    {
-      name: 'smoke-firefox',
-      testMatch: /.*view\.spec\.ts/,
-      use: {
-        browserName: 'firefox',
-        viewport: { width: 960, height: 540 },
-        headless: !process.env.DISPLAY,
-      },
-    },
-    {
-      name: 'smoke-webkit',
-      testMatch: /.*view\.spec\.ts/,
-      use: {
-        browserName: 'webkit',
-        viewport: { width: 960, height: 540 },
       },
     },
   ],
