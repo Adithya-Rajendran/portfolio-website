@@ -51,7 +51,7 @@ The post passes add four effects of light to the image of the room.
 - The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
 - The saved mode of the room keeps the effects off for the next visit only when it also keeps `tier=1`, for a maximum of 7 days. On that visit, the governor can start them again one time.
 - At `tier=1`, the governor starts the effects again before it goes to `tier=0`.
-- The haze, the rays and the lens marks do not show over the sky and the window. At `tier=0`, a depth pass of half size gives the edge of this mask, with a blend of 4 texels. At `tier=1`, the depth of the image gives the edge. The query `hazemask=0` shows the effects over the sky on a DEV host, for a comparison.
+- The haze, the rays and the lens marks do not show over the sky and the window. At `tier=0`, a depth pass of half size gives the edge of this mask, and the last pass mixes 4 texels of it. At `tier=1`, the depth of the image gives the edge. The query `hazemask=0` shows the effects over the sky on a DEV host, to compare the two looks.
 - The query `fx` selects effects on a DEV host, for example `fx=shafts,haze` or `fx=none`. The governor does not change the effects when the query has `fx`.
 
 ## Reflections
