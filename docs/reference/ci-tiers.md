@@ -36,7 +36,7 @@ Each tier that serves the site first runs `pnpm install` and `pnpm build`, and t
 
 - The tier passes without tests when `vitest.config.ts` has no project with the name `component`.
 - The tier mounts the checkout at `/repo` and runs Vitest with `xvfb-run`.
-- The tier also mounts the WebP tools of the CI host, so the page generator can write the plain pages for the tests of the articles.
+- The tier also mounts the WebP tools of the CI host. The page generator uses them to write the pages for the tests of the articles.
 - The person that starts the tier is the owner of the files that Vitest writes in the checkout.
 
 ## The pictures tier

@@ -1,4 +1,4 @@
-// The reader region: an empty hidden host, and the frame that it loads at the first reading or at once on the page of an article, with the article of another path.
+// The reader region: an empty hidden host, and the frame that it loads at the first reading or at once on the page of an article.
 import type { Component } from 'solid-js';
 import { createSignal, onSettled } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';

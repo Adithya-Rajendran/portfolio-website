@@ -1,4 +1,4 @@
-// The article that the reader shows for a path: the page's own article for the first path, else the data of the path drawn by the article components of the plain pages.
+// The article that the reader shows for a path: the page's own article for the first path, else the article drawn from the data of the path.
 import { FIRST_PATH as FIRST } from './port.ts';
 
 const known = new Map<string, Promise<Element>>();
