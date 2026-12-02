@@ -4,8 +4,9 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "dev": "python3 tools/site.py --shell index.html --out public && vite",
-    "build": "vite build && vite build --mode review && python3 tools/site.py --shell dist/index.html --out dist",
+    "dev": "pnpm pages --shell index.html --out public && vite",
+    "build": "vite build && vite build --mode review && pnpm pages --shell dist/index.html --out dist",
+    "pages": "vite build --mode pages && node node_modules/.cache/pages/cli.js",
     "preview": "vite preview",
     "test:e2e": "node tests/e2e/run.mjs",
     "typecheck": "node tools/ci/ratchet.mjs typecheck",

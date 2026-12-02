@@ -79,9 +79,18 @@ The Blender scripts make the `.blend` files.
 | `src/engine/reader3d.ts` | The reader in the 3D station: the READ glyph, the reader panel, its light and the place of `#reader` on the screen. |
 | `src/engine/opening/scan.ts`, `receive.ts`, `unfold.ts` | The three ways that a thing opens for the reader. |
 | `src/engine/types-f4c.d.ts` | The types of the reader and of the three ways that a thing opens. |
-| `src/styles/post.css` | The styles of the pages that a visitor reads without the station. |
-| `src/styles/reader.css` | The styles of the note that the reader shows after it copies code. |
+| `src/styles/tokens.css` | The CSS properties of the site that the other style sheets use: the colors, the edge and the text. |
+| `src/styles/base.css` | The styles of the shell: the root elements and the canvas `#scene`. |
+| `src/styles/cover.css` | The styles of `#loader`, of the notice `#nogl` over the station, and of the cover on a page that a visitor reads. |
+| `src/styles/post.css` | The styles of an article and of a list of articles, in the reader and on a plain page. |
+| `src/styles/page.css` | The styles of the pages that a visitor reads without the station, and of `#pagenav`. |
+| `src/styles/hud.css` | The styles of `#hud`: the nav, the hero, the facts and the hint. |
+| `src/styles/bar.css` | The styles of `#inspectbar`: the name, the tour, the ways and READ. |
+| `src/styles/picks.css` | The styles of `#lock`, `#cue` and the buttons over the picks. |
+| `src/styles/offer.css` | The styles of the offer `#stepin`. |
+| `src/styles/reader.css` | The styles of `#reader` and of the note that the reader shows after it copies code. |
 | `src/styles/contact.css` | The styles of `section#comms` and its links. |
+| `src/styles/demo.css` | The styles of the demo of the page layer and of its control. |
 | `src/pages/blueprint.html` | The 3D blueprint of the station. See [the review pages](review-pages.md). |
 | `vite.config.ts`, `package.json`, `pnpm-lock.yaml` | The configuration of Vite, the scripts of pnpm and the versions of the packages. |
 

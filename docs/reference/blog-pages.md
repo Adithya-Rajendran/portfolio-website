@@ -52,6 +52,7 @@ The page `public/blog/<slug>/index.html` has this `<main>` element:
 
 - The page has `post-revised`, `post-tags`, `post-takeaways`, `figcaption`, `post-changelog` and `post-next` only when the post has data for them.
 - The id of a heading is its text in lower case letters, without the characters that are not `a-z0-9`, a space or `-`. Each space changes to `-`. A second heading with the same id has `-2` at the end, and the next one has `-3`.
+- An id that starts with `ui-sdk-` has `h-` at the start, because UI SDK finds its elements by ids that start with `ui-sdk-`.
 - The page shows a date as `30 March 2026`.
 
 ## Images and files of a post

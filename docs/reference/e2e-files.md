@@ -7,7 +7,7 @@ depends: [docs/reference/e2e-map.md]
 
 This reference gives the files of the Playwright tests in `tests/e2e/`, which use `@playwright/test` 1.65.1.
 
-[The test map](e2e-map.md) gives the scripts of `tools/check.sh` that these tests replace.
+[The test map](e2e-map.md) gives the browser scripts that these tests replace.
 
 ## Projects
 
@@ -28,6 +28,7 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 | `tests/e2e/run.mjs` | Runs the specs without `@timing` in parallel (`--grep-invert @timing`), then the `@timing` specs one at a time (`--grep @timing --workers=1`). |
 | `tests/e2e/fixtures/site.ts` | The loaders of the data of the site (`/portfolio/index.json`, `/profile.json`, `/content.json`, `/blog/index.json`), the profile fixture, the error collector, and the `addInitScript` helpers `canvasSpyInitScript`, `waysRecorderInitScript` and `frameGateInitScript`. |
 | `tests/e2e/pages/station.ts` | `StationPage` and `ReaderPage`, around the `window.__lobby` hooks, with raycasts, the boxes of the glyph after it settles, frame checks, the frame gate and pen pointer helpers. |
+| `tests/e2e/helpers/kit.ts` | The list of checks and the functions of the specs that replace the browser scripts. |
 | `tests/e2e/helpers/plaincheck.ts` | The checks of the DOM, of accessibility, of contrast and of overflow for the pages without JavaScript or WebGL. |
 | `tests/e2e/specs/` | The specs. |
 

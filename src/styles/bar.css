@@ -40,3 +40,6 @@
 #inspectbar:has(#named:not(:empty)) #ways.list { bottom: calc(100% + 40px); }
 
 #count { font-size: 11px; letter-spacing: .3em; color: var(--soft); min-width: 64px; text-align: center; text-shadow: 0 1px 8px #000; }
+#inspectbar.aside #prev, #inspectbar.aside #next, #inspectbar.aside #count { display: none; }
+body.bright #named { padding: 6px 10px; background: rgba(2,5,9,.66); backdrop-filter: blur(6px); }
+body.bright #count { align-self: stretch; display: grid; place-items: center; padding: 0 4px; color: var(--fg); background: rgba(2,5,9,.6); backdrop-filter: blur(6px); }

@@ -4,6 +4,7 @@ import type { RoomId } from '../../engine/types.ts';
 import { useContent } from '../state/content.ts';
 import { useStation } from '../state/station.ts';
 import { Button } from '../ui/Button.tsx';
+import '../../styles/offer.css';
 
 export interface OfferAsk {
   room: RoomId;

@@ -1,10 +1,10 @@
-// Unit tests of loadSite() and furnish() on the pages that tools/site.py writes from tools/testdata/site.
-import { execFileSync } from 'node:child_process';
+// Unit tests of loadSite() and furnish() on the pages that the page generator writes from tools/testdata/site.
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { main } from '../pages/site/build.ts';
 import { loadSite } from './load.js';
 import { furnish } from './site.js';
 
@@ -15,8 +15,7 @@ let out = '';
 
 beforeAll(() => {
   out = mkdtempSync(join(tmpdir(), 'arcadia-site-'));
-  execFileSync('python3', [join(ROOT, 'tools/site.py'), '--posts', join(DATA, 'posts'), '--projects', join(DATA, 'projects'),
-    '--profile', join(DATA, 'profile.json'), '--out', out], { cwd: ROOT, stdio: 'ignore' });
+  main(['--posts', join(DATA, 'posts'), '--projects', join(DATA, 'projects'), '--profile', join(DATA, 'profile.json'), '--out', out], () => {}, () => {});
 });
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 afterEach(() => vi.unstubAllGlobals());

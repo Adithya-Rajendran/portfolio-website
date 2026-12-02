@@ -1,7 +1,7 @@
 ---
 type: reference
 title: The browser scripts
-depends: [docs/explanation/display.md, docs/reference/lighting-checks.md]
+depends: [docs/reference/lighting-checks.md]
 ---
 # The browser scripts
 
@@ -22,26 +22,15 @@ This reference gives the Playwright scripts in `tools/docker/` that check the si
 
 Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 after a failure.
 
-`tools/check.sh` runs the scripts that no Playwright test replaces yet, and `tools/dtest.sh <script> [desktop|phone|reduced]` runs one of them.
+`tools/dtest.sh <script> [args]` runs one of them.
 
 | Script | Tests |
 |---|---|
-| `hud.mjs`, with `desktop`, `phone`, `reduced` or `all` | [The display of the visitor](../explanation/display.md): the names, the caption of the bar and the hint. The READ glyph and the scan do not move until the visitor requests READ. |
-| `cue.mjs` | The cue of the Library and the errand of the drone. |
-| `rooms.read.mjs` | Each room at its path. |
-| `rooms.cross.mjs` | The links from one article in `#reader` to a different article. |
-| `rooms.deeplink.mjs` | The address of a project and of a timeline entry, and the size of the reader while it moves. |
-| `library.mjs` | The Library. |
-| `drone.mjs` | The drone of the Library gives a volume, changes it and goes back to its dock. |
-| `deeplink.mjs` | The address of an article, and the offer `#stepin`. |
 | `rooms.mjs` | The moves from room to room without a new load of the page: a nav link, Back and a door. Also a check for leaks over many visits. |
 | `shaders.mjs [query ...]` | The hashes of the shader sources of each material in each room, for each query. The script also writes all the hashes in `/out/shaders.json`. |
 | `errs.mjs <url>` | The errors of the console, of the page, of the requests and of HTTP, and the load of the room. |
-| `ringline.mjs`, `door.mjs`, `tour.mjs` | The tour, the doors and the bar of the Ring Line. |
 | `measure-selftest.mjs` | [The measure scripts](#the-measure-scripts): a plain page fails at once, the hero page with a pin gives GPU ms, and the deadline stops a script. |
 
-- `rooms.kit.mjs` and `r2.kit.mjs` hold what these scripts share: the profiles, a recorder of the meshes of the reader, and a gate on the frames of the page.
-- `r2.kit.mjs` also holds a clock that adds the time of the frames of the page.
 - [The lighting checks](lighting-checks.md) are also scripts in `tools/docker/`.
 
 ## The measure scripts
