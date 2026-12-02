@@ -1,6 +1,7 @@
 // The HDR post pipeline: the bloom chain and one composite pass with vignette, grain, AgX tone mapping and sRGB.
 import * as THREE from 'three';
 import { VERT_CLIP } from './kit/index.ts';
+import { Taa, type TaaOptions } from './taa.ts';
 
 const LUMA = `float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }`;
 const SAFE = `vec3 safe(vec3 c){ if (any(isnan(c)) || any(isinf(c))) return vec3(0.0); return clamp(c, 0.0, 64.0); }`;
@@ -19,7 +20,7 @@ export interface PostEffects {
   final(post: Post): void;
   targets(): Record<string, THREE.WebGLRenderTarget[]>;
 }
-export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look; effects?: PostEffects | null }
+export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look; effects?: PostEffects | null; taa?: TaaOptions | null; sharpen?: number }
 
 export const postFormat = (hdr: boolean, packed: boolean): Format => (!hdr ? { type: THREE.UnsignedByteType } : packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType });
 
@@ -29,9 +30,10 @@ export class Post {
   mPre: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial;
   declare fxaa?: boolean;
   effects: PostEffects | null; sceneDepth = false; defines: Record<string, boolean> = {};
+  taa: Taa | null = null; taaOn = false; mCompose: THREE.ShaderMaterial | null = null; composed: THREE.WebGLRenderTarget | null = null;
   private readonly warm = new Map<string, THREE.ShaderMaterial>();
 
-  constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {}, effects = null }: PostOptions = {}) {
+  constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {}, effects = null, taa = null, sharpen = 0.5 }: PostOptions = {}) {
     this.renderer = renderer; this.hdr = hdr; this.msaa = msaa; this.levels = levels; this.effects = effects;
     this.fmt = postFormat(hdr, packed);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
@@ -67,7 +69,7 @@ export class Post {
       }`, { t: { value: null }, px: { value: new THREE.Vector2() }, gain: { value: 1.0 } },
       { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
 
-    this.mFinal = mat(`uniform sampler2D tScene, tBloom; uniform float uBloom, uContrast, uSat, uVig, uGrain, uTime; uniform vec2 uPx;
+    const FINAL = `uniform sampler2D tScene, tBloom; uniform float uBloom, uContrast, uSat, uVig, uGrain, uTime; uniform vec2 uPx;
       varying vec2 vUv; ${LUMA} ${SAFE}
       #include <tonemapping_pars_fragment>
       vec3 fetch(vec2 uv){ return safe(texture2D(tScene, uv).rgb); }
@@ -89,13 +91,32 @@ export class Post {
         }
         return r/max(1.0 - luma(r), 1e-3);
       }
+      #elif defined(TAA)
+      uniform float uSharp;
+      vec3 T(vec3 c){ return c/(1.0 + max(c.r, max(c.g, c.b))); }
+      vec3 antialiased(vec2 uv){
+        vec3 b = T(fetch(uv + uPx*vec2(0.0, -1.0))), d = T(fetch(uv + uPx*vec2(-1.0, 0.0))), e = T(fetch(uv)),
+             f = T(fetch(uv + uPx*vec2(1.0, 0.0))), h = T(fetch(uv + uPx*vec2(0.0, 1.0)));
+        vec3 mn4 = min(min(b, d), min(f, h)), mx4 = max(max(b, d), max(f, h));
+        vec3 lobes = max(-min(mn4, e)/(4.0*mx4 + 1e-5), (1.0 - max(mx4, e))/(4.0*mn4 - 4.0 - 1e-5));
+        float lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0))*uSharp;
+        vec3 r = (lobe*(b + d + f + h) + e)/(4.0*lobe + 1.0);
+        return r/max(1.0 - max(r.r, max(r.g, r.b)), 1e-3);
+      }
       #else
       vec3 antialiased(vec2 uv){ return fetch(uv); }
       #endif
       ${effects?.pars ?? ''}
       void main(){
+        #ifdef TAA
+        vec3 c = antialiased(vUv);
+        #else
         vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
         ${effects?.compose ?? 'c += bl*uBloom;'}
+        #endif
+        #ifdef TAA_COMPOSE
+        gl_FragColor = vec4(c, 1.0);
+        #else
         vec2 q = (vUv - 0.5)*vec2(1.0, 0.82); c *= mix(1.0 - uVig, 1.0, smoothstep(0.84, 0.2, length(q)));
         float n = fract(sin(dot(gl_FragCoord.xy + mod(uTime, 10.0)*vec2(61.3, 47.9), vec2(12.9898, 78.233)))*43758.5453) - 0.5;
         c = max(c + n*uGrain*sqrt(c + 0.004), 0.0);
@@ -104,50 +125,79 @@ export class Post {
         c = AgXToneMapping(c);
         gl_FragColor = linearToOutputTexel(vec4(c, 1.0));
         gl_FragColor.rgb += n/255.0;
-      }`, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
+        #endif
+      }`;
+    this.mFinal = mat(FINAL, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
-        toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms });
+        toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms, ...(taa && { uSharp: { value: sharpen } }) });
+    if (taa && hdr) {
+      this.taa = new Taa(this.fmt, taa);
+      this.mCompose = mat(FINAL, this.mFinal.uniforms);
+      this.composed = new THREE.WebGLRenderTarget(2, 2, { ...this.fmt, depthBuffer: false, generateMipmaps: false });
+    }
   }
 
+  get resolving() { return this.taaOn && !!this.taa; }
+
   _makeScene() {
-    const rt = new THREE.WebGLRenderTarget(4, 4, { ...this.fmt, samples: this.msaa, depthBuffer: true, stencilBuffer: false, resolveDepthBuffer: false,
-      ...(this.sceneDepth && !this.msaa && { depthTexture: new THREE.DepthTexture(4, 4) }) });
+    const taa = this.resolving;
+    const rt = new THREE.WebGLRenderTarget(4, 4, { ...this.fmt, samples: this.msaa, depthBuffer: true, stencilBuffer: false, resolveDepthBuffer: taa && this.msaa > 0,
+      ...(((this.sceneDepth && !this.msaa) || taa) && { depthTexture: new THREE.DepthTexture(4, 4) }) });
     rt.texture.generateMipmaps = false;
     return rt;
   }
+
+  _remake() { const { width, height } = this.scene; this.scene.dispose(); this.scene = this._makeScene(); this.scene.setSize(width, height); }
 
   setExposure(v: number) { this.mFinal.uniforms.toneMappingExposure.value = v; }
 
   setMSAA(samples: number) {
     if (samples === this.msaa) return;
-    const { width, height } = this.scene; this.scene.dispose(); this.msaa = samples; this.scene = this._makeScene(); this.scene.setSize(width, height);
+    this.msaa = samples; this._remake(); this.taa?.reset();
   }
 
   setSceneDepth(on: boolean) {
     if (on === this.sceneDepth) return;
     this.sceneDepth = on;
-    if (this.msaa) return;
-    const { width, height } = this.scene; this.scene.dispose(); this.scene = this._makeScene(); this.scene.setSize(width, height);
+    if (this.msaa || this.resolving) return;
+    this._remake();
+  }
+
+  setTAA(on: boolean) {
+    on = on && !!this.taa;
+    if (on === this.taaOn) return;
+    this.taaOn = on; this._remake(); this.taa?.reset(); this._applyDefines();
   }
 
   setDefines(next: Record<string, boolean>) {
     const all = { ...this.defines, ...next };
     if (Object.keys(all).every((k) => !!this.defines[k] === !!all[k])) return;
     this.defines = all;
-    this.mFinal.defines = Object.fromEntries(Object.entries(all).filter(([, on]) => on).map(([k]) => [k, 1]));
+    this._applyDefines();
+  }
+
+  _applyDefines() {
+    const on = Object.keys(this.defines).filter((k) => this.defines[k]), plain = on.filter((k) => k !== 'FXAA'), of = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 1]));
+    this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
+    if (this.mCompose) { this.mCompose.defines = of([...plain, 'TAA_COMPOSE']); this.mCompose.needsUpdate = true; }
   }
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
 
   async precompile(variants: Record<string, boolean>[]) {
     const scene = new THREE.Scene();
-    for (const v of variants) {
+    const all = this.resolving ? variants.flatMap((v) => [{ ...v, FXAA: false, TAA: true }, { ...v, FXAA: false, TAA_COMPOSE: true }]) : variants;
+    for (const v of all) {
       const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
       if (this.warm.has(key)) continue;
       const m = this.mFinal.clone(); m.defines = Object.fromEntries(on.map((k) => [k, 1]));
       this.warm.set(key, m);
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
+    }
+    if (this.resolving && this.taa && !this.warm.has('taa')) {
+      this.warm.set('taa', this.mFinal);
+      for (const m of this.taa.materials()) { const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q); }
     }
     if (!scene.children.length) return;
     const was = this.renderer.getRenderTarget();
@@ -157,8 +207,9 @@ export class Post {
     await done;
   }
 
-  setSize(w: number, h: number) {
-    w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
+  setSize(w: number, h: number, outW = w, outH = h) {
+    w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h)); outW = Math.max(8, Math.round(outW)); outH = Math.max(8, Math.round(outH));
+    if (this.taa && (this.taa.width !== outW || this.taa.height !== outH || this.taa.mask.width !== w || this.taa.mask.height !== h)) { this.taa.setSize(w, h, outW, outH); this.composed?.setSize(w, h); }
     if (w === this.scene.width && h === this.scene.height) return;
     this.scene.setSize(w, h);
     for (let i = 0; i < this.levels; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.bloom[i].setSize(w, h); }
@@ -184,11 +235,20 @@ export class Post {
     this.effects?.final(this);
     const u = this.mFinal.uniforms; u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
     u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
+    const taa = this.taa, depth = this.scene.depthTexture;
+    if (this.taaOn && taa && this.mCompose && this.composed && depth) {
+      this._pass(this.mCompose, this.composed);
+      taa.resolve((m, t) => this._pass(m, t), this.composed, depth);
+      u.tScene.value = taa.output; u.uPx.value.set(1 / taa.width, 1 / taa.height);
+    }
     this._pass(this.mFinal, null);
     r.autoClear = autoClear;
   }
 
-  dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const m of this.warm.values()) m.dispose(); this.warm.clear(); }
+  dispose() {
+    this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (k !== 'taa') m.dispose(); this.warm.clear();
+    this.taa?.dispose(); this.composed?.dispose(); this.mCompose?.dispose();
+  }
 }
 
 export { Governor } from './governor.ts';

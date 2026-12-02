@@ -16,7 +16,7 @@ export function storageKey(roomId: string) {
 
 export const HELD_MS = 7 * 24 * 3600 * 1000;
 
-export interface GovernorOptions { min?: number; max?: number; target?: number; pinned?: number | null; tierPinned?: boolean; tier?: number; scale?: number | null; hasGpuTimer?: boolean; fxPinned?: boolean }
+export interface GovernorOptions { min?: number; max?: number; target?: number; pinned?: number | null; tierPinned?: boolean; tier?: number; scale?: number | null; hasGpuTimer?: boolean; fxPinned?: boolean; fxFloor?: number }
 export interface ResetOptions { tier?: number; scale?: number | null; warm?: number; held?: boolean; heldAt?: number | null; fx?: boolean; fxHeld?: boolean; fxAt?: number | null }
 export interface RoomMode { tier: number; scale: number; held?: true; at?: number; fx?: false; fxHeld?: true; fxAt?: number }
 export interface SavedRoomMode { tier?: number; scale?: number; held?: boolean; at?: number | null; bake?: unknown; fx?: boolean; fxHeld?: boolean; fxAt?: number | null }
@@ -147,8 +147,10 @@ export class Governor {
     scale = null,
     hasGpuTimer = false,
     fxPinned = false,
+    fxFloor = 0.75,
   }: GovernorOptions = {}) {
     this.fxPinned = fxPinned;
+    this.fxFloor = fxFloor;
     this.min = min;
     this.max = max;
     this.target = target;

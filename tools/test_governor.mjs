@@ -1053,3 +1053,19 @@ test('at tier 1 the lighting effects go off before the scale drops below 0.75', 
   assert.ok(off >= 0, 'expected the effects to go off');
   assert.ok(changes.slice(0, off + 1).every((c) => c.scale >= 0.75 - 1e-4), 'the scale stays at 0.75 or more while the effects are on');
 });
+
+test('with upscaling the tier-1 governor lowers the scale below 0.75 before it sheds the effects', () => {
+  for (const fxFloor of [0.75, 0.6]) {
+    const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxFloor });
+    gov.reset({ tier: 1, scale: 0.8, warm: 0 });
+    let shedAt = null;
+    for (let i = 0; i < 4000 && shedAt === null; i++) {
+      const gpu = gov.fx ? 14 + 2.4 * gov.scale * gov.scale : 8;
+      gov.update(16.67, gpu);
+      if (!gov.fx) shedAt = gov.scale;
+    }
+    assert.notEqual(shedAt, null);
+    if (fxFloor === 0.75) assert.ok(shedAt >= 0.75 - 1e-9, `sheds at ${shedAt}`);
+    else assert.ok(shedAt < 0.75 && shedAt >= 0.6 - 0.1, `sheds at ${shedAt}`);
+  }
+});
