@@ -430,7 +430,7 @@ export class Lighting implements PostEffects {
     if (this.level === 'off') return;
     const q = QUALITY[this.level], at = (k: number): [number, number] => [Math.max(2, Math.round(s.width * k)), Math.max(2, Math.round(s.height * k))];
     const [fw, fh] = at(q.fx); this.fogA.setSize(fw, fh); this.fogB.setSize(fw, fh);
-    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 && this.fin.uMaskSoft.value <= 0 ? num('maskdepth', 1) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
+    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 ? num('maskdepth', 1) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
     let w = b0.width; const h = Math.max(2, b0.height >> 1);
     for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, h); }
   }
