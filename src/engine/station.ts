@@ -97,7 +97,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   }
   async function warm(r: Room) {
     camera.position.copy(r.CAM); camera.lookAt(r.TGT); camera.updateMatrixWorld();
-    draw(uTime.value);
+    r.update(uTime.value); draw(uTime.value);
     await drained(1500);
   }
   function brightness(n: number) {
