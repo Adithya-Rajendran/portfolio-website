@@ -1,9 +1,10 @@
-// The cover of the page: the mark, the progress and the words of the room that loads, the message of a failure, and the offer to read an article in its room.
+// The cover of the page: the mark, the progress (UI SDK after the first frame) and the words of the room that loads, a failure, and the offer to read in a room.
 import type { Component } from 'solid-js';
-import { Errored, Loading, Show, createEffect, createSignal, lazy } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
+import type { ProgressProps } from '../ui/Progress.tsx';
 import type { OfferAsk, OfferProps } from './Offer.tsx';
 
 export interface CoverProps {
@@ -11,12 +12,17 @@ export interface CoverProps {
   offer: OfferAsk | null;
 }
 
-const Progress = lazy(() => import('../ui/Progress.tsx'), { export: 'Progress' });
-
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Cover(props: CoverProps): JSX.Element {
-  const { state } = useStation();
+  const { station, state } = useStation();
+  const [bar, setBar] = createSignal<Component<ProgressProps> | undefined>(undefined);
+  let gone = false;
+  const once = station.onFrame(() => {
+    once();
+    if (!gone) import('../ui/Progress.tsx').then((m) => { if (!gone) setBar(() => m.Progress); }, () => {});
+  });
+  onCleanup(() => { gone = true; once(); });
   const page = usePage();
   const [offer, setOffer] = createSignal<Component<OfferProps> | undefined>(undefined);
   let asked = false;
@@ -33,13 +39,15 @@ export function Cover(props: CoverProps): JSX.Element {
         <div class="mark" aria-hidden="true">◯</div>
         <Show when={state.room().label} fallback={<div class="bar" />}>
           {(label) => {
-            const plain = () => <div class="bar"><i id="progress" style={{ width: `${state.room().progress * 100}%` }} /></div>;
+            const plain = () => (
+              <div class="bar" role="progressbar" aria-label={label()} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(state.room().progress * 100)}>
+                <i id="progress" style={{ width: `${state.room().progress * 100}%` }} />
+              </div>
+            );
             return (
-              <Errored fallback={plain()}>
-                <Loading fallback={plain()}>
-                  <Progress class="bar" label={label()} fraction={state.room().progress} id="progress" fill="width" />
-                </Loading>
-              </Errored>
+              <Show when={bar()} fallback={plain()}>
+                {(ui) => <Dynamic component={ui()} class="bar" label={label()} fraction={state.room().progress} id="progress" fill="width" />}
+              </Show>
             );
           }}
         </Show>

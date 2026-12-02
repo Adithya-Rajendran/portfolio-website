@@ -11,7 +11,7 @@ const BRIDGE = ['Agent', 'match', 'platform'];
 const ROUTER = ['Router'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...ROUTER, ...BRIDGE];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
-const READING = [...INSPECTING, 'Reader', 'views', 'pointer', 'popup', 'attrs'];
+const READING = [...INSPECTING, 'Reader', 'views', 'pointer', 'tabbable', 'Toast', 'popup', 'attrs', 'keyboard'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
@@ -29,8 +29,22 @@ const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allow
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
+  const P = WebGL2RenderingContext.prototype as any, w = window as any;
+  for (const name of ['drawElements', 'drawArrays']) {
+    const draw = P[name];
+    P[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (w.__introAt === undefined && w.__lobby?.ready() > 0) w.__introAt = performance.now();
+      return draw.apply(this, args);
+    };
+  }
   new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
 };
+
+const startedBeforeIntro = (page: Page) =>
+  page.evaluate(() => {
+    const at = (window as any).__introAt as number;
+    return performance.getEntriesByType('resource').filter((e) => /\/app\/.+\.js$/.test(new URL(e.name).pathname) && e.startTime < at).map((e) => new URL(e.name).pathname);
+  });
 
 const startedBeforeDone = (page: Page) =>
   page.evaluate(() => {
@@ -56,7 +70,7 @@ test.describe('page layer', () => {
   });
 
   for (const [path, room] of [['/', 'lobby'], ['/portfolio/', 'projects']]) {
-    test(`the room at ${path} loads only the scripts of a room at rest, with the buttons of the things, and the button of UI SDK of the head-up display after the cover lifts`, async ({ page }) => {
+    test(`the room at ${path} loads only the scripts of a room at rest, with the buttons of the things, the button of UI SDK of the head-up display after the cover lifts, and the router and the agent bridge after the opening starts`, async ({ page }, info) => {
       const errors = attachErrorCollector(page);
       await page.addInitScript(DONE);
       const seen = scripts(page);
@@ -71,7 +85,13 @@ test.describe('page layer', () => {
       expect(before, 'the agent bridge waits until the cover lifts').not.toContain('Agent');
       expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
       expect(seen()).toContain('Things');
-      expect(seen(), 'the router after the cover lifts').toContain('Router');
+      await expect.poll(seen, { message: 'the router after the cover lifts', timeout: 15_000 }).toContain('Router');
+      await expect.poll(seen, { message: 'the agent bridge after the cover lifts', timeout: 15_000 }).toContain('Agent');
+      if (info.project.name !== 'reduced') {
+        const early = [...new Set((await startedBeforeIntro(page)).map(stem))];
+        expect(early, 'no router before the opening starts').not.toContain('Router');
+        expect(early, 'no agent bridge before the opening starts').not.toContain('Agent');
+      }
       expect(before, 'no router before the cover lifts').not.toContain('Router');
       expect(await page.locator('#app #hud').count()).toBe(1);
       expect(await page.locator('#reader').evaluate((el) => `${(el as HTMLElement).hidden}:${el.childElementCount}`)).toBe('true:0');
