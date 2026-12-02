@@ -12,23 +12,9 @@ export { ContentError };
 export const LANGS = ['bash', 'yaml', 'python', 'text'] as const;
 export const ESCAPABLE = '*_\\`[]';
 
-export type Target = [href: string, external: boolean] | null;
-export type Inline =
-  | ['text', string]
-  | ['code', string]
-  | ['strong', Inline[]]
-  | ['em', Inline[]]
-  | ['link', Target, Inline[]];
+import type { Block, Inline, Item, ListBlock, Target } from '../../app/components/article/types.ts';
 
-export type ListBlock = { tag: 'ul' | 'ol'; start: number; items: Item[] };
-export type Item = { nodes: Inline[]; lists: ListBlock[] };
-export type Block =
-  | { kind: 'p'; nodes: Inline[] }
-  | { kind: 'h'; level: number; id: string; nodes: Inline[] }
-  | { kind: 'pre'; lang: string; code: string }
-  | { kind: 'figure'; src: string; width: number; height: number; alt: string; caption: Inline[] | null }
-  | { kind: 'quote'; paras: Inline[][] }
-  | ({ kind: 'list' } & ListBlock);
+export type { Block, Inline, Item, ListBlock, Target };
 
 export type Section = { id: string; title: string; level: number };
 

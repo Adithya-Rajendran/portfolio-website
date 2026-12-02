@@ -22,8 +22,8 @@ export function coverFailure(): void {
   const keep = [loader, note];
   const walk = (parent: Element) => {
     for (const el of parent.children) {
-      if (keep.includes(el as HTMLElement)) continue;
-      if (keep.some((k) => el.contains(k))) walk(el);
+      if (keep.includes(el as HTMLElement)) el.removeAttribute('inert');
+      else if (keep.some((k) => el.contains(k))) { el.removeAttribute('inert'); walk(el); }
       else el.toggleAttribute('inert', true);
     }
   };

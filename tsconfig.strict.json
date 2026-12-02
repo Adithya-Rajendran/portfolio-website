@@ -15,6 +15,7 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
+    "src/**/*.setup.ts",
     "src/pages/site/**"
   ]
 }

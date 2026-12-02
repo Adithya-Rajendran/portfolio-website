@@ -19,6 +19,7 @@ This reference gives the directories of the repository and the files that the si
 | `src/app/shell/` | The start of the station page, the pointer and the keys of the visitor, the plain page and the test hooks. |
 | `src/app/routes/` | The router of the addresses, and the room and the article that each address names. |
 | `src/app/components/` | The components of the page layer. |
+| `src/app/components/article/` | The components of an article that the page generator and the reader use, and the types of the data of an article. |
 | `src/app/reader/` | The reader region of the page layer. See [the page layer](../explanation/page-layer.md). |
 | `src/app/contact/` | The Contact region of the page layer: the links over the field of Comms. |
 | `src/app/agent/` | The switch of the agent bridge and its rules. The rules allow some actions, refuse others, and send some to a person. |

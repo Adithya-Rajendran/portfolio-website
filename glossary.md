@@ -400,6 +400,7 @@ This table gives the approved technical names and technical verbs of the project
 | Navigation | name | - | The room at the path `/experience/`. |
 | nested | name | - | Only in "nested list" and "nested record": an item inside a different item. |
 | network | name | networks | Computers that connect to each other. |
+| newline | name | newlines | The character that ends a line of text. |
 | node | name | nodes | An object in the scene graph of three.js. |
 | noise | name | - | Values that a function or a texture gives without order. |
 | None | name | - | The Python value for no value. |

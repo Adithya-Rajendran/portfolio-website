@@ -1,4 +1,4 @@
-// The page layer: the Solid root over the Station, its regions, the router of the addresses after the first frame, the failure and the offer, and the demo.
+// The page layer: the Solid root over the Station, its regions, the router and the agent bridge after the opening starts, the failure, the offer and the demo.
 import { Dynamic, render, type JSX } from '@solidjs/web';
 import type { RouterHistory } from '@solidjs/router';
 import { createSignal, type Component } from 'solid-js';
@@ -31,7 +31,7 @@ export interface Mounted {
   display(): MarksState;
   fail(message: string): void;
   offer(room: RoomId): Promise<void>;
-  route(): void;
+  later(): void;
 }
 
 export function mount(root: HTMLElement, options: MountOptions): Mounted {
@@ -58,13 +58,16 @@ export function mount(root: HTMLElement, options: MountOptions): Mounted {
     </StationContext>
   ), root);
   before?.remove();
-  const unagent = agentLater(station, page, options.content);
+  let unagent = (): void => {}, waited = false;
   return {
     dispose: () => { unagent(); dispose(); },
     display: () => marks.state(),
     fail: (message) => setFailure((now) => now ?? message),
     offer: (room) => new Promise<void>((yes) => setAsked({ room, accept: () => { setAsked(null); yes(); } })),
-    route: () => {
+    later: () => {
+      if (waited) return;
+      waited = true;
+      unagent = agentLater(station, page, options.content);
       import('./routes/Router.tsx').then(
         (m) => { const router = m.addressRouter(options.history, options.addresses); setAddresses(() => router); },
         (e: unknown) => console.warn('The router did not load, so the page keeps the addresses without it: ' + (e instanceof Error ? e.message : String(e))),

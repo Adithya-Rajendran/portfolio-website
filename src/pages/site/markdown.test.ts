@@ -330,7 +330,7 @@ describe('Site', () => {
   test('test_no_posts', () => {
     const empty = mkdtempSync(join(base, 'empty-')), o = mkdtempSync(join(base, 'out-'));
     generate(['--posts', empty, '--out', o]);
-    expect(readdirSync(join(o, 'blog')).filter((f) => f !== 'files').sort()).toEqual(['index.html', 'index.json']);
+    expect(readdirSync(join(o, 'blog')).filter((f) => f !== 'files').sort()).toEqual(['article.json', 'index.html', 'index.json']);
     expect(JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts).toEqual([]);
   }, 120_000);
 
@@ -353,8 +353,9 @@ describe('Site', () => {
     generate(['--posts', posts, '--out', o]);
     const made = Object.keys(snapshot(o));
     const mine = made.filter((p) => !(p in snapshot(out)));
-    expect(mine.length, mine.join(' ')).toBe(3);
+    expect(mine.length, mine.join(' ')).toBe(4);
     expect(mine).toContain('blog/other/index.html');
+    expect(mine).toContain('blog/other/article.json');
     expect(JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts.map((p: { slug: string }) => p.slug)).toEqual(['other', 'every-construct']);
     unlinkSync(join(posts, 'other.md'));
     const again = generate(['--posts', posts, '--out', o]);
@@ -603,4 +604,3 @@ describe('InlineParser', () => {
     }
   });
 });
-
