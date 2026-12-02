@@ -10,13 +10,31 @@ import { readerPort } from '../reader/port.ts';
 import { addresses, keptSearch, split } from '../routes/address.ts';
 import { stationHistory } from '../routes/history.ts';
 import type { AddressSink } from '../routes/Router.tsx';
-import { wireInput } from './input.ts';
+import { wireInput, type Input } from './input.ts';
 import { wireKeys } from './keys.ts';
 import { exposeLobby } from './lobby.ts';
 import { coverFailure, failureWords, showFailure, stayPlain } from './plain.ts';
 
 export interface PageLayer {
   mount(root: HTMLElement, options: MountOptions): Mounted;
+}
+
+const OPENING_S = 4;
+
+function underway(station: Station, fn: () => void): void {
+  const stops: Array<() => void> = [];
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    for (const stop of stops.splice(0)) stop();
+    fn();
+  };
+  let from = -1;
+  stops.push(station.onFrame((seconds) => { if (from < 0) from = seconds; else if (seconds - from > OPENING_S) go(); }));
+  stops.push(station.view.subscribe((v) => { if (v === 'wide') go(); }));
+  if (done) for (const stop of stops.splice(0)) stop();
+  else if (station.view.get() === 'wide') go();
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -50,7 +68,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   if (dir !== location.pathname) history.set({ value: here, replace: true });
   const own = new Set<string>();
   let write: ((url: string, replace: boolean) => void) | null = null;
-  let started = false, inflight = false, silent = 0, unturn: (() => void) | null = null;
+  let started = false, inflight = false, silent = 0, unturn: (() => void) | null = null, input: Input | null = null;
   const route = () => routeOf(split(here));
   const busy = () => inflight || failed;
   const isRoom = (id: unknown): id is RoomId => typeof id === 'string' && Object.hasOwn(content.rooms, id);
@@ -148,13 +166,16 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     if (busy() || !isRoom(id) || id === station.room.get().id) return;
     inflight = true;
     try { await station.enter(id, { want: route().read?.split('/')[2] }); } catch (e) { inflight = false; fail('ERROR: ' + message(e)); return; }
-    if (station.turn) unturn = input.turning(station.turn);
+    if (station.turn && input) unturn = input.turning(station.turn);
     document.title = content.rooms[id].title;
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
     inflight = false;
     reconcile();
   }
 
+  const early = !(plain() && navigator.connection?.saveData);
+  if (early) started = true;
+  const entering = early ? enterRoom(route().id) : null;
   let why = 'no region';
   const options = { content, enter: (id: RoomId) => { lead(id); }, readPost: (url: string) => { readPost(url, false); }, urlFor, fail };
   layer = await Promise.all([pageLayer, demo])
@@ -162,6 +183,10 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     .catch((e: unknown) => { why = message(e); return null; });
   if (!layer) { station.dispose(); stayPlain('The page layer did not start: ' + why, 'load'); return; }
   const mounted = layer;
+  if (failed) {
+    mounted.fail(failureWords());
+    if (!document.getElementById('page')) coverFailure();
+  }
 
   let focusNow: Focused | null = null;
   station.focused.subscribe((f) => {
@@ -175,8 +200,10 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   });
 
   const can = () => !!station.room.get().id && !busy() && !plain();
-  const input = wireInput(station, canvas, { tap: can, plain });
-  input.size();
+  const wired = wireInput(station, canvas, { tap: can, plain });
+  input = wired;
+  wired.size();
+  if (station.turn && !unturn && !busy()) unturn = wired.turning(station.turn);
   wireKeys(station, { keys: can, back });
 
   initLive(content as unknown as Parameters<typeof initLive>[0]);
@@ -187,7 +214,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     const read = route().read, at = [...document.querySelectorAll('#page .post-body h2[id]')].filter((h) => h.getBoundingClientRect().top < innerHeight * 0.4).pop()?.id;
     setMode('station');
     scrollTo(0, 0);
-    input.size();
+    wired.size();
     station.setView('wide', { now: true });
     if (at) readerPort.scrollTo(at);
     if (read) await readPost(read, false);
@@ -197,7 +224,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     if (navigator.connection?.saveData) await offer();
   }
   started = true;
-  await enterRoom(route().id);
+  await (entering ?? enterRoom(route().id));
   if (failed) return;
   if (plain()) {
     if (!station.reads(route().read)) setMode('');
@@ -205,6 +232,6 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   }
   station.start();
   const later = (fn: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 2000 }); else setTimeout(fn, 200); };
-  const first = station.onFrame(() => { first(); later(() => mounted.route()); });
+  const first = station.onFrame(() => { first(); underway(station, () => later(() => mounted.later())); });
   exposeLobby(station, { enter: (id) => lead(id), readPost: (url, fly) => { void readPost(url, fly); }, back, marks: () => mounted.display() });
 }
