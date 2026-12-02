@@ -55,7 +55,7 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     vec3 cur = sum/max(ws, 1e-6);
     vec4 mv = texelFetch(tMask, zq, 0);
     vec2 vel = mv.b > 0.5 ? mv.rg : motion(zq, zmin), hu = vUv + vel;
-    float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*0.5, uAlpha, speed);
+    float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*0.3, uAlpha, speed);
     if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.1, 1.0);
     vec4 m0 = texelFetch(tMask, c0, 0);
     vec2 v0 = m0.b > 0.5 ? m0.rg : motion(c0, texelFetch(tDepth, c0, 0).r);
