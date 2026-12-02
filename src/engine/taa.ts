@@ -44,7 +44,7 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       ivec2 q = clamp(c0 + ivec2(x, y), ivec2(0), n - 1);
       vec3 s = ycc(tm(texelFetch(tCur, q, 0).rgb));
-      vec2 d = vec2(q) - p;
+      vec2 d = (vec2(q) - p)*max(uOut/uIn, vec2(1.0));
       float w = exp(-2.29*dot(d, d));
       sum += s*w; ws += w; wmax = max(wmax, w);
       m1 += s; m2 += s*s; lo = min(lo, s); hi = max(hi, s);
@@ -55,7 +55,7 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     vec3 cur = sum/max(ws, 1e-6);
     vec2 vel = motion(zq, zmin), hu = vUv + vel;
     float alpha = uAlpha;
-    if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.25, 1.0);
+    if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.1, 1.0);
     vec2 v0 = motion(c0, texelFetch(tDepth, c0, 0).r);
     alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 2.0)*0.05, 0.0, 0.2));
     alpha = max(alpha, mask*uReact);
