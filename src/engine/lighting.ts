@@ -231,8 +231,8 @@ export class Lighting implements PostEffects {
   private readonly dirtRT: THREE.WebGLRenderTarget;
   private readonly streak: THREE.WebGLRenderTarget[];
   private readonly depthMats = new Map<THREE.Side, THREE.MeshBasicMaterial>();
-  private readonly cutMats = new WeakMap<THREE.Material, THREE.MeshBasicMaterial>();
-  private readonly cutList: THREE.MeshBasicMaterial[] = [];
+  private cutMats = new WeakMap<THREE.Material, THREE.MeshBasicMaterial>();
+  private cutList: THREE.MeshBasicMaterial[] = [];
   private depthList: DepthEntry[] = [];
   private tagged: THREE.Scene | null = null;
   private sinceTag = 0;
@@ -324,6 +324,8 @@ export class Lighting implements PostEffects {
     this.room = room;
     this.tagged = null;
     this.depthList = [];
+    for (const m of this.cutList) m.dispose();
+    this.cutList = []; this.cutMats = new WeakMap();
     if (room) { this.sh.uK.value = 0.0022 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
     this.apply(post);
   }
