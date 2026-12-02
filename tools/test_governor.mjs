@@ -1,7 +1,7 @@
 // Unit tests for the adaptive quality governor and its per-room mode storage (node --test).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Governor, loadRoomMode, saveRoomMode, storageKey } from '../src/engine/governor.ts';
+import { Governor, HELD_MS, loadRoomMode, saveRoomMode, storageKey } from '../src/engine/governor.ts';
 
 function simulateTrace(gov, frames) {
   let elapsed = 0;
@@ -197,7 +197,7 @@ test('dt fallback: upgrade backoff doubles on rapid re-downgrade up to 120000 ms
 });
 
 test('GPU timer: re-overload right after an upgrade caps the scale below it and doubles the backoff', () => {
-  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
   gov.rest(0);
 
   for (let i = 0; i < 30 && gov.tier === 0; i++) gov.update(16.67, 25);
@@ -647,7 +647,7 @@ test('dt overload with GPU headroom only downgrades once it lasts 3 s and the fi
 });
 
 test('recovery: a room that fits the budget returns to full scale within a few seconds of a GPU spike', () => {
-  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
   gov.reset({ tier: 1, scale: 1, warm: 600 });
   const frames = Array.from({ length: 1800 }, (_, i) => ({ t: 600 + (i + 1) * 16.67, dtMs: 16.67 }));
   const spikeEnd = 600 + 1500;
@@ -916,4 +916,140 @@ test('the time of a hold is set when it is first saved and does not move later i
   assert.equal(gov.tierHeld, true);
   assert.equal(gov.savedMode(100).at, 100);
   assert.equal(gov.savedMode(200).at, 100);
+});
+
+function runFx(gov, cost, ms) {
+  const flips = [], changes = [];
+  let fx = gov.fx;
+  for (let t = 0; t < ms;) {
+    const gpu = cost(gov), dtMs = gpu > 16.67 ? 33.33 : 16.67;
+    t += dtMs;
+    if (gov.update(dtMs, gpu)) changes.push({ t: Math.round(t), tier: gov.tier, scale: gov.scale, fx: gov.fx });
+    if (gov.fx !== fx) { fx = gov.fx; flips.push({ t: Math.round(t), fx }); }
+  }
+  return { flips, changes };
+}
+
+test('the lighting effects go off only when tier 1 at the lowest scale is still over the limit, once', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600 });
+  const { flips, changes } = runFx(gov, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 600000);
+  assert.deepEqual(flips.map((f) => f.fx), [false]);
+  assert.equal(gov.scale, 0.5);
+  assert.equal(changes.filter((c) => c.t > 60000).length, 0, JSON.stringify(changes));
+});
+
+test('the lighting effects come back once with headroom and stay off for the visit when they overload again', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600 });
+  const { flips, changes } = runFx(gov, (g) => (g.fx ? 18 : 5), 600000);
+  assert.deepEqual(flips.map((f) => f.fx), [false, true, false]);
+  assert.equal(gov.fx, false);
+  assert.equal(gov.fxHeld, true);
+  assert.equal(changes.filter((c) => c.t > 300000).length, 0, JSON.stringify(changes));
+});
+
+test('the lighting effects stay on at tier 0 and in a room that fits, and a pin keeps them as they are', () => {
+  const fits = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  fits.reset({ tier: 0, scale: 1, warm: 600 });
+  assert.deepEqual(runFx(fits, () => 9, 120000).flips, []);
+  assert.equal(fits.tier, 0);
+  const pinned = new Governor({ min: 0.5, max: 1, hasGpuTimer: true, fxPinned: true });
+  pinned.reset({ tier: 1, scale: 0.5, warm: 600 });
+  assert.deepEqual(runFx(pinned, (g) => (g.fx ? 30 : 5), 120000).flips, []);
+  assert.equal(pinned.fx, true);
+});
+
+test('a room keeps the lighting effects off for the next visit only together with a held tier', () => {
+  const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600, held: true, heldAt: 1000 });
+  runFx(gov, (g) => (g.fx ? 18 : 5), 600000);
+  const mode = gov.savedMode(2000);
+  assert.equal(mode.fx, false);
+  assert.equal(mode.fxHeld, true);
+  assert.ok(saveRoomMode(storage, 'lobby', mode));
+  const back = loadRoomMode(storage, 'lobby', { now: 3000 });
+  assert.equal(back.fx, false);
+  assert.equal(back.fxHeld, true);
+  assert.equal(loadRoomMode(storage, 'lobby', { now: 2000 + HELD_MS }).fx, undefined);
+  const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  next.reset({ tier: back.tier, scale: back.scale, held: true, heldAt: back.at, fx: back.fx !== false, fxHeld: back.fxHeld, fxAt: back.fxAt });
+  assert.equal(next.fx, false);
+  assert.deepEqual(runFx(next, (g) => (g.fx ? 9 : 5), 120000).flips, []);
+  assert.ok(saveRoomMode(storage, 'writing', { tier: 1, scale: 1, fx: false }));
+  assert.equal(loadRoomMode(storage, 'writing', { now: 3000 }).fx, undefined);
+});
+
+test('a busy visit without a held tier saves no effects state, and the next visit on a light GPU keeps the effects at tier 0', () => {
+  const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const busy = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  busy.reset({ tier: 1, scale: 1, warm: 600 });
+  runFx(busy, (g) => 50 * g.scale * g.scale + (g.fx ? 6 : 0), 60000);
+  assert.equal(busy.fx, false);
+  assert.equal(busy.tierHeld, false);
+  const mode = busy.savedMode(5000);
+  assert.equal(mode.held, undefined);
+  assert.equal(mode.fx, undefined);
+  assert.ok(saveRoomMode(storage, 'about', mode));
+  assert.ok(saveRoomMode(storage, 'writing', { tier: 1, scale: 1, fx: false, fxAt: 5000 }));
+  assert.equal(loadRoomMode(storage, 'writing', { now: 6000 }).fx, undefined);
+  const back = loadRoomMode(storage, 'about', { now: 6000 });
+  assert.equal(back.tier, 0);
+  assert.equal(back.fx, undefined);
+  const next = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  next.reset({ tier: back.tier, scale: back.scale, fx: back.fx !== false, fxAt: back.fxAt ?? null });
+  assert.equal(next.fx, true);
+  assert.equal(next.tier, 0);
+  const { flips } = runFx(next, (g) => (g.fx ? 9 : 5), 120000);
+  assert.deepEqual(flips, []);
+  assert.equal(next.fx, true);
+  assert.equal(next.tier, 0);
+});
+
+test('at tier 1 the probe back to tier 0 waits until the lighting effects are on again', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 600, fx: false, fxAt: 1000 });
+  const seen = [];
+  for (let i = 0; i < 7200; i++) if (gov.update(16.67, gov.fx ? 6 : 5)) seen.push({ tier: gov.tier, fx: gov.fx });
+  assert.ok(seen.length > 0, 'expected an upgrade');
+  assert.ok(seen.every((s) => s.tier === 1 || s.fx), 'tier 0 only with the effects on');
+  assert.equal(seen[0].fx, true);
+});
+
+test('a room that starts with the lighting effects off tries them again once there is headroom', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 0, scale: 1, warm: 600, fx: false, fxAt: 1000 });
+  const { flips } = runFx(gov, (g) => (g.fx ? 9 : 5), 120000);
+  assert.deepEqual(flips.map((f) => f.fx), [true]);
+});
+
+test('the lighting effects come back at a capped scale once that scale is stable, with the same hysteresis', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 0.5, warm: 600, fx: false, fxAt: 1000 });
+  gov.capScale = 0.7;
+  gov.capMs = Infinity;
+  const { flips, changes } = runFx(gov, (g) => 12 * g.scale * g.scale + (g.fx ? 2 : 0), 300000);
+  assert.ok(gov.scale < 1 && gov.scale >= 0.6, JSON.stringify(changes.slice(0, 8)));
+  assert.deepEqual(flips.map((f) => f.fx), [true]);
+  const scaleAtReturn = changes.find((c) => c.fx)?.scale;
+  assert.equal(scaleAtReturn, gov.scale);
+  const again = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  again.reset({ tier: 1, scale: 0.5, warm: 600, fx: false, fxAt: 1000 });
+  again.capScale = 0.7;
+  again.capMs = Infinity;
+  const r = runFx(again, (g) => 12 * g.scale * g.scale + (g.fx ? 40 : 0), 300000);
+  assert.deepEqual(r.flips.map((f) => f.fx), [true, false]);
+  assert.equal(again.fxHeld, true);
+});
+
+
+test('at tier 1 the lighting effects go off before the scale drops below 0.75', () => {
+  const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
+  gov.reset({ tier: 1, scale: 1, warm: 0 });
+  const changes = [];
+  for (let i = 0; i < 900; i++) if (gov.update(16.67, gov.fx ? 4 + 20 * gov.scale * gov.scale : 4 + 17 * gov.scale * gov.scale)) changes.push({ scale: gov.scale, fx: gov.fx });
+  const off = changes.findIndex((c) => c.fx === false);
+  assert.ok(off >= 0, 'expected the effects to go off');
+  assert.ok(changes.slice(0, off + 1).every((c) => c.scale >= 0.75 - 1e-4), 'the scale stays at 0.75 or more while the effects are on');
 });
