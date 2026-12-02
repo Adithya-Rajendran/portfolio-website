@@ -314,6 +314,7 @@ export class Lighting implements PostEffects {
 
   setLevel(level: FxLevel, post: Post) {
     this.level = level;
+    this.fin.uMaskSoft.value = level === 'full' ? num('masksoft', 1) : 0;
     if (level !== 'off') { const q = QUALITY[level]; this.sh.uSteps.value = q.steps; this.comb.uTaps.value = q.taps; this.comb.uEdge.value = q.edge * num('edgek', 1); }
     else this.release();
     this.apply(post);
