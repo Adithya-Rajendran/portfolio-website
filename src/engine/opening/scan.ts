@@ -120,6 +120,6 @@ export function createScan({ root, anchor, camera, light, ramp, ease }: OpeningK
       const side = _a.crossVectors(UP, uAxis.value).normalize(), half = Math.abs(b.x.dot(side)) * b.hw + Math.abs(b.z.dot(side)) * b.hd;
       p.copy(b.c).addScaledVector(side, -half); q.copy(b.c).addScaledVector(side, half); return true;
     },
-    dispose() { for (const b of boxes) { b.mesh.removeFromParent(); b.mesh.material.dispose(); } unit.dispose(); sheet.geometry.dispose(); sheet.material.dispose(); },
+    dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { for (const b of boxes) { b.mesh.removeFromParent(); retire(b.mesh.material); } unit.dispose(); sheet.geometry.dispose(); retire(sheet.material); },
   };
 }

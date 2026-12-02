@@ -7,6 +7,7 @@ import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from '
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
+import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
 import { windowShadow } from './sunlight.ts';
 import { DEV } from './dev.js';
@@ -315,7 +316,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       if (Q.has('focus')) setTimeout(() => setFocus(room?.picks[num('focus', 0)] ?? null), 300);
       frame();
     },
-    dispose() { cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); renderer.dispose(); },
+    dispose() { cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
     enter,
     room: roomState,
     reads: (url) => !!room?.reads(url),
