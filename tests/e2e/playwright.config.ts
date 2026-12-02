@@ -10,7 +10,7 @@ const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(ROOT, 'test-res
 const reportDir = process.env.PLAYWRIGHT_HTML_REPORT || path.join(ROOT, 'playwright-report');
 
 const GPU_ARGS = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
-const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|page|plaincheck|plainpage|view)\.spec\.ts/;
+const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|keyboard|page|plaincheck|plainpage|view)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './specs',
@@ -66,7 +66,7 @@ export default defineConfig({
     },
     {
       name: 'smoke-firefox',
-      testMatch: /.*view\.spec\.ts/,
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
       use: {
         browserName: 'firefox',
         viewport: { width: 960, height: 540 },
@@ -75,7 +75,7 @@ export default defineConfig({
     },
     {
       name: 'smoke-webkit',
-      testMatch: /.*view\.spec\.ts/,
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
       use: {
         browserName: 'webkit',
         viewport: { width: 960, height: 540 },
