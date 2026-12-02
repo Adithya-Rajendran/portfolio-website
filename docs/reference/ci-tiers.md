@@ -17,12 +17,12 @@ Each tier that serves the site first runs `pnpm install` and `pnpm build`, and t
 | `component` | `[vitest args...]` | `pnpm install` and the Vitest project `component` in `mcr.microsoft.com/playwright:v1.65.1-noble`. See [the tests in Chromium](#the-tests-in-chromium). | `quiet.lock`, shared, and `gpu.lock` |
 | `smoke` | None | `errs.mjs` on `/`, `/about/`, `/portfolio/`, `/experience/`, `/contact/` and `/blog/` | `quiet.lock`, shared, and `gpu.lock` |
 | `script` | `<name.mjs> [args...]` | One script `tools/docker/<name.mjs>`, through `tools/dtest.sh` | `quiet.lock`, shared, and `gpu.lock` |
-| `suite` | `[playwright args...]` | The checks of the `static` tier, and then the tests of the `e2e` tier, in one job. See [the suite](../explanation/suite.md). | `quiet.lock`, shared, and `gpu.lock` |
+| `suite` | `[playwright args...]` | The checks of the `static` tier and the tests of the `e2e` tier, in one job. After the parallel run, the suite also runs the `@engines` tests one at a time. See [the suite](../explanation/suite.md). | `quiet.lock`, shared, and `gpu.lock` |
 | `bench` | `"<query>" [runs] [seconds]` | `tools/docker/bench.mjs` at 1920 × 1080 px. The default of `runs` is 3, and the default of `seconds` is 8. The query must pin the governor, for example `shot=hero&tier=0&scale=1`. See [the measure scripts](browser-scripts.md#the-measure-scripts). | `quiet.lock`, exclusive, and `gpu.lock` |
 | `snap` | `<name> <state=query>...` | Fixed 1920 × 1080 px screenshots with `detsnap.mjs` after 60 frames, into `$OUT/<name>/`. | `quiet.lock`, shared, and `gpu.lock` |
 | `pdiff` | `<jobA/out/name> <jobB/out/name>` | The pixel difference with `pdiff.mjs`, in Docker without a GPU | `quiet.lock`, shared |
 | `pictures` | `[--against <base>]` | The fixed states of `tools/ci/pictures.txt`, compared with golden pictures. See the list below. | `quiet.lock`, shared, `gpu.lock` and `pictures.lock` |
-| `e2e` | `[playwright args...]` | [The Playwright tests](e2e-files.md) through `tests/e2e/run.mjs`, in `mcr.microsoft.com/playwright:v1.65.1-noble`. | `quiet.lock`, shared, and `gpu.lock` |
+| `e2e` | `[playwright args...]` | [The Playwright tests](e2e-files.md) through `tests/e2e/run.mjs`, in `mcr.microsoft.com/playwright:v1.65.1-noble`, without the `@engines` tests. `tools/ci/run.sh` sets `E2E_SKIP=@engines`, and `run.mjs` adds it to `--grep-invert`. The `@engines` tests are the long keyboard tests in Firefox and WebKit. | `quiet.lock`, shared, and `gpu.lock` |
 | `perf` | `<subcommand> [args...]` | The performance commands `passes`, `cpuprof`, `unpinned`, `load`, `loadprof` and `bench`, and `blurdiff` with `<dirA> <dirB>` or pairs of images, without a GPU | `quiet.lock`, exclusive, but shared for `perf blurdiff`. `gpu.lock`, except for `blurdiff`. |
 
 ## The build tier

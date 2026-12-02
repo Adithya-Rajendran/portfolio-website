@@ -18,13 +18,34 @@ export interface ScenePicksOptions {
   onRead?: (id: string) => boolean;
   blocked?: () => boolean;
   voiced?: () => boolean;
+  avoid?: () => SpatialRect[];
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 const FAR: SpatialRect = { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 };
 const PARK = 'translate(-9999px, -9999px)';
+const DOCK = -1;
+const EDGE = 16;
+const GAP = 8;
+const NARROW = 96;
 
 export const thingLabel = (thing: { name: string; verb: string }): string => (thing.verb ? `${thing.name}: ${thing.verb}` : thing.name);
+
+export function freeSpot(width: number, height: number, avoid: SpatialRect[], w: number, h: number): [number, number, number] | null {
+  for (const least of [width, Math.min(width, NARROW)]) {
+    for (let y = h - EDGE - height; y >= EDGE; y -= 4) {
+      const cuts = avoid.filter((r) => r.bottom + GAP > y && r.top - GAP < y + height).map((r) => [r.left - GAP, r.right + GAP]).sort((a, b) => a[0] - b[0]);
+      let x = EDGE;
+      for (const [left, right] of [...cuts, [w - EDGE, Infinity]]) {
+        const room = Math.min(left, w - EDGE) - x;
+        if (room >= least) return [x, y, Math.min(width, room)];
+        x = Math.max(x, right);
+      }
+    }
+  }
+  return null;
+}
 
 const ids = (options: ScenePicksOptions): string[] => (options.things ?? []).map((t) => t.id);
 
@@ -46,6 +67,7 @@ export const scenePicks = definePrimitive({
     onRead: 'callback',
     blocked: 'callback',
     voiced: 'callback',
+    avoid: 'callback',
   },
   controlled: ['value'],
   state: (options: ScenePicksOptions) => ({ value: options.value ?? null, focused: null as string | null, items: ids(options) }),
@@ -54,13 +76,20 @@ export const scenePicks = definePrimitive({
     const opts = () => context.options();
     const rect = (id: string) => opts().rectOf?.(id) ?? null;
     const thing = (id: string) => opts().things?.find((t) => t.id === id);
+    const reachable = (id: string) => rect(id) !== null || !(opts().things ?? []).some((t) => rect(t.id) !== null);
     const change = createChange(context);
+    const spatial = spatialMove({ rect: (_el, key) => rect(key) ?? FAR });
     const roving = createRovingFocus(context, {
       slot: 'item',
       key: 'focused',
-      move: spatialMove({ rect: (_el, key) => rect(key) ?? FAR }),
-      focusable: (item) => rect(item.key) !== null,
-      claims: (state, item) => rect(item.key) !== null && (state.value === null || item.key === state.value),
+      move: (event, at) => {
+        const step = STEPS[event.key];
+        if (!step || at.items.some((item) => rect(item.key) !== null)) return spatial(event, at);
+        const i = at.items.findIndex((item) => item.key === at.from.key) + step;
+        return at.items[Math.max(0, Math.min(at.items.length - 1, i))]?.key;
+      },
+      focusable: (item) => reachable(item.key),
+      claims: (state, item) => reachable(item.key) && (state.value === null || item.key === state.value),
     });
     const placed = new WeakMap<HTMLElement, number[]>();
     let seen = '';
@@ -102,9 +131,14 @@ export const scenePicks = definePrimitive({
       roving.check();
       const active = document.activeElement;
       const mine = elements(context, 'item').find((p) => p.el === active);
-      if (!mine || rect(mine.key) !== null) return;
+      if (!mine || reachable(mine.key)) return;
       if (roving.items().length) roving.focus();
       else (active as HTMLElement).blur();
+    }
+    function dockAt(el: HTMLElement): number[] {
+      const view = el.ownerDocument.defaultView!, w = view.innerWidth, h = view.innerHeight;
+      const width = Math.min(el.scrollWidth + el.offsetWidth - el.clientWidth, w - 2 * EDGE), height = el.offsetHeight;
+      return freeSpot(width, height, opts().avoid?.() ?? [], w, h) ?? [EDGE, EDGE, width];
     }
     function frame(): void {
       let visible = '';
@@ -112,7 +146,14 @@ export const scenePicks = definePrimitive({
         const el = part.el as HTMLElement, r = rect(part.key);
         const next = r ? [r.left, r.top, r.right - r.left, r.bottom - r.top] : null, last = placed.get(el);
         if (r) visible += `${part.key}\n`;
-        if (!next) {
+        const dock = !next && el === el.ownerDocument.activeElement;
+        if (dock !== el.hasAttribute('data-docked')) { el.toggleAttribute('data-docked', dock); placed.delete(el); }
+        if (dock) {
+          const at = dockAt(el);
+          if (last?.[0] === DOCK && at.every((v, i) => v === last[i + 1])) continue;
+          placed.set(el, [DOCK, ...at]);
+          el.style.transform = `translate(${at[0]}px, ${at[1]}px)`; el.style.width = `${at[2]}px`; el.style.height = '';
+        } else if (!next) {
           if (last?.length === 0) continue;
           placed.set(el, []);
           el.style.transform = PARK; el.style.width = '1px'; el.style.height = '1px';
@@ -164,7 +205,12 @@ export const scenePicks = definePrimitive({
       }),
       press: ({ api, key }, event) => api.press(key, event),
       on: { keydown: (event, { el, api }) => { if (el) api.keydown(event as KeyboardEvent, el); } },
-      bind: (el, part) => part.api.roving.bind(el, part),
+      bind: (el, part) => {
+        const leave = part.api.roving.bind(el, part), again = () => queueMicrotask(() => part.api.frame());
+        el.addEventListener('focus', again);
+        el.addEventListener('blur', again);
+        return () => { leave(); el.removeEventListener('focus', again); el.removeEventListener('blur', again); };
+      },
     }),
   }),
 });
