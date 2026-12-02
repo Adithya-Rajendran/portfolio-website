@@ -47,6 +47,6 @@ export function createReceive({ panel, light, ramp, ease, text, uSize, uPhone, u
       uGot.value = on ? ramp(T, ACT) : 0; ease(uK, on && T < 2.3 ? 1 : 0, 0.25);
       flow.visible = uK.value > 0.01;
     },
-    dispose() { tex.dispose(); flow.geometry.dispose(); flow.material.dispose(); },
+    dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { tex.dispose(); flow.geometry.dispose(); retire(flow.material); },
   };
 }

@@ -87,6 +87,6 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
     } : null,
     update: (t) => frame.update(t),
     capture: liveRT ? (r) => frame.capture(r) : null,
-    dispose: () => { tex.dispose(); reader?.dispose(); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene, (m) => programsOf(renderer).retire(m)); screens.dispose(); shadow?.rt.dispose(); if (shadow) programsOf(renderer).retire(shadow.mat); },
+    dispose: () => { tex.dispose(); reader?.dispose((m) => programsOf(renderer).retire(m)); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene, (m) => programsOf(renderer).retire(m)); screens.dispose(); shadow?.rt.dispose(); if (shadow) programsOf(renderer).retire(shadow.mat); },
   };
 }
