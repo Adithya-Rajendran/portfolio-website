@@ -1,5 +1,5 @@
-// Component tests of the cover: the progress and the words of a room that loads, the failure message, the offer to read in the room, and the Solid diagnostics.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// Component tests of the cover: the progress and words of a room that loads, the plain bar then the UI SDK bar, a failure, the offer to read, and the diagnostics.
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { createSignal, flush } from 'solid-js';
@@ -46,17 +46,28 @@ const loading = (progress: number, label = 'LIGHTING THE LAMPS'): RoomStatus => 
 const loader = () => document.getElementById('loader')!;
 const now = async () => { await settle(); flush(); };
 
+beforeAll(async () => { await import('../ui/Progress.tsx'); });
 afterEach(cleanup);
 
 describe('Cover', () => {
   it('shows the words and the progress of the room that loads, and lifts when the room is ready', async () => {
-    const { values, view } = show(loading(0.4));
+    const { values, view, frame } = show(loading(0.4));
     await now();
     expect(loader().classList.contains('done')).toBe(false);
     expect(document.getElementById('what')!.textContent).toBe('LIGHTING THE LAMPS');
     expect(document.getElementById('pct')!.textContent).toBe('40');
     expect(document.getElementById('progress')!.style.width).toBe('40%');
+    const early = view.getByRole('progressbar', { name: 'LIGHTING THE LAMPS' });
+    expect(early.hasAttribute('data-progressing'), 'the plain bar before the first frame').toBe(false);
+    expect([early.getAttribute('aria-valuemin'), early.getAttribute('aria-valuemax'), early.getAttribute('aria-valuenow')]).toEqual(['0', '100', '40']);
+    values.room.set(loading(0.5));
+    await now();
+    expect(early.getAttribute('aria-valuenow')).toBe('50');
+    values.room.set(loading(0.4));
+    frame();
+    await vi.waitFor(() => expect(view.getByRole('progressbar', { name: 'LIGHTING THE LAMPS' }).hasAttribute('data-progressing')).toBe(true));
     const bar = view.getByRole('progressbar', { name: 'LIGHTING THE LAMPS' });
+    expect(document.getElementById('progress')!.style.width).toBe('40%');
     expect(bar.classList.contains('bar')).toBe(true);
     expect(bar.getAttribute('aria-valuenow')).toBe('40');
     expect(document.getElementById('what')!.getAttribute('role')).toBe('status');
@@ -75,7 +86,8 @@ describe('Cover', () => {
   });
 
   it('draws an empty bar and no progress bar before a room starts to load', async () => {
-    show(loading(0, ''));
+    const { frame } = show(loading(0, ''));
+    frame();
     await now();
     expect(loader().querySelector('.bar')).not.toBeNull();
     expect(document.querySelector('[role="progressbar"]')).toBeNull();
@@ -121,8 +133,9 @@ describe('Cover', () => {
 
   it('makes no Solid diagnostics and no silent holds', async () => {
     const { artifact } = await captureArtifact(async () => {
-      const { values, setOffer, setFailure } = show(loading(0.1));
-      await now();
+      const { values, setOffer, setFailure, frame } = show(loading(0.1));
+      frame();
+      await vi.waitFor(() => expect(document.querySelector('[role="progressbar"][data-progressing]')).not.toBeNull());
       values.room.set(loading(0.7));
       setOffer({ room: 'writing', accept: () => {} });
       await vi.waitFor(() => expect(document.getElementById('stepin')).not.toBeNull());
