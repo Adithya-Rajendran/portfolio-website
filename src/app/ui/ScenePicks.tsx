@@ -33,13 +33,15 @@ const NARROW = 96;
 export const thingLabel = (thing: { name: string; verb: string }): string => (thing.verb ? `${thing.name}: ${thing.verb}` : thing.name);
 
 export function freeSpot(width: number, height: number, avoid: SpatialRect[], w: number, h: number): [number, number, number] | null {
-  for (let y = h - EDGE - height; y >= EDGE; y -= 4) {
-    const cuts = avoid.filter((r) => r.bottom + GAP > y && r.top - GAP < y + height).map((r) => [r.left - GAP, r.right + GAP]).sort((a, b) => a[0] - b[0]);
-    let x = EDGE;
-    for (const [left, right] of [...cuts, [w - EDGE, Infinity]]) {
-      const room = Math.min(left, w - EDGE) - x;
-      if (room >= Math.min(width, NARROW)) return [x, y, Math.min(width, room)];
-      x = Math.max(x, right);
+  for (const least of [width, Math.min(width, NARROW)]) {
+    for (let y = h - EDGE - height; y >= EDGE; y -= 4) {
+      const cuts = avoid.filter((r) => r.bottom + GAP > y && r.top - GAP < y + height).map((r) => [r.left - GAP, r.right + GAP]).sort((a, b) => a[0] - b[0]);
+      let x = EDGE;
+      for (const [left, right] of [...cuts, [w - EDGE, Infinity]]) {
+        const room = Math.min(left, w - EDGE) - x;
+        if (room >= least) return [x, y, Math.min(width, room)];
+        x = Math.max(x, right);
+      }
     }
   }
   return null;

@@ -149,12 +149,13 @@ describe('scene-picks', () => {
     expect(document.activeElement, 'and goes to a thing that shows again').toBe(item('b'));
   });
 
-  it('finds the lowest free strip of the screen for the mark of a thing off the screen, clear of the given boxes', () => {
+  it('finds the lowest free strip of the screen where the whole mark fits, else the lowest strip of 96 px, clear of the given boxes', () => {
     const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
     expect(freeSpot(200, 30, [], 800, 600)).toEqual([16, 554, 200]);
     expect(freeSpot(200, 30, [box(0, 500, 800, 600)], 800, 600)).toEqual([16, 462, 200]);
     expect(freeSpot(200, 30, [box(0, 500, 300, 600)], 800, 600)).toEqual([308, 554, 200]);
     expect(freeSpot(200, 30, [box(0, 0, 600, 600)], 800, 600)).toEqual([608, 554, 176]);
+    expect(freeSpot(200, 30, [box(0, 400, 600, 600)], 800, 600), 'a higher strip where the whole name fits comes before a narrow strip').toEqual([16, 362, 200]);
     expect(freeSpot(200, 30, [box(0, 0, 700, 600)], 800, 600)).toBe(null);
   });
 
