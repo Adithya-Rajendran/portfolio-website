@@ -1,4 +1,4 @@
-// The page layer: the Solid root over the Station, its regions, the router of the addresses and the agent bridge once the opening is under way, the failure and the offer, and the demo.
+// The page layer: the Solid root over the Station, its regions, the router and the agent bridge after the opening starts, the failure, the offer and the demo.
 import { Dynamic, render, type JSX } from '@solidjs/web';
 import type { RouterHistory } from '@solidjs/router';
 import { createSignal, type Component } from 'solid-js';

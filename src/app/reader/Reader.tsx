@@ -1,16 +1,21 @@
 // The reader's frame: the title, CLOSE, the contents, the article in its scroll area, the progress, the copy buttons and their toast.
-import { For, createSignal, flush, onSettled } from 'solid-js';
-import type { JSX } from '@solidjs/web';
+import { For, Show, createSignal, flush, getOwner, onSettled, runWithOwner } from 'solid-js';
+import { Dynamic, type JSX } from '@solidjs/web';
 import type { ReaderInfo } from '../../engine/types.ts';
 import { useStation } from '../state/station.ts';
 import { useContent } from '../state/content.ts';
 import { ScrollArea } from '../ui/ScrollArea.tsx';
 import { Progress } from '../ui/Progress.tsx';
-import { NoteRegion, createNotes, note } from '../ui/Toast.tsx';
+import type { Notes } from '../ui/Toast.tsx';
 import { articleFor } from './article.ts';
 import { clipOf, offScreen } from './place.ts';
 import { readerPort } from './port.ts';
 import '../../styles/reader.css';
+
+interface LateNotes {
+  ui: typeof import('../ui/Toast.tsx');
+  notes: Notes;
+}
 
 interface Head {
   id: string;
@@ -25,7 +30,14 @@ export function Reader(): JSX.Element {
   const content = useContent();
   const words = content.reader;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const notes = createNotes();
+  const owner = getOwner();
+  const [late, setLate] = createSignal<LateNotes | null>(null);
+  let notesAsked: Promise<LateNotes> | null = null;
+  const notesLater = () => (notesAsked ??= import('../ui/Toast.tsx').then((ui) => {
+    const made = { ui, notes: runWithOwner(owner, () => ui.createNotes()) };
+    setLate(made);
+    return made;
+  }));
   const [title, setTitle] = createSignal('');
   const [heads, setHeads] = createSignal<Head[]>([]);
   const [current, setCurrent] = createSignal(-1);
@@ -68,7 +80,7 @@ export function Reader(): JSX.Element {
     try {
       await navigator.clipboard.writeText(pre?.textContent ?? '');
       b.textContent = words.copied;
-      note(notes, words.copied, COPIED_MS);
+      notesLater().then((n) => n.ui.note(n.notes, words.copied, COPIED_MS), (e: unknown) => console.error(e));
       setTimeout(() => { b.textContent = words.copy; }, COPIED_MS);
     } catch {
       b.textContent = words.copy;
@@ -136,7 +148,7 @@ export function Reader(): JSX.Element {
       host.style.visibility = offScreen(f, innerWidth, innerHeight) ? 'hidden' : '';
       const r = f.reveal;
       if (r < 1) host.style.clipPath = clipOf(r);
-      else if (!opened) { opened = true; host.style.clipPath = ''; host.classList.add('open'); scroll.focus({ preventScroll: true }); }
+      else if (!opened) { opened = true; host.style.clipPath = ''; host.classList.add('open'); scroll.focus({ preventScroll: true }); notesLater().catch((e: unknown) => console.error(e)); }
     };
     const onResize = () => { if (url !== null) station.setReaderContentReady(ready, measure()); };
     follow(station.reader.get());
@@ -162,7 +174,7 @@ export function Reader(): JSX.Element {
       </nav>
       <ScrollArea class="reader-area" viewClass="reader-scroll" contentClass="reader-text" viewRef={(el) => { scroll = el; }} contentRef={(el) => { body = el; }} onScroll={progress} />
       <Progress class="reader-progress" label={words.progress} fraction={fraction()} />
-      <NoteRegion notes={notes} label={words.notes} />
+      <Show when={late()}>{(n) => <Dynamic component={n().ui.NoteRegion} notes={n().notes} label={words.notes} />}</Show>
     </div>
   );
 }

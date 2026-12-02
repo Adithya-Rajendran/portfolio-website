@@ -11,7 +11,7 @@ const BRIDGE = ['Agent', 'match', 'platform'];
 const ROUTER = ['Router'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...ROUTER, ...BRIDGE];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
-const READING = [...INSPECTING, 'Reader', 'pointer', 'popup', 'attrs'];
+const READING = [...INSPECTING, 'Reader', 'pointer', 'tabbable', 'Toast', 'popup', 'attrs', 'keyboard'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');

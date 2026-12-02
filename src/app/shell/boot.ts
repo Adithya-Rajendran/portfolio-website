@@ -19,7 +19,7 @@ export interface PageLayer {
   mount(root: HTMLElement, options: MountOptions): Mounted;
 }
 
-const OPENING_MS = 4000;
+const OPENING_S = 4;
 
 function underway(station: Station, fn: () => void): void {
   const stops: Array<() => void> = [];
@@ -30,12 +30,11 @@ function underway(station: Station, fn: () => void): void {
     for (const stop of stops.splice(0)) stop();
     fn();
   };
-  const timer = setTimeout(go, OPENING_MS);
-  stops.push(() => clearTimeout(timer));
+  let from = -1;
+  stops.push(station.onFrame((seconds) => { if (from < 0) from = seconds; else if (seconds - from > OPENING_S) go(); }));
   stops.push(station.view.subscribe((v) => { if (v === 'wide') go(); }));
-  stops.push(station.focused.subscribe((f) => { if (f) go(); }));
   if (done) for (const stop of stops.splice(0)) stop();
-  else if (station.view.get() === 'wide' || station.focused.get()) go();
+  else if (station.view.get() === 'wide') go();
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
