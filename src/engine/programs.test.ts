@@ -48,9 +48,21 @@ describe('ProgramLibrary', () => {
     a.material.userData = { big: new Float32Array(8) };
     lib.retire(a.material);
     expect(a.material.uniforms).toEqual({});
-    expect(o.properties.get(a.material).uniforms).toBeNull();
+    expect(o.properties.get(a.material).uniforms).toEqual({});
     expect(Object.hasOwn(a.material, 'onBeforeCompile')).toBe(false);
     expect(a.material.userData).toEqual({});
+  });
+
+  it('keeps the uniforms object of a kept material that is not a shader material, without its textures', () => {
+    const o = owner(), lib = new ProgramLibrary(o, 4), m = new THREE.MeshBasicMaterial({ map: new THREE.Texture() });
+    const own = { map: { value: m.map }, diffuse: { value: new THREE.Color() } };
+    o.properties.get(m).programs = new Map([['k1', {}]]);
+    o.properties.get(m).uniforms = own;
+    lib.retire(m);
+    expect(m.map).toBeNull();
+    expect(o.properties.get(m).uniforms).toBe(own);
+    expect(own.map.value).toBeNull();
+    expect(own.diffuse.value).toBeInstanceOf(THREE.Color);
   });
 
   it('lets the least recently used material go when the programs pass the cap', () => {

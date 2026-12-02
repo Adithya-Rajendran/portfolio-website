@@ -12,15 +12,18 @@ const stateOf = (owner: Owner, material: THREE.Material): Record<string, unknown
 };
 
 const HOOKS = ['onBeforeCompile', 'customProgramCacheKey', 'onBeforeRender', 'onBuild'];
-const STATE = ['uniforms', 'environment', 'envMap', 'fog'];
+const STATE = ['environment', 'envMap', 'fog'];
 const PMREM = ['_blurMaterial', '_ggxMaterial', '_cubemapMaterial', '_equirectMaterial'];
 
 function strip(owner: Owner, material: THREE.Material) {
   for (const key of Object.keys(material)) if (Reflect.get(material, key) instanceof THREE.Texture) Reflect.set(material, key, null);
-  if ('uniforms' in material) Reflect.set(material, 'uniforms', {});
   material.userData = {};
   for (const key of HOOKS) if (Object.hasOwn(material, key)) Reflect.deleteProperty(material, key);
-  const state = stateOf(owner, material);
+  const state = stateOf(owner, material), uniforms = state.uniforms;
+  if ('uniforms' in material) { const none = {}; Reflect.set(material, 'uniforms', none); if ('uniforms' in state) state.uniforms = none; }
+  else if (typeof uniforms === 'object' && uniforms !== null) {
+    for (const u of Object.values(uniforms)) if (typeof u === 'object' && u !== null && Reflect.get(u, 'value') instanceof THREE.Texture) Reflect.set(u, 'value', null);
+  }
   for (const key of STATE) if (key in state) state[key] = null;
 }
 
