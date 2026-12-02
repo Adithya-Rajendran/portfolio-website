@@ -1,0 +1,85 @@
+// ProgramLibrary: the compiled shader programs kept across room changes, each held by one retired material, up to a cap.
+import * as THREE from 'three';
+
+export const PROGRAM_CAP = 192;
+
+type Kept = { material: THREE.Material; keys: string[]; used: number };
+type Owner = { properties: { get(object: object): unknown } };
+
+const stateOf = (owner: Owner, material: THREE.Material): Record<string, unknown> => {
+  const state = owner.properties.get(material);
+  return typeof state === 'object' && state !== null ? (state as Record<string, unknown>) : {};
+};
+
+const HOOKS = ['onBeforeCompile', 'customProgramCacheKey', 'onBeforeRender', 'onBuild'];
+const STATE = ['uniforms', 'environment', 'envMap', 'fog'];
+const PMREM = ['_blurMaterial', '_ggxMaterial', '_cubemapMaterial', '_equirectMaterial'];
+
+function strip(owner: Owner, material: THREE.Material) {
+  for (const key of Object.keys(material)) if (Reflect.get(material, key) instanceof THREE.Texture) Reflect.set(material, key, null);
+  if ('uniforms' in material) Reflect.set(material, 'uniforms', {});
+  material.userData = {};
+  for (const key of HOOKS) if (Object.hasOwn(material, key)) Reflect.deleteProperty(material, key);
+  const state = stateOf(owner, material);
+  for (const key of STATE) if (key in state) state[key] = null;
+}
+
+export class ProgramLibrary {
+  private byKey = new Map<string, Kept>();
+  private held = new Set<THREE.Material>();
+  private clock = 0;
+
+  constructor(private owner: Owner, readonly cap = PROGRAM_CAP) {}
+
+  get size() { return this.byKey.size; }
+
+  retire(material: THREE.Material) {
+    if (this.held.has(material)) return;
+    const programs = stateOf(this.owner, material).programs;
+    const keys = programs instanceof Map ? [...programs.keys()].filter((k): k is string => typeof k === 'string') : [];
+    const now = ++this.clock, fresh = keys.filter((k) => !this.byKey.has(k));
+    for (const k of keys) { const kept = this.byKey.get(k); if (kept) kept.used = now; }
+    if (!fresh.length) { material.dispose(); return; }
+    strip(this.owner, material);
+    const kept = { material, keys: fresh, used: now };
+    for (const k of fresh) this.byKey.set(k, kept);
+    this.held.add(material);
+    this.trim();
+  }
+
+  private trim() {
+    while (this.byKey.size > this.cap) {
+      let old: Kept | null = null;
+      for (const kept of this.byKey.values()) if (!old || kept.used < old.used) old = kept;
+      if (!old) return;
+      this.drop(old);
+    }
+  }
+
+  private drop(kept: Kept) {
+    for (const k of kept.keys) if (this.byKey.get(k) === kept) this.byKey.delete(k);
+    this.held.delete(kept.material);
+    kept.material.dispose();
+  }
+
+  retirePmrem(pmrem: THREE.PMREMGenerator) {
+    for (const key of PMREM) {
+      const material: unknown = Reflect.get(pmrem, key);
+      if (material instanceof THREE.Material) { this.retire(material); Reflect.set(pmrem, key, null); }
+    }
+    pmrem.dispose();
+  }
+
+  dispose() {
+    for (const material of this.held) material.dispose();
+    this.held.clear(); this.byKey.clear();
+  }
+}
+
+const libraries = new WeakMap<object, ProgramLibrary>();
+
+export function programsOf(renderer: THREE.WebGLRenderer): ProgramLibrary {
+  let library = libraries.get(renderer);
+  if (!library) { library = new ProgramLibrary(renderer); libraries.set(renderer, library); }
+  return library;
+}

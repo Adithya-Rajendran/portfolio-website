@@ -10,6 +10,7 @@ import type { RoomTextures } from './textures.ts';
 import type { Look } from './materials.ts';
 import type { Sky } from './sky.ts';
 import type { RoomPicks } from './picks.ts';
+import { programsOf } from '../programs.ts';
 
 const _m3 = new THREE.Matrix3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
@@ -69,7 +70,7 @@ export class RoomFrame {
     if (!deliver) return;
     const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.05, 100, cube), pmrem = new THREE.PMREMGenerator(renderer);
     eye.position.copy(B(deliver)); drone.root.visible = false; eye.update(renderer, scene); drone.root.visible = true;
-    drone.setEnv((drone.lit = pmrem.fromCubemap(cube.texture)).texture); cube.dispose(); pmrem.dispose();
+    drone.setEnv((drone.lit = pmrem.fromCubemap(cube.texture)).texture); cube.dispose(); programsOf(renderer).retirePmrem(pmrem);
   }
 
   prepass(renderer: THREE.WebGLRenderer) {

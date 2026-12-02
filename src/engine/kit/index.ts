@@ -89,7 +89,7 @@ function close(image: unknown) {
   if (isObject(image) && 'close' in image && typeof image.close === 'function') image.close();
 }
 
-export function dispose(scene: THREE.Object3D) {
+export function dispose(scene: THREE.Object3D, retire: (material: THREE.Material) => void = (material) => material.dispose()) {
   scene.traverse((o) => {
     const geometry = field(o, 'geometry'), material = field(o, 'material');
     if (canDispose(geometry)) geometry.dispose();
@@ -101,7 +101,8 @@ export function dispose(scene: THREE.Object3D) {
       for (const t of [field(m, 'map'), ...values]) {
         if (isTexture(t) && !t.isRenderTargetTexture) { t.dispose(); close(t.image); }
       }
-      if (canDispose(m)) m.dispose();
+      if (m instanceof THREE.Material) retire(m);
+      else if (canDispose(m)) m.dispose();
     }
   });
 }

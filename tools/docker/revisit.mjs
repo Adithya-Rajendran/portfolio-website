@@ -1,4 +1,4 @@
-// Measurement of room changes: time to the first frame, the longest frame in the first second, a steady frame and the shader programs linked, first visit against revisit
+// Measurement of room changes, first visit against revisit: time to the first frame, longest frame, steady frame, programs linked
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const base = (process.argv[2] || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');

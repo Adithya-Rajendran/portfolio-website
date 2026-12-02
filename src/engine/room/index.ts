@@ -16,6 +16,7 @@ import { addThings, dressModel } from './graph.ts';
 import { buildSky } from './sky.ts';
 import { RoomPicks, contactPick, doorPick, exhibitPick, holoPick, readingPick, roomVolumes, screenPicks } from './picks.ts';
 import { RoomFrame } from './frame.ts';
+import { programsOf } from '../programs.ts';
 
 export type { RoomOptions } from './info.ts';
 
@@ -86,6 +87,6 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
     } : null,
     update: (t) => frame.update(t),
     capture: liveRT ? (r) => frame.capture(r) : null,
-    dispose: () => { tex.dispose(); reader?.dispose(); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene); screens.dispose(); shadow?.rt.dispose(); shadow?.mat.dispose(); },
+    dispose: () => { tex.dispose(); reader?.dispose(); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene, (m) => programsOf(renderer).retire(m)); screens.dispose(); shadow?.rt.dispose(); if (shadow) programsOf(renderer).retire(shadow.mat); },
   };
 }
