@@ -80,7 +80,7 @@ export interface Opening {
   update(tick: OpeningTick): void;
   shape?(T: number): void;
   beam?(p: THREE.Vector3, q: THREE.Vector3, s: ReadSource): boolean;
-  dispose(): void;
+  dispose(retire?: (material: THREE.Material) => void): void;
 }
 
 export interface ReaderOptions {
@@ -104,5 +104,5 @@ export interface Reader extends RawReader {
   offer(fn: (() => ReadSource | null) | null, by?: Pick | null): void;
   available(): boolean;
   settled(): boolean;
-  dispose(): void;
+  dispose(retire?: (material: THREE.Material) => void): void;
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {uPx} from './kit/index.ts';
 import type { Mirror } from './mirror.ts';
+import { programsOf } from './programs.ts';
 
 export const probePars = `
   uniform highp sampler2DArray tRoomSpec;
@@ -131,7 +132,7 @@ export function probeEnvironment(renderer: THREE.WebGLRenderer, u: Record<string
   const prev=renderer.getRenderTarget(), pm=new THREE.PMREMGenerator(renderer);
   try { renderer.setRenderTarget(raw); renderer.render(sc,new THREE.Camera()); renderer.setRenderTarget(prev);
     return pm.fromEquirectangular(raw.texture);
-  } finally { renderer.setRenderTarget(prev); pm.dispose(); plane.geometry.dispose(); mat.dispose(); raw.dispose(); }
+  } finally { renderer.setRenderTarget(prev); const keep = programsOf(renderer); keep.retirePmrem(pm); plane.geometry.dispose(); keep.retire(mat); raw.dispose(); }
 }
 
 const direction = new THREE.Vector3(), up = new THREE.Vector3();

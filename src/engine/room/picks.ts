@@ -15,7 +15,6 @@ type Shelf = ScreenCard & { volumes: Book[]; selected: number; rev: number };
 type HoloTarget = { setExpanded(v: boolean): void; page?: THREE.Sprite | null; holder?: THREE.Object3D | null };
 type Waiting = { i: number; done(pick: Pick | null): void };
 
-const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 const RING = Array.from({ length: 12 }, (_, i) => V(Math.cos(i * Math.PI / 6), 0, Math.sin(i * Math.PI / 6)));
 const _x = V(), _y = V();
 const upright = (n: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(n, V(), V(0, 1, 0)));
@@ -45,6 +44,7 @@ export class RoomPicks {
   terminal: Pick | null = null;
   reading: Pick | null = null;
   waiting: Waiting | null = null;
+  private pickMat = new THREE.MeshBasicMaterial({ visible: false });
   readonly book = () => this.bookSource();
 
   constructor(readonly k: PickParts) {}
@@ -56,7 +56,7 @@ export class RoomPicks {
 
   named<P extends Pick>(pick: P, name: unknown, verb: string | undefined) { return Object.assign(pick, { name: String(name || '').toUpperCase(), verb }); }
 
-  pickMesh(geometry: THREE.BufferGeometry, parent: THREE.Object3D, position: THREE.Vector3) { const m = new THREE.Mesh(geometry, pickMat); m.position.copy(position); parent.add(m); return m; }
+  pickMesh(geometry: THREE.BufferGeometry, parent: THREE.Object3D, position: THREE.Vector3) { const m = new THREE.Mesh(geometry, this.pickMat); m.position.copy(position); parent.add(m); return m; }
 
   ball(mesh: THREE.Object3D, r: number, flat?: boolean) {
     const { camera } = this.k;
