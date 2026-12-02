@@ -1,4 +1,4 @@
-// Measurement of the frames after a room change: the longest frame in the first second, the WebGL calls and the browser tasks inside it
+// Measurement of the frames after a room change: the longest frame in the first second after the cover lifts, the WebGL calls and the browser tasks inside it
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const base = ((process.argv[2] !== '-' && process.argv[2]) || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
@@ -37,7 +37,7 @@ function hooks() {
   W.requestAnimationFrame = (cb) => raf((ts) => { const t = performance.now(); try { cb(ts); } finally { W.__raf += performance.now() - t; } });
   const tick = () => {
     const L = W.__lobby;
-    W.__frames.push([performance.now(), L?.mode?.().room ?? null, L?.renderer?.info.render.frame ?? 0, W.__gl, W.__raf]);
+    W.__frames.push([performance.now(), L?.mode?.().room ?? null, L?.renderer?.info.render.frame ?? 0, W.__gl, W.__raf, !!document.querySelector('#loader.done')]);
     if (W.__frames.length > 20000) W.__frames.splice(0, 10000);
     raf(tick);
   };
@@ -85,7 +85,7 @@ async function visit(p, cdp, id, kind) {
   });
   const { t0, f, c } = r;
   let first = -1;
-  for (let i = 1; i < f.length; i++) if (f[i][1] === id && f[i][2] > f[i - 1][2]) { first = i; break; }
+  for (let i = 1; i < f.length; i++) if (f[i][1] === id && f[i][5] && f[i][2] > f[i - 1][2]) { first = i; break; }
   const tf = f[first][0], ivals = [];
   for (let i = first + 1; i < f.length; i++) if (f[i - 1][0] < tf + 1000) ivals.push([f[i - 1][0], f[i][0], f[i][3] - f[i - 1][3], f[i][4] - f[i - 1][4], i - first]);
   const steady = [];
