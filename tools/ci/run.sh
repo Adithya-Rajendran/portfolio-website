@@ -256,6 +256,75 @@ render_pictures_checkout() {
   gpu pw_for "$src_dir" "$RESOLVED_ASSETS" "$out_dir" detsnap.mjs http://127.0.0.1:8080 /out 90 "${PIC_STATES[@]}"
 }
 
+FF_PIN=f64bc99
+
+ff_budgets() {
+  local repo_git="$1" pin_sha="$2" out="$3" ref name best="" best_bytes="" bytes
+  local -a refs=("$pin_sha")
+  mapfile -t -O 1 refs < <(git --git-dir="$repo_git" for-each-ref --format='%(refname:short)' refs/heads/prog/int 'refs/heads/prog/ws-*')
+  for ref in "${refs[@]}"; do
+    name="$out.$(echo "$ref" | tr '/' '_')"
+    git --git-dir="$repo_git" show "$ref:tools/ci/budgets.json" > "$name" 2>/dev/null || { rm -f "$name"; continue; }
+    bytes="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).firstFrameScript.aboveBaseBytes)' "$name")" || continue
+    if [ -z "$best_bytes" ] || [ "$bytes" -lt "$best_bytes" ]; then best="$ref"; best_bytes="$bytes"; cp "$name" "$out"; fi
+  done
+  if [ -n "$best" ]; then
+    echo "ci: first-frame budget from tools/ci/budgets.json of ${best:0:16}: $best_bytes bytes in gzip above $FF_PIN"
+  else
+    cp "$ROOT/tools/ci/budgets.json" "$out"
+    echo "ci: first-frame budget from the head: $FF_PIN and the shared branches have no tools/ci/budgets.json"
+  fi
+}
+
+ff_measure_base() {
+  local repo_git="$1" sha="$2" ff="$3" base_src base_assets
+  base_src="${CI_JOB:-$OUT}/base-src"
+  rm -rf "$base_src"
+  mkdir -p "$base_src"
+  BASE_SRC_CLEANUP="$base_src"
+  git --git-dir="$repo_git" archive "$sha" | tar -x -C "$base_src"
+  local RESOLVED_ASSETS=""
+  resolve_assets_for "$base_src" "base-pack-${sha:0:8}.log"
+  base_assets="$RESOLVED_ASSETS"
+  site_for "$base_src" "base-site-${sha:0:8}.log" || return 1
+  gpu pw_for "$base_src" "$base_assets" "$ff" ffbytes.mjs /site "${ff_pages[@]}" > "$ff/base-${sha:0:8}.jsonl"
+}
+
+first_frame_compare() {
+  local against="$1" repo_git pin_sha other_sha="" head_name ff job rc=0
+  if [ -n "${CI_HOME:-}" ]; then
+    repo_git="$CI_HOME/repo.git"
+  else
+    repo_git="$(cd "$ROOT" && cd "$(git -C "$ROOT" rev-parse --git-dir)" && pwd)" || { echo "ci: the first-frame budget needs a git repository" >&2; return 2; }
+  fi
+  pin_sha="$(resolve_commit "$repo_git" "$FF_PIN")" || { echo "ci: unknown pinned base '$FF_PIN'" >&2; return 2; }
+  if [ -n "$against" ]; then
+    other_sha="$(resolve_commit "$repo_git" "$against")" || { echo "ci: unknown base ref '$against'" >&2; return 2; }
+    [ "$other_sha" != "$pin_sha" ] || other_sha=""
+  fi
+  head_name="$(basename "${CI_JOB:-}" | sed -nE 's/^[0-9]{8}-[0-9]{6}-([0-9a-f]{8}).*/\1/p')"
+  head_name="${head_name:-$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo head)}"
+  ff="$OUT/first-frame"
+  job="${CI_JOB:-$OUT}"
+  mkdir -p "$ff" "$job"
+  ff_budgets "$repo_git" "$pin_sha" "$ff/budgets.json" | tee "$job/first-frame-budget-source.txt"
+  mapfile -t ff_pages < <(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).firstFrameScript.pages.join("\n"))' "$ff/budgets.json")
+  [ ${#ff_pages[@]} -gt 0 ] || { echo "ci: the budget lists no first-frame pages" >&2; return 2; }
+  assets
+  echo "ci: first-frame script of ${ff_pages[*]}: $head_name against ${pin_sha:0:8}${other_sha:+ and ${other_sha:0:8}}"
+  gpu pw_for "$ROOT" "$ASSETS" "$ff" ffbytes.mjs /site "${ff_pages[@]}" > "$ff/head.jsonl" || rc=1
+  ff_measure_base "$repo_git" "$pin_sha" "$ff" || rc=1
+  [ -z "$other_sha" ] || ff_measure_base "$repo_git" "$other_sha" "$ff" || rc=1
+  grep -hv '^{' "$ff"/*.jsonl >&2 || true
+  cp "$ff"/*.jsonl "$job/" 2>/dev/null || true
+  node "$ROOT/tools/ci/ffbudget.mjs" "$ff/head.jsonl" "$ff/base-${pin_sha:0:8}.jsonl" "$ff/budgets.json" "$head_name" "${pin_sha:0:8}" "$job/first-frame-budget.txt" || rc=1
+  if [ -n "$other_sha" ]; then
+    echo "ci: against ${other_sha:0:8}, reported and not gated:"
+    node "$ROOT/tools/ci/ffbudget.mjs" "$ff/head.jsonl" "$ff/base-${other_sha:0:8}.jsonl" "$ff/budgets.json" "$head_name" "${other_sha:0:8}" "$job/first-frame-${other_sha:0:8}.txt" | sed -E 's/: (within|OVER)$/: \1 (not gated)/' || true
+  fi
+  return "$rc"
+}
+
 js_checks() {
   local base_dir="" ref name kind rc=0
   local -a ts_bases=() lint_bases=()
@@ -634,6 +703,21 @@ case "$tier" in
     esac
     ;;
   build)
+    against=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --against)
+          [ $# -ge 2 ] || { echo "ci: --against requires a ref" >&2; exit 2; }
+          against="$2"; shift 2
+          ;;
+        --against=*)
+          against="${1#--against=}"; shift
+          ;;
+        *)
+          echo "ci: unknown build arg '$1'" >&2; exit 2
+          ;;
+      esac
+    done
     site || exit 1
     (
       cd "$ROOT" || exit 1
@@ -653,6 +737,9 @@ case "$tier" in
       done
       exit "$rc"
     )
+    build_rc=$?
+    first_frame_compare "$against" || build_rc=1
+    exit "$build_rc"
     ;;
   unit)
     (

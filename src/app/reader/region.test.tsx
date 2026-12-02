@@ -1,4 +1,4 @@
-// Component tests of the reader region: an empty hidden host before the first reading, and the frame once a reading starts.
+// Component tests of the reader region: an empty hidden host before the first reading, and the frame after the next frame once a reading starts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
@@ -15,9 +15,9 @@ const CONTENT = { brand: 'B', credit: '', reader: { label: 'What is being read',
 afterEach(cleanup);
 
 describe('ReaderRegion', () => {
-  it('draws no frame until the first reading starts, then loads the frame', async () => {
+  it('draws no frame until the first reading starts, then loads the frame after the next frame', async () => {
     const fake = fakeStation();
-    const station = Object.assign(fake.station, { frameOf: () => null, onFrame: () => () => {}, setReaderContentReady: vi.fn() });
+    const station = Object.assign(fake.station, { frameOf: () => null, setReaderContentReady: vi.fn() });
     const view = render(() => (
       <StationContext value={{ station, state: stationState(station) }}>
         <ContentContext value={CONTENT}>
@@ -31,6 +31,10 @@ describe('ReaderRegion', () => {
     flush();
     expect(view.container.querySelector('#reader[hidden]')?.childElementCount).toBe(0);
     fake.values.reader.set({ state: 'scanning', url: '/no/such/page/', title: null, phone: false });
+    await settle();
+    flush();
+    expect(view.container.querySelector('#reader .reader-head'), 'no frame before the next frame').toBeNull();
+    fake.frame();
     await vi.waitFor(() => expect(view.container.querySelector('#reader[role="region"] .reader-head')).not.toBeNull());
   });
 });

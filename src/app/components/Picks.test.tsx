@@ -1,4 +1,4 @@
-// Component tests of the region of the room's things: the lock, the cue, the buttons that load with the room, and the Solid diagnostics.
+// Component tests of the region of the room's things: the lock, the cue, the buttons that load after the first frame of the room, and the Solid diagnostics.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
@@ -94,9 +94,18 @@ describe('Picks', () => {
     expect(mirror.state().cue).toBe(null);
   });
 
+  it('loads the buttons of the things after the first frame of the ready room', async () => {
+    const { frame } = show();
+    await ready();
+    await ready();
+    expect(proxy('door'), 'no buttons before a frame').toBe(null);
+    frame();
+    expect(await until(() => !!proxy('door'))).toBe(true);
+  });
+
   it('gives the keyboard a button for each thing, and the lock follows the button in focus', async () => {
     const { frame, focus, mirror } = show();
-    expect(await until(() => !!proxy('terminal'))).toBe(true);
+    expect(await until(() => { frame(); return !!proxy('terminal'); })).toBe(true);
     const group = document.querySelector('[data-slot="scene-picks"]')!;
     expect(group.getAttribute('role')).toBe('group');
     expect(group.getAttribute('aria-label')).toBe('Room things');
@@ -124,7 +133,7 @@ describe('Picks', () => {
   it('makes no Solid diagnostics and no silent holds', async () => {
     const { artifact } = await captureArtifact(async () => {
       const { frame } = show();
-      await until(() => !!proxy('door'));
+      await until(() => { frame(); return !!proxy('door'); });
       frame();
       await userEvent.tab();
       await userEvent.keyboard('{ArrowRight}');

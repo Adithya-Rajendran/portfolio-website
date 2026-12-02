@@ -1,0 +1,6 @@
+{
+  "firstFrameScript": {
+    "aboveBaseBytes": 60000,
+    "pages": ["/", "/about/", "/blog/my-homelab/", "/contact/"]
+  }
+}

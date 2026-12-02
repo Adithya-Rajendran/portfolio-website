@@ -12,7 +12,7 @@ Each tier that serves the site first runs `pnpm install` and `pnpm build`, and t
 | Tier | Arguments | What it runs | Locks |
 |---|---|---|---|
 | `static` | None | [the newline check](python-tests.md), `tools/content.py`, `tools/test_*.py`, `node --test tools/test_*.mjs`, `pnpm install` with [the type check, the lint check and the unit tests](js-checks.md), [the documentation and comment checks](doc-checks.md) and `pnpm pages` | `quiet.lock`, shared |
-| `build` | None | `pnpm install` and `pnpm build`, and then the checks of [the build tier](#the-build-tier) | `quiet.lock`, shared |
+| `build` | `[--against <base>]` | `pnpm install` and `pnpm build`, and then the checks of [the build tier](#the-build-tier) | `quiet.lock`, shared, and `gpu.lock` |
 | `unit` | `[vitest args...]` | `pnpm install` and the Vitest project `unit` in Node | `quiet.lock`, shared |
 | `component` | `[vitest args...]` | `pnpm install` and the Vitest project `component` in `mcr.microsoft.com/playwright:v1.65.1-noble`. See [the tests in Chromium](#the-tests-in-chromium). | `quiet.lock`, shared, and `gpu.lock` |
 | `smoke` | None | `errs.mjs` on `/`, `/about/`, `/portfolio/`, `/experience/`, `/contact/` and `/blog/` | `quiet.lock`, shared, and `gpu.lock` |
@@ -31,6 +31,16 @@ Each tier that serves the site first runs `pnpm install` and `pnpm build`, and t
 - The tier fails if `dist/app/` has no script or no CSS file.
 - The tier writes the number of files, the number of bytes and the number of pages in `dist/`.
 - The tier writes the bytes of each script and CSS file in `dist/app/`, and their bytes in gzip.
+- The tier also builds the fixed base `f64bc99` (`FF_PIN` in `tools/ci/run.sh`) and measures the first-frame script of the two builds in Chromium with `tools/docker/ffbytes.mjs`.
+- The first-frame script of a page is the scripts that the page requests before the station draws the first frame of its room.
+- `tools/ci/budgets.json` gives the pages to measure and the bytes in gzip that each page can have above the same page of the fixed base.
+- The tier reads `tools/ci/budgets.json` from the fixed base, `prog/int` and each `prog/ws-*` branch. If the limits of the files are not the same, the tier uses the lower limit. The commit under test cannot change its limit.
+- When no base or shared branch has the file, the tier uses the file of the commit under test and writes that it does.
+- For each page, the tier writes the bytes in gzip of each script and of all the scripts.
+- The tier also writes the bytes of the scripts that the page requests before `__lobby.ready()` is more than 0.
+- The tier fails when a page has more bytes than the limit.
+- With `--against <base>`, the tier also builds `<base>` and writes the same lines for it. These lines do not make the tier fail.
+- The tier writes the lines in `first-frame-budget.txt` and `first-frame-budget.json` in the directory of the job, and the source of the limit in `first-frame-budget-source.txt`.
 
 ## The tests in Chromium
 

@@ -262,6 +262,26 @@ test.describe('failures', () => {
     expect(errors).toEqual([]);
   });
 
+  test('when the room fails before the page layer mounts, the new cover is not inert and says the failure', async ({ page }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.route(chunk('main'), async (r) => { await new Promise((done) => setTimeout(done, 3000)); await r.continue(); });
+    await page.route('**/assets/lobby/scene.json', (r) => r.fulfill({ status: 404, body: 'Not found' }));
+    await page.goto('/');
+    await failed(page);
+    expect(await page.evaluate(() => !!document.querySelector('#hud')), 'the room failed before the page layer mounted').toBe(false);
+    await page.waitForFunction(() => !!document.querySelector('#app #loader') && !!document.querySelector('#hud'), undefined, LONG);
+    await page.waitForTimeout(300);
+    const s = await page.evaluate(() => {
+      const inert = (sel: string) => !!document.querySelector(sel)?.closest('[inert]');
+      return { loader: inert('#loader'), note: inert('#nogl'), hud: inert('#hud'), scene: inert('#scene'), failed: document.getElementById('loader')!.dataset.failed };
+    });
+    expect(s).toEqual({ loader: false, note: false, hud: true, scene: true, failed: 'true' });
+    await expect(page.locator('#what')).toHaveText('The 3D station did not load.');
+    await expect(page.getByRole('status')).toContainText('did not load');
+    expect(errors).toEqual([]);
+  });
+
   test('when the room does not load at /about/, the page becomes plain', async ({ page }, info) => {
     desktopOnly(info.project.name);
     const errors = pageErrors(page);
