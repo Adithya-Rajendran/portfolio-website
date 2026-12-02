@@ -33,6 +33,23 @@ export default defineConfig({
   },
   projects: [
     {
+      name: 'smoke-firefox',
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      use: {
+        browserName: 'firefox',
+        viewport: { width: 960, height: 540 },
+        headless: !process.env.DISPLAY,
+      },
+    },
+    {
+      name: 'smoke-webkit',
+      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 960, height: 540 },
+      },
+    },
+    {
       name: 'desktop',
       use: {
         ...devices['Desktop Chrome'],
@@ -62,23 +79,6 @@ export default defineConfig({
         reducedMotion: 'reduce',
         permissions: ['clipboard-read', 'clipboard-write'],
         launchOptions: { args: GPU_ARGS },
-      },
-    },
-    {
-      name: 'smoke-firefox',
-      testMatch: /.*(keyboard|view)\.spec\.ts/,
-      use: {
-        browserName: 'firefox',
-        viewport: { width: 960, height: 540 },
-        headless: !process.env.DISPLAY,
-      },
-    },
-    {
-      name: 'smoke-webkit',
-      testMatch: /.*(keyboard|view)\.spec\.ts/,
-      use: {
-        browserName: 'webkit',
-        viewport: { width: 960, height: 540 },
       },
     },
   ],

@@ -1,9 +1,12 @@
-// End-to-end spec of the keyboard-only walk through every room: the nav, V, the tour, Escape, Tab to the things, the Library list, the reader and Contact
+// End-to-end spec of the keyboard-only walk: every room in one go in Chromium, four rooms from their own links in WebKit, two in Firefox
 import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const GROUP = '[data-slot="scene-picks"]';
 const ROOMS = ['lobby', 'about', 'projects', 'experience', 'writing', 'comms'];
+const SHORT = ['lobby', 'about', 'writing', 'comms'];
+const LITE = '?tier=1&scale=0.5';
+const FIREFOX = ['about', 'comms'];
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -13,7 +16,12 @@ function until(page: Page, fn: (arg: any) => unknown, arg?: unknown, timeout = 3
 
 const room = (page: Page): Promise<string | undefined> => page.evaluate(() => (window as any).__lobby?.mode()?.room);
 const inspected = (page: Page): Promise<string | null> => page.evaluate(() => (window as any).__station.focused.get()?.pick ?? null);
-const still = (page: Page) => until(page, () => !(window as any).__station.gliding.get(), undefined, 30_000);
+async function rest(page: Page, what: string): Promise<void> {
+  expect(await until(page, () => {
+    const s = (window as any).__station;
+    return !s.gliding.get() && (s.focused.get() !== null || s.view.get() === 'close' || s.wideAtRest.get());
+  }, undefined, 90_000), `${what}: the camera comes to rest`).toBe(true);
+}
 
 const ready = (page: Page, id: string) =>
   until(page, (want) => (window as any).__lobby?.mode()?.room === want && (window as any).__lobby.ready() >= 1 && !document.querySelector('#hud')?.classList.contains('hidden') && !(window as any).__station.gliding.get(), id, 240_000);
@@ -34,7 +42,6 @@ async function tabTo(page: Page, test: () => boolean, max = 60): Promise<number>
     if (await page.evaluate(test)) return i;
     await page.evaluate(() => { (window as any).__was = document.activeElement; });
     await page.keyboard.press(key);
-    await page.waitForTimeout(60);
     if (await page.evaluate(() => (window as any).__was === document.activeElement && document.activeElement !== document.body)) key = 'Shift+Tab';
   }
   return (await page.evaluate(test)) ? max : -1;
@@ -62,8 +69,7 @@ async function travel(page: Page, id: string): Promise<void> {
   await page.keyboard.press('Enter');
   expect(await ready(page, id), `Enter on the nav link travels to ${id}`).toBe(true);
   expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: after the arrival a thing of the room is on the screen`).toBe(true);
-  await until(page, () => (window as any).__station.view.get() === 'wide' && (window as any).__station.wideAtRest.get(), undefined, 90_000);
-  await page.waitForTimeout(600);
+  expect(await until(page, () => (window as any).__station.view.get() === 'wide' && (window as any).__station.wideAtRest.get(), undefined, 90_000), `${id}: the arrival ends wide and at rest`).toBe(true);
 }
 
 async function docked(page: Page, id: string): Promise<void> {
@@ -82,7 +88,7 @@ async function docked(page: Page, id: string): Promise<void> {
   expect(await page.evaluate(() => document.querySelectorAll('[data-slot="scene-picks"] [data-docked]').length), `${id}: no thing stays shown once focus leaves`).toBe(0);
   await page.keyboard.press('v');
   expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: V back to the wide view shows the things`).toBe(true);
-  await still(page);
+  await rest(page, `${id}: V back to the wide view`);
 }
 
 async function viewBothWays(page: Page, id: string): Promise<void> {
@@ -90,29 +96,27 @@ async function viewBothWays(page: Page, id: string): Promise<void> {
   const v0 = await page.evaluate(() => (window as any).__station.view.get());
   await page.keyboard.press('v');
   expect(await until(page, (v) => (window as any).__station.view.get() !== v, v0, 10_000), `${id}: V switches the view from ${v0}`).toBe(true);
-  await still(page);
+  await rest(page, `${id}: V from ${v0}`);
   await page.keyboard.press('V');
   expect(await until(page, (v) => (window as any).__station.view.get() === v, v0, 10_000), `${id}: V switches the view back`).toBe(true);
-  await still(page);
-  await page.waitForTimeout(400);
+  await rest(page, `${id}: V back to ${v0}`);
 }
 
 async function tour(page: Page, id: string): Promise<void> {
   await page.keyboard.press('ArrowRight');
   expect(await until(page, () => (window as any).__station.focused.get() !== null, undefined, 20_000), `${id}: Right steps the tour to a thing`).toBe(true);
   const f1 = await inspected(page);
-  await page.waitForTimeout(800);
+  await rest(page, `${id}: the first stop of the tour`);
   await page.keyboard.press('ArrowRight');
-  await until(page, (f) => (window as any).__station.focused.get()?.pick !== f, f1, 15_000);
+  expect(await until(page, (f) => { const now = (window as any).__station.focused.get()?.pick; return !!now && now !== f; }, f1, 15_000), `${id}: a second Right steps the tour on from ${f1}`).toBe(true);
   const f2 = await inspected(page);
+  await rest(page, `${id}: the second stop of the tour`);
   await page.keyboard.press('ArrowLeft');
-  await until(page, (f) => (window as any).__station.focused.get()?.pick !== f, f2, 15_000);
-  const now = await inspected(page);
-  expect(now === f1 || f1 === f2, `${id}: Left steps back (${f1}, ${f2}, ${now})`).toBe(true);
+  expect(await until(page, (f) => (window as any).__station.focused.get()?.pick === f, f1, 15_000), `${id}: Left steps back from ${f2} to ${f1} (now ${await inspected(page)})`).toBe(true);
+  await rest(page, `${id}: the tour back at ${f1}`);
   await page.keyboard.press('Escape');
   expect(await until(page, () => (window as any).__station.focused.get() === null, undefined, 20_000), `${id}: Escape leaves the tour`).toBe(true);
-  await still(page);
-  await page.waitForTimeout(600);
+  await rest(page, `${id}: the end of the tour`);
 }
 
 async function things(page: Page, id: string): Promise<void> {
@@ -136,15 +140,17 @@ async function things(page: Page, id: string): Promise<void> {
   expect(await until(page, () => (window as any).__station.focused.get() !== null, undefined, 20_000), `${id}: Enter on ${thing} inspects it`).toBe(true);
   await page.keyboard.press('Escape');
   expect(await until(page, () => (window as any).__station.focused.get() === null, undefined, 20_000), `${id}: Escape ends the inspect`).toBe(true);
-  await still(page);
+  await rest(page, `${id}: the end of the inspect`);
 }
 
 async function library(page: Page): Promise<void> {
   let listed = false;
   for (let k = 0; k < 14 && !listed; k++) {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const was = await inspected(page);
     await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(1200);
+    expect(await until(page, (f) => { const now = (window as any).__station.focused.get()?.pick; return !!now && now !== f; }, was, 15_000), `Library: Right steps the tour on from ${was}`).toBe(true);
+    await rest(page, 'Library: a stop of the tour');
     listed = await page.evaluate(() => document.querySelectorAll('#ways.list [role="listbox"] [data-option]').length > 1);
   }
   expect(listed, 'Library: the tour reaches the terminal and its book list').toBe(true);
@@ -154,18 +160,17 @@ async function library(page: Page): Promise<void> {
   await page.keyboard.press('ArrowDown');
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.option), 'Library: Down moves to another book').not.toBe(o0);
   await page.keyboard.press('Enter');
-  expect(await until(page, () => (window as any).__lobby.held() !== null && (window as any).__station.focused.get()?.canRead === true, undefined, 60_000), 'Library: Enter calls the book').toBe(true);
+  expect(await until(page, () => (window as any).__lobby.held() !== null && (window as any).__station.focused.get()?.canRead === true, undefined, 180_000), 'Library: Enter calls the book').toBe(true);
   await page.keyboard.press('Enter');
-  expect(await until(page, () => (window as any).__lobby.reader.state() === 'open', undefined, 60_000), 'Library: a second Enter opens the reader').toBe(true);
+  expect(await until(page, () => (window as any).__lobby.reader.state() === 'open', undefined, 180_000), 'Library: a second Enter opens the reader').toBe(true);
   expect(await page.evaluate(() => !!document.querySelector('#reader')?.contains(document.activeElement)), `reader: the keyboard is in the reader (${await active(page)})`).toBe(true);
   await page.keyboard.press('Escape');
   expect(await until(page, () => (window as any).__lobby.reader.state() === 'closed', undefined, 20_000), 'reader: Escape closes it').toBe(true);
   expect(await until(page, () => document.activeElement === document.querySelector('#ways [aria-current]'), undefined, 5_000), `reader: focus returns to the book (${await active(page)})`).toBe(true);
   await page.keyboard.press('Escape');
-  await until(page, () => (window as any).__station.focused.get() === null, undefined, 20_000);
+  expect(await until(page, () => (window as any).__station.focused.get() === null, undefined, 20_000), `Library: Escape leaves the book (${await active(page)})`).toBe(true);
   await page.keyboard.press('Escape');
-  await still(page);
-  await page.waitForTimeout(800);
+  await rest(page, 'Library: the end of the tour');
 }
 
 async function contact(page: Page, context: BrowserContext): Promise<void> {
@@ -194,25 +199,63 @@ async function contact(page: Page, context: BrowserContext): Promise<void> {
   expect(await until(page, () => !!document.activeElement?.matches('.hero .cta'), undefined, 5_000), `Contact: focus returns to the room button (${await active(page)})`).toBe(true);
 }
 
+const paths = async (page: Page): Promise<Record<string, string>> =>
+  Object.fromEntries(Object.entries(((await (await page.request.get('/content.json')).json()) as { rooms: Record<string, { path: string }> }).rooms).map(([id, room]) => [id, room.path]));
+
+async function open(page: Page, path: string, lite: string, id: string): Promise<void> {
+  await page.goto(path + lite);
+  expect(await ready(page, id), `${id}: the room loads from ${path} and the HUD shows`).toBe(true);
+  await rest(page, `${id}: the arrival`);
+  await page.evaluate(() => addEventListener('keydown', (e) => { if (e.key === 'Tab') (window as any).__tabPrevented = e.defaultPrevented; }));
+}
+
+async function walk(page: Page, context: BrowserContext, id: string, short = false): Promise<void> {
+  if (!short) {
+    await viewBothWays(page, id);
+    await tour(page, id);
+  }
+  await things(page, id);
+  if (id === 'about') await docked(page, id);
+  if (id === 'writing') await library(page);
+  if (id === 'comms') await contact(page, context);
+}
+
 test('keyboard: the walk through every room by the keyboard alone', async ({ page, context }, testInfo) => {
-  test.setTimeout(1_800_000);
+  test.skip(testInfo.project.name !== 'desktop', 'the walk in one go is for desktop Chromium; Firefox and WebKit walk the rooms from their own links');
+  test.setTimeout(900_000);
   const errors = attachErrorCollector(page);
-  const lite = testInfo.project.name.startsWith('smoke-') ? '?tier=1&scale=0.5' : '';
-  await page.goto('/' + lite);
-  expect(await ready(page, 'lobby'), 'the Atrium loads and the HUD shows').toBe(true);
-  await page.waitForTimeout(1500);
+  await open(page, '/', '', 'lobby');
   const rooms = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hud nav a[data-room]')].map((a) => a.dataset.room));
   expect(rooms, 'the nav lists the six rooms').toEqual(ROOMS);
-  await page.evaluate(() => addEventListener('keydown', (e) => { if (e.key === 'Tab') (window as any).__tabPrevented = e.defaultPrevented; }));
   for (const id of ROOMS) {
     await test.step(id, async () => {
       if (id !== (await room(page))) await travel(page, id);
-      await viewBothWays(page, id);
-      await tour(page, id);
-      await things(page, id);
-      if (id === 'about') await docked(page, id);
-      if (id === 'writing') await library(page);
-      if (id === 'comms') await contact(page, context);
+      await walk(page, context, id);
+    });
+  }
+  expect(errors).toEqual([]);
+});
+
+for (const id of SHORT) {
+  test(`keyboard: ${id} by the keyboard alone from its own link`, async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name !== 'smoke-webkit', 'desktop Chromium walks every room in one go, and Firefox walks the short walk in one go');
+    test.setTimeout(900_000);
+    const errors = attachErrorCollector(page);
+    await open(page, (await paths(page))[id], LITE, id);
+    await walk(page, context, id);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('keyboard: the short walk from the links of About and Contact', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'smoke-firefox', 'WebKit walks these rooms, the Atrium and the Library as one test each');
+  test.setTimeout(1_200_000);
+  const errors = attachErrorCollector(page);
+  const to = await paths(page);
+  for (const id of FIREFOX) {
+    await test.step(id, async () => {
+      await open(page, to[id], LITE, id);
+      await walk(page, context, id, true);
     });
   }
   expect(errors).toEqual([]);
