@@ -243,7 +243,7 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
   };
   const views = phone ? [[P.viewport.width, P.viewport.height], [P.viewport.height, P.viewport.width]] : [[P.viewport.width, P.viewport.height]];
   for (const [W, H] of views) {
-    await p.setViewportSize({ width: W, height: H });
+    if (W !== P.viewport.width) { await p.setViewportSize({ width: W, height: H }); await p.reload(); chk(2, await inRoom(p, 'projects'), `at ${W}x${H} the room loads again`); }
     chk(2, await wide(), `at ${W}x${H} with no focus the camera comes to rest in the wide view`);
     let clicked = 0;
     for (const pl of places) {
