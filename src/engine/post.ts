@@ -16,6 +16,8 @@ export interface PostEffects {
   uniforms: Record<string, THREE.IUniform>;
   pars: string;
   compose: string;
+  before?: string;
+  after?: string;
   bloom(post: Post): void;
   final(post: Post): void;
   targets(): Record<string, THREE.WebGLRenderTarget[]>;
@@ -108,8 +110,12 @@ export class Post {
       #endif
       ${effects?.pars ?? ''}
       void main(){
-        #ifdef TAA
+        #if defined(TAA)
+        vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
+        ${effects?.after ?? 'c += bl*uBloom;'}
+        #elif defined(TAA_COMPOSE)
         vec3 c = antialiased(vUv);
+        ${effects?.before ?? ''}
         #else
         vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
         ${effects?.compose ?? 'c += bl*uBloom;'}
@@ -217,10 +223,9 @@ export class Post {
 
   _pass(material: THREE.Material, target: THREE.WebGLRenderTarget | null) { this.quad.material = material; this.renderer.setRenderTarget(target); this.renderer.render(this.quad, this.cam); }
 
-  render(time: number, skipBloom = false) {
-    const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
-    if (!skipBloom) {
-    this.mPre.uniforms.t.value = this.scene.texture; this.mPre.uniforms.px.value.set(1 / this.scene.width, 1 / this.scene.height);
+  _bloom(source: THREE.Texture, px: number, py: number) {
+    const b = this.bloom;
+    this.mPre.uniforms.t.value = source; this.mPre.uniforms.px.value.set(px, py);
     this._pass(this.mPre, b[0]);
     for (let i = 1; i < this.levels; i++) {
       this.mDown.uniforms.t.value = b[i - 1].texture; this.mDown.uniforms.px.value.set(1 / b[i - 1].width, 1 / b[i - 1].height);
@@ -231,15 +236,24 @@ export class Post {
       this.mUp.uniforms.t.value = b[i].texture; this.mUp.uniforms.px.value.set(0.5 / b[i].width, 0.5 / b[i].height);
       this._pass(this.mUp, b[i - 1]);
     }
-    }
-    this.effects?.final(this);
-    const u = this.mFinal.uniforms; u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
-    u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
-    const taa = this.taa, depth = this.scene.depthTexture;
+  }
+
+  render(time: number, skipBloom = false) {
+    const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
+    const u = this.mFinal.uniforms, taa = this.taa, depth = this.scene.depthTexture;
     if (this.taaOn && taa && this.mCompose && this.composed && depth) {
+      this.effects?.final(this);
+      u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
+      u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
       this._pass(this.mCompose, this.composed);
       taa.resolve((m, t) => this._pass(m, t), this.composed, depth);
+      if (!skipBloom) this._bloom(taa.output, 0.5 / b[0].width, 0.5 / b[0].height);
       u.tScene.value = taa.output; u.uPx.value.set(1 / taa.width, 1 / taa.height);
+    } else {
+      if (!skipBloom) this._bloom(this.scene.texture, 1 / this.scene.width, 1 / this.scene.height);
+      this.effects?.final(this);
+      u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
+      u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
     }
     this._pass(this.mFinal, null);
     r.autoClear = autoClear;
