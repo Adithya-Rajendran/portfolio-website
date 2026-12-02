@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@ui-sdk/core/testing';
 import type { SpatialRect } from '@ui-sdk/core';
-import { scenePicks, type SceneThing } from './ScenePicks.tsx';
+import { freeSpot, scenePicks, type SceneThing } from './ScenePicks.tsx';
 
 (globalThis as { __UI_SDK_STRICT__?: boolean }).__UI_SDK_STRICT__ = true;
 
@@ -149,6 +149,15 @@ describe('scene-picks', () => {
     expect(document.activeElement, 'and goes to a thing that shows again').toBe(item('b'));
   });
 
+  it('finds the lowest free strip of the screen for the mark of a thing off the screen, clear of the given boxes', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+    expect(freeSpot(200, 30, [], 800, 600)).toEqual([16, 554, 200]);
+    expect(freeSpot(200, 30, [box(0, 500, 800, 600)], 800, 600)).toEqual([16, 462, 200]);
+    expect(freeSpot(200, 30, [box(0, 500, 300, 600)], 800, 600)).toEqual([308, 554, 200]);
+    expect(freeSpot(200, 30, [box(0, 0, 600, 600)], 800, 600)).toEqual([608, 554, 176]);
+    expect(freeSpot(200, 30, [box(0, 0, 700, 600)], 800, 600)).toBe(null);
+  });
+
   it('gives the tab stop to the first thing while no thing shows, and moves in the order of the things', async () => {
     const { view, rects, item, press, frame } = setup();
     rects.set('b', null);
@@ -160,7 +169,7 @@ describe('scene-picks', () => {
     expect(document.activeElement).toBe(item('a'));
     await view.settle();
     expect(item('a').hasAttribute('data-docked'), 'the thing in focus shows where it can be seen').toBe(true);
-    expect(item('a').style.transform).toBe('');
+    expect(item('a').style.transform).toMatch(/^translate\(16px, [\d.]+px\)$/);
     press('a', 'ArrowRight');
     await view.settle();
     expect(document.activeElement).toBe(item('b'));

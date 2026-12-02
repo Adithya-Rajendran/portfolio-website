@@ -18,6 +18,7 @@ export interface ScenePicksOptions {
   onRead?: (id: string) => boolean;
   blocked?: () => boolean;
   voiced?: () => boolean;
+  avoid?: () => SpatialRect[];
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -25,8 +26,24 @@ const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 
 const FAR: SpatialRect = { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 };
 const PARK = 'translate(-9999px, -9999px)';
 const DOCK = -1;
+const EDGE = 16;
+const GAP = 8;
+const NARROW = 96;
 
 export const thingLabel = (thing: { name: string; verb: string }): string => (thing.verb ? `${thing.name}: ${thing.verb}` : thing.name);
+
+export function freeSpot(width: number, height: number, avoid: SpatialRect[], w: number, h: number): [number, number, number] | null {
+  for (let y = h - EDGE - height; y >= EDGE; y -= 4) {
+    const cuts = avoid.filter((r) => r.bottom + GAP > y && r.top - GAP < y + height).map((r) => [r.left - GAP, r.right + GAP]).sort((a, b) => a[0] - b[0]);
+    let x = EDGE;
+    for (const [left, right] of [...cuts, [w - EDGE, Infinity]]) {
+      const room = Math.min(left, w - EDGE) - x;
+      if (room >= Math.min(width, NARROW)) return [x, y, Math.min(width, room)];
+      x = Math.max(x, right);
+    }
+  }
+  return null;
+}
 
 const ids = (options: ScenePicksOptions): string[] => (options.things ?? []).map((t) => t.id);
 
@@ -48,6 +65,7 @@ export const scenePicks = definePrimitive({
     onRead: 'callback',
     blocked: 'callback',
     voiced: 'callback',
+    avoid: 'callback',
   },
   controlled: ['value'],
   state: (options: ScenePicksOptions) => ({ value: options.value ?? null, focused: null as string | null, items: ids(options) }),
@@ -115,6 +133,11 @@ export const scenePicks = definePrimitive({
       if (roving.items().length) roving.focus();
       else (active as HTMLElement).blur();
     }
+    function dockAt(el: HTMLElement): number[] {
+      const view = el.ownerDocument.defaultView!, w = view.innerWidth, h = view.innerHeight;
+      const width = Math.min(el.scrollWidth + el.offsetWidth - el.clientWidth, w - 2 * EDGE), height = el.offsetHeight;
+      return freeSpot(width, height, opts().avoid?.() ?? [], w, h) ?? [EDGE, EDGE, width];
+    }
     function frame(): void {
       let visible = '';
       for (const part of elements(context, 'item')) {
@@ -124,9 +147,10 @@ export const scenePicks = definePrimitive({
         const dock = !next && el === el.ownerDocument.activeElement;
         if (dock !== el.hasAttribute('data-docked')) { el.toggleAttribute('data-docked', dock); placed.delete(el); }
         if (dock) {
-          if (last?.[0] === DOCK) continue;
-          placed.set(el, [DOCK]);
-          el.style.transform = ''; el.style.width = ''; el.style.height = '';
+          const at = dockAt(el);
+          if (last?.[0] === DOCK && at.every((v, i) => v === last[i + 1])) continue;
+          placed.set(el, [DOCK, ...at]);
+          el.style.transform = `translate(${at[0]}px, ${at[1]}px)`; el.style.width = `${at[2]}px`; el.style.height = '';
         } else if (!next) {
           if (last?.length === 0) continue;
           placed.set(el, []);
