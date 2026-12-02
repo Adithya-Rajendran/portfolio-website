@@ -29,8 +29,14 @@ const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allow
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
-  const look = () => { if ((window as any).__lobby?.ready() > 0) (window as any).__introAt = performance.now(); else requestAnimationFrame(look); };
-  requestAnimationFrame(look);
+  const P = WebGL2RenderingContext.prototype as any, w = window as any;
+  for (const name of ['drawElements', 'drawArrays']) {
+    const draw = P[name];
+    P[name] = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      if (w.__introAt === undefined && w.__lobby?.ready() > 0) w.__introAt = performance.now();
+      return draw.apply(this, args);
+    };
+  }
   new MutationObserver(() => { if (document.querySelector('#loader.done') && (window as any).__doneAt === undefined) (window as any).__doneAt = performance.now(); }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
 };
 

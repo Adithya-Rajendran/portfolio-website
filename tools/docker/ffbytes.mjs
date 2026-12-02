@@ -1,4 +1,4 @@
-// The scripts that each page requests before the first draw call of the first frame of its room, with their sizes in gzip
+// The scripts that each page requests before the first draw into the canvas of the station, with their sizes in gzip
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -17,19 +17,19 @@ const gz = (path) => {
 
 const WATCH = () => {
   performance.setResourceTimingBufferSize(100_000);
-  const P = WebGL2RenderingContext.prototype;
-  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+  const P = WebGL2RenderingContext.prototype, bound = new WeakMap(), bind = P.bindFramebuffer;
+  P.bindFramebuffer = function (target, fb) {
+    if (target === this.FRAMEBUFFER || target === this.DRAW_FRAMEBUFFER) bound.set(this, fb);
+    return bind.call(this, target, fb);
+  };
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'blitFramebuffer']) {
     const draw = P[name];
     P[name] = function (...args) {
-      if (window.__drawnAt === undefined && window.__lobby) window.__drawnAt = performance.now();
+      if (window.__drawnAt === undefined && !bound.get(this) && this.canvas.id === 'scene') window.__drawnAt = performance.now();
+      if (window.__introAt === undefined && window.__lobby?.ready() > 0) window.__introAt = performance.now();
       return draw.apply(this, args);
     };
   }
-  const look = () => {
-    if (window.__lobby?.ready() > 0) window.__introAt = performance.now();
-    else requestAnimationFrame(look);
-  };
-  requestAnimationFrame(look);
 };
 
 const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
