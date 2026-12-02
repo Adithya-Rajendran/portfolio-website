@@ -263,7 +263,7 @@ export class Lighting implements PostEffects {
   private readonly fin = {
     tFx: uni<THREE.Texture | null>(null), tStreak: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null),
     uStreak: uni(0.016 * num('streakk', 1)), uHal: uni(0.2 * num('halk', 1)), uCA: uni(0.006 * num('cak', 1)), uNF: uni(new THREE.Vector2(0.3, 3000)),
-    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 0)),
+    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 1)),
   };
   private readonly sunAt = new THREE.Vector4();
   private readonly eye = new THREE.Vector3();
@@ -430,7 +430,7 @@ export class Lighting implements PostEffects {
     if (this.level === 'off') return;
     const q = QUALITY[this.level], at = (k: number): [number, number] => [Math.max(2, Math.round(s.width * k)), Math.max(2, Math.round(s.height * k))];
     const [fw, fh] = at(q.fx); this.fogA.setSize(fw, fh); this.fogB.setSize(fw, fh);
-    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 ? num('maskdepth', 1) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
+    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 ? num('maskdepth', 0.5) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
     let w = b0.width; const h = Math.max(2, b0.height >> 1);
     for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, h); }
   }
