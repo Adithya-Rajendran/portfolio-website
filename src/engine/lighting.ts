@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Q, num, uTime, VERT_CLIP } from './kit/index.ts';
 import type { Format, Post, PostEffects } from './post.ts';
 import type { RoomLight, SunState } from './types.ts';
+import { programsOf } from './programs.ts';
 
 export type FxLevel = 'full' | 'cheap' | 'off';
 export type FxName = 'shafts' | 'haze' | 'streaks' | 'lens';
@@ -324,7 +325,7 @@ export class Lighting implements PostEffects {
     this.room = room;
     this.tagged = null;
     this.depthList = [];
-    for (const m of this.cutList) m.dispose();
+    for (const m of this.cutList) programsOf(post.renderer).retire(m);
     this.cutList = []; this.cutMats = new WeakMap();
     if (room) { this.sh.uK.value = 0.0022 * room.density * num('shaftk', 1); this.sh.uDust.value = room.dust; this.sh.uReach.value = room.reach * num('reachk', 1); }
     this.apply(post);
