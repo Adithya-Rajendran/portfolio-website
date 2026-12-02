@@ -167,8 +167,18 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     gl_FragColor = vec4(c, crease > uCrease ? -z : z);
   }`;
 
-const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask; uniform vec2 uNF;
-  float viewZ(vec2 uv){ float zn = texture2D(tDepth, uv).r*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
+const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask, uMaskSoft; uniform vec2 uNF;
+  float linZ(float d){ float zn = d*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
+  float viewZ(vec2 uv){ return linZ(texture2D(tDepth, uv).r); }
+  float open(vec2 uv){
+    if (uMaskSoft <= 0.0) return smoothstep(80.0, 200.0, viewZ(uv));
+    ivec2 n = textureSize(tDepth, 0); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p)); float m = 0.0;
+    for (int k = 0; k < 4; k++) {
+      ivec2 o = ivec2(k - 2*(k/2), k/2); vec2 b = mix(1.0 - f, f, vec2(o));
+      m += b.x*b.y*smoothstep(80.0, 200.0, linZ(texelFetch(tDepth, clamp(i + o, ivec2(0), n - 1), 0).r));
+    }
+    return m;
+  }
   vec3 fxAt(vec2 uv){
     ivec2 n = textureSize(tFx, 0);
     if (texelFetch(tFx, clamp(ivec2(uv*vec2(n)), ivec2(0), n - 1), 0).a >= 0.0) return texture2D(tFx, uv).rgb;
@@ -196,7 +206,7 @@ const COMPOSE = `
   #endif
   c += bl*uBloom;
   #ifdef FX_BUFFER
-  c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - smoothstep(80.0, 200.0, viewZ(vUv))) : fxAt(vUv);
+  c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
@@ -253,7 +263,7 @@ export class Lighting implements PostEffects {
   private readonly fin = {
     tFx: uni<THREE.Texture | null>(null), tStreak: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null),
     uStreak: uni(0.016 * num('streakk', 1)), uHal: uni(0.2 * num('halk', 1)), uCA: uni(0.006 * num('cak', 1)), uNF: uni(new THREE.Vector2(0.3, 3000)),
-    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask,
+    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 0)),
   };
   private readonly sunAt = new THREE.Vector4();
   private readonly eye = new THREE.Vector3();
@@ -420,7 +430,7 @@ export class Lighting implements PostEffects {
     if (this.level === 'off') return;
     const q = QUALITY[this.level], at = (k: number): [number, number] => [Math.max(2, Math.round(s.width * k)), Math.max(2, Math.round(s.height * k))];
     const [fw, fh] = at(q.fx); this.fogA.setSize(fw, fh); this.fogB.setSize(fw, fh);
-    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 ? num('maskdepth', 1) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
+    if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 && this.fin.uMaskSoft.value <= 0 ? num('maskdepth', 1) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
     let w = b0.width; const h = Math.max(2, b0.height >> 1);
     for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, h); }
   }
