@@ -1,4 +1,4 @@
-// Component tests of the cover: the progress and the words of a room that loads, the failure message, the offer to read in the room, and the Solid diagnostics.
+// Component tests of the cover: the progress and the words of a room that loads, the UI SDK bar after a frame, a failure, the offer to read, and the diagnostics.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
@@ -50,13 +50,16 @@ afterEach(cleanup);
 
 describe('Cover', () => {
   it('shows the words and the progress of the room that loads, and lifts when the room is ready', async () => {
-    const { values, view } = show(loading(0.4));
+    const { values, view, frame } = show(loading(0.4));
     await now();
     expect(loader().classList.contains('done')).toBe(false);
     expect(document.getElementById('what')!.textContent).toBe('LIGHTING THE LAMPS');
     expect(document.getElementById('pct')!.textContent).toBe('40');
     expect(document.getElementById('progress')!.style.width).toBe('40%');
-    const bar = view.getByRole('progressbar', { name: 'LIGHTING THE LAMPS' });
+    expect(document.querySelector('[role="progressbar"]'), 'no UI SDK bar before the first frame').toBeNull();
+    frame();
+    const bar = await view.findByRole('progressbar', { name: 'LIGHTING THE LAMPS' });
+    expect(document.getElementById('progress')!.style.width).toBe('40%');
     expect(bar.classList.contains('bar')).toBe(true);
     expect(bar.getAttribute('aria-valuenow')).toBe('40');
     expect(document.getElementById('what')!.getAttribute('role')).toBe('status');
@@ -75,7 +78,8 @@ describe('Cover', () => {
   });
 
   it('draws an empty bar and no progress bar before a room starts to load', async () => {
-    show(loading(0, ''));
+    const { frame } = show(loading(0, ''));
+    frame();
     await now();
     expect(loader().querySelector('.bar')).not.toBeNull();
     expect(document.querySelector('[role="progressbar"]')).toBeNull();
@@ -121,8 +125,9 @@ describe('Cover', () => {
 
   it('makes no Solid diagnostics and no silent holds', async () => {
     const { artifact } = await captureArtifact(async () => {
-      const { values, setOffer, setFailure } = show(loading(0.1));
-      await now();
+      const { values, setOffer, setFailure, frame } = show(loading(0.1));
+      frame();
+      await vi.waitFor(() => expect(document.querySelector('[role="progressbar"]')).not.toBeNull());
       values.room.set(loading(0.7));
       setOffer({ room: 'writing', accept: () => {} });
       await vi.waitFor(() => expect(document.getElementById('stepin')).not.toBeNull());

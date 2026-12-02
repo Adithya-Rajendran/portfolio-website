@@ -142,7 +142,7 @@ Until the field is open and does not move, the links are out of the window and t
 `Cover` in `src/app/components/Cover.tsx` draws `#loader`. Then `mount()` removes the `#loader` of `index.html`.
 The cover shows the label of the room that loads, and a bar with the part of the room that the loader has.
 The cover has the class `done` when the status of the room is `'ready'`.
-The bar of UI SDK loads after the first draw of the cover. Until then, the cover shows a bar with the same look.
+The bar of UI SDK loads after the first frame of the station. Until then, the cover shows a bar with the same look.
 
 `mount()` gives two functions to `boot()`: `offer` and `fail`.
 `offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and `boot()` waits for the click on the button.
