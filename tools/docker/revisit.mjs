@@ -1,7 +1,7 @@
 // Measurement of room changes, first visit against revisit: time to the first frame, longest frame, steady frame, programs linked
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
-const base = (process.argv[2] || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
+const base = ((process.argv[2] !== '-' && process.argv[2]) || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
 const RUNS = +(process.argv[3] || 3), STEADY_AT = 3000, STEADY_FOR = 2000;
 const QUERY = '?shot=hero&scale=1&tier=0';
 const ROOMS = ['about', 'projects', 'experience', 'writing', 'comms'];
@@ -10,7 +10,14 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
 function hooks() {
   const W = window; W.__links = 0; W.__frames = [];
   const link = WebGL2RenderingContext.prototype.linkProgram;
-  WebGL2RenderingContext.prototype.linkProgram = function (p) { W.__links++; return link.call(this, p); };
+  W.__linked = [];
+  WebGL2RenderingContext.prototype.linkProgram = function (p) {
+    W.__links++;
+    const fs = this.getAttachedShaders(p)?.find((s) => this.getShaderParameter(s, this.SHADER_TYPE) === this.FRAGMENT_SHADER);
+    W.__linked.push([performance.now(), (fs ? this.getShaderSource(fs) ?? '' : '').replace(/\s+/g, ' ').slice(-140)]);
+    if (W.__linked.length > 2000) W.__linked.splice(0, 1000);
+    return link.call(this, p);
+  };
   const tick = () => {
     const L = W.__lobby;
     W.__frames.push([performance.now(), L?.mode?.().room ?? null, L?.renderer?.info.render.frame ?? 0, W.__links, L?.renderer?.info.programs?.length ?? 0]);
@@ -36,6 +43,7 @@ async function visit(p, id, kind) {
     linksToFirst: f[first][3] - before[3], links1s: after1s[3] - before[3], linksAll: last[3] - before[3],
     programsBefore: before[4], programsAfter: last[4], loaded: +(tEnd - t0).toFixed(0), mode: await p.evaluate(() => window.__lobby.mode()) };
   r.ratio = +(r.longest1s / r.steady).toFixed(2);
+  if (kind !== 'first') r.linked = await p.evaluate((t) => window.__linked.filter((x) => x[0] >= t).map((x) => x[1]), t0);
   console.log(JSON.stringify(r));
   return r;
 }
