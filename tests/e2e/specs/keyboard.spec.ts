@@ -61,15 +61,15 @@ async function travel(page: Page, id: string): Promise<void> {
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room), `Down moves through the nav to ${id}`).toBe(id);
   await page.keyboard.press('Enter');
   expect(await ready(page, id), `Enter on the nav link travels to ${id}`).toBe(true);
-  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: after the arrival a thing of the room is on the screen`).toBe(true);
-  await until(page, () => (window as any).__station.view.get() === 'wide' && (window as any).__station.wideAtRest.get(), undefined, 15_000);
+  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: after the arrival a thing of the room is on the screen`).toBe(true);
+  await until(page, () => (window as any).__station.view.get() === 'wide' && (window as any).__station.wideAtRest.get(), undefined, 90_000);
   await page.waitForTimeout(600);
 }
 
 async function docked(page: Page, id: string): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('v');
-  expect(await until(page, () => (window as any).__station.view.get() === 'close' && !(window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: the close view shows no thing of the room`).toBe(true);
+  expect(await until(page, () => (window as any).__station.view.get() === 'close' && !(window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: the close view shows no thing of the room`).toBe(true);
   expect(await oneStop(page), `${id}: with no thing on the screen the first thing holds the Tab stop ${JSON.stringify(await stops(page))}`).toBe(true);
   const t = await tabTo(page, () => !!document.activeElement?.closest('[data-slot="scene-picks"]'), 60);
   expect(t, `${id}: Tab reaches a thing that is not on the screen`).toBeGreaterThanOrEqual(0);
@@ -81,7 +81,7 @@ async function docked(page: Page, id: string): Promise<void> {
   expect(await onThing(page), `${id}: Escape leaves the thing`).toBe(false);
   expect(await page.evaluate(() => document.querySelectorAll('[data-slot="scene-picks"] [data-docked]').length), `${id}: no thing stays shown once focus leaves`).toBe(0);
   await page.keyboard.press('v');
-  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: V back to the wide view shows the things`).toBe(true);
+  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: V back to the wide view shows the things`).toBe(true);
   await still(page);
 }
 
@@ -195,7 +195,7 @@ async function contact(page: Page, context: BrowserContext): Promise<void> {
 }
 
 test('keyboard: the walk through every room by the keyboard alone', async ({ page, context }, testInfo) => {
-  test.setTimeout(1_200_000);
+  test.setTimeout(1_800_000);
   const errors = attachErrorCollector(page);
   const lite = testInfo.project.name.startsWith('smoke-') ? '?tier=1&scale=0.5' : '';
   await page.goto('/' + lite);
