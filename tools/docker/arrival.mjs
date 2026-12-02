@@ -45,7 +45,7 @@ function hooks() {
 }
 async function traced(p, cdp, fn) {
   if (!cdp) return [await fn(), null];
-  await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,toplevel,gpu,v8.execute', transferMode: 'ReturnAsStream' });
+  await cdp.send('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,toplevel,gpu,disabled-by-default-gpu.service,v8.execute', transferMode: 'ReturnAsStream' });
   const r = await fn();
   const done = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok));
   await cdp.send('Tracing.end');
@@ -56,6 +56,7 @@ async function traced(p, cdp, fn) {
   const j = JSON.parse(text);
   return [r, Array.isArray(j) ? j : j.traceEvents];
 }
+const GENERIC = /^(RunTask|ThreadControllerImpl::RunTask|Scheduler::RunTask|ThreadPool_RunTask|RunMicrotasks|HandlePostMessage|GPUTask|GpuChannel::ExecuteDeferredRequest|TaskGraphRunner::RunTask|SequenceManager.*|ThreadController.*)$/;
 function inTrace(events, mark, a, b) {
   const stamp = events.find((e) => e.name === 'TimeStamp' && e.args?.data?.message === mark.label);
   if (!stamp) return null;
@@ -67,12 +68,12 @@ function inTrace(events, mark, a, b) {
     const s = e.ts / 1000 - off, t = s + e.dur / 1000;
     if (t < a || s > b) continue;
     const th = threads.get(e.pid + ':' + e.tid) || '?';
-    if (!/CrRendererMain|CrGpuMain|VizCompositor|DedicatedWorker/.test(th)) continue;
+    if (!/CrRendererMain|CrGpuMain|VizCompositor|DedicatedWorker/.test(th) || GENERIC.test(e.name)) continue;
     const name = e.name === 'FunctionCall' ? 'FunctionCall ' + (e.args?.data?.functionName || '') + ' ' + String(e.args?.data?.url || '').split('/').pop() + ':' + (e.args?.data?.lineNumber ?? '') : e.name;
     const k = th.replace(/\d+$/, '') + ' | ' + name, ms = Math.min(t, b) - Math.max(s, a);
     by.set(k, (by.get(k) || 0) + ms);
   }
-  return [...by].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, ms]) => k + ' ' + ms.toFixed(1));
+  return [...by].sort((x, y) => y[1] - x[1]).slice(0, 18).map(([k, ms]) => k + ' ' + ms.toFixed(1));
 }
 async function visit(p, cdp, id, kind) {
   const label = 'arrival:' + id + ':' + kind;
@@ -86,7 +87,7 @@ async function visit(p, cdp, id, kind) {
   let first = -1;
   for (let i = 1; i < f.length; i++) if (f[i][1] === id && f[i][2] > f[i - 1][2]) { first = i; break; }
   const tf = f[first][0], ivals = [];
-  for (let i = first + 1; i < f.length; i++) if (f[i][0] <= tf + 1000) ivals.push([f[i - 1][0], f[i][0], f[i][3] - f[i - 1][3], f[i][4] - f[i - 1][4], i - first]);
+  for (let i = first + 1; i < f.length; i++) if (f[i - 1][0] < tf + 1000) ivals.push([f[i - 1][0], f[i][0], f[i][3] - f[i - 1][3], f[i][4] - f[i - 1][4], i - first]);
   const steady = [];
   for (let i = 1; i < f.length; i++) if (f[i - 1][0] >= tf + STEADY_AT && f[i][0] <= tf + STEADY_AT + STEADY_FOR) steady.push(f[i][0] - f[i - 1][0]);
   const worst = ivals.reduce((m, x) => (x[1] - x[0] > m[1] - m[0] ? x : m), ivals[0]);
