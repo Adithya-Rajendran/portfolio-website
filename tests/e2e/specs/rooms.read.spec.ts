@@ -203,16 +203,42 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
     await focus(p, pl.i); await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000); await p.waitForTimeout(1600);
     countOf[pl.i] = (await snap(p)).count;
   }
-  await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(1800);
+  const target = (i) => p.evaluate((i) => {
+    const THREE = window.__modules.THREE, l = window.__lobby, m = l.picks[i].mesh, cam = l.camera, W = innerWidth, H = innerHeight;
+    cam.updateMatrixWorld(true); m.updateWorldMatrix(true, false); m.geometry.computeBoundingSphere();
+    const b = m.geometry.boundingSphere, c = b.center.clone().applyMatrix4(m.matrixWorld), v = c.clone().project(cam);
+    const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(b.radius * m.matrixWorld.getMaxScaleOnAxis());
+    const x0 = (v.x * 0.5 + 0.5) * W, y0 = (-v.y * 0.5 + 0.5) * H, r = Math.abs(c.clone().add(side).project(cam).x - v.x) * 0.5 * W;
+    const ray = new THREE.Raycaster(), live = l.picks.filter((q) => !q.live || q.live()).map((q) => q.mesh), top = (x, y) => document.elementFromPoint(x, y);
+    let best = null;
+    for (let dy = -r; dy <= r; dy += 3) for (let dx = -r; dx <= r; dx += 3) {
+      const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy);
+      if (d > r || (best && d >= best.d) || x < 1 || y < 1 || x > W - 1 || y > H - 1 || !top(x, y)?.matches('canvas#scene')) continue;
+      ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), cam);
+      if (ray.intersectObjects(live, false)[0]?.object === m) best = { x, y, d };
+    }
+    const over = top(x0, y0);
+    return { x: x0, y: y0, z: v.z, best: best && { x: best.x, y: best.y }, over: over ? over.tagName.toLowerCase() + (over.id ? '#' + over.id : '') + (over.className && typeof over.className === 'string' ? '.' + over.className.trim().split(/\s+/).join('.') : '') : null };
+  }, i);
+  const wide = async () => { await p.evaluate(() => window.__lobby.setFocus(null)); return until(p, () => { const s = window.__station; return s.wideAtRest.get() && !s.gliding.get() && !s.focused.get(); }, null, 60000); };
+  const aim = async (i) => {
+    let t = await target(i);
+    for (let n = 0, moved = Infinity; !phone && t.best && n < 10 && moved > 2; n++) {
+      await p.mouse.move(t.best.x, t.best.y); await p.waitForTimeout(500);
+      const was = t.best; t = await target(i); moved = t.best ? Math.hypot(t.best.x - was.x, t.best.y - was.y) : Infinity;
+    }
+    return t;
+  };
+  chk(2, await wide(), 'with no focus the camera comes to rest in the wide view');
   for (const pl of places) {
     if (!pl.project || !countOf[pl.i]) continue;
-    const at = await p.evaluate(async (i) => { const l = window.__lobby, m = l.picks[i].mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
-      m.geometry.computeBoundingSphere(); const v = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld).project(l.camera);
-      return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, z: v.z }; }, pl.i);
-    if (!(at.x > 4 && at.x < W - 4 && at.y > 4 && at.y < H - 4 && at.z < 1)) { note(`${pl.what} is off the screen in the room's own view (${Math.round(at.x)}, ${Math.round(at.y)}): reached with the arrow keys instead`); continue; }
-    await tapAt(p, at.x, at.y, phone); await p.waitForTimeout(1200); const s = await snap(p);
-    chk(2, s.count === countOf[pl.i] && s.enter, `a ${phone ? 'tap' : 'click'} on ${pl.what} at ${Math.round(at.x)},${Math.round(at.y)} focuses it and offers READ`, { count: s.count, want: countOf[pl.i], enter: s.enter });
-    await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(600);
+    const t = await aim(pl.i);
+    if (!(t.x > 4 && t.x < W - 4 && t.y > 4 && t.y < H - 4 && t.z < 1)) { note(`${pl.what} is off the screen in the room's own view (${Math.round(t.x)}, ${Math.round(t.y)}): reached with the arrow keys instead`); continue; }
+    if (!t.best) { note(`${pl.what} lies under ${t.over} in the room's own view: reached with the arrow keys instead`); continue; }
+    await tapAt(p, t.best.x, t.best.y, phone);
+    await until(p, (want) => document.querySelector('#count')?.textContent === want && !window.__station.gliding.get(), countOf[pl.i], 20000); const s = await snap(p);
+    chk(2, s.count === countOf[pl.i] && s.enter, `a ${phone ? 'tap' : 'click'} on ${pl.what} at ${Math.round(t.best.x)},${Math.round(t.best.y)} focuses it and offers READ`, { count: s.count, want: countOf[pl.i], enter: s.enter, state: s.state, centre: [Math.round(t.x), Math.round(t.y)], over: t.over });
+    chk(2, await wide(), `after ${pl.what} the camera comes back to rest in the wide view`);
   }
   chk(2, errs.length === 0, 'no pageerror, console error or failed request', [...new Set(errs)].slice(0, 6));
   await p.close();
