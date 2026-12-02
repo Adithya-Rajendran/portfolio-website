@@ -14,7 +14,7 @@ This reference gives the files that the page generator (`src/pages/site/`) write
 | `blog/`: the list of posts, a page for each post, `index.json`, and their images and files | [The pages of the Library](blog-pages.md) |
 | `about/`, `portfolio/`, `experience/`, `contact/` | [The pages of the rooms](room-pages.md) |
 | The tags in the head of each page | [The head of a page](page-head.md) |
-| `portfolio/index.json`, `profile.json` | [The reference of the JSON files](site-json.md) |
+| `portfolio/index.json`, `profile.json`, and `article.json` in the directory of each page that has an article | [The reference of the JSON files](site-json.md) |
 | `media/, feed.xml, sitemap.xml, llms.txt, _redirects, /resume/` | [The reference of the endpoints](endpoints.md) |
 
 ## Rules

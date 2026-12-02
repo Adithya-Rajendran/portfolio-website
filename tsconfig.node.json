@@ -12,6 +12,7 @@
     "tests/**/*.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
+    "src/**/*.setup.ts",
     "src/pages/site/**/*.ts",
     "src/pages/site/**/*.tsx",
     "src/globals.d.ts"

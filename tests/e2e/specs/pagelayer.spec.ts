@@ -11,7 +11,7 @@ const BRIDGE = ['Agent', 'match', 'platform'];
 const ROUTER = ['Router'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...ROUTER, ...BRIDGE];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
-const READING = [...INSPECTING, 'Reader', 'pointer', 'popup', 'attrs'];
+const READING = [...INSPECTING, 'Reader', 'views', 'pointer', 'popup', 'attrs'];
 const DEMO = [...AT_REST, 'Demo', 'field-context'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
@@ -107,6 +107,7 @@ test.describe('page layer', () => {
     await page.waitForFunction(() => (window as any).__lobby.reader.state() === 'open', undefined, { timeout: 60_000 });
     expect(outside(seen(), READING)).toEqual([]);
     expect(seen()).toContain('Reader');
+    expect(seen()).toContain('views');
     const reader = page.locator('#reader');
     await expect(reader).toHaveAttribute('role', 'region');
     await expect(reader.locator('article.post')).toHaveCount(1);

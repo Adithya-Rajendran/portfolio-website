@@ -5,6 +5,7 @@ import { flush } from 'solid-js';
 import { settle } from '@ui-sdk/core/testing';
 import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import type { Content, ReaderFrame } from '../../engine/types.ts';
+import type { PostView } from '../components/article/types.ts';
 import { StationContext, stationState } from '../state/station.ts';
 import { ContentContext } from '../state/content.ts';
 import { fakeStation } from '../test/fake-station.ts';
@@ -16,6 +17,11 @@ import { Reader } from './Reader.tsx';
 const WORDS = { label: 'What is being read', back: 'CLOSE', contents: 'CONTENTS', copy: 'COPY', copied: 'COPIED', copyCode: 'Copy this code', failed: 'This could not be opened.', progress: 'How far this is read', notes: 'Notes' };
 const CONTENT = { brand: 'B', credit: '', reader: WORDS, rooms: { writing: { nav: 'LIBRARY' } }, display: { hint: {} } } as unknown as Content;
 const HERE = location.pathname;
+const OTHER: PostView = {
+  kind: 'post', slug: 'other', title: 'Another post', description: 'The lede.', published: { iso: '2026-01-02', text: '2 January 2026' }, minutes: 1,
+  revised: null, tags: [], takeaways: [], changelog: [], next: null,
+  body: [{ kind: 'h', level: 2, id: 'three', nodes: [['text', 'Three']] }, { kind: 'p', nodes: [['text', 'Words of the other post.']] }],
+};
 const FILLER = '<p>' + 'Words of the post. '.repeat(400) + '</p>';
 
 beforeAll(async () => {
@@ -184,6 +190,15 @@ describe('Reader', () => {
     await open('/no/such/page/');
     expect(host().querySelector('.reader-error')?.textContent).toBe(WORDS.failed);
     expect(host().classList.contains('plain')).toBe(true);
+  });
+
+  it('draws the article of another path from its data', async () => {
+    vi.spyOn(window, 'fetch').mockImplementation(async (input) => (String(input) === 'blog/other/article.json' ? new Response(JSON.stringify(OTHER)) : new Response('', { status: 404 })));
+    const { host, open } = show();
+    await open('/blog/other/');
+    expect(host().querySelector('.reader-scroll article.post[data-slug="other"] .post-lede')?.textContent).toBe('The lede.');
+    expect(host().querySelector('.reader-title')?.textContent).toBe('Another post');
+    expect([...host().querySelectorAll('.reader-rail a')].map((a) => a.getAttribute('href'))).toEqual(['#three']);
   });
 
   it('makes no Solid diagnostics and no silent holds', async () => {
