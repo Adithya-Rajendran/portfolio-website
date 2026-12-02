@@ -142,7 +142,31 @@ describe('scene-picks', () => {
     rects.set('c', null);
     frame();
     await view.settle();
-    expect(document.activeElement).not.toBe(item('c'));
+    expect(document.activeElement, 'with no thing on the screen, focus stays in the group').toBe(item('c'));
+    rects.set('b', box(100, 100));
+    frame();
+    await view.settle();
+    expect(document.activeElement, 'and goes to a thing that shows again').toBe(item('b'));
+  });
+
+  it('gives the tab stop to the first thing while no thing shows, and moves in the order of the things', async () => {
+    const { view, rects, item, press, frame } = setup();
+    rects.set('b', null);
+    rects.set('c', null);
+    frame();
+    await view.settle();
+    expect(THINGS.map((t) => item(t.id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    await view.keys('Tab');
+    expect(document.activeElement).toBe(item('a'));
+    press('a', 'ArrowRight');
+    await view.settle();
+    expect(document.activeElement).toBe(item('b'));
+    press('b', 'End');
+    await view.settle();
+    expect(document.activeElement).toBe(item('c'));
+    press('c', 'ArrowUp');
+    await view.settle();
+    expect(document.activeElement).toBe(item('b'));
   });
 
   it('lets Escape leave the group when nothing is inspected, and clears what was said', async () => {

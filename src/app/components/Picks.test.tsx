@@ -17,6 +17,10 @@ const PICKS: StationPick[] = [
   { id: 'door', name: 'ATRIUM', verb: 'ENTER', kind: 'door', canRead: false },
   { id: 'terminal', name: 'CATALOGUE', verb: 'BROWSE', kind: 'terminal', canRead: false, cue: CUE },
 ];
+const NEXT: StationPick[] = [
+  { id: 'p4', name: 'THE BOOK ON THE TABLE', verb: 'READ', kind: 'thing', canRead: false },
+  { id: 'p5', name: 'ATRIUM', verb: 'ENTER', kind: 'door', canRead: false },
+];
 
 function show() {
   const fake = fakeStation();
@@ -119,6 +123,31 @@ describe('Picks', () => {
     expect(proxy('terminal')!.getAttribute('aria-pressed')).toBe('true');
     frame();
     expect(mirror.state().lock).toBe(null);
+  });
+
+  it('gives the tab stop to the first thing of the next room, also while no thing of it shows', async () => {
+    const { values, rects, frame } = show();
+    expect(await until(() => !!proxy('terminal'))).toBe(true);
+    frame();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(proxy('door'));
+    (document.activeElement as HTMLElement).blur();
+    values.picks.set(NEXT);
+    frame();
+    const stops = () => [...document.querySelectorAll<HTMLElement>('[data-slot="scene-picks"] button')].filter((b) => b.getAttribute('tabindex') === '0').map((b) => b.dataset.pick);
+    expect(await until(() => !!proxy('p5') && !proxy('door'))).toBe(true);
+    frame();
+    expect(await until(() => stops().join() === 'p4'), `the stops are ${stops().join()}`).toBe(true);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(proxy('p4'));
+    await userEvent.keyboard('{ArrowRight}');
+    await ready();
+    expect(document.activeElement).toBe(proxy('p5'));
+    rects.set('p5', rectAt(300, 200, 80, 60));
+    frame();
+    await ready();
+    expect(document.activeElement).toBe(proxy('p5'));
+    expect(stops()).toEqual(['p5']);
   });
 
   it('makes no Solid diagnostics and no silent holds', async () => {

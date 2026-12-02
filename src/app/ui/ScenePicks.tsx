@@ -21,6 +21,7 @@ export interface ScenePicksOptions {
 }
 
 const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 const FAR: SpatialRect = { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 };
 const PARK = 'translate(-9999px, -9999px)';
 
@@ -54,13 +55,20 @@ export const scenePicks = definePrimitive({
     const opts = () => context.options();
     const rect = (id: string) => opts().rectOf?.(id) ?? null;
     const thing = (id: string) => opts().things?.find((t) => t.id === id);
+    const reachable = (id: string) => rect(id) !== null || !(opts().things ?? []).some((t) => rect(t.id) !== null);
     const change = createChange(context);
+    const spatial = spatialMove({ rect: (_el, key) => rect(key) ?? FAR });
     const roving = createRovingFocus(context, {
       slot: 'item',
       key: 'focused',
-      move: spatialMove({ rect: (_el, key) => rect(key) ?? FAR }),
-      focusable: (item) => rect(item.key) !== null,
-      claims: (state, item) => rect(item.key) !== null && (state.value === null || item.key === state.value),
+      move: (event, at) => {
+        const step = STEPS[event.key];
+        if (!step || at.items.some((item) => rect(item.key) !== null)) return spatial(event, at);
+        const i = at.items.findIndex((item) => item.key === at.from.key) + step;
+        return at.items[Math.max(0, Math.min(at.items.length - 1, i))]?.key;
+      },
+      focusable: (item) => reachable(item.key),
+      claims: (state, item) => reachable(item.key) && (state.value === null || item.key === state.value),
     });
     const placed = new WeakMap<HTMLElement, number[]>();
     let seen = '';
@@ -102,7 +110,7 @@ export const scenePicks = definePrimitive({
       roving.check();
       const active = document.activeElement;
       const mine = elements(context, 'item').find((p) => p.el === active);
-      if (!mine || rect(mine.key) !== null) return;
+      if (!mine || reachable(mine.key)) return;
       if (roving.items().length) roving.focus();
       else (active as HTMLElement).blur();
     }
