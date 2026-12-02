@@ -58,12 +58,11 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
   chk(2, placards.length === 0 && exhibits.length === named.length, `Fabrication's wall cards are not sources (0 of them offer anything to read); its ${named.length} exhibits do`, { placards: placards.length, exhibits: exhibits.length });
   chk(2, await p.evaluate(() => window.__lobby.picks.every((q) => q.mesh.userData?.screen === undefined)), 'no wall screen of Fabrication is a pick at all (not clickable, not on the tour)');
   chk(2, exhibits.every((q, i) => q.url === named[i]?.url), "each exhibit offers the project content.json's exhibits names for it", { exhibits: exhibits.map((q) => q.url), want: named.map((q) => q?.url) });
-  const countOf = {};
   const places = exhibits.map((q, i) => ({ ...q, what: `exhibit ${i + 1}`, project: named[i] }));
   for (const [n, pl] of places.entries()) {
     const pr = pl.project; if (!pr) continue;
     await focus(p, pl.i); const ready = await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000); await p.waitForTimeout(1600);
-    const s0 = await snap_(p); countOf[pl.i] = s0.count;
+    const s0 = await snap_(p);
     chk(2, s0.enter && s0.bar, `${pl.what} (${pr.slug}): focusing it shows READ (#enter) in the bar`, { enter: s0.enter, bar: s0.bar });
     chk(2, ready, `${pl.what}: the READ pick is live and its glyph shown`);
     const r = await settledBox(p);
@@ -88,18 +87,6 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
     chk(2, closed && a.path === '/portfolio/' && a.title === content.rooms.projects.title, `${pl.what}: Escape closes it; the address is /portfolio/ and the tab title the room's`, { closed, path: a.path + a.hash, title: a.title });
     chk(2, a.count === s0.count && a.enter && live.live && live.glyph, `${pl.what}: and the visitor is back at the pick that offered it (same position in the tour, READ offered again)`, { before: s0.count, after: a.count, enter: a.enter, glyph: live.glyph });
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
-  }
-
-  await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(1800);
-  for (const pl of places) {
-    if (!pl.project || !countOf[pl.i]) continue;
-    const at = await p.evaluate(async (i) => { const l = window.__lobby, m = l.picks[i].mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
-      m.geometry.computeBoundingSphere(); const v = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld).project(l.camera);
-      return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, z: v.z }; }, pl.i);
-    if (!(at.x > 4 && at.x < W - 4 && at.y > 4 && at.y < H - 4 && at.z < 1)) { note(`${pl.what} is off the screen in the room's own view (${Math.round(at.x)}, ${Math.round(at.y)}): reached with the arrow keys instead`); continue; }
-    await tapAt(p, at.x, at.y, phone); await p.waitForTimeout(1200); const s = await snap_(p);
-    chk(2, s.count === countOf[pl.i] && s.enter, `a ${phone ? 'tap' : 'click'} on ${pl.what} at ${Math.round(at.x)},${Math.round(at.y)} focuses it and offers READ`, { count: s.count, want: countOf[pl.i], enter: s.enter });
-    await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(600);
   }
 
   {
@@ -199,5 +186,35 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
     chk(10, kerrs.length === 0, 'no pageerror, console error or failed request', [...new Set(kerrs)].slice(0, 6));
     await k.close();
   }
+  S.finish();
+});
+
+test('rooms.read: a click on each exhibit of Fabrication focuses it and offers READ', async ({ context, profile }) => {
+  test.setTimeout(600_000);
+  const S = checklist(profile.name), { chk, note } = S;
+  const { projects, content } = await load();
+  const P = profileOf(profile), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
+  await context.addInitScript(spy);
+  const p = await open(context, '/portfolio/', 'projects', errs), exhibits = (await sources(p)).filter((q) => q.kind === 'sphere');
+  const named = content.rooms.projects.exhibits.map((slug) => projects.find((q) => q.slug === slug) ?? null);
+  const places = exhibits.map((q, i) => ({ ...q, what: `exhibit ${i + 1}`, project: named[i] })), countOf = {};
+  for (const pl of places) {
+    if (!pl.project) continue;
+    await focus(p, pl.i); await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000); await p.waitForTimeout(1600);
+    countOf[pl.i] = (await snap(p)).count;
+  }
+  await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(1800);
+  for (const pl of places) {
+    if (!pl.project || !countOf[pl.i]) continue;
+    const at = await p.evaluate(async (i) => { const l = window.__lobby, m = l.picks[i].mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+      m.geometry.computeBoundingSphere(); const v = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld).project(l.camera);
+      return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, z: v.z }; }, pl.i);
+    if (!(at.x > 4 && at.x < W - 4 && at.y > 4 && at.y < H - 4 && at.z < 1)) { note(`${pl.what} is off the screen in the room's own view (${Math.round(at.x)}, ${Math.round(at.y)}): reached with the arrow keys instead`); continue; }
+    await tapAt(p, at.x, at.y, phone); await p.waitForTimeout(1200); const s = await snap(p);
+    chk(2, s.count === countOf[pl.i] && s.enter, `a ${phone ? 'tap' : 'click'} on ${pl.what} at ${Math.round(at.x)},${Math.round(at.y)} focuses it and offers READ`, { count: s.count, want: countOf[pl.i], enter: s.enter });
+    await p.evaluate(() => window.__lobby.setFocus(null)); await p.waitForTimeout(600);
+  }
+  chk(2, errs.length === 0, 'no pageerror, console error or failed request', [...new Set(errs)].slice(0, 6));
+  await p.close();
   S.finish();
 });
