@@ -545,6 +545,7 @@ This table gives the approved technical names and technical verbs of the project
 | room | name | rooms | One of the six areas of the station that a visitor can go to. |
 | rough | name | - | With a reflection that is not clear. |
 | roughness | name | - | The property of a material that makes its reflections less clear. |
+| round | name | rounds | Only in the memory spec: one visit to each room, then a return to the lobby. |
 | route | name | routes | The line of the route stops on the route map. |
 | route stop | name | route stops | One of the points on the line of the route map in Navigation. |
 | router | name | - | The part of the page layer that keeps the address of the page and tells the page each address that it goes to. |

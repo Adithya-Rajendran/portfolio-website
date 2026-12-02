@@ -104,7 +104,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   let nextId = 0;
   const idOf = (p: Pick) => { let id = ids.get(p); if (!id) { id = `p${++nextId}`; ids.set(p, id); byId.set(id, p); } return id; };
   const pickOf = (id: PickId | null | undefined) => (id == null ? null : byId.get(id) ?? null);
-  const tourOrder = () => (tour ??= orderOf(room!.picks, room!.CAM));
+  const tourOrder = (): Pick[] => (room ? (tour ??= orderOf(room.picks, room.CAM)) : []);
   const kindOf = (p: Pick): PickKind => (p.door ? 'door' : p === room?.terminal ? 'terminal' : p.station != null ? 'station' : p.click ? 'contact' : p.source ? 'exhibit' : 'thing');
 
   function focusedNow(): Focused | null {
@@ -147,7 +147,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     gliding.poll(); view$.poll();
     focused.poll();
   }
-  function step(d: number) { const t = tourOrder(), i = t.indexOf(focus.pick!); setFocus(t[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + t.length) % t.length]); }
+  function step(d: number) { if (busy) return; const t = tourOrder(), i = t.indexOf(focus.pick!); setFocus(t[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + t.length) % t.length]); }
   function travel(id: RoomId | '' | undefined, delay = 0) {
     if (id && !leaving) leaving = setTimeout(() => { if (host.travel) host.travel(id); else void enter(id); }, delay);
   }
@@ -162,7 +162,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     const label = content.rooms[id].loading;
     busy = true; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
-    if (room) { await sleep(500); room.dispose(); room = null; seen = null; lighting?.setRoom(null, post); }
+    if (room) { await sleep(500); setFocus(null); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); lighting?.setRoom(null, post); }
     roomState.set({ id: null, status: 'loading', progress: 0, label });
     let next: Room;
     try {
@@ -293,6 +293,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     reads: (url) => !!room?.reads(url),
     get volumesCount() { return room?.volumes?.length ?? 0; },
     focus(id, { travel: go = true } = {}) {
+      if (busy) return;
       const p = pickOf(id); setFocus(p);
       if (go && p?.door && !p.door.stops) travel(p.door.to, 1500);
     },
@@ -302,6 +303,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     choose(i) { focus.pick?.options?.[i]?.[1](); },
     travel: (to) => travel(to),
     read(id) {
+      if (busy) return false;
       if (id != null) {
         const p = pickOf(id); if (!p) return false;
         if (p !== focus.pick) { if (!p.enter?.()) return false; setFocus(p); }
