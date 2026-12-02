@@ -48,9 +48,7 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
       float w = exp(-2.29*dot(d, d));
       sum += s*w; ws += w; wmax = max(wmax, w);
       m1 += s; m2 += s*s; lo = min(lo, s); hi = max(hi, s);
-      float z = texelFetch(tDepth, q, 0).r;
-      if (z < zmin) { zmin = z; zq = q; }
-      mask = max(mask, texelFetch(tMask, q, 0).b);
+      if (x == 0 || y == 0) { float z = texelFetch(tDepth, q, 0).r; if (z < zmin) { zmin = z; zq = q; } }
     }
     vec3 cur = sum/max(ws, 1e-6);
     vec4 mv = texelFetch(tMask, zq, 0);
@@ -58,6 +56,7 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*0.3, uAlpha, speed);
     if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.1, 1.0);
     vec4 m0 = texelFetch(tMask, c0, 0);
+    mask = max(mv.b, m0.b);
     vec2 v0 = m0.b > 0.5 ? m0.rg : motion(c0, texelFetch(tDepth, c0, 0).r);
     alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 4.0)*0.025, 0.0, 0.1));
     alpha = max(alpha, mask*uReact);

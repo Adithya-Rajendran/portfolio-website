@@ -34,7 +34,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000), maxAniso = renderer.capabilities.getMaxAnisotropy();
   const mirror = createMirror(HDR_OK);
   const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, FLOAT), asked) : null;
-  const TAA = HDR_OK && num('taa', 1) > 0, TAA_MSAA = num('taamsaa', 4);
+  const TAA = HDR_OK && num('taa', 1) > 0, TAA_MSAA = num('taamsaa', 0);
   const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: num('taaalpha', 0.1), gamma: num('taagamma', 1.25), react: num('taareact', 0.1), floor: num('taafloor', 0.05) } : null,
     sharpen: num('taasharp', 0.25), look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
