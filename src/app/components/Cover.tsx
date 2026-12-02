@@ -39,7 +39,11 @@ export function Cover(props: CoverProps): JSX.Element {
         <div class="mark" aria-hidden="true">◯</div>
         <Show when={state.room().label} fallback={<div class="bar" />}>
           {(label) => {
-            const plain = () => <div class="bar"><i id="progress" style={{ width: `${state.room().progress * 100}%` }} /></div>;
+            const plain = () => (
+              <div class="bar" role="progressbar" aria-label={label()} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(state.room().progress * 100)}>
+                <i id="progress" style={{ width: `${state.room().progress * 100}%` }} />
+              </div>
+            );
             return (
               <Show when={bar()} fallback={plain()}>
                 {(ui) => <Dynamic component={ui()} class="bar" label={label()} fraction={state.room().progress} id="progress" fill="width" />}

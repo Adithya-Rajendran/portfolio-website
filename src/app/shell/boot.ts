@@ -183,7 +183,10 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     .catch((e: unknown) => { why = message(e); return null; });
   if (!layer) { station.dispose(); stayPlain('The page layer did not start: ' + why, 'load'); return; }
   const mounted = layer;
-  if (failed) mounted.fail(failureWords());
+  if (failed) {
+    mounted.fail(failureWords());
+    if (!document.getElementById('page')) coverFailure();
+  }
 
   let focusNow: Focused | null = null;
   station.focused.subscribe((f) => {

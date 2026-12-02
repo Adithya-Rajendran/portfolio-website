@@ -37,6 +37,9 @@ export function Reader(): JSX.Element {
     const made = { ui, notes: runWithOwner(owner, () => ui.createNotes()) };
     setLate(made);
     return made;
+  }, (e: unknown) => {
+    notesAsked = null;
+    throw e;
   }));
   const [title, setTitle] = createSignal('');
   const [heads, setHeads] = createSignal<Head[]>([]);
