@@ -54,13 +54,13 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     }
     vec3 cur = sum/max(ws, 1e-6);
     vec2 vel = motion(zq, zmin), hu = vUv + vel;
-    float alpha = uAlpha;
+    float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*0.5, uAlpha, speed);
     if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.1, 1.0);
     vec2 v0 = motion(c0, texelFetch(tDepth, c0, 0).r);
-    alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 2.0)*0.05, 0.0, 0.2));
+    alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 4.0)*0.025, 0.0, 0.1));
     alpha = max(alpha, mask*uReact);
     if (uReset > 0.5 || any(lessThan(hu, vec2(0.0))) || any(greaterThan(hu, vec2(1.0)))) alpha = 1.0;
-    vec3 mu = m1/9.0, sig = sqrt(max(m2/9.0 - mu*mu, 0.0)), g = vec3(mix(uGamma, 0.75, mask));
+    vec3 mu = m1/9.0, sig = sqrt(max(m2/9.0 - mu*mu, 0.0)), g = vec3(mix(mix(uGamma*1.2, uGamma*0.8, speed), 0.75, mask));
     vec3 bl = max(lo, mu - g*sig), bh = min(hi, mu + g*sig);
     bh = max(bh, bl);
     vec3 h = ycc(tm(history(hu)));
@@ -114,7 +114,7 @@ export class Taa {
   private readonly clear = new THREE.Color();
 
   constructor(fmt: Format, { alpha = 0.1, gamma = 1.25, react = 0.8 }: TaaOptions = {}) {
-    const rt = () => new THREE.WebGLRenderTarget(2, 2, { ...fmt, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const rt = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.history = [rt(), rt()];
     this.mask = new THREE.WebGLRenderTarget(2, 2, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.u.uAlpha.value = alpha; this.u.uGamma.value = gamma; this.u.uReact.value = react;
@@ -170,7 +170,7 @@ export class Taa {
       let moved = false;
       for (let i = 0; i < 16; i++) if (m[i] !== el[i]) { moved = true; m[i] = el[i]; }
       e.hot = moved && this.valid ? 2 : Math.max(0, e.hot - 1);
-      const on = e.o.visible && (e.hot > 0 || e.o instanceof THREE.Points);
+      const on = e.o.visible && e.hot > 0;
       if (on) { e.o.layers.enable(MASK_LAYER); n++; } else e.o.layers.disable(MASK_LAYER);
     }
     return n;
@@ -230,8 +230,9 @@ export class Taa {
   }
 
   bytes(bpp: number, depthBpp = 4) {
+    const hist = 8;
     const out = this.history[0].width * this.history[0].height, inside = this.mask.width * this.mask.height;
-    return { history: 2 * out * bpp, mask: inside, compose: inside * bpp, depth: inside * depthBpp };
+    return { history: 2 * out * hist, mask: inside, compose: inside * bpp, depth: inside * depthBpp };
   }
 
   materials(): THREE.Material[] { return [this.mResolve, ...this.generic.values()]; }
