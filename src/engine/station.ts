@@ -96,15 +96,6 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     });
   }
   async function warm(r: Room) {
-    const seen = new Set<THREE.Texture>(), upload = (v: unknown) => { if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); renderer.initTexture(v); } };
-    r.scene.traverse((o) => {
-      const m: unknown = Reflect.get(o, 'material');
-      for (const x of Array.isArray(m) ? m : [m]) {
-        if (!(x instanceof THREE.Material)) continue;
-        for (const v of Object.values(x)) upload(v);
-        if (x instanceof THREE.ShaderMaterial) for (const u of Object.values(x.uniforms)) upload(u.value);
-      }
-    });
     camera.position.copy(r.CAM); camera.lookAt(r.TGT); camera.updateMatrixWorld();
     draw(uTime.value);
     await drained(1500);
