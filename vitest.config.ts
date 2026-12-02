@@ -11,6 +11,7 @@ const component: TestProjectInlineConfiguration = {
   test: {
     name: 'component',
     include: ['src/**/*.test.tsx'],
+    globalSetup: ['src/app/components/article/pages.setup.ts'],
     fileParallelism: false,
     browser: { enabled: true, provider: playwright(), headless: true, instances: [{ browser: 'chromium' }] },
   },
