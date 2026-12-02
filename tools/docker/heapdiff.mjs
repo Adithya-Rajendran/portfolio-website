@@ -1,4 +1,4 @@
-// Heap snapshots over rounds of the six rooms: the objects made after one round that are still alive rounds later, by constructor
+// Heap snapshots over rounds of the six rooms: what each constructor holds at one round against a later round
 import { chromium } from 'playwright';
 const base = ((process.argv[2] !== '-' && process.argv[2]) || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
 const ROUNDS = +(process.argv[3] || 6), MARK = +(process.argv[4] || 4);
@@ -37,8 +37,9 @@ for (let round = 1; round <= ROUNDS; round++) {
   if (round === MARK) marked = await snapshot();
 }
 const last = await snapshot(), grown = new Map();
-let total = 0, count = 0;
-for (const [id, [key, size]] of last) if (!marked.has(id)) { const g = grown.get(key) || [0, 0]; g[0]++; g[1] += size; grown.set(key, g); total += size; count++; }
-console.log('heapdiff: alive at round', ROUNDS, 'and made after round', MARK + ':', count, 'objects,', (total / 1024).toFixed(1), 'KB');
-for (const [key, [c, sz]] of [...grown].sort((a, b2) => b2[1][1] - a[1][1]).slice(0, 40)) console.log('heapdiff:', (sz / 1024).toFixed(1).padStart(8), 'KB', String(c).padStart(6), key);
+const add = (nodes, sign) => { for (const [, [key, size]] of nodes) { if (key.startsWith('native:')) continue; const g = grown.get(key) || [0, 0]; g[0] += sign; g[1] += sign * size; grown.set(key, g); } };
+add(last, 1); add(marked, -1);
+const rows = [...grown].filter(([, g]) => g[0] || g[1]);
+console.log('heapdiff: round', ROUNDS, 'against round', MARK + ', JavaScript heap only:', (rows.reduce((a, [, g]) => a + g[1], 0) / 1024).toFixed(1), 'KB');
+for (const [key, [c, sz]] of rows.sort((a, b2) => Math.abs(b2[1][1]) - Math.abs(a[1][1])).slice(0, 40)) console.log('heapdiff:', (sz / 1024).toFixed(1).padStart(8), 'KB', String(c).padStart(6), key);
 await b.close();
