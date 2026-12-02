@@ -19,6 +19,25 @@ export interface PageLayer {
   mount(root: HTMLElement, options: MountOptions): Mounted;
 }
 
+const OPENING_MS = 4000;
+
+function underway(station: Station, fn: () => void): void {
+  const stops: Array<() => void> = [];
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    for (const stop of stops.splice(0)) stop();
+    fn();
+  };
+  const timer = setTimeout(go, OPENING_MS);
+  stops.push(() => clearTimeout(timer));
+  stops.push(station.view.subscribe((v) => { if (v === 'wide') go(); }));
+  stops.push(station.focused.subscribe((f) => { if (f) go(); }));
+  if (done) for (const stop of stops.splice(0)) stop();
+  else if (station.view.get() === 'wide' || station.focused.get()) go();
+}
+
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promise<PageLayer>, demo: Promise<Component | null>): Promise<void> {
@@ -205,6 +224,6 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   }
   station.start();
   const later = (fn: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 2000 }); else setTimeout(fn, 200); };
-  const first = station.onFrame(() => { first(); later(() => mounted.route()); });
+  const first = station.onFrame(() => { first(); underway(station, () => later(() => mounted.later())); });
   exposeLobby(station, { enter: (id) => lead(id), readPost: (url, fly) => { void readPost(url, fly); }, back, marks: () => mounted.display() });
 }
