@@ -56,7 +56,7 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 | Number of rounds | 6 |
 | Before each sample | The spec waits until the room has all its textures, then it calls `HeapProfiler.collectGarbage` 4 times |
 | Samples | One in `lobby` before round 1, and one after each return to `lobby` |
-| Values of a sample | `JSHeapUsedSize`, `Nodes` and `JSEventListeners` from `Performance.getMetrics`, `geometries` and `textures` from `renderer.info.memory`, and the number of shader programs in `renderer.info.programs` |
+| Values of a sample | `JSHeapUsedSize`, `Nodes` and `JSEventListeners` from `Performance.getMetrics`, `geometries` and `textures` from `renderer.info.memory`, the number of shader programs in `renderer.info.programs`, the number of calls to `linkProgram`, and the number of materials in the scene with `userData.retired` |
 
 | Check | Limit |
 |---|---|
@@ -65,6 +65,7 @@ This reference gives the files of the Playwright tests in `tests/e2e/`, which us
 | `JSEventListeners` of rounds 2 to 6 | Not more than round 2 |
 | `geometries` and `textures` of each round | Equal to the sample before round 1 |
 | Shader programs of rounds 2 to 6 | Not more than round 2, and a maximum of 256 |
+| Calls to `linkProgram` in rounds 2 to 6 | 0 |
+| Materials in the scene with `userData.retired` | 0 |
 
 - The spec writes the values of each sample to the log, and it attaches them to the result as `memory.json`.
-- The spec also writes to the log the change of `JSHeapUsedSize` over rounds 4 to 6, from the minimum to the maximum. It does not check this value.

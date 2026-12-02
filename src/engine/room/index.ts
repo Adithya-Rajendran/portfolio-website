@@ -63,6 +63,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
 
   const unused = tex.check();
   { const was = renderer.getRenderTarget(); renderer.setRenderTarget(mirror.rt); renderer.compile(scene, camera); renderer.setRenderTarget(was); }
+  programsOf(renderer).adopt(scene, DEV);
   await tex.finish();
   if (!DEV && unused.length) tex.forget(unused);
   const { probe, probeU, chart, shadow, liveRT, liveBlank } = k;
