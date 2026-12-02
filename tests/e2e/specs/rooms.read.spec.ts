@@ -203,23 +203,24 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
     await focus(p, pl.i); await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000); await p.waitForTimeout(1600);
     countOf[pl.i] = (await snap(p)).count;
   }
-  const target = (i) => p.evaluate((i) => {
+  const target = (i) => p.evaluate(([i, margin]) => {
     const THREE = window.__modules.THREE, l = window.__lobby, m = l.picks[i].mesh, cam = l.camera, W = innerWidth, H = innerHeight;
     cam.updateMatrixWorld(true); m.updateWorldMatrix(true, false); m.geometry.computeBoundingSphere();
     const b = m.geometry.boundingSphere, c = b.center.clone().applyMatrix4(m.matrixWorld), v = c.clone().project(cam);
     const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(b.radius * m.matrixWorld.getMaxScaleOnAxis());
     const x0 = (v.x * 0.5 + 0.5) * W, y0 = (-v.y * 0.5 + 0.5) * H, r = Math.abs(c.clone().add(side).project(cam).x - v.x) * 0.5 * W;
     const ray = new THREE.Raycaster(), live = l.picks.filter((q) => !q.live || q.live()).map((q) => q.mesh), top = (x, y) => document.elementFromPoint(x, y);
+    const clear = (x, y) => [[0, 0], ...Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4) * margin, Math.sin(k * Math.PI / 4) * margin])].every(([ox, oy]) => top(x + ox, y + oy)?.matches('canvas#scene'));
     let best = null;
     for (let dy = -r; dy <= r; dy += 3) for (let dx = -r; dx <= r; dx += 3) {
       const x = x0 + dx, y = y0 + dy, d = Math.hypot(dx, dy);
-      if (d > r || (best && d >= best.d) || x < 1 || y < 1 || x > W - 1 || y > H - 1 || !top(x, y)?.matches('canvas#scene')) continue;
+      if (d > r || (best && d >= best.d) || x < 1 || y < 1 || x > W - 1 || y > H - 1 || !clear(x, y)) continue;
       ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), cam);
       if (ray.intersectObjects(live, false)[0]?.object === m) best = { x, y, d };
     }
     const over = top(x0, y0);
     return { x: x0, y: y0, z: v.z, best: best && { x: best.x, y: best.y }, over: over ? over.tagName.toLowerCase() + (over.id ? '#' + over.id : '') + (over.className && typeof over.className === 'string' ? '.' + over.className.trim().split(/\s+/).join('.') : '') : null };
-  }, i);
+  }, [i, phone ? 24 : 0]);
   const wide = async () => { await p.evaluate(() => window.__lobby.setFocus(null)); return until(p, () => { const s = window.__station; return s.wideAtRest.get() && !s.gliding.get() && !s.focused.get(); }, null, 60000); };
   const aim = async (i) => {
     let t = await target(i);
