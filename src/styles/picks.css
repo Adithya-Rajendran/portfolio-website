@@ -27,3 +27,7 @@
 #cue.first.on .lock-tag { transition: opacity .45s ease .7s; }
 @media (max-width: 480px) { #cue .lock-tag { font-size: 10px; letter-spacing: .24em; gap: 9px; } #cue .lock-verb { padding-left: 9px; } }
 .picks .pick { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; background: none; opacity: 0; pointer-events: none; transform: translate(-9999px, -9999px); }
+.picks .pick[data-docked] { left: 50%; top: 64vh; width: auto; height: auto; max-width: calc(100vw - 32px); transform: translateX(-50%); opacity: 1; pointer-events: auto; z-index: 3;
+  padding: 6px 10px; background: rgba(2,5,9,.62); border-left: 1px solid var(--cy); color: var(--fg); font: inherit; font-size: 11px; letter-spacing: .3em; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: 2px solid var(--cy); outline-offset: 3px; backdrop-filter: blur(6px); text-shadow: 0 1px 8px #000; }
+.picks .pick[data-docked]::after { content: attr(aria-label); }

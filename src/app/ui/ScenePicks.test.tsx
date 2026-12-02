@@ -158,9 +158,15 @@ describe('scene-picks', () => {
     expect(THINGS.map((t) => item(t.id).getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
     await view.keys('Tab');
     expect(document.activeElement).toBe(item('a'));
+    await view.settle();
+    expect(item('a').hasAttribute('data-docked'), 'the thing in focus shows where it can be seen').toBe(true);
+    expect(item('a').style.transform).toBe('');
     press('a', 'ArrowRight');
     await view.settle();
     expect(document.activeElement).toBe(item('b'));
+    expect(item('b').hasAttribute('data-docked')).toBe(true);
+    expect(item('a').hasAttribute('data-docked'), 'a thing that loses focus is parked again').toBe(false);
+    expect(item('a').style.transform).toBe('translate(-9999px, -9999px)');
     press('b', 'End');
     await view.settle();
     expect(document.activeElement).toBe(item('c'));

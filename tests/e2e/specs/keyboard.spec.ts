@@ -61,7 +61,28 @@ async function travel(page: Page, id: string): Promise<void> {
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room), `Down moves through the nav to ${id}`).toBe(id);
   await page.keyboard.press('Enter');
   expect(await ready(page, id), `Enter on the nav link travels to ${id}`).toBe(true);
-  await page.waitForTimeout(1200);
+  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: after the arrival a thing of the room is on the screen`).toBe(true);
+  await until(page, () => (window as any).__station.view.get() === 'wide' && (window as any).__station.wideAtRest.get(), undefined, 15_000);
+  await page.waitForTimeout(600);
+}
+
+async function docked(page: Page, id: string): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('v');
+  expect(await until(page, () => (window as any).__station.view.get() === 'close' && !(window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: the close view shows no thing of the room`).toBe(true);
+  expect(await oneStop(page), `${id}: with no thing on the screen the first thing holds the Tab stop ${JSON.stringify(await stops(page))}`).toBe(true);
+  const t = await tabTo(page, () => !!document.activeElement?.closest('[data-slot="scene-picks"]'), 60);
+  expect(t, `${id}: Tab reaches a thing that is not on the screen`).toBeGreaterThanOrEqual(0);
+  expect(await until(page, () => {
+    const el = document.activeElement as HTMLElement, r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return el.hasAttribute('data-docked') && r.width > 20 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && s.opacity === '1' && s.outlineStyle !== 'none';
+  }, undefined, 5_000), `${id}: the thing in focus shows its name and a focus ring on the screen (${await active(page)})`).toBe(true);
+  await page.keyboard.press('Escape');
+  expect(await onThing(page), `${id}: Escape leaves the thing`).toBe(false);
+  expect(await page.evaluate(() => document.querySelectorAll('[data-slot="scene-picks"] [data-docked]').length), `${id}: no thing stays shown once focus leaves`).toBe(0);
+  await page.keyboard.press('v');
+  expect(await until(page, () => (window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 15_000), `${id}: V back to the wide view shows the things`).toBe(true);
+  await still(page);
 }
 
 async function viewBothWays(page: Page, id: string): Promise<void> {
@@ -189,6 +210,7 @@ test('keyboard: the walk through every room by the keyboard alone', async ({ pag
       await viewBothWays(page, id);
       await tour(page, id);
       await things(page, id);
+      if (id === 'about') await docked(page, id);
       if (id === 'writing') await library(page);
       if (id === 'comms') await contact(page, context);
     });

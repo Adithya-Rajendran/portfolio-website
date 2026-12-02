@@ -24,6 +24,7 @@ const MOVES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home'
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 const FAR: SpatialRect = { left: -1e6, right: -1e6, top: -1e6, bottom: -1e6 };
 const PARK = 'translate(-9999px, -9999px)';
+const DOCK = -1;
 
 export const thingLabel = (thing: { name: string; verb: string }): string => (thing.verb ? `${thing.name}: ${thing.verb}` : thing.name);
 
@@ -120,7 +121,13 @@ export const scenePicks = definePrimitive({
         const el = part.el as HTMLElement, r = rect(part.key);
         const next = r ? [r.left, r.top, r.right - r.left, r.bottom - r.top] : null, last = placed.get(el);
         if (r) visible += `${part.key}\n`;
-        if (!next) {
+        const dock = !next && el === el.ownerDocument.activeElement;
+        if (dock !== el.hasAttribute('data-docked')) { el.toggleAttribute('data-docked', dock); placed.delete(el); }
+        if (dock) {
+          if (last?.[0] === DOCK) continue;
+          placed.set(el, [DOCK]);
+          el.style.transform = ''; el.style.width = ''; el.style.height = '';
+        } else if (!next) {
           if (last?.length === 0) continue;
           placed.set(el, []);
           el.style.transform = PARK; el.style.width = '1px'; el.style.height = '1px';
@@ -172,7 +179,12 @@ export const scenePicks = definePrimitive({
       }),
       press: ({ api, key }, event) => api.press(key, event),
       on: { keydown: (event, { el, api }) => { if (el) api.keydown(event as KeyboardEvent, el); } },
-      bind: (el, part) => part.api.roving.bind(el, part),
+      bind: (el, part) => {
+        const leave = part.api.roving.bind(el, part), again = () => queueMicrotask(() => part.api.frame());
+        el.addEventListener('focus', again);
+        el.addEventListener('blur', again);
+        return () => { leave(); el.removeEventListener('focus', again); el.removeEventListener('blur', again); };
+      },
     }),
   }),
 });
