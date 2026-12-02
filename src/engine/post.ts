@@ -10,18 +10,30 @@ const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, e
 });
 
 export interface Look { threshold?: number; bloom?: number; contrast?: number; saturation?: number; vignette?: number; grain?: number; exposure?: number }
-export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look }
-type Format = { type: THREE.TextureDataType; format?: THREE.PixelFormat };
+export type Format = { type: THREE.TextureDataType; format?: THREE.PixelFormat };
+export interface PostEffects {
+  uniforms: Record<string, THREE.IUniform>;
+  pars: string;
+  compose: string;
+  bloom(post: Post): void;
+  final(post: Post): void;
+  targets(): Record<string, THREE.WebGLRenderTarget[]>;
+}
+export interface PostOptions { hdr?: boolean; packed?: boolean; msaa?: number; levels?: number; look?: Look; effects?: PostEffects | null }
+
+export const postFormat = (hdr: boolean, packed: boolean): Format => (!hdr ? { type: THREE.UnsignedByteType } : packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType });
 
 export class Post {
   renderer: THREE.WebGLRenderer; hdr: boolean; msaa: number; levels: number; fmt: Format;
   quad: THREE.Mesh<THREE.PlaneGeometry>; cam: THREE.Camera; scene: THREE.WebGLRenderTarget; bloom: THREE.WebGLRenderTarget[];
   mPre: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial;
   declare fxaa?: boolean;
+  effects: PostEffects | null; sceneDepth = false; defines: Record<string, boolean> = {};
+  private readonly warm = new Map<string, THREE.ShaderMaterial>();
 
-  constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {} }: PostOptions = {}) {
-    this.renderer = renderer; this.hdr = hdr; this.msaa = msaa; this.levels = levels;
-    this.fmt = !hdr ? { type: THREE.UnsignedByteType } : packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
+  constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {}, effects = null }: PostOptions = {}) {
+    this.renderer = renderer; this.hdr = hdr; this.msaa = msaa; this.levels = levels; this.effects = effects;
+    this.fmt = postFormat(hdr, packed);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     this.cam = new THREE.Camera();
     this.scene = this._makeScene();
@@ -80,8 +92,10 @@ export class Post {
       #else
       vec3 antialiased(vec2 uv){ return fetch(uv); }
       #endif
+      ${effects?.pars ?? ''}
       void main(){
-        vec3 c = antialiased(vUv) + texture2D(tBloom, vUv).rgb*uBloom;
+        vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
+        ${effects?.compose ?? 'c += bl*uBloom;'}
         vec2 q = (vUv - 0.5)*vec2(1.0, 0.82); c *= mix(1.0 - uVig, 1.0, smoothstep(0.84, 0.2, length(q)));
         float n = fract(sin(dot(gl_FragCoord.xy + mod(uTime, 10.0)*vec2(61.3, 47.9), vec2(12.9898, 78.233)))*43758.5453) - 0.5;
         c = max(c + n*uGrain*sqrt(c + 0.004), 0.0);
@@ -92,11 +106,12 @@ export class Post {
         gl_FragColor.rgb += n/255.0;
       }`, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
-        toneMappingExposure: { value: look.exposure ?? 0.9 } });
+        toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms });
   }
 
   _makeScene() {
-    const rt = new THREE.WebGLRenderTarget(4, 4, { ...this.fmt, samples: this.msaa, depthBuffer: true, stencilBuffer: false, resolveDepthBuffer: false });
+    const rt = new THREE.WebGLRenderTarget(4, 4, { ...this.fmt, samples: this.msaa, depthBuffer: true, stencilBuffer: false, resolveDepthBuffer: false,
+      ...(this.sceneDepth && !this.msaa && { depthTexture: new THREE.DepthTexture(4, 4) }) });
     rt.texture.generateMipmaps = false;
     return rt;
   }
@@ -108,7 +123,39 @@ export class Post {
     const { width, height } = this.scene; this.scene.dispose(); this.msaa = samples; this.scene = this._makeScene(); this.scene.setSize(width, height);
   }
 
-  setFXAA(on: boolean) { this.mFinal.defines = on ? { FXAA: 1 } : {}; this.mFinal.needsUpdate = true; this.fxaa = on; }
+  setSceneDepth(on: boolean) {
+    if (on === this.sceneDepth) return;
+    this.sceneDepth = on;
+    if (this.msaa) return;
+    const { width, height } = this.scene; this.scene.dispose(); this.scene = this._makeScene(); this.scene.setSize(width, height);
+  }
+
+  setDefines(next: Record<string, boolean>) {
+    const all = { ...this.defines, ...next };
+    if (Object.keys(all).every((k) => !!this.defines[k] === !!all[k])) return;
+    this.defines = all;
+    this.mFinal.defines = Object.fromEntries(Object.entries(all).filter(([, on]) => on).map(([k]) => [k, 1]));
+    this.mFinal.needsUpdate = true;
+  }
+
+  setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
+
+  async precompile(variants: Record<string, boolean>[]) {
+    const scene = new THREE.Scene();
+    for (const v of variants) {
+      const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
+      if (this.warm.has(key)) continue;
+      const m = this.mFinal.clone(); m.defines = Object.fromEntries(on.map((k) => [k, 1]));
+      this.warm.set(key, m);
+      const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
+    }
+    if (!scene.children.length) return;
+    const was = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(null);
+    const done = this.renderer.compileAsync(scene, this.cam);
+    this.renderer.setRenderTarget(was);
+    await done;
+  }
 
   setSize(w: number, h: number) {
     w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
@@ -128,18 +175,20 @@ export class Post {
       this.mDown.uniforms.t.value = b[i - 1].texture; this.mDown.uniforms.px.value.set(1 / b[i - 1].width, 1 / b[i - 1].height);
       this._pass(this.mDown, b[i]);
     }
+    this.effects?.bloom(this);
     for (let i = this.levels - 1; i > 0; i--) {
       this.mUp.uniforms.t.value = b[i].texture; this.mUp.uniforms.px.value.set(0.5 / b[i].width, 0.5 / b[i].height);
       this._pass(this.mUp, b[i - 1]);
     }
     }
+    this.effects?.final(this);
     const u = this.mFinal.uniforms; u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
     u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
     this._pass(this.mFinal, null);
     r.autoClear = autoClear;
   }
 
-  dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); }
+  dispose() { this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const m of this.warm.values()) m.dispose(); this.warm.clear(); }
 }
 
 export { Governor } from './governor.ts';

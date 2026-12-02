@@ -67,6 +67,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const { probe, probeU, chart, shadow, liveRT, liveBlank } = k;
   if (drone && probe && probeU) drone.setEnv((drone.lit=probeEnvironment(renderer,probeU,probe)).texture);
   const commsLit = comms && probe && probeU ? probeEnvironment(renderer, probeU, probe) : null; if (comms && commsLit) comms.setEnv(commsLit.texture);
+  const shadowDepth = shadow?.rt.depthTexture ?? null;
   const frame = new RoomFrame({ info, tex, phases, k, scene, sky, SUN, sunNow, PORTAL, pivots, liveCam, hologram, routeMap, drone, comms, reader, rp, screens });
   return {
     id, info, scene, picks: rp.picks, floors, hidden, CAM, TGT, chart, reader, terminal: rp.terminal, volumes, comms,
@@ -77,6 +78,12 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
     CLOSE: B(info.close || [0, 17.2, 2.15]), CLOSE_TGT: B(info.close_tgt || [0, 26, 2.6]), arc: info.holo ? 0.9 : 0.25,
     exposure: num('exp', info.exposure || 0.85),
     prepass: shadow ? (r) => frame.prepass(r) : null,
+    light: shadowDepth && info.portal ? {
+      shadow: shadowDepth, density: info.shafts?.density ?? 1, dust: info.shafts?.dust ?? 0.5, reach: info.shafts?.reach ?? 6,
+      readSun: (into) => { into.sunVP.copy(k.uSunVP.value); into.sunE.copy(k.uSunE.value); into.sun.copy(sunNow); into.portal.copy(PORTAL); into.axis.copy(sky.AXIS); },
+      showCone: (visible) => { if (sky.cone) sky.cone.visible = visible; },
+      litDust: (on) => { sky.beams.value = on ? 1 : 0; },
+    } : null,
     update: (t) => frame.update(t),
     capture: liveRT ? (r) => frame.capture(r) : null,
     dispose: () => { tex.dispose(); reader?.dispose(); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene); screens.dispose(); shadow?.rt.dispose(); shadow?.mat.dispose(); },

@@ -277,6 +277,24 @@ export interface RawContact {
   setLinkState(index: number | null, state: ContactLinkState): void;
 }
 
+export interface SunState {
+  sunVP: THREE.Matrix4;
+  sunE: THREE.Vector3;
+  sun: THREE.Vector3;
+  portal: THREE.Vector3;
+  axis: THREE.Vector3;
+}
+
+export interface RoomLight {
+  readonly shadow: THREE.Texture;
+  readonly density: number;
+  readonly dust: number;
+  readonly reach: number;
+  readSun(into: SunState): void;
+  showCone(visible: boolean): void;
+  litDust(on: boolean): void;
+}
+
 export interface Room {
   id: RoomId;
   info: RoomInfo;
@@ -301,6 +319,7 @@ export interface Room {
   read(url: string, fly: boolean): Promise<Pick | null>;
   prepass: ((renderer: THREE.WebGLRenderer) => void) | null;
   capture: ((renderer: THREE.WebGLRenderer) => void) | null;
+  light: RoomLight | null;
   update(t: number): void;
   dispose(): void;
 }
@@ -313,6 +332,7 @@ export interface Mode {
   scale: number;
   size: string;
   mirror: string;
+  fx: 'full' | 'cheap' | 'off';
 }
 
 export interface StationDebug {

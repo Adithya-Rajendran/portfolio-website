@@ -248,7 +248,7 @@ co.location = CAM_POS; co.rotation_euler = (CAM_TGT - CAM_POS).to_track_quat('-Z
 scene.render.engine = 'CYCLES'
 scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'
 light_level(2)
-scene['lobby'] = dict(room='about', exposure=1.4, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
+scene['lobby'] = dict(shafts=dict(density=0.45, dust=0.5, reach=6), room='about', exposure=1.4, cam=list(CAM_POS), tgt=list(CAM_TGT), close=list(CLOSE_POS), close_tgt=list(CLOSE_TGT), fov=50.0,
                       doors=DOORS, screens=['FX_screen0', 'FX_screen1'],
                       focus=[dict(c=[-0.31, 1.33, 0.5], r=0.95, dir=[0.15, -0.8, 0.58],
                                   boxes=[dict(c=[-0.316, 1.333, 0.46], size=[0.224, 0.31, 0.158], turn=0.01),
