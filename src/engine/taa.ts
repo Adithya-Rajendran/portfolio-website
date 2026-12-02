@@ -1,4 +1,4 @@
-// Temporal anti-aliasing and upscaling: Halton camera jitter, the mask of moving things, the history resolve in YCoCg with variance clipping, and its targets.
+// Temporal anti-aliasing and upscaling: Halton camera jitter, motion vectors of moving things, and the resolve pass in YCoCg with variance clipping.
 import * as THREE from 'three';
 import type { Format } from './post.ts';
 

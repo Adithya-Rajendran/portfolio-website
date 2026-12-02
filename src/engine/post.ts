@@ -193,7 +193,7 @@ export class Post {
 
   async precompile(variants: Record<string, boolean>[]) {
     const scene = new THREE.Scene();
-    const all = this.resolving ? variants.flatMap((v) => [{ ...v, FXAA: false, TAA: true }, { ...v, FXAA: false, TAA_COMPOSE: true }]) : variants;
+    const all: Record<string, boolean>[] = this.resolving ? variants.flatMap((v) => [{ ...v, FXAA: false, TAA: true }, { ...v, FXAA: false, TAA_COMPOSE: true }]) : variants;
     for (const v of all) {
       const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
       if (this.warm.has(key)) continue;
