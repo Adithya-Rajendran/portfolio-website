@@ -134,7 +134,7 @@ export class Post {
     const all = { ...this.defines, ...next };
     if (Object.keys(all).every((k) => !!this.defines[k] === !!all[k])) return;
     this.defines = all;
-    this.mFinal.defines = Object.fromEntries(Object.entries(all).filter(([, on]) => on).map(([k]) => [k, 1]));
+    this.mFinal.defines = Object.fromEntries(Object.keys(all).filter((k) => all[k]).sort().map((k) => [k, 1]));
     this.mFinal.needsUpdate = true;
   }
 
