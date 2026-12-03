@@ -62,7 +62,7 @@ The post passes add four effects of light to the image of the room.
 - Before it adds them, the pass limits the color of the frames before to the colors near the pixel in the new frame. As a result, a thing that moves does not show its positions in the frames before.
 - The sun shafts and the haze go into the frame before TAA. The bloom, the streaks and the lens light come from the image after TAA. Before TAA, a thin edge with much light changes too much between two frames.
 - A step after TAA makes the text and the edges sharp again.
-- TAA is only at `tier=0` with a `scale` of 0.7 or more, in place of MSAA. At `tier=1` and below a `scale` of 0.7, the room uses FXAA or MSAA as before. When the governor changes between the two, TAA starts again from the new frame.
+- TAA is only at `tier=0` with a `scale` of 0.7 or more. At `tier=1` and below a `scale` of 0.7, the room does not use TAA, and the image is the same as before TAA. When the governor changes between the two, TAA starts again from the new frame.
 - The query `taa=0` stops TAA on a DEV host. Then the image is the same as before TAA.
 
 ## Reflections
