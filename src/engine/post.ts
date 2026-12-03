@@ -16,6 +16,7 @@ export interface PostEffects {
   uniforms: Record<string, THREE.IUniform>;
   pars: string;
   compose: string;
+  haze?: { once: string; tap: string };
   bloom(post: Post): void;
   final(post: Post): void;
   targets(): Record<string, THREE.WebGLRenderTarget[]>;
@@ -122,7 +123,7 @@ export class Post {
     this.mFinal = mat(FINAL, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
         toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms, ...(taa && { uSharp: { value: sharpen } }) });
-    if (taa && hdr) this.taa = new Taa(this.fmt, taa);
+    if (taa && hdr) this.taa = new Taa(this.fmt, effects && { pars: effects.pars, haze: effects.haze ?? { once: '', tap: '' }, uniforms: effects.uniforms }, taa);
   }
 
   get resolving() { return this.taaOn && !!this.taa; }
@@ -169,6 +170,7 @@ export class Post {
     this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
     this.mPre.uniforms.gain.value = this.resolving ? this.taa!.bloom : 1;
+    if (this.taa) { this.taa.mResolve.defines = of(plain); this.taa.mResolve.needsUpdate = true; }
   }
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
@@ -222,9 +224,9 @@ export class Post {
     const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
     const u = this.mFinal.uniforms, taa = this.taa, depth = this.scene.depthTexture;
     if (this.taaOn && taa && depth) {
+      this.effects?.final(this);
       taa.resolve((m, t) => this._pass(m, t), this.scene, depth);
       if (!skipBloom) this._bloom(taa.output, 0.5 / b[0].width, 0.5 / b[0].height);
-      this.effects?.final(this);
       u.tScene.value = taa.output; u.tBloom.value = b[0].texture; u.uTime.value = time;
       u.uPx.value.set(1 / taa.width, 1 / taa.height);
     } else {
