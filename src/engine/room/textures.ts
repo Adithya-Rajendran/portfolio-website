@@ -6,12 +6,12 @@ import { B, num, uTime } from '../kit/index.ts';
 import { smallKTX2 } from '../ktx2small.js';
 import { CH_FIXED, type Phases } from './phases.ts';
 import type { SceneInfo } from './info.ts';
-import { UploadQueue, bands, type Staged, type Step } from './uploads.ts';
+import { UploadQueue, bands, type Step } from './uploads.ts';
 
 export type TexUniform = THREE.IUniform<THREE.Texture | null>;
 type Levels = THREE.CompressedTextureMipmap['data'][];
 interface LayerState { name: string; n: number; have: Set<number>; failed: Set<number>; whole: boolean; parts?: (Levels | undefined)[] | null }
-interface TexEntry { u: TexUniform; aniso: number; panorama: boolean; dead?: boolean; split?: boolean; full?: boolean; head?: ArrayBuffer | null; rank?: number; layer?: LayerState; store?: THREE.CompressedTexture | null; cut?: number }
+interface TexEntry { u: TexUniform; aniso: number; panorama: boolean; dead?: boolean; split?: boolean; full?: boolean; head?: ArrayBuffer | null; rank?: number; layer?: LayerState }
 type LayerEntry = TexEntry & { layer: LayerState };
 type Job = { entry: TexEntry; tail: string; rank?: number } | { entry: LayerEntry; k: number; rank?: number };
 type Cover = { first: [number, number, number] | null; at: [number, number, number]; rechosen: number; ok: boolean };
@@ -69,7 +69,6 @@ export class RoomTextures {
   coverSky: Cover | null = null;
   rechosen = 0;
   disposed = false;
-  reserving = false;
   streaming = false;
   updates = 0;
   frames = 0;
@@ -141,49 +140,11 @@ export class RoomTextures {
     });
   }
 
-  reserve(entry: TexEntry, small: THREE.CompressedTexture, head: ArrayBuffer, cut: number) {
-    const format = this.glFormat(small), gl = this.renderer.getContext(), dv = new DataView(head);
-    if (format === null || cut < 1 || head.byteLength < 44 || !('compressedTexSubImage3D' in gl)) return;
-    const W = dv.getUint32(20, true), H = Math.max(1, dv.getUint32(24, true)), n = dv.getUint32(40, true), m0 = small.mipmaps[0];
-    const per = m0.data.byteLength / (Math.ceil(m0.width / 4) * Math.ceil(m0.height / 4));
-    if (n !== small.mipmaps.length + cut || !Number.isInteger(per) || (W >> cut) !== m0.width) return;
-    const t = new THREE.CompressedTexture(Array.from({ length: n }, (_, i) => ({ width: Math.max(1, W >> i), height: Math.max(1, H >> i), data: new Uint8Array(0) })), W, H, small.format, small.type);
-    Object.assign(t, { minFilter: small.minFilter, magFilter: small.magFilter, colorSpace: small.colorSpace, premultiplyAlpha: small.premultiplyAlpha, generateMipmaps: false, anisotropy: Math.min(entry.aniso, this.maxAniso) });
-    if (entry.panorama) t.wrapS = THREE.RepeatWrapping;
-    t.source.dataReady = false; t.needsUpdate = true;
-    this.renderer.initTexture(t);
-    const tex = this.handle(t);
-    if (!tex) { t.dispose(); return; }
-    this.renderer.state.bindTexture(TEXTURE_2D, tex);
-    for (let i = 0; i < cut; i++) gl.compressedTexSubImage2D(TEXTURE_2D, i, 0, 0, Math.min(4, Math.max(1, W >> i)), Math.min(4, Math.max(1, H >> i)), format, new Uint8Array(per));
-    small.mipmaps.forEach((m, j) => { gl.compressedTexSubImage2D(TEXTURE_2D, cut + j, 0, 0, m.width, m.height, format, m.data); });
-    entry.store = t; entry.cut = cut;
-  }
-
-  unreserve(entry: TexEntry) { entry.store?.dispose(); entry.store = null; }
-
   paced() { return Number.isFinite(this.staged.budget) && this.frames > this.streamedAt; }
-
-  queue(s: Staged) {
-    if (this.paced()) { this.staged.add(s); return; }
-    for (const step of s.steps) step.run();
-    s.done();
-  }
 
   place(entry: TexEntry, t: THREE.CompressedTexture) {
     const format = this.glFormat(t);
-    if (format === null || this.disposed || entry.dead) { this.unreserve(entry); this.put(entry, t); return Promise.resolve(); }
-    const store = entry.store, cut = entry.cut ?? 0, held = store ? this.handle(store) : null;
-    if (store && held && store.format === t.format && store.image.width === t.image.width && store.image.height === t.image.height && store.mipmaps.length === t.mipmaps.length) {
-      const steps = t.mipmaps.slice(0, cut).flatMap((l, i) => this.rows(TEXTURE_2D, held, i, l, format));
-      for (const m of t.mipmaps) drop(m);
-      return new Promise<void>((ok) => {
-        this.queue({ steps, dead: () => !!entry.dead, drop: () => { this.unreserve(entry); ok(); },
-          done: () => { const old = entry.u.value; entry.u.value = store; entry.store = null; entry.full = true; this.uploads++; old?.dispose(); ok(); } });
-      });
-    }
-    this.unreserve(entry);
-    if (!this.paced()) { this.put(entry, t); return Promise.resolve(); }
+    if (format === null || this.disposed || entry.dead || !this.paced()) { this.put(entry, t); return Promise.resolve(); }
     if (entry.panorama) t.wrapS = THREE.RepeatWrapping;
     t.anisotropy = Math.min(entry.aniso, this.maxAniso);
     const levels = t.mipmaps.map(({ width, height, data }) => ({ width, height, data }));
@@ -219,7 +180,6 @@ export class RoomTextures {
     entry.split = true;
     this.pending.push(this.fetchBytes(`${name}.head`).then(async (head) => {
       const small = await this.parse(smallKTX2(head, cut));
-      if (this.reserving && !this.save && !this.disposed && !entry.dead) this.reserve(entry, small, head, cut);
       this.put(entry, small);
       if (!this.save) { entry.head = head; this.later.push({ entry, tail: name }); }
     }).catch((e: unknown) => { this.fail(`${name}.head`, e); }).then(() => this.got()));
@@ -372,7 +332,6 @@ export class RoomTextures {
     const { entry } = job;
     if (!('k' in job)) {
       return this.loadWhole(entry, job.tail).then((t) => { if (this.disposed || entry.dead) t.dispose(); else { entry.full = true; this.place(entry, t).catch((e: unknown) => { console.warn(`Cannot place ${this.id}/${job.tail}, the small levels stay`, e); }); } }).catch((e: unknown) => {
-        this.unreserve(entry);
         if (this.disposed) return;
         entry.head = null; console.warn(`Cannot load ${this.id}/${job.tail}.tail.ktx2, the small levels stay`, e);
       });
@@ -434,7 +393,7 @@ export class RoomTextures {
   }
 
   forget(unused: string[]) {
-    for (const n of unused) { const e = this.cache.get(n); if (e) { e.dead = true; e.head = null; if (e.layer) e.layer.parts = null; this.unreserve(e); } e?.u.value?.dispose(); }
+    for (const n of unused) { const e = this.cache.get(n); if (e) { e.dead = true; e.head = null; if (e.layer) e.layer.parts = null; } e?.u.value?.dispose(); }
     this.settle();
   }
 
@@ -448,5 +407,5 @@ export class RoomTextures {
 
   settled() { return this.streaming && !this.later.length && !this.running && !this.staged.size; }
 
-  dispose() { this.disposed = true; this.abort.abort(); this.later.length = 0; this.staged.clear(); for (const e of this.cache.values()) this.unreserve(e); }
+  dispose() { this.disposed = true; this.abort.abort(); this.later.length = 0; this.staged.clear(); }
 }

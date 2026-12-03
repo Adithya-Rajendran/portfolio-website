@@ -29,7 +29,6 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const gltfPromise = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}/room.glb?v=${info.v || 0}`);
   const LIVE = !!info.finish && !SKIP.has('live');
   const tex = new RoomTextures(id, base, info, loader, renderer, camera, maxAniso, onProgress, phases);
-  tex.reserving = !!opts.change;
   tex.predict(LIVE);
   const gltf = await gltfPromise;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010204);
