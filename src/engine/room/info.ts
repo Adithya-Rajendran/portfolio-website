@@ -70,6 +70,7 @@ export interface RoomOptions {
   view(): [number, number];
   pointer(): [number, number] | null;
   want?: string;
+  change?: boolean;
   words?: Readonly<Record<string, string>>;
   display: Readonly<Record<string, unknown>>;
 }

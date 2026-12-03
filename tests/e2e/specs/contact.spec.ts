@@ -243,6 +243,7 @@ test.describe('Contact', () => {
       const rows: [number, Measured | undefined][] = [];
       for (const a of ANG) {
         await hideWords(p, 'all'); await sky(p, a);
+        await p.waitForFunction(() => (window as any).__lobby.scene?.userData.stream?.settled?.() !== false, null, { timeout: 120_000, polling: 100 });
         const texts = await fieldTexts(p), A = await p.screenshot();
         await wipeField(p); await sky(p, a);
         const B = await p.screenshot();

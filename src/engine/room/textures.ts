@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { DEV } from '../dev.js';
-import { B, uTime } from '../kit/index.ts';
+import { B, num, uTime } from '../kit/index.ts';
 import { smallKTX2 } from '../ktx2small.js';
 import { CH_FIXED, type Phases } from './phases.ts';
 import type { SceneInfo } from './info.ts';
+import { UploadQueue, bands, type Step } from './uploads.ts';
 
 export type TexUniform = THREE.IUniform<THREE.Texture | null>;
 type Levels = THREE.CompressedTextureMipmap['data'][];
@@ -14,6 +15,9 @@ interface TexEntry { u: TexUniform; aniso: number; panorama: boolean; dead?: boo
 type LayerEntry = TexEntry & { layer: LayerState };
 type Job = { entry: TexEntry; tail: string; rank?: number } | { entry: LayerEntry; k: number; rank?: number };
 type Cover = { first: [number, number, number] | null; at: [number, number, number]; rechosen: number; ok: boolean };
+
+const UPLOAD_BYTES = num('uploadkb', 1024) * 1024, TEXTURE_2D = 0x0de1, TEXTURE_2D_ARRAY = 0x8c1a;
+const BLOCKS = new Set<number>([THREE.RGBA_ASTC_4x4_Format, THREE.RGBA_BPTC_Format, THREE.RGBA_ETC2_EAC_Format, THREE.RGB_ETC2_Format, THREE.RGB_S3TC_DXT1_Format, THREE.RGBA_S3TC_DXT1_Format, THREE.RGBA_S3TC_DXT3_Format, THREE.RGBA_S3TC_DXT5_Format]);
 
 let ktx2: KTX2Loader | undefined;
 
@@ -57,6 +61,8 @@ export class RoomTextures {
   readonly skyLayers: LayerEntry[] = [];
   readonly chandLayers: LayerEntry[] = [];
   readonly abort = new AbortController();
+  readonly staged = new UploadQueue();
+  readonly staging = new Set<string>();
   readonly save = saveData();
   error: Error | undefined;
   firstSky: [number, number, number] | null = null;
@@ -65,6 +71,8 @@ export class RoomTextures {
   disposed = false;
   streaming = false;
   updates = 0;
+  frames = 0;
+  streamedAt = 0;
   uploads = 0;
   running = 0;
   arrived = 0;
@@ -106,10 +114,73 @@ export class RoomTextures {
     this.renderer.initTexture(t); this.uploads++; old?.dispose();
   }
 
+  glFormat(t: THREE.Texture) {
+    const format: number = t.format;
+    if (!BLOCKS.has(format)) return null;
+    const f = new THREE.WebGLUtils(this.renderer.getContext(), this.renderer.extensions).convert(t.format, t.colorSpace);
+    return typeof f === 'number' ? f : null;
+  }
+
+  handle(t: THREE.Texture): WebGLTexture | null {
+    const state: unknown = this.renderer.properties.get(t);
+    const h: unknown = typeof state === 'object' && state !== null ? Reflect.get(state, '__webglTexture') : null;
+    return h instanceof WebGLTexture ? h : null;
+  }
+
+  rows(target: number, tex: WebGLTexture, level: number, { width, height, data }: { width: number; height: number; data: ArrayBufferView }, format: number, z = -1): Step[] {
+    const gl = this.renderer.getContext(), bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    return bands(height, data.byteLength, this.staged.budget).map(({ y, rows: h, from, to }): Step => {
+      const part = bytes.subarray(from, to);
+      return { bytes: part.byteLength, run: () => {
+        if (!('compressedTexSubImage3D' in gl)) return;
+        this.renderer.state.bindTexture(target, tex);
+        if (z < 0) gl.compressedTexSubImage2D(target, level, 0, y, width, h, format, part);
+        else gl.compressedTexSubImage3D(target, level, 0, y, z, width, h, 1, format, part);
+      } };
+    });
+  }
+
+  paced() { return Number.isFinite(this.staged.budget) && this.frames > this.streamedAt; }
+
+  place(entry: TexEntry, t: THREE.CompressedTexture) {
+    const format = this.glFormat(t);
+    if (format === null || this.disposed || entry.dead || !this.paced()) { this.put(entry, t); return Promise.resolve(); }
+    if (entry.panorama) t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = Math.min(entry.aniso, this.maxAniso);
+    const levels = t.mipmaps.map(({ width, height, data }) => ({ width, height, data }));
+    t.source.dataReady = false;
+    this.renderer.initTexture(t);
+    for (const m of t.mipmaps) drop(m);
+    const tex = this.handle(t);
+    if (!tex) { t.dispose(); return Promise.reject(new Error('the texture has no storage')); }
+    return new Promise<void>((ok) => {
+      this.staged.add({ steps: levels.flatMap((l, i) => this.rows(TEXTURE_2D, tex, i, l, format)), dead: () => !!entry.dead, drop: () => { t.dispose(); ok(); },
+        done: () => { const old = entry.u.value; entry.u.value = t; entry.full = true; this.uploads++; old?.dispose(); ok(); } });
+    });
+  }
+
+  placeLayer(entry: LayerEntry, k: number, lt: THREE.CompressedTexture) {
+    const t = entry.u.value, layer = entry.layer, key = layer.name + k;
+    const format = this.paced() && t instanceof THREE.CompressedArrayTexture && !layer.whole ? this.glFormat(lt) : null, tex = format !== null && t ? this.handle(t) : null;
+    if (format === null || !tex || this.disposed || entry.dead) { this.putLayer(entry, k, lt); return Promise.resolve(); }
+    if (layer.have.has(k) || this.staging.has(key)) return Promise.resolve();
+    this.staging.add(key);
+    const steps = lt.mipmaps.flatMap((m, i) => this.rows(TEXTURE_2D_ARRAY, tex, i, m, format, k));
+    return new Promise<void>((ok) => {
+      this.staged.add({ steps, dead: () => !!entry.dead, drop: () => { this.staging.delete(key); ok(); },
+        done: () => {
+          this.staging.delete(key); layer.have.add(k); this.uploads++;
+          if (layer.have.size + layer.failed.size === layer.n) layer.parts = null;
+          this.settle(); ok();
+        } });
+    });
+  }
+
   requestSplit(name: string, entry: TexEntry, cut: number) {
     entry.split = true;
     this.pending.push(this.fetchBytes(`${name}.head`).then(async (head) => {
-      this.put(entry, await this.parse(smallKTX2(head, cut)));
+      const small = await this.parse(smallKTX2(head, cut));
+      this.put(entry, small);
       if (!this.save) { entry.head = head; this.later.push({ entry, tail: name }); }
     }).catch((e: unknown) => { this.fail(`${name}.head`, e); }).then(() => this.got()));
   }
@@ -235,10 +306,13 @@ export class RoomTextures {
   skyIn(k: number) { return this.skyLayers.every((e) => e.dead || e.layer.have.has(k)); }
 
   tick(scene: THREE.Scene) {
+    this.frames++;
     if (!this.streaming && ++this.updates > 1) { this.streaming = true; this.streamRest(scene); }
+    if (!this.disposed) this.staged.pump();
   }
 
   streamRest(scene: THREE.Scene) {
+    this.staged.budget = UPLOAD_BYTES; this.streamedAt = this.frames;
     this.viewRanks(scene);
     for (const job of this.later) job.rank ??= job.entry.rank ?? 2;
     this.later.sort((a, b) => (a.rank ?? 2) - (b.rank ?? 2));
@@ -257,13 +331,13 @@ export class RoomTextures {
   work(job: Job) {
     const { entry } = job;
     if (!('k' in job)) {
-      return this.loadWhole(entry, job.tail).then((t) => { if (this.disposed || entry.dead) t.dispose(); else { entry.full = true; this.put(entry, t); } }).catch((e: unknown) => {
+      return this.loadWhole(entry, job.tail).then((t) => { if (this.disposed || entry.dead) t.dispose(); else { entry.full = true; this.place(entry, t).catch((e: unknown) => { console.warn(`Cannot place ${this.id}/${job.tail}, the small levels stay`, e); }); } }).catch((e: unknown) => {
         if (this.disposed) return;
         entry.head = null; console.warn(`Cannot load ${this.id}/${job.tail}.tail.ktx2, the small levels stay`, e);
       });
     }
     const { k } = job, layer = job.entry.layer;
-    return this.loadLayer(layer.name + k).then((t) => this.putLayer(job.entry, k, t)).catch((e: unknown) => {
+    return this.loadLayer(layer.name + k).then((t) => { void this.placeLayer(job.entry, k, t); }).catch((e: unknown) => {
       if (this.disposed) return;
       console.warn(`Cannot load ${this.id}/${layer.name}${k}.ktx2, given up`, e); layer.failed.add(k); if (layer.have.size + layer.failed.size === layer.n) layer.parts = null; this.settle();
     });
@@ -327,11 +401,11 @@ export class RoomTextures {
     const all = [...this.cache.values()];
     return {
       layers: Object.fromEntries([...this.cache].flatMap(([n, e]) => (e.layer ? [[n, { have: [...e.layer.have].sort(), failed: [...e.layer.failed].sort(), rgba: !!e.layer.whole, parts: !!e.layer.parts }]] : []))),
-      cover: this.coverSky, queued: this.later.length, running: this.running, split: all.filter((e) => e.split).length, small: all.filter((e) => e.split && !e.full).length,
+      cover: this.coverSky, queued: this.later.length, running: this.running, staged: this.staged.size, split: all.filter((e) => e.split).length, small: all.filter((e) => e.split && !e.full).length,
     };
   }
 
-  settled() { return this.streaming && !this.later.length && !this.running; }
+  settled() { return this.streaming && !this.later.length && !this.running && !this.staged.size; }
 
-  dispose() { this.disposed = true; this.abort.abort(); this.later.length = 0; }
+  dispose() { this.disposed = true; this.abort.abort(); this.later.length = 0; this.staged.clear(); }
 }

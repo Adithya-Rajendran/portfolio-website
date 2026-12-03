@@ -31,6 +31,7 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 | `heapdiff.mjs [origin] [rounds] [round]` | The memory of the JavaScript objects over rounds of the six rooms. For each type of object, the script gives the change in number and in size from round `round` to the last round. The default of `rounds` is 6, and the default of `round` is 4. |
 | `shaders.mjs [query ...]` | The hashes of the shader sources of each material in each room, for each query. The script also writes all the hashes in `/out/shaders.json`. |
 | `errs.mjs <url>` | The errors of the console, of the page, of the requests and of HTTP, and the load of the room. |
+| `arrival.mjs [origin] [runs] [trace] [rooms]` | The script changes the room many times, and it measures each room at the first visit and at the next visit. It gives the maximum frame time in the first second after the cover goes away, and the frame time from 3 to 5 seconds. For the frame with the maximum time, it gives the WebGL calls with their time and their bytes. With `trace`, it also gives the tasks of the browser from a trace of the browser. The default of `runs` is 3. The script writes all the values in `/out/arrival.json`. |
 | `measure-selftest.mjs` | [The measure scripts](#the-measure-scripts): a plain page fails at once, the hero page with a pin gives GPU ms, and the deadline stops a script. |
 
 - [The lighting checks](lighting-checks.md) are also scripts in `tools/docker/`.
