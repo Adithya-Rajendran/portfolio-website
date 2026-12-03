@@ -37,7 +37,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const mirror = createMirror(HDR_OK);
   const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, FLOAT), asked) : null;
   const TAA = HDR_OK && num('taa', 1) > 0, TAA_MSAA = num('taamsaa', 0);
-  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: num('taaalpha', 0.1), still: num('taastill', 0.1), react: num('taareact', 0.1), floor: num('taafloor', 0.05), bloom: num('taabloom', 1) } : null,
+  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: num('taaalpha', 0.1), still: num('taastill', 0.1), react: num('taareact', 0.1), floor: num('taafloor', 0.05), box: num('taabox', 1), bloom: num('taabloom', 1) } : null,
     sharpen: num('taasharp', 0.25), look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   lighting?.use(camera);
