@@ -57,11 +57,10 @@ const resolveShader = (pars: string, haze: { once: string; tap: string }) => `un
     vec2 mv = mover(zq);
     bool moving = any(notEqual(mv, vec2(0.0)));
     vec2 vel = moving ? mv : motion(zq, zmin), hu = vUv + vel, hp = vel*uIn;
-    float speed = clamp(length(hp)*0.5, 0.0, 1.0), mask = moving ? speed : 0.0, alpha = max(mix(uAlpha*uStill, uAlpha, speed), uAge);
+    float speed = clamp(length(hp)*0.5, 0.0, 1.0), mask = moving ? speed : 0.0, alpha = max(mix(uAlpha*uStill*(moving ? 1.0 : mix(uTight, 1.0, smoothstep(0.1, 0.4, length(hp)))), uAlpha, speed), uAge);
     alpha = max(alpha, mask*uReact);
     if (uReset > 0.5 || any(lessThan(hu, vec2(0.0))) || any(greaterThan(hu, vec2(1.0)))) alpha = 1.0;
     vec3 center = 0.5*(hi + lo), ext = max(0.5*(hi - lo)*mix(1.0, 0.75, mask), vec3(uFloor*center.x + 1e-3));
-    if (!moving && length(hp) < 0.25) alpha *= mix(uTight, 1.0, smoothstep(0.01, 0.05, ext.x));
     vec3 hr;
     if (dot(hp, hp) < 1e-6) hr = texelFetch(tHist, ivec2(gl_FragCoord.xy), 0).rgb;
     else if (ext.x < 0.02) hr = texture2D(tHist, hu).rgb;
