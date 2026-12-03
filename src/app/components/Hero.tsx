@@ -27,7 +27,7 @@ export function Hero(props: { room: RoomId | null; controls: boolean }): JSX.Ele
     else station.focus(station.picks.get().find((pick) => pick.cta)?.id ?? null, { travel: false });
   };
   return (
-    <section class="hero">
+    <section class="hero" data-room={props.room ?? undefined}>
       <p class="kicker">{text()?.kicker}</p>
       <p class="headline" role="heading" aria-level="1">
         <For each={text()?.headline ?? []}>
