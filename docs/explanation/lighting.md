@@ -46,7 +46,7 @@ The post passes add four effects of light to the image of the room.
 - At `tier=1`, the effects use the depth of the image, with less steps and a lower resolution. The lens does not move the colors apart.
 - `scene.json` sets the quantity of sunlight in the shafts and the quantity of dust in each room. See [the scene file](../reference/scene-json.md#shafts).
 - The dust uses a fixed texture of noise. Its motion uses the clock of the page. With a fixed clock, the image is the same each time.
-- When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below a minimum. With TAA, this minimum is 0.6. Without TAA, it is 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
+- When the GPU time is more than the limit at `tier=1`, the governor stops the effects before the `scale` goes below 0.75. It also stops them at the minimum `scale`. The room then shows the sunlight mesh and the dust from before.
 - When the sun shafts are on, the sunlight mesh shows only in the mirror, because the mirror does not show the sun shafts.
 - The governor starts the effects again one time when the GPU time is much less than the limit and the `scale` does not change. If the effects go over the limit again, they are off until the end of the visit.
 - The saved mode of the room keeps the effects off for the next visit only when it also keeps `tier=1`, for a maximum of 7 days. On that visit, the governor can start them again one time.
@@ -62,7 +62,7 @@ The post passes add four effects of light to the image of the room.
 - Before it adds them, the pass limits the color of the frames before to the colors near the pixel in the new frame. As a result, a thing that moves does not show its positions in the frames before.
 - The sun shafts and the haze go into the frame before TAA. The bloom, the streaks and the lens light come from the image after TAA. Before TAA, a thin edge with much light changes too much between two frames.
 - A step after TAA makes the text and the edges sharp again.
-- At a `scale` below 1, TAA draws the room at the lower resolution and shows it at the full resolution. As a result, the governor can decrease the `scale` before it stops the effects.
+- TAA is only at `tier=0` with a `scale` of 0.7 or more, in place of MSAA. At `tier=1` and below a `scale` of 0.7, the room uses FXAA or MSAA as before. When the governor changes between the two, TAA starts again from the new frame.
 - The query `taa=0` stops TAA on a DEV host. Then the image is the same as before TAA.
 
 ## Reflections

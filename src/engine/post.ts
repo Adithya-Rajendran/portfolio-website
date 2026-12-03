@@ -195,7 +195,7 @@ export class Post {
 
   async precompile(variants: Record<string, boolean>[]) {
     const scene = new THREE.Scene();
-    const all: Record<string, boolean>[] = this.resolving ? variants.map((v) => ({ ...v, FXAA: false, TAA: true })) : variants;
+    const all: Record<string, boolean>[] = this.taa ? [...variants, ...variants.map((v) => ({ ...v, FXAA: false, TAA: true }))] : variants;
     for (const v of all) {
       const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
       if (this.warm.has(key)) continue;
@@ -204,7 +204,7 @@ export class Post {
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
     }
     let free: (() => void) | null = null;
-    if (this.resolving && this.taa) {
+    if (this.taa) {
       const fresh = new Map<string, Record<string, number>>();
       for (const v of all) {
         const merged = { ...this.defines, ...v }, keys = Object.keys(merged).filter((k) => merged[k] && k !== 'FXAA' && k !== 'TAA').sort(), key = 'taa:' + keys.join(',');
@@ -220,9 +220,9 @@ export class Post {
     try { await done; } finally { free?.(); }
   }
 
-  setSize(w: number, h: number, outW = w, outH = h) {
-    w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h)); outW = Math.max(8, Math.round(outW)); outH = Math.max(8, Math.round(outH));
-    if (this.taa && (this.taa.width !== outW || this.taa.height !== outH || this.taa.mask.width !== Math.ceil(w / 2) || this.taa.mask.height !== Math.ceil(h / 2))) this.taa.setSize(w, h, outW, outH);
+  setSize(w: number, h: number) {
+    w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
+    if (this.taa && (this.taa.width !== w || this.taa.height !== h)) this.taa.setSize(w, h);
     if (w === this.scene.width && h === this.scene.height) return;
     this.scene.setSize(w, h);
     for (let i = 0; i < this.levels; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.bloom[i].setSize(w, h); }
@@ -251,7 +251,7 @@ export class Post {
     if (this.taaOn && taa && depth) {
       this.effects?.final(this);
       taa.resolve((m, t) => this._pass(m, t), this.scene, depth);
-      if (!skipBloom) this._bloom(taa.output, 0.5 / b[0].width, 0.5 / b[0].height);
+      if (!skipBloom) this._bloom(taa.output, 1 / taa.width, 1 / taa.height);
       u.tScene.value = taa.output; u.tBloom.value = b[0].texture; u.uTime.value = time;
       u.uPx.value.set(1 / taa.width, 1 / taa.height);
     } else {
@@ -265,7 +265,7 @@ export class Post {
   }
 
   dispose() {
-    this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (k !== 'taa') m.dispose(); this.warm.clear();
+    this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (!k.startsWith('taa:')) m.dispose(); this.warm.clear();
     this.taa?.dispose();
   }
 }

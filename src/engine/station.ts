@@ -37,7 +37,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const mirror = createMirror(HDR_OK);
   const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, FLOAT), asked) : null;
   const TAA = HDR_OK && num('taa', 1) > 0;
-  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: 0.1, still: 0.1, react: 0.1, floor: 0.05, bloom: 1 } : null,
+  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: 0.1, still: 0.1, react: 0.1, floor: 0.05, tight: num('taatight', 1), bloom: 1 } : null,
     sharpen: 0.25, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), keep: num('keep', 0.02), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   lighting?.use(camera);
@@ -46,23 +46,27 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
   const PINNED_SCALE = Q.has('scale') ? num('scale', 1) : null;
-  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx'), fxFloor: TAA ? 0.6 : 0.75 });
+  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx') });
   let tier = -1, reflScale = REFL_SCALE;
   function setTier(t: number) {
     if (t !== tier) {
       tier = t;
-      post.setMSAA(t || TAA ? 0 : 4); post.setFXAA(!!t); post.setTAA(TAA);
       mirror.rt.samples = t ? 0 : 4; mirror.rt.dispose();
       reflScale = t ? Math.min(1, REFL_SCALE * 1.3) : REFL_SCALE; mirror.minLod.value = t ? 0.8 : 0;
     }
+    antialias();
     const level: FxLevel = !gov.fx ? 'off' : t ? 'cheap' : 'full';
     if (lighting && lighting.level !== level) lighting.setLevel(level, post);
   }
   setTier(PINNED_TIER);
+  function antialias() {
+    const taa = TAA && tier === 0 && gov.scale >= 0.7;
+    post.setMSAA(tier || taa ? 0 : 4); post.setFXAA(!!tier); post.setTAA(taa);
+  }
   function applyScale() {
     const cw = canvas.width, ch = canvas.height, s = gov.scale, tan = tanHalf(camera.fov);
     const rw = Math.max(8, Math.round(cw * s * reflScale)), rh = Math.max(8, Math.round(ch * s * reflScale));
-    post.setSize(cw * s, ch * s, cw, ch); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
+    post.setSize(cw * s, ch * s); antialias(); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
     mirror.pxPerRad.value = rh / (2 * tan); uPx.value = post.scene.height / (2 * tan);
   }
   function resize() {
