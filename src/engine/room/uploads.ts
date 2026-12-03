@@ -22,15 +22,16 @@ export class UploadQueue {
   add(s: Staged) { this.list.push(s); }
 
   pump() {
-    let left = this.budget;
+    let left = this.budget, ran = 0;
     while (this.list.length && left > 0) {
       const s = this.list[0];
       if (s.dead()) { this.list.shift(); s.drop(); continue; }
       const step = s.steps[0];
       if (step && step.bytes > left && left < this.budget) break;
-      if (step) { s.steps.shift(); step.run(); left -= step.bytes; }
+      if (step) { s.steps.shift(); step.run(); left -= step.bytes; ran++; }
       if (!s.steps.length) { this.list.shift(); s.done(); }
     }
+    return ran;
   }
 
   clear() { for (const s of this.list.splice(0)) s.drop(); }

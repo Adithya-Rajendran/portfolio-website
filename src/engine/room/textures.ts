@@ -308,7 +308,7 @@ export class RoomTextures {
   tick(scene: THREE.Scene) {
     this.frames++;
     if (!this.streaming && ++this.updates > 1) { this.streaming = true; this.streamRest(scene); }
-    if (!this.disposed) this.staged.pump();
+    if (!this.disposed && this.staged.pump()) this.uploads++;
   }
 
   streamRest(scene: THREE.Scene) {
