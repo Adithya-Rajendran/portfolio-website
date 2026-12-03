@@ -17,6 +17,9 @@ import { buildSky } from './sky.ts';
 import { RoomPicks, contactPick, doorPick, exhibitPick, holoPick, readingPick, roomVolumes, screenPicks } from './picks.ts';
 import { RoomFrame } from './frame.ts';
 import { programsOf } from '../programs.ts';
+import { bounded } from '../kit/bounded.ts';
+
+const WAIT_MS = 5000;
 
 export type { RoomOptions } from './info.ts';
 
@@ -69,7 +72,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const { probe, probeU, chart, shadow, liveRT, liveBlank } = k;
   if (drone && probe && probeU) drone.setEnv((drone.lit=probeEnvironment(renderer,probeU,probe)).texture);
   const commsLit = comms && probe && probeU ? probeEnvironment(renderer, probeU, probe) : null; if (comms && commsLit) comms.setEnv(commsLit.texture);
-  if (opts.change) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(mirror.rt); const built = renderer.compileAsync(scene, camera); renderer.setRenderTarget(was); await built; }
+  if (opts.change) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(mirror.rt); const built = renderer.compileAsync(scene, camera); renderer.setRenderTarget(was); await bounded(built, WAIT_MS, id + ': the shader builds'); }
   const shadowDepth = shadow?.rt.depthTexture ?? null;
   const frame = new RoomFrame({ info, tex, phases, k, scene, sky, SUN, sunNow, PORTAL, pivots, liveCam, hologram, routeMap, drone, comms, reader, rp, screens });
   return {

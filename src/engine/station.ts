@@ -7,6 +7,7 @@ import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from '
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
+import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
 import { windowShadow } from './sunlight.ts';
@@ -202,9 +203,9 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
     setTier(gov.tier);
     lighting?.setRoom(room.light, post);
-    const built = lighting ? Promise.all([post.precompile(lighting.variants()), lighting.precompile(renderer)]) : null;
+    const built = lighting ? Promise.all([post.precompile(lighting.variants()), lighting.precompile(renderer)]).catch((e: unknown) => { console.warn(id + ': the post and lighting builds failed', e); }) : null;
     post.setExposure(room.exposure); resize();
-    if (change) { warming = true; intro = 0; try { await built; await warm(room); } finally { warming = false; } }
+    if (change) { warming = true; intro = 0; try { await bounded(built, 5000, id + ': the post and lighting builds'); await warm(room); } finally { warming = false; } }
     timer.reset();
     tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
     busy = false;
