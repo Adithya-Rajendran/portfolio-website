@@ -29,10 +29,10 @@ async function settled(p: Page, tries = 200) {
   }
 }
 
-async function openPage(ctx: BrowserContext, errs: string[]) {
+async function openPage(ctx: BrowserContext, errs: string[], query = '') {
   const p = await ctx.newPage();
   attachErrorCollector(p, errs);
-  await p.goto('/contact/?shot=hero');
+  await p.goto(`/contact/?shot=hero${query ? '&' + query : ''}`);
   await p.waitForFunction(() => (window as any).__lobby?.mode().room === 'comms' && !!document.querySelector('#loader.done'), undefined, { timeout: 400_000, polling: 250 });
   await p.waitForFunction(() => getComputedStyle(document.querySelector('#hud')!).opacity === '1', undefined, { timeout: 120_000, polling: 250 });
   await p.waitForFunction(() => !!document.querySelector('section#comms'), undefined, { timeout: 30_000, polling: 100 });
@@ -92,7 +92,7 @@ async function sky(p: Page, deg: number, period = 120) {
 }
 
 interface Job { kind: 'dom' | 'light'; text: string; rect: number[]; color?: number[]; alpha?: number }
-interface Measured extends Job { off?: boolean; worst?: number }
+interface Measured extends Job { off?: boolean; worst?: number; core?: number; bg?: number }
 
 async function contrastReader(ctx: BrowserContext) {
   const p = await ctx.newPage();
@@ -114,7 +114,7 @@ async function contrastReader(ctx: BrowserContext) {
       const d: number[] = [], la: number[] = [], lb: number[] = [];
       for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) { const aa = L(...at(A!, xx, yy)), bb = L(...at(B, xx, yy)); la.push(aa); lb.push(bb); d.push(Math.abs(aa - bb)); }
       const top = pct(d, 0.999), core = la.filter((_, i) => d[i] >= top * 0.7);
-      return { ...j, worst: cr(pct(core, 0.5), pct(lb, 0.99)) };
+      return { ...j, worst: cr(pct(core, 0.5), pct(lb, 0.99)), core: pct(core, 0.5), bg: pct(lb, 0.99) };
     });
   }, { A64: a, B64: b, list: jobs });
 }
@@ -220,15 +220,43 @@ test.describe('Contact', () => {
     check(errs.length === 0, 'no page error, console error or failed request', [...new Set(errs)].slice(0, 6));
     check(external.every((u) => want.some(([, h]) => u.startsWith(h))), 'the only requests to other sites were the links pressed', [...new Set(external)]);
   });
+});
 
-  test("the page's words and the field's words keep their contrast over the bright room", async ({ context, profile }) => {
+const MODES: { name: string; query: string; tier: number; scale: number; fx: 'full' | 'cheap' | 'off' }[] = [
+  { name: 'tier 0, scale 1, fx full', query: 'tier=0&scale=1&fx=all', tier: 0, scale: 1, fx: 'full' },
+  { name: 'tier 0, scale 0.85, fx full', query: 'tier=0&scale=0.85&fx=all', tier: 0, scale: 0.85, fx: 'full' },
+  { name: 'tier 0, scale 0.5, fx full', query: 'tier=0&scale=0.5&fx=all', tier: 0, scale: 0.5, fx: 'full' },
+  ...[1, 0.75, 0.6, 0.5].flatMap((s) => [
+    { name: `tier 1, scale ${s}, fx cheap`, query: `tier=1&scale=${s}&fx=all`, tier: 1, scale: s, fx: 'cheap' as const },
+    { name: `tier 1, scale ${s}, fx off`, query: `tier=1&scale=${s}`, tier: 1, scale: s, fx: 'off' as const },
+  ]),
+];
+
+async function openAt(ctx: BrowserContext, errs: string[], m: (typeof MODES)[number]) {
+  let p = await openPage(ctx, errs, m.query);
+  if (m.fx === 'off') {
+    await p.evaluate((s) => {
+      const now = Date.now(), bake = (window as any).__lobby.scene?.userData.stream?.bake?.();
+      localStorage.setItem('arcadia:gov:v1:comms', JSON.stringify({ v: 1, tier: 1, scale: s, held: true, at: now, ...(bake !== undefined && { bake }), fx: false, fxAt: now, fxHeld: true }));
+    }, m.scale);
+    await p.close();
+    p = await openPage(ctx, errs, m.query);
+  }
+  return p;
+}
+
+for (const m of MODES) {
+  test(`the page's words and the field's words keep their contrast over the bright room at ${m.name}`, async ({ context, profile }) => {
     test.skip(profile.name !== 'desktop', 'the contrast is measured on the desktop');
     test.setTimeout(600_000);
     const errs: string[] = [];
     await context.addInitScript(spy);
-    const p = await openPage(context, errs), measure = await contrastReader(context), ANG = [0, 120, 240], MIN = 4.5;
+    const p = await openAt(context, errs, m), measure = await contrastReader(context), ANG = [0, 120, 240], MIN = 4.5;
+    const mode = await p.evaluate(() => (window as any).__lobby.mode());
+    check(mode.tier === m.tier && Math.abs(mode.scale - m.scale) < 1e-3 && (mode.fx === m.fx || (!mode.hdr && m.fx !== 'off')), `the station runs at ${m.name}`, mode);
     const b64 = (buf: Buffer) => buf.toString('base64');
     const worst = (rows: Measured[]) => rows.filter((r) => !r.off && Number.isFinite(r.worst)).sort((x, y) => x.worst! - y.worst!)[0];
+    const say = (what: string, rows: [number, Measured | undefined][]) => console.log(`contrast | ${m.name} | ${what} | ${rows.map(([a, w]) => `${a}: ${w?.worst?.toFixed(2)} ${w?.core === undefined ? '' : `(${w.core.toFixed(3)} on ${w.bg!.toFixed(3)}) `}${w?.text}`).join(' | ')}`);
     const low: [number, Measured | undefined][] = [];
     for (const a of ANG) {
       await sky(p, a); await hideWords(p, false);
@@ -238,6 +266,7 @@ test.describe('Contact', () => {
       await hideWords(p, false);
       low.push([a, worst(await measure(null, b64(B), words.map((w) => ({ kind: 'dom' as const, ...w }))))]);
     }
+    say('page', low);
     check(low.every(([, w]) => w && w.worst! >= MIN), `the page's words over the bright room: worst contrast at sky angles ${ANG} is at least ${MIN}:1`, low.map(([a, w]) => [a, w?.text, w?.worst?.toFixed(2)]));
     const fieldAt = async (state: 'standby' | 'open') => {
       const rows: [number, Measured | undefined][] = [];
@@ -254,6 +283,7 @@ test.describe('Contact', () => {
         rows.push([a, worst(await measure(b64(A), b64(B), texts.map((t) => ({ kind: 'light' as const, text: t.text, rect: t.rect }))))]);
       }
       await hideWords(p, false);
+      say(state, rows);
       return rows;
     };
     let rows = await fieldAt('standby');
@@ -263,6 +293,8 @@ test.describe('Contact', () => {
     await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
     rows = await fieldAt('open');
     check(rows.every(([, w]) => w && w.worst! >= MIN), `the field's words, open: worst contrast at least ${MIN}:1`, rows.map(([a, w]) => [a, w?.text, w?.worst?.toFixed(2)]));
+    const after = await p.evaluate(() => (window as any).__lobby.mode());
+    check(after.tier === mode.tier && after.scale === mode.scale && after.fx === mode.fx, 'the mode held while it was measured', { mode, after });
     check(errs.length === 0, 'no error', errs.slice(0, 3));
   });
-});
+}
