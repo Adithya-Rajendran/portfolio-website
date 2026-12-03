@@ -39,7 +39,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const TAA = HDR_OK && num('taa', 1) > 0;
   const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, taa: TAA ? { alpha: 0.1, still: 0.1, react: 0.1, floor: 0.05, bloom: 1 } : null,
     sharpen: 0.25, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
-    bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
+    bloom: 0.0375 * num('bloom', 1), keep: num('keep', 0.02), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   lighting?.use(camera);
   let room: Room | null = null, busy = false, active = true, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
@@ -83,6 +83,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     r.chart?.draw(renderer, r.scene, camera);
     if (!SKIP.has('mirror')) { if (lighting) lighting.mirror(() => renderMirror(renderer, mirror, r, camera)); else renderMirror(renderer, mirror, r, camera); }
     lighting?.prepass(renderer, r.scene, post);
+    post.setKeep(r.comms?.area(camera, keepArea) ? keepArea : null);
     const taa = post.resolving ? post.taa : null;
     taa?.begin(camera, post.scene.width, post.scene.height);
     try {
@@ -113,7 +114,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     for (let i = 1; i < n; i++) for (let k = 1; k < n; k++) { gl.readPixels((w * i / n) | 0, (h * k / n) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px[0] + px[1] + px[2]; }
     return sum / (3 * (n - 1) ** 2);
   }
-  const series: number[] = [];
+  const series: number[] = [], keepArea = new Float32Array(8);
 
   const mouse = new THREE.Vector2(), smooth = new THREE.Vector2(), _hero = V(), _close = V(), _look = V(), _p = V();
   const still = reducedMotion(), PINNED = Q.has('shot') || still;

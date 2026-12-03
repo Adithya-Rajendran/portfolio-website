@@ -275,6 +275,7 @@ export interface RawContact {
   links(): ContactLink[];
   linkRect(index: number): [number, number, number, number] | null;
   setLinkState(index: number | null, state: ContactLinkState): void;
+  area(camera: THREE.Camera, out: Float32Array): boolean;
 }
 
 export interface SunState {

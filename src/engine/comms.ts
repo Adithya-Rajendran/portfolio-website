@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLOW, VERT_UV, uTime, spring } from './kit/index.ts';
 import { SANS, SERIF, canvas2d, canvasTexture, spacing, wrapWords } from './kit/canvas.ts';
-import { reducedMotion } from './kit/motion.ts';
+import { reducedMotion, smoothstep } from './kit/motion.ts';
 import type { Comms, CommsOptions, CommsStandby } from './types-f4d.d.ts';
 
 type Rect = [number, number, number, number];
@@ -184,7 +184,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
     ways(top, bottom);
   }
 
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), at = (v: THREE.Vector3, x: number, y: number, eye: THREE.Camera) => v.set((x / W - 0.5) * L.size[0], (0.5 - y / H) * L.size[1], 0).applyMatrix4(hit.matrixWorld).project(eye);
+  const _c = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), at = (v: THREE.Vector3, x: number, y: number, eye: THREE.Camera) => v.set((x / W - 0.5) * L.size[0], (0.5 - y / H) * L.size[1], 0).applyMatrix4(hit.matrixWorld).project(eye);
   layout(); redraw();
   return {
     root, hit, drone, mode: 'links',
@@ -204,6 +204,18 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
       if (i === null) hover = ring = null;
       else { if (over) hover = i; else if (hover === i) hover = null; if (focusVisible) ring = i; else if (ring === i) ring = null; }
       redraw();
+    },
+    area(camera, out) {
+      const ox = smoothstep(0, 0.45, U.uOpen.value), oy = smoothstep(0.25, 1, U.uOpen.value);
+      if (ox <= 0 || oy <= 0) return false;
+      panel.updateWorldMatrix(true, false);
+      for (let i = 0; i < 4; i++) {
+        _c.set((i === 0 || i === 3 ? -0.5 : 0.5) * ox * L.size[0], (i < 2 ? -0.5 : 0.5) * oy * L.size[1], 0).applyMatrix4(panel.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+        if (_c.z >= 0) return false;
+        _c.applyMatrix4(camera.projectionMatrix);
+        out[i * 2] = _c.x * 0.5 + 0.5; out[i * 2 + 1] = _c.y * 0.5 + 0.5;
+      }
+      return true;
     },
     setEnv(env) { for (const m of [body.material, band.material]) { m.envMap = env; m.needsUpdate = true; } },
     update(t, dt) {
