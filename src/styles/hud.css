@@ -35,6 +35,13 @@
 #hud > footer .hint { margin-left: auto; text-align: right; line-height: 1.7; color: #c5d8e2; }
 #hud > footer .hint .how, #hud > footer .hint small { display: block; }
 #hud > footer .hint small { font-size: 9px; letter-spacing: .12em; opacity: .7; }
+@media (max-width: 720px), (max-height: 500px) {
+  #hud .hero[data-room="projects"] { margin-bottom: auto; }
+}
+@media (max-height: 500px) {
+  #hud .hero[data-room="projects"] { display: flex; flex-direction: column; align-items: flex-start; }
+  #hud .hero[data-room="projects"] .cta { order: -1; margin: 8px 0 14px; }
+}
 @media (max-width: 720px) {
   #hud nav { display: none; }
   #hud > footer { position: relative; }
