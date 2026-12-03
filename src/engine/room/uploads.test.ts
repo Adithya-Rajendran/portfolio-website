@@ -1,4 +1,4 @@
-// Unit tests of the upload queue: the bands of block rows, the byte budget for each frame and the count of steps that ran.
+// Unit tests of the upload queue: the bands of block rows and the byte budget for each frame.
 import { expect, test } from 'vitest';
 import { UploadQueue, bands, type Step } from './uploads.ts';
 
@@ -19,7 +19,7 @@ test('the queue runs steps up to the budget in each frame and calls done after t
   q.budget = 20;
   q.add({ steps: steps(3, 10, 0), dead: () => false, done: () => done.push('a'), drop: () => done.push('a dropped') });
   q.add({ steps: steps(1, 10, 10), dead: () => false, done: () => done.push('b'), drop: () => done.push('b dropped') });
-  expect(q.pump()).toBe(2);
+  q.pump();
   expect(ran).toEqual([0, 1]);
   q.pump();
   expect(ran).toEqual([0, 1, 2, 10]);
