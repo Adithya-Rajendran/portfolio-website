@@ -16,10 +16,8 @@ export function jitterProjection(m: THREE.Matrix4, sx: number, sy: number, w: nu
 
 const resolveShader = (pars: string, haze: { once: string; tap: string }) => `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uOut, uJit; uniform mat4 uReproj;
   uniform float uReset, uAge, uAlpha, uStill, uReact, uFloor, uMask, uBox, uW[9]; varying vec2 vUv;
-  float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
-  vec3 tm(vec3 c){ return c/(1.0 + peak(c)); }
-  vec3 itm(vec3 c){ return c/max(1.0 - peak(c), 1e-4); }
   vec3 ycc(vec3 c){ return vec3(0.25*c.r + 0.5*c.g + 0.25*c.b, 0.5*c.r - 0.5*c.b, -0.25*c.r + 0.5*c.g - 0.25*c.b); }
+  vec3 tm(vec3 c){ vec3 y = ycc(c); return y/(1.0 + y.x); }
   vec3 rgb(vec3 y){ return vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z); }
   vec3 history(vec2 uv){
     vec2 p = uv*uOut, tc = floor(p - 0.5) + 0.5, f = p - tc;
@@ -49,7 +47,7 @@ const resolveShader = (pars: string, haze: { once: string; tap: string }) => `un
       float z = texelFetch(tSceneZ, q, 0).r;
       vec3 c = texelFetch(tCur, q, 0).rgb;
       ${haze.tap}
-      vec3 s = ycc(tm(c));
+      vec3 s = tm(c);
       #ifdef TAAU
       vec2 d = (vec2(q) - p)*k;
       float w = max(1.0 - 0.6*dot(d, d), 0.0); w *= w;
@@ -75,10 +73,10 @@ const resolveShader = (pars: string, haze: { once: string; tap: string }) => `un
     if (dot(hp, hp) < 1e-6) hr = texelFetch(tHist, ivec2(gl_FragCoord.xy), 0).rgb;
     else if (ext.x < 0.02) hr = texture2D(tHist, hu).rgb;
     else hr = history(hu);
-    vec3 h = ycc(tm(max(hr, 0.0))), v = h - center, a = abs(v/ext);
+    vec3 h = tm(max(hr, 0.0)), v = h - center, a = abs(v/ext);
     float m = max(a.x, max(a.y, a.z));
     if (m > 1.0) h = center + v/m;
-    vec3 o = itm(max(rgb(mix(h, cur, alpha)), 0.0));
+    vec3 y = mix(h, cur, alpha), o = max(rgb(y/max(1.0 - y.x, 1e-4)), 0.0);
     gl_FragColor = vec4(any(isnan(o)) || any(isinf(o)) ? vec3(0.0) : min(o, vec3(64.0)), 1.0);
   }`;
 
