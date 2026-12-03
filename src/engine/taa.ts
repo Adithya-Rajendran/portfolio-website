@@ -266,16 +266,14 @@ export class Taa {
 
   materials(): THREE.Material[] { return [this.mResolve, ...this.generic.values()]; }
 
-  warm(scene: THREE.Scene, quad: THREE.BufferGeometry) {
-    const other = this.mResolve.clone(), defs = { ...this.mResolve.defines };
-    if (defs.TAAU) delete defs.TAAU; else defs.TAAU = 1;
-    other.defines = defs;
-    for (const m of [this.mResolve, other]) { const q = new THREE.Mesh(quad, m); q.frustumCulled = false; scene.add(q); }
+  warm(scene: THREE.Scene, quad: THREE.BufferGeometry, variants: Record<string, number>[]) {
+    const made = variants.flatMap((v) => [v, { ...v, TAAU: 1 }]).map((defines) => { const m = this.mResolve.clone(); m.defines = defines; return m; });
+    for (const m of made) { const q = new THREE.Mesh(quad, m); q.frustumCulled = false; scene.add(q); }
     const box = new THREE.BoxGeometry();
     for (const m of this.generic.values()) {
       const a = new THREE.Mesh(box, m), b = new THREE.InstancedMesh(box, m, 1); a.frustumCulled = false; b.frustumCulled = false; scene.add(a, b);
     }
-    return () => { box.dispose(); other.dispose(); };
+    return () => { box.dispose(); for (const m of made) m.dispose(); };
   }
 
   dispose() {

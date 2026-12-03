@@ -186,7 +186,14 @@ export class Post {
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
     }
     let free: (() => void) | null = null;
-    if (this.resolving && this.taa && !this.warm.has('taa')) { this.warm.set('taa', this.mFinal); free = this.taa.warm(scene, this.quad.geometry); }
+    if (this.resolving && this.taa) {
+      const fresh = new Map<string, Record<string, number>>();
+      for (const v of all) {
+        const merged = { ...this.defines, ...v }, keys = Object.keys(merged).filter((k) => merged[k] && k !== 'FXAA' && k !== 'TAA').sort(), key = 'taa:' + keys.join(',');
+        if (!this.warm.has(key)) { this.warm.set(key, this.mFinal); fresh.set(key, Object.fromEntries(keys.map((k) => [k, 1]))); }
+      }
+      if (fresh.size) free = this.taa.warm(scene, this.quad.geometry, [...fresh.values()]);
+    }
     if (!scene.children.length) return;
     const was = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(null);
