@@ -170,7 +170,7 @@ export class Post {
     this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
     this.mPre.uniforms.gain.value = this.resolving ? this.taa!.bloom : 1;
-    if (this.taa) { this.taa.mResolve.defines = of(plain); this.taa.mResolve.needsUpdate = true; }
+    this.taa?.setDefines(of(plain));
   }
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
