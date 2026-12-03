@@ -252,7 +252,7 @@ export class Taa {
     u.tCur.value = input.texture; u.tSceneZ.value = depth; u.tHist.value = src.texture; u.tMask.value = this.mask.texture;
     u.uIn.value.set(input.width, input.height); u.uOut.value.set(dst.width, dst.height); u.uJit.value.copy(this.jitter);
     for (let i = 0; i < 9; i++) { const dx = (i % 3) - 1 + this.jitter.x, dy = Math.floor(i / 3) - 1 + this.jitter.y, w = Math.max(1 - 0.6 * (dx * dx + dy * dy), 0); u.uW.value[i] = w * w; }
-    u.uReproj.value.multiplyMatrices(this.valid ? this.prevVP : this.vp, this.invVPj); u.uReset.value = this.valid ? 0 : 1; u.uAge.value = 1 / (this.frame + 1); u.uQ.value.x = this.frame % 64;
+    u.uReproj.value.multiplyMatrices(this.valid ? this.prevVP : this.vp, this.invVPj); u.uReset.value = this.valid ? 0 : 1; u.uAge.value = 1 / (this.frame + 1);
     pass(this.mResolve, dst);
     this.prevVP.copy(this.vp);
     this.read = 1 - this.read; this.valid = true; this.frame++;
