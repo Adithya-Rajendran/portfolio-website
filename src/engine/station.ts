@@ -186,7 +186,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     try {
       next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
         clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
-        onShown: () => { if (room && !busy) host.onShown?.(); }, want, reserve: change });
+        onShown: () => { if (room && !busy) host.onShown?.(); }, want, change });
     } catch (e) {
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
