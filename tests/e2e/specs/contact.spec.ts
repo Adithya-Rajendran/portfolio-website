@@ -223,8 +223,9 @@ test.describe('Contact', () => {
 });
 
 const MODES: { name: string; query: string; tier: number; scale: number; fx: 'full' | 'cheap' | 'off' }[] = [
-  { name: 'tier 0, fx full', query: 'tier=0&fx=all', tier: 0, scale: 1, fx: 'full' },
+  { name: 'tier 0, scale 1, fx full', query: 'tier=0&scale=1&fx=all', tier: 0, scale: 1, fx: 'full' },
   { name: 'tier 0, scale 0.85, fx full', query: 'tier=0&scale=0.85&fx=all', tier: 0, scale: 0.85, fx: 'full' },
+  { name: 'tier 0, scale 0.5, fx full', query: 'tier=0&scale=0.5&fx=all', tier: 0, scale: 0.5, fx: 'full' },
   ...[1, 0.75, 0.6, 0.5].flatMap((s) => [
     { name: `tier 1, scale ${s}, fx cheap`, query: `tier=1&scale=${s}&fx=all`, tier: 1, scale: s, fx: 'cheap' as const },
     { name: `tier 1, scale ${s}, fx off`, query: `tier=1&scale=${s}`, tier: 1, scale: s, fx: 'off' as const },

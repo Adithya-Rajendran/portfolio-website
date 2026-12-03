@@ -9,7 +9,7 @@ const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, e
   vertexShader: VERT_CLIP, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra,
 });
 
-export interface Look { threshold?: number; bloom?: number; contrast?: number; saturation?: number; vignette?: number; grain?: number; exposure?: number }
+export interface Look { threshold?: number; bloom?: number; keep?: number; contrast?: number; saturation?: number; vignette?: number; grain?: number; exposure?: number }
 export type Format = { type: THREE.TextureDataType; format?: THREE.PixelFormat };
 export interface PostEffects {
   uniforms: Record<string, THREE.IUniform>;
@@ -67,7 +67,7 @@ export class Post {
       }`, { t: { value: null }, px: { value: new THREE.Vector2() }, gain: { value: 1.0 } },
       { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
 
-    this.mFinal = mat(`uniform sampler2D tScene, tBloom; uniform float uBloom, uContrast, uSat, uVig, uGrain, uTime; uniform vec2 uPx;
+    this.mFinal = mat(`uniform sampler2D tScene, tBloom; uniform float uBloom, uContrast, uSat, uVig, uGrain, uTime, uKeepCap; uniform vec2 uPx, uKeep[4]; uniform bool uKeepOn;
       varying vec2 vUv; ${LUMA} ${SAFE}
       #include <tonemapping_pars_fragment>
       vec3 fetch(vec2 uv){ return safe(texture2D(tScene, uv).rgb); }
@@ -93,9 +93,19 @@ export class Post {
       vec3 antialiased(vec2 uv){ return fetch(uv); }
       #endif
       ${effects?.pars ?? ''}
+      bool kept(vec2 p){
+        float s = 0.0;
+        for (int i = 0; i < 4; i++) {
+          vec2 a = uKeep[i], e = uKeep[(i + 1) - 4*((i + 1)/4)] - a; float z = e.x*(p.y - a.y) - e.y*(p.x - a.x);
+          if (z*s < 0.0) return false;
+          if (z != 0.0) s = z;
+        }
+        return true;
+      }
       void main(){
-        vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
+        vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb, base = c;
         ${effects?.compose ?? 'c += bl*uBloom;'}
+        if (uKeepOn && kept(vUv)) { vec3 add = c - base; float a = luma(add); if (a > uKeepCap) c = base + add*(uKeepCap/a); }
         vec2 q = (vUv - 0.5)*vec2(1.0, 0.82); c *= mix(1.0 - uVig, 1.0, smoothstep(0.84, 0.2, length(q)));
         float n = fract(sin(dot(gl_FragCoord.xy + mod(uTime, 10.0)*vec2(61.3, 47.9), vec2(12.9898, 78.233)))*43758.5453) - 0.5;
         c = max(c + n*uGrain*sqrt(c + 0.004), 0.0);
@@ -106,6 +116,7 @@ export class Post {
         gl_FragColor.rgb += n/255.0;
       }`, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
+        uKeepOn: { value: false }, uKeepCap: { value: look.keep ?? 0.02 }, uKeep: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) },
         toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms });
   }
 
@@ -114,6 +125,11 @@ export class Post {
       ...(this.sceneDepth && !this.msaa && { depthTexture: new THREE.DepthTexture(4, 4) }) });
     rt.texture.generateMipmaps = false;
     return rt;
+  }
+
+  setKeep(area: Float32Array | null) {
+    const u = this.mFinal.uniforms; u.uKeepOn.value = !!area;
+    if (area) (u.uKeep.value as THREE.Vector2[]).forEach((v, i) => v.set(area[i * 2], area[i * 2 + 1]));
   }
 
   setExposure(v: number) { this.mFinal.uniforms.toneMappingExposure.value = v; }
