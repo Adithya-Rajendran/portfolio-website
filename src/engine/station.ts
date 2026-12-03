@@ -7,6 +7,7 @@ import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from '
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
+import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
 import { windowShadow } from './sunlight.ts';
@@ -40,7 +41,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     sharpen: num('taasharp', 0.25), look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   lighting?.use(camera);
-  let room: Room | null = null, busy = false, active = true, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
+  let room: Room | null = null, busy = false, active = true, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
   const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
@@ -89,6 +90,23 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       taa?.drawMask(renderer, r.scene, camera, post.scene.depthTexture);
     } finally { taa?.end(camera); }
     post.render(t, SKIP.has('bloom'));
+  }
+  function drained(limit: number) {
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now();
+    if (!sync) return Promise.resolve();
+    gl.flush();
+    return new Promise<void>((done) => {
+      const poll = () => {
+        const s = gl.clientWaitSync(sync, 0, 0);
+        if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED || s === gl.WAIT_FAILED || performance.now() - t > limit) { gl.deleteSync(sync); done(); } else setTimeout(poll, 4);
+      };
+      poll();
+    });
+  }
+  async function warm(r: Room) {
+    camera.position.copy(r.CAM); camera.lookAt(r.TGT); camera.updateMatrixWorld();
+    r.update(uTime.value); draw(uTime.value);
+    await drained(1500);
   }
   function brightness(n: number) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4); let sum = 0;
@@ -167,7 +185,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   async function enter(id: RoomId, { want }: { want?: string } = {}) {
     if (busy || !isRoom(id) || id === room?.id) return;
-    const label = content.rooms[id].loading;
+    const label = content.rooms[id].loading, change = !!room;
     busy = true; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
     if (room) { await sleep(500); setFocus(null); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); lighting?.setRoom(null, post); }
@@ -176,7 +194,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     try {
       next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
         clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
-        onShown: () => { if (room && !busy) host.onShown?.(); }, want });
+        onShown: () => { if (room && !busy) host.onShown?.(); }, want, change });
     } catch (e) {
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
@@ -192,8 +210,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
     setTier(gov.tier); post.taa?.reset();
     lighting?.setRoom(room.light, post);
-    if (lighting) { void post.precompile(lighting.variants()); void lighting.precompile(renderer); }
-    post.setExposure(room.exposure); resize(); timer.reset();
+    const built = lighting ? Promise.all([post.precompile(lighting.variants()), lighting.precompile(renderer)]).catch((e: unknown) => { console.warn(id + ': the post and lighting builds failed', e); }) : null;
+    post.setExposure(room.exposure); resize();
+    if (change) { warming = true; intro = 0; try { await bounded(built, 5000, id + ': the post and lighting builds'); await warm(room); } finally { warming = false; } }
+    timer.reset();
     tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
     busy = false;
     picks.poll(); view$.poll(); reader.poll(); contact.poll();
@@ -222,7 +242,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   function frame() {
     raf = requestAnimationFrame(frame);
     const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = (uTime.value += dt), since = t - t0;
-    if (!room || !active) { pointed.set(null); wideAtRest.set(false); return callFrames(t); }
+    if (!room || !active || warming) { pointed.set(null); wideAtRest.set(false); return callFrames(t); }
     const calm = focus.f >= 1 && !!focus.pick?.calm?.();
     if (calm && t - drawn < CALM) return;
     if (calm !== wasCalm) { wasCalm = calm; timer.reset(); gov.rest(600); }

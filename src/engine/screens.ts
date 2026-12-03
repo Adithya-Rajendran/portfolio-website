@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { VERT, VERT_CLIP, DIST, uMirror } from './kit/index.ts';
 import { MONO, SANS, canvas2d, ellipsize, spacing, wrap } from './kit/canvas.ts';
 import { live, fill, counter } from '../content/live.js';
+import { Recorder, type Rect } from './kit/dirty.ts';
 
 export type ScreenRow = [string, string, string?];
 
@@ -64,6 +65,7 @@ interface Item {
   s: ScreenCard;
   ctx: CanvasRenderingContext2D;
   rt: THREE.WebGLRenderTarget;
+  rec: Recorder;
   material: THREE.ShaderMaterial;
   last: string | null;
 }
@@ -211,15 +213,32 @@ export function createScreens({ footer, tag = '', list }: ScreenSet, renderer: T
           gl_FragColor = vec4(c*uGain, 1.0); ${DIST}
         }`,
     });
-    return { s, ctx, rt, material, last: null };
+    return { s, ctx, rt, rec: new Recorder(ctx, W, H), material, last: null };
   });
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  function part(it: Item, r: Rect) {
+    const tex: unknown = Reflect.get(renderer.properties.get(stage) as object, '__webglTexture');
+    if (!(tex instanceof WebGLTexture) || stage.version === 0) return false;
+    renderer.state.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, r.x); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, r.y);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, it.ctx.canvas);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    it.rt.scissor.set(r.x, r.y, r.w, r.h); it.rt.scissorTest = true;
+    renderer.setRenderTarget(it.rt); renderer.render(decode, decodeCam);
+    it.rt.scissorTest = false;
+    return true;
+  }
   function update() {
     const t = performance.now() / 1000, v = live(t), fading = Math.min(t % CYCLE, CYCLE - (t % CYCLE)) < FADE;
     for (const it of items) {
       const { s } = it, every = s.layout === 'messages' ? (fading ? 0.1 : 1) : s.figure === 'crossing' ? 1 : EVERY[s.layout];
       const key = `${every ? Math.floor(t / every) : 0}/${s.rev ?? 0}`;
       if (key === it.last) continue;
-      it.last = key; frame(it.ctx, s.title, s.tag ?? tag, footer); LAYOUTS[s.layout](it.ctx, s, (str) => fill(str, v), t, v);
+      it.last = key; frame(it.rec.c, s.title, s.tag ?? tag, footer); LAYOUTS[s.layout](it.rec.c, s, (str) => fill(str, v), t, v);
+      const r = it.rec.take();
+      if (!r) continue;
+      if (r.w * r.h < W * H && part(it, r)) continue;
       stage.image = it.ctx.canvas; stage.needsUpdate = true; renderer.setRenderTarget(it.rt); renderer.render(decode, decodeCam);
     }
   }

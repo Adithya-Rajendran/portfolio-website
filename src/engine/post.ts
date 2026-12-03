@@ -166,7 +166,7 @@ export class Post {
   }
 
   _applyDefines() {
-    const on = Object.keys(this.defines).filter((k) => this.defines[k]), plain = on.filter((k) => k !== 'FXAA'), of = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 1]));
+    const on = Object.keys(this.defines).filter((k) => this.defines[k]).sort(), plain = on.filter((k) => k !== 'FXAA'), of = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 1]));
     this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
     this.mPre.uniforms.gain.value = this.resolving ? this.taa!.bloom : 1;
