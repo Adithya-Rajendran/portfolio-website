@@ -52,6 +52,7 @@ The post passes add four effects of light to the image of the room.
 - The saved mode of the room keeps the effects off for the next visit only when it also keeps `tier=1`, for a maximum of 7 days. On that visit, the governor can start them again one time.
 - At `tier=1`, the governor starts the effects again before it goes to `tier=0`.
 - The haze, the rays and the lens marks do not show over the sky and the window. At `tier=0`, a depth pass of half size gives the edge of this mask, and the last pass reads 4 texels of it for each pixel. At `tier=1`, the depth of the image gives the edge. The query `hazemask=0` shows the effects over the sky on a DEV host, to compare the two looks.
+- In the area of the Contact field on the screen, the last pass limits the light that the bloom, the haze and the lens add. Then the words of the field keep a contrast of 4.5:1 or more at each `tier` and `scale`.
 - The query `fx` selects effects on a DEV host, for example `fx=shafts,haze` or `fx=none`. The governor does not change the effects when the query has `fx`.
 
 ## Reflections
