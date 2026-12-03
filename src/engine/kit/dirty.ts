@@ -1,4 +1,4 @@
-// Recorder: the draw calls of a Canvas 2D context with their state and bounds, so that two drawings give the rectangle that changed.
+// Recorder: the draw calls of a Canvas 2D context with their state and bounds, and the rectangle that changed between two drawings.
 export type Rect = { x: number; y: number; w: number; h: number };
 type Box = [number, number, number, number];
 type Op = [string, Box];
