@@ -44,9 +44,10 @@ describe('taa', () => {
   });
 
   it('reports the memory of its targets', () => {
-    const taa = new Taa({ type: THREE.HalfFloatType });
-    taa.setSize(960, 540, 1920, 1080);
-    expect(taa.bytes(4)).toEqual({ history: 2 * 1920 * 1080 * 8, motion: 960 * 540 * 8, compose: 960 * 540 * 4, depth: 960 * 540 * 4 });
-    taa.dispose();
+    const half = new Taa({ type: THREE.HalfFloatType }), packed = new Taa({ type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat });
+    half.setSize(960, 540, 1920, 1080); packed.setSize(1920, 1080, 1920, 1080);
+    expect(half.bytes()).toEqual({ history: 2 * 1920 * 1080 * 8, motion: 480 * 270 * 4, depth: 960 * 540 * 4 });
+    expect(packed.bytes()).toEqual({ history: 2 * 1920 * 1080 * 4, motion: 960 * 540 * 4, depth: 1920 * 1080 * 4 });
+    half.dispose(); packed.dispose();
   });
 });

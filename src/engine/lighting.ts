@@ -214,29 +214,6 @@ const COMPOSE = `
   #endif
 `;
 
-const BEFORE = `
-  #if defined(FX_LENS) && defined(FX_CA)
-  vec2 rq = vUv - 0.5, ro = rq*dot(rq, rq)*uCA;
-  float ca = smoothstep(0.75, 2.0, length(ro/uPx));
-  if (ca > 0.0) c.rb = mix(c.rb, vec2(fetch(vUv + ro).r, fetch(vUv - ro).b), ca);
-  #endif
-  #ifdef FX_BUFFER
-  c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
-  #endif
-`;
-
-const AFTER = `
-  #ifdef FX_LENS
-  vec2 rq = vUv - 0.5, ro = rq*dot(rq, rq)*uCA;
-  bl = vec3(texture2D(tBloom, vUv + ro*3.0).r, bl.g, texture2D(tBloom, vUv - ro*3.0).b);
-  c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
-  #endif
-  c += bl*uBloom;
-  #ifdef FX_STREAKS
-  c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
-  #endif
-`;
-
 const FX_LAYER = 7;
 
 type DepthEntry = { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[]; shown: boolean };
@@ -246,8 +223,6 @@ export class Lighting implements PostEffects {
   level: FxLevel = 'off';
   readonly pars = PARS;
   readonly compose = COMPOSE;
-  readonly before = BEFORE;
-  readonly after = AFTER;
   readonly uniforms: Record<string, THREE.IUniform>;
   private room: RoomLight | null = null;
   private camera: THREE.PerspectiveCamera | null = null;

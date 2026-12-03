@@ -16,8 +16,6 @@ export interface PostEffects {
   uniforms: Record<string, THREE.IUniform>;
   pars: string;
   compose: string;
-  before?: string;
-  after?: string;
   bloom(post: Post): void;
   final(post: Post): void;
   targets(): Record<string, THREE.WebGLRenderTarget[]>;
@@ -32,7 +30,7 @@ export class Post {
   mPre: THREE.ShaderMaterial; mDown: THREE.ShaderMaterial; mUp: THREE.ShaderMaterial; mFinal: THREE.ShaderMaterial;
   declare fxaa?: boolean;
   effects: PostEffects | null; sceneDepth = false; defines: Record<string, boolean> = {};
-  taa: Taa | null = null; taaOn = false; mCompose: THREE.ShaderMaterial | null = null; composed: THREE.WebGLRenderTarget | null = null;
+  taa: Taa | null = null; taaOn = false;
   private readonly warm = new Map<string, THREE.ShaderMaterial>();
 
   constructor(renderer: THREE.WebGLRenderer, { hdr = true, packed = true, msaa = 4, levels = 6, look = {}, effects = null, taa = null, sharpen = 0.5 }: PostOptions = {}) {
@@ -43,15 +41,15 @@ export class Post {
     this.scene = this._makeScene();
     this.bloom = Array.from({ length: levels }, () => new THREE.WebGLRenderTarget(2, 2, { ...this.fmt, depthBuffer: false }));
 
-    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr, knee; varying vec2 vUv; ${LUMA} ${SAFE}
-      vec3 s(vec2 o){ return safe(texture2D(t, vUv + o*px).rgb); }
+    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr, knee, gain; varying vec2 vUv; ${LUMA} ${SAFE}
+      vec3 s(vec2 o){ return safe(texture2D(t, vUv + o*px).rgb)*gain; }
       void main(){
         vec3 a = s(vec2(-1.0,-1.0)), b = s(vec2(1.0,-1.0)), c = s(vec2(-1.0,1.0)), d = s(vec2(1.0,1.0));
         float wa = 1.0/(1.0+luma(a)), wb = 1.0/(1.0+luma(b)), wc = 1.0/(1.0+luma(c)), wd = 1.0/(1.0+luma(d));
         vec3 m = (a*wa + b*wb + c*wc + d*wd)/(wa + wb + wc + wd);
         float l = luma(m), soft = clamp(l - thr + knee, 0.0, 2.0*knee); soft = soft*soft/(4.0*knee + 1e-4);
         gl_FragColor = vec4(m*max(soft, l - thr)/max(l, 1e-4), 1.0);
-      }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: look.threshold ?? 1.3 }, knee: { value: 0.6 } });
+      }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: look.threshold ?? 1.3 }, knee: { value: 0.6 }, gain: { value: 1 } });
 
     this.mDown = mat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
       void main(){
@@ -110,19 +108,8 @@ export class Post {
       #endif
       ${effects?.pars ?? ''}
       void main(){
-        #if defined(TAA)
-        vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
-        ${effects?.after ?? 'c += bl*uBloom;'}
-        #elif defined(TAA_COMPOSE)
-        vec3 c = antialiased(vUv);
-        ${effects?.before ?? ''}
-        #else
         vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb;
         ${effects?.compose ?? 'c += bl*uBloom;'}
-        #endif
-        #ifdef TAA_COMPOSE
-        gl_FragColor = vec4(c, 1.0);
-        #else
         vec2 q = (vUv - 0.5)*vec2(1.0, 0.82); c *= mix(1.0 - uVig, 1.0, smoothstep(0.84, 0.2, length(q)));
         float n = fract(sin(dot(gl_FragCoord.xy + mod(uTime, 10.0)*vec2(61.3, 47.9), vec2(12.9898, 78.233)))*43758.5453) - 0.5;
         c = max(c + n*uGrain*sqrt(c + 0.004), 0.0);
@@ -131,16 +118,11 @@ export class Post {
         c = AgXToneMapping(c);
         gl_FragColor = linearToOutputTexel(vec4(c, 1.0));
         gl_FragColor.rgb += n/255.0;
-        #endif
       }`;
     this.mFinal = mat(FINAL, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: look.bloom ?? 0.0375 }, uContrast: { value: look.contrast ?? 1.3 },
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
         toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms, ...(taa && { uSharp: { value: sharpen } }) });
-    if (taa && hdr) {
-      this.taa = new Taa(this.fmt, taa);
-      this.mCompose = mat(FINAL, this.mFinal.uniforms);
-      this.composed = new THREE.WebGLRenderTarget(2, 2, { ...this.fmt, depthBuffer: false, generateMipmaps: false });
-    }
+    if (taa && hdr) this.taa = new Taa(this.fmt, taa);
   }
 
   get resolving() { return this.taaOn && !!this.taa; }
@@ -186,14 +168,14 @@ export class Post {
     const on = Object.keys(this.defines).filter((k) => this.defines[k]), plain = on.filter((k) => k !== 'FXAA'), of = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 1]));
     this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
-    if (this.mCompose) { this.mCompose.defines = of([...plain, 'TAA_COMPOSE']); this.mCompose.needsUpdate = true; }
+    this.mPre.uniforms.gain.value = this.resolving ? this.taa!.bloom : 1;
   }
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
 
   async precompile(variants: Record<string, boolean>[]) {
     const scene = new THREE.Scene();
-    const all: Record<string, boolean>[] = this.resolving ? variants.flatMap((v) => [{ ...v, FXAA: false, TAA: true }, { ...v, FXAA: false, TAA_COMPOSE: true }]) : variants;
+    const all: Record<string, boolean>[] = this.resolving ? variants.map((v) => ({ ...v, FXAA: false, TAA: true })) : variants;
     for (const v of all) {
       const all = { ...this.defines, ...v }, on = Object.keys(all).filter((k) => all[k]).sort(), key = on.join(',');
       if (this.warm.has(key)) continue;
@@ -201,21 +183,19 @@ export class Post {
       this.warm.set(key, m);
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
     }
-    if (this.resolving && this.taa && !this.warm.has('taa')) {
-      this.warm.set('taa', this.mFinal);
-      for (const m of this.taa.materials()) { const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q); }
-    }
+    let free: (() => void) | null = null;
+    if (this.resolving && this.taa && !this.warm.has('taa')) { this.warm.set('taa', this.mFinal); free = this.taa.warm(scene, this.quad.geometry); }
     if (!scene.children.length) return;
     const was = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(null);
     const done = this.renderer.compileAsync(scene, this.cam);
     this.renderer.setRenderTarget(was);
-    await done;
+    try { await done; } finally { free?.(); }
   }
 
   setSize(w: number, h: number, outW = w, outH = h) {
     w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h)); outW = Math.max(8, Math.round(outW)); outH = Math.max(8, Math.round(outH));
-    if (this.taa && (this.taa.width !== outW || this.taa.height !== outH || this.taa.mask.width !== w || this.taa.mask.height !== h)) { this.taa.setSize(w, h, outW, outH); this.composed?.setSize(w, h); }
+    if (this.taa && (this.taa.width !== outW || this.taa.height !== outH || this.taa.mask.width !== Math.ceil(w / 2) || this.taa.mask.height !== Math.ceil(h / 2))) this.taa.setSize(w, h, outW, outH);
     if (w === this.scene.width && h === this.scene.height) return;
     this.scene.setSize(w, h);
     for (let i = 0; i < this.levels; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.bloom[i].setSize(w, h); }
@@ -241,14 +221,12 @@ export class Post {
   render(time: number, skipBloom = false) {
     const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
     const u = this.mFinal.uniforms, taa = this.taa, depth = this.scene.depthTexture;
-    if (this.taaOn && taa && this.mCompose && this.composed && depth) {
-      this.effects?.final(this);
-      u.tScene.value = this.scene.texture; u.tBloom.value = b[0].texture; u.uTime.value = time;
-      u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
-      this._pass(this.mCompose, this.composed);
-      taa.resolve((m, t) => this._pass(m, t), this.composed, depth);
+    if (this.taaOn && taa && depth) {
+      taa.resolve((m, t) => this._pass(m, t), this.scene, depth);
       if (!skipBloom) this._bloom(taa.output, 0.5 / b[0].width, 0.5 / b[0].height);
-      u.tScene.value = taa.output; u.uPx.value.set(1 / taa.width, 1 / taa.height);
+      this.effects?.final(this);
+      u.tScene.value = taa.output; u.tBloom.value = b[0].texture; u.uTime.value = time;
+      u.uPx.value.set(1 / taa.width, 1 / taa.height);
     } else {
       if (!skipBloom) this._bloom(this.scene.texture, 1 / this.scene.width, 1 / this.scene.height);
       this.effects?.final(this);
@@ -261,7 +239,7 @@ export class Post {
 
   dispose() {
     this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (k !== 'taa') m.dispose(); this.warm.clear();
-    this.taa?.dispose(); this.composed?.dispose(); this.mCompose?.dispose();
+    this.taa?.dispose();
   }
 }
 

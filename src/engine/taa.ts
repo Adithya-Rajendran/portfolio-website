@@ -5,7 +5,7 @@ import type { Format } from './post.ts';
 const halton = (i: number, base: number) => { let f = 1, r = 0; for (let n = i; n > 0; n = Math.floor(n / base)) { f /= base; r += f * (n % base); } return r; };
 export const JITTER: readonly (readonly [number, number])[] = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5] as const);
 export const MASK_LAYER = 5;
-export interface TaaOptions { alpha?: number; gamma?: number; react?: number; floor?: number }
+export interface TaaOptions { alpha?: number; still?: number; gamma?: number; react?: number; floor?: number; bloom?: number }
 type Uniform<T> = THREE.IUniform<T>;
 const uni = <T>(value: T): Uniform<T> => ({ value });
 
@@ -15,7 +15,7 @@ export function jitterProjection(m: THREE.Matrix4, sx: number, sy: number, w: nu
 }
 
 const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn, uOut, uJit; uniform mat4 uInvVPj, uVP, uPrevVP;
-  uniform float uReset, uAlpha, uGamma, uReact, uFloor; varying vec2 vUv;
+  uniform float uReset, uAlpha, uStill, uGamma, uReact, uFloor, uMask; varying vec2 vUv;
   float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
   vec3 tm(vec3 c){ if (any(isnan(c)) || any(isinf(c))) return vec3(0.0); c = clamp(c, 0.0, 64.0); return c/(1.0 + peak(c)); }
   vec3 itm(vec3 c){ return c/max(1.0 - peak(c), 1e-4); }
@@ -36,11 +36,12 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
     vec4 a = uPrevVP*w, b = uVP*w;
     return (a.xy/a.w - b.xy/b.w)*0.5;
   }
+  vec2 mover(ivec2 q){ return uMask > 0.5 ? texelFetch(tMask, min(q/2, textureSize(tMask, 0) - 1), 0).rg : vec2(0.0); }
   void main(){
     vec2 p = vUv*uIn - 0.5 - uJit;
     ivec2 n = ivec2(uIn), c0 = clamp(ivec2(floor(p + 0.5)), ivec2(0), n - 1), zq = c0;
     vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e9), hi = vec3(-1e9);
-    float ws = 0.0, wmax = 0.0, zmin = 2.0, mask = 0.0;
+    float ws = 0.0, wmax = 0.0, zmin = 2.0, z0 = 1.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       ivec2 q = clamp(c0 + ivec2(x, y), ivec2(0), n - 1);
       vec3 s = ycc(tm(texelFetch(tCur, q, 0).rgb));
@@ -48,23 +49,25 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
       float w = exp(-2.29*dot(d, d));
       sum += s*w; ws += w; wmax = max(wmax, w);
       m1 += s; m2 += s*s; lo = min(lo, s); hi = max(hi, s);
-      if (x == 0 || y == 0) { float z = texelFetch(tDepth, q, 0).r; if (z < zmin) { zmin = z; zq = q; } }
+      if (x == 0 || y == 0) { float z = texelFetch(tDepth, q, 0).r; if (x == 0 && y == 0) z0 = z; if (z < zmin) { zmin = z; zq = q; } }
     }
     vec3 cur = sum/max(ws, 1e-6);
-    vec4 mv = texelFetch(tMask, zq, 0);
-    vec2 vel = mv.b > 0.5 ? mv.rg : motion(zq, zmin), hu = vUv + vel;
-    float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*0.3, uAlpha, speed);
+    vec2 mv = mover(zq);
+    float mask = any(notEqual(mv, vec2(0.0))) ? 1.0 : 0.0;
+    vec2 vel = mask > 0.5 ? mv : motion(zq, zmin), hu = vUv + vel;
+    float speed = clamp(length(vel*uOut)*0.5, 0.0, 1.0), alpha = mix(uAlpha*uStill, uAlpha, speed);
     if (uOut.x > uIn.x + 0.5) alpha *= clamp(wmax, 0.1, 1.0);
-    vec4 m0 = texelFetch(tMask, c0, 0);
-    mask = max(mv.b, m0.b);
-    vec2 v0 = m0.b > 0.5 ? m0.rg : motion(c0, texelFetch(tDepth, c0, 0).r);
-    alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 4.0)*0.025, 0.0, 0.1));
+    if (zq != c0) {
+      vec2 m0 = mover(c0), v0 = any(notEqual(m0, vec2(0.0))) ? m0 : motion(c0, z0);
+      alpha = max(alpha, clamp((length((v0 - vel)*uOut) - 4.0)*0.025, 0.0, 0.1));
+    }
     alpha = max(alpha, mask*uReact);
     if (uReset > 0.5 || any(lessThan(hu, vec2(0.0))) || any(greaterThan(hu, vec2(1.0)))) alpha = 1.0;
     vec3 mu = m1/9.0, sig = sqrt(max(m2/9.0 - mu*mu, 0.0)), g = vec3(mix(mix(uGamma*1.2, uGamma*0.8, speed), 0.75, mask));
     vec3 bl = max(lo, mu - g*sig), bh = min(hi, mu + g*sig);
     bh = max(bh, bl);
-    vec3 h = ycc(tm(history(hu)));
+    vec2 hp = vel*uOut;
+    vec3 h = ycc(tm(dot(hp, hp) < 1e-6 ? max(texelFetch(tHist, ivec2(gl_FragCoord.xy), 0).rgb, 0.0) : history(hu)));
     vec3 center = 0.5*(bh + bl), ext = max(0.5*(bh - bl), vec3(uFloor*center.x + 1e-3)), v = h - center, a = abs(v/ext);
     float m = max(a.x, max(a.y, a.z));
     if (m > 1.0) h = center + v/m;
@@ -73,8 +76,11 @@ const RESOLVE = `uniform sampler2D tCur, tDepth, tHist, tMask; uniform vec2 uIn,
 
 const MASK_FS = `uniform sampler2D tTaaDepth; varying vec4 vCur, vPrev;
   void main(){
-    if (gl_FragCoord.z > texelFetch(tTaaDepth, ivec2(gl_FragCoord.xy), 0).r + 1e-5) discard;
-    gl_FragColor = vec4((vPrev.xy/vPrev.w - vCur.xy/vCur.w)*0.5, 1.0, 1.0);
+    ivec2 q = ivec2(gl_FragCoord.xy)*2, e = textureSize(tTaaDepth, 0) - 1;
+    float z = max(max(texelFetch(tTaaDepth, min(q, e), 0).r, texelFetch(tTaaDepth, min(q + ivec2(1, 0), e), 0).r),
+      max(texelFetch(tTaaDepth, min(q + ivec2(0, 1), e), 0).r, texelFetch(tTaaDepth, min(q + 1, e), 0).r));
+    if (gl_FragCoord.z > z + 1e-5) discard;
+    gl_FragColor = vec4((vPrev.xy/vPrev.w - vCur.xy/vCur.w)*0.5, 0.0, 1.0);
   }`;
 const MASK_VS = `uniform mat4 uCurVP, uPrevVP, uPrevModel; varying vec4 vCur, vPrev;
   void main(){
@@ -96,6 +102,7 @@ export class Taa {
   readonly history: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   readonly mask: THREE.WebGLRenderTarget;
   readonly mResolve: THREE.ShaderMaterial;
+  readonly bloom: number;
   frame = 0;
   valid = false;
   private read = 0;
@@ -103,7 +110,7 @@ export class Taa {
     tCur: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null), tHist: uni<THREE.Texture | null>(null), tMask: uni<THREE.Texture | null>(null),
     uIn: uni(new THREE.Vector2(1, 1)), uOut: uni(new THREE.Vector2(1, 1)), uJit: uni(new THREE.Vector2()),
     uInvVPj: uni(new THREE.Matrix4()), uVP: uni(new THREE.Matrix4()), uPrevVP: uni(new THREE.Matrix4()),
-    uReset: uni(1), uAlpha: uni(0.1), uGamma: uni(1.25), uReact: uni(0.1), uFloor: uni(0.05),
+    uReset: uni(1), uAlpha: uni(0.1), uStill: uni(0.3), uGamma: uni(1.25), uReact: uni(0.1), uFloor: uni(0.05), uMask: uni(0),
   };
   private readonly saved = new THREE.Matrix4();
   private readonly savedInv = new THREE.Matrix4();
@@ -117,13 +124,17 @@ export class Taa {
   private tagged: THREE.Scene | null = null;
   private sinceTag = 0;
   private jittered = false;
+  private marked = true;
   private readonly clear = new THREE.Color();
 
-  constructor(fmt: Format, { alpha = 0.1, gamma = 1.25, react = 0.1, floor = 0.05 }: TaaOptions = {}) {
-    const rt = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  constructor(fmt: Format, { alpha = 0.1, still = 0.3, gamma = 1.25, react = 0.1, floor = 0.05, bloom = 1 }: TaaOptions = {}) {
+    const rt = () => new THREE.WebGLRenderTarget(2, 2, { ...fmt, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.history = [rt(), rt()];
-    this.mask = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.u.uAlpha.value = alpha; this.u.uGamma.value = gamma; this.u.uReact.value = react; this.u.uFloor.value = floor;
+    this.mask = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.bloom = bloom;
+    for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) this.generic.set(side, new THREE.ShaderMaterial({ vertexShader: MASK_VS, fragmentShader: MASK_FS,
+      uniforms: { tTaaDepth: this.depthU, ...this.moveU, uPrevModel: uni(new THREE.Matrix4()) }, side, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.u.uAlpha.value = alpha; this.u.uStill.value = still; this.u.uGamma.value = gamma; this.u.uReact.value = react; this.u.uFloor.value = floor;
     this.mResolve = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: RESOLVE, uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false });
   }
 
@@ -134,7 +145,9 @@ export class Taa {
   reset() { this.valid = false; this.frame = 0; }
 
   setSize(inW: number, inH: number, outW: number, outH: number) {
-    if (this.mask.width !== inW || this.mask.height !== inH) this.mask.setSize(inW, inH);
+    const mw = Math.ceil(inW / 2), mh = Math.ceil(inH / 2);
+    if (this.mask.width !== mw || this.mask.height !== mh) this.mask.setSize(mw, mh);
+    this.marked = true; this.u.uIn.value.set(inW, inH);
     if (this.history[0].width !== outW || this.history[0].height !== outH) for (const t of this.history) t.setSize(outW, outH);
     this.reset();
   }
@@ -184,21 +197,16 @@ export class Taa {
     return n;
   }
 
-  private maskFor(material: THREE.Material): THREE.ShaderMaterial {
-    let m = this.generic.get(material.side);
-    if (!m) {
-      m = new THREE.ShaderMaterial({ vertexShader: MASK_VS, fragmentShader: MASK_FS, uniforms: { tTaaDepth: this.depthU, ...this.moveU, uPrevModel: uni(new THREE.Matrix4()) },
-        side: material.side, depthTest: false, depthWrite: false, toneMapped: false });
-      this.generic.set(material.side, m);
-    }
-    return m;
-  }
+  private maskFor(material: THREE.Material): THREE.ShaderMaterial { return this.generic.get(material.side) ?? this.generic.get(THREE.FrontSide)!; }
 
   drawMask(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, depth: THREE.Texture | null) {
     const n = depth ? this.movers(scene) : 0;
+    this.u.uMask.value = n > 0 ? 1 : 0;
+    if (n === 0 && !this.marked) return;
     const was = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
     renderer.getClearColor(this.clear);
     renderer.setRenderTarget(this.mask); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false);
+    this.marked = n > 0;
     if (n > 0) {
       const mask = camera.layers.mask, bg = scene.background, list = this.entries.filter((e) => e.o.layers.isEnabled(MASK_LAYER));
       this.depthU.value = depth;
@@ -231,13 +239,21 @@ export class Taa {
     this.read = 1 - this.read; this.valid = true; this.frame++;
   }
 
-  bytes(bpp: number, depthBpp = 4) {
-    const hist = 8, motion = 8;
-    const out = this.history[0].width * this.history[0].height, inside = this.mask.width * this.mask.height;
-    return { history: 2 * out * hist, motion: inside * motion, compose: inside * bpp, depth: inside * depthBpp };
+  bytes(depthBpp = 4) {
+    const hist = this.history[0].texture.type === THREE.UnsignedInt101111Type ? 4 : 8, out = this.history[0].width * this.history[0].height;
+    return { history: 2 * out * hist, motion: this.mask.width * this.mask.height * 4, depth: this.u.uIn.value.x * this.u.uIn.value.y * depthBpp };
   }
 
   materials(): THREE.Material[] { return [this.mResolve, ...this.generic.values()]; }
+
+  warm(scene: THREE.Scene, quad: THREE.BufferGeometry) {
+    const q = new THREE.Mesh(quad, this.mResolve); q.frustumCulled = false; scene.add(q);
+    const box = new THREE.BoxGeometry();
+    for (const m of this.generic.values()) {
+      const a = new THREE.Mesh(box, m), b = new THREE.InstancedMesh(box, m, 1); a.frustumCulled = false; b.frustumCulled = false; scene.add(a, b);
+    }
+    return () => box.dispose();
+  }
 
   dispose() {
     for (const t of this.history) t.dispose();
