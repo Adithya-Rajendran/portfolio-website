@@ -14,7 +14,7 @@ export function jitterProjection(m: THREE.Matrix4, sx: number, sy: number, w: nu
   return m;
 }
 
-const resolveShader = (pars: string, haze: { once: string; tap: string }) => `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uOut, uJit; uniform mat4 uInvVPj, uVP, uPrevVP;
+const resolveShader = (pars: string, haze: { once: string; tap: string }) => `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uOut, uJit; uniform mat4 uReproj;
   uniform float uReset, uAge, uAlpha, uStill, uReact, uFloor, uMask, uW[9]; varying vec2 vUv;
   float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
   vec3 tm(vec3 c){ return c/(1.0 + peak(c)); }
@@ -31,10 +31,9 @@ const resolveShader = (pars: string, haze: { once: string; tap: string }) => `un
     return max(r/ws, 0.0);
   }
   vec2 motion(ivec2 q, float z){
-    vec2 uv = (vec2(q) + 0.5)/uIn;
-    vec4 w = uInvVPj*vec4(uv*2.0 - 1.0, z*2.0 - 1.0, 1.0); w /= w.w;
-    vec4 a = uPrevVP*w, b = uVP*w;
-    return (a.xy/a.w - b.xy/b.w)*0.5;
+    vec2 ndc = (vec2(q) + 0.5)/uIn*2.0 - 1.0;
+    vec4 a = uReproj*vec4(ndc, z*2.0 - 1.0, 1.0);
+    return (a.xy/a.w - ndc - 2.0*uJit/uIn)*0.5;
   }
   ${pars}
   vec2 mover(ivec2 q){ return uMask > 0.5 ? texelFetch(tMask, min(q/2, textureSize(tMask, 0) - 1), 0).rg : vec2(0.0); }
@@ -118,7 +117,7 @@ export class Taa {
   private readonly u = {
     tCur: uni<THREE.Texture | null>(null), tSceneZ: uni<THREE.Texture | null>(null), tHist: uni<THREE.Texture | null>(null), tMask: uni<THREE.Texture | null>(null),
     uIn: uni(new THREE.Vector2(1, 1)), uOut: uni(new THREE.Vector2(1, 1)), uJit: uni(new THREE.Vector2()),
-    uInvVPj: uni(new THREE.Matrix4()), uVP: uni(new THREE.Matrix4()), uPrevVP: uni(new THREE.Matrix4()),
+    uReproj: uni(new THREE.Matrix4()),
     uReset: uni(1), uAge: uni(1), uAlpha: uni(0.1), uStill: uni(0.3), uReact: uni(0.1), uFloor: uni(0.05), uMask: uni(0), uW: uni(new Array<number>(9).fill(0)),
   };
   private readonly saved = new THREE.Matrix4();
@@ -127,6 +126,7 @@ export class Taa {
   private readonly depthU = uni<THREE.Texture | null>(null);
   private readonly moveU = { uCurVP: uni(new THREE.Matrix4()), uPrevVP: uni(new THREE.Matrix4()) };
   private readonly prevVP = new THREE.Matrix4();
+  private readonly invVPj = new THREE.Matrix4();
   private readonly generic = new Map<THREE.Side, THREE.ShaderMaterial>();
   private entries: Entry[] = [];
   private known = new WeakMap<THREE.Object3D, Entry>();
@@ -179,7 +179,7 @@ export class Taa {
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     jitterProjection(camera.projectionMatrix, sx, sy, w, h);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    this.u.uInvVPj.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    this.invVPj.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     this.jittered = true;
   }
 
@@ -253,10 +253,9 @@ export class Taa {
     u.tCur.value = input.texture; u.tSceneZ.value = depth; u.tHist.value = src.texture; u.tMask.value = this.mask.texture;
     u.uIn.value.set(input.width, input.height); u.uOut.value.set(dst.width, dst.height); u.uJit.value.copy(this.jitter);
     for (let i = 0; i < 9; i++) { const dx = (i % 3) - 1 + this.jitter.x, dy = Math.floor(i / 3) - 1 + this.jitter.y, w = Math.max(1 - 0.6 * (dx * dx + dy * dy), 0); u.uW.value[i] = w * w; }
-    u.uVP.value.copy(this.vp); u.uReset.value = this.valid ? 0 : 1; u.uAge.value = 1 / (this.frame + 1);
-    if (!this.valid) u.uPrevVP.value.copy(this.vp);
+    u.uReproj.value.multiplyMatrices(this.valid ? this.prevVP : this.vp, this.invVPj); u.uReset.value = this.valid ? 0 : 1; u.uAge.value = 1 / (this.frame + 1);
     pass(this.mResolve, dst);
-    u.uPrevVP.value.copy(this.vp); this.prevVP.copy(this.vp);
+    this.prevVP.copy(this.vp);
     this.read = 1 - this.read; this.valid = true; this.frame++;
   }
 
