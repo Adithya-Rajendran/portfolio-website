@@ -60,7 +60,7 @@ The post passes add four effects of light to the image of the room.
 - TAA adds each frame to the frames before it, with a weight. The camera moves by a different part of a pixel in each frame, in a fixed sequence of 16 positions. As a result, the edges and the thin lines do not flicker.
 - The pass finds the point in the frame before for each pixel from the depth and the two cameras. The things that move, for example the drone, the books and the hologram, also write their motion.
 - Before it adds them, the pass limits the color of the frames before to the colors near the pixel in the new frame. As a result, a thing that moves does not show its positions in the frames before.
-- The bloom, the sun shafts, the haze, the streaks and the lens light come from the image after TAA, as without TAA. The haze and the shafts use the depth pass of half size, which does not move with the camera positions.
+- The sun shafts and the haze go into each frame before TAA, so that TAA also makes them steady. The bloom, the streaks and the lens light come from the image after TAA.
 - A step after TAA makes the text and the edges sharp again.
 - TAA is only at `tier=0` with a `scale` of 0.7 or more. At `tier=1` and below a `scale` of 0.7, the room does not use TAA, and the image is the same as before TAA. When the governor changes between the two, TAA starts again from the new frame.
 - The query `taa=0` stops TAA on a DEV host. Then the image is the same as before TAA.

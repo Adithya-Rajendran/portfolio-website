@@ -4,6 +4,7 @@ import * as THREE from 'three';
 const halton = (i: number, base: number) => { let f = 1, r = 0; for (let n = i; n > 0; n = Math.floor(n / base)) { f /= base; r += f * (n % base); } return r; };
 export const JITTER: readonly (readonly [number, number])[] = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5] as const);
 export const MASK_LAYER = 5;
+export interface TaaEffects { pars: string; haze: string; uniforms: Record<string, THREE.IUniform> }
 export interface TaaOptions { alpha?: number; still?: number; react?: number; floor?: number }
 type Uniform<T> = THREE.IUniform<T>;
 const uni = <T>(value: T): Uniform<T> => ({ value });
@@ -13,7 +14,7 @@ export function jitterProjection(m: THREE.Matrix4, sx: number, sy: number, w: nu
   return m;
 }
 
-const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uJit; uniform mat4 uReproj;
+const resolveShader = (pars: string, haze: string) => `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uJit; uniform mat4 uReproj;
   uniform float uReset, uAge, uAlpha, uStill, uReact, uFloor, uMask, uFrame, uW[9]; varying vec2 vUv;
   vec3 ycc(vec3 c){ return vec3(0.25*c.r + 0.5*c.g + 0.25*c.b, 0.5*c.r - 0.5*c.b, -0.25*c.r + 0.5*c.g - 0.25*c.b); }
   vec3 tm(vec3 c){ vec3 y = ycc(c); return y/(1.0 + y.x); }
@@ -24,14 +25,18 @@ const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn
     vec4 a = uReproj*vec4(ndc, z*2.0 - 1.0, 1.0);
     return (a.xy/a.w - ndc - 2.0*uJit/uIn)*0.5;
   }
+  ${pars}
   vec2 mover(ivec2 q){ return uMask > 0.5 ? texelFetch(tMask, min(q/2, textureSize(tMask, 0) - 1), 0).rg : vec2(0.0); }
   void main(){
     ivec2 n = ivec2(uIn) - 1, c0 = clamp(ivec2(vUv*uIn - uJit), ivec2(0), n), zq = c0;
     vec3 sum = vec3(0.0), lo = vec3(1e9), hi = vec3(-1e9);
     float ws = 0.0, zmin = 2.0;
+    vec3 fx = vec3(0.0);
+    ${haze}
+    fx = safe(fx);
     for (int i = 0; i < 9; i++) {
       ivec2 o = ivec2(i - 3*(i/3) - 1, i/3 - 1), q = clamp(c0 + o, ivec2(0), n);
-      vec3 s = tm(safe(texelFetch(tCur, q, 0).rgb));
+      vec3 s = tm(safe(texelFetch(tCur, q, 0).rgb) + fx);
       sum += s*uW[i]; ws += uW[i];
       lo = min(lo, s); hi = max(hi, s);
       if ((i & 1) == 1 || i == 4) { float z = texelFetch(tSceneZ, q, 0).r; if (z < zmin) { zmin = z; zq = q; } }
@@ -78,9 +83,11 @@ const colours = (m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? m 
 
 export class Taa {
   readonly jitter = new THREE.Vector2();
+  private readonly fx: TaaEffects | null;
+  private readonly made = new Map<string, THREE.ShaderMaterial>();
   readonly history: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget];
   readonly mask: THREE.WebGLRenderTarget;
-  readonly mResolve: THREE.ShaderMaterial;
+  mResolve: THREE.ShaderMaterial;
   frame = 0;
   valid = false;
   private read = 0;
@@ -106,15 +113,29 @@ export class Taa {
   private marked = true;
   private readonly clear = new THREE.Color();
 
-  constructor({ alpha = 0.1, still = 0.1, react = 0.1, floor = 0.05 }: TaaOptions = {}) {
+  constructor(fx: TaaEffects | null = null, { alpha = 0.1, still = 0.1, react = 0.1, floor = 0.05 }: TaaOptions = {}) {
+    this.fx = fx;
     const rt = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.history = [rt(), rt()];
     this.mask = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) this.generic.set(side, new THREE.ShaderMaterial({ vertexShader: MASK_VS, fragmentShader: MASK_FS,
       uniforms: { tTaaDepth: this.depthU, ...this.moveU, uPrevModel: uni(new THREE.Matrix4()) }, side, depthTest: false, depthWrite: false, toneMapped: false }));
     this.u.uAlpha.value = alpha; this.u.uStill.value = still; this.u.uReact.value = react; this.u.uFloor.value = floor;
-    this.mResolve = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: RESOLVE, uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false });
+    this.mResolve = this.variant({});
   }
+
+  private variant(defines: Record<string, number>) {
+    const key = Object.keys(defines).sort().join();
+    let m = this.made.get(key);
+    if (!m) {
+      m = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: resolveShader(this.fx?.pars ?? '', this.fx?.haze ?? ''),
+        uniforms: { ...this.fx?.uniforms, ...this.u }, defines, depthTest: false, depthWrite: false, toneMapped: false });
+      this.made.set(key, m);
+    }
+    return m;
+  }
+
+  setDefines(defines: Record<string, number>) { this.mResolve = this.variant(defines); }
 
   get output(): THREE.Texture { return this.history[this.read].texture; }
   get width() { return this.history[0].width; }
@@ -225,8 +246,8 @@ export class Taa {
 
   materials(): THREE.Material[] { return [this.mResolve, ...this.generic.values()]; }
 
-  warm(scene: THREE.Scene, quad: THREE.BufferGeometry) {
-    const q = new THREE.Mesh(quad, this.mResolve); q.frustumCulled = false; scene.add(q);
+  warm(scene: THREE.Scene, quad: THREE.BufferGeometry, variants: Record<string, number>[]) {
+    for (const v of variants) { const q = new THREE.Mesh(quad, this.variant(v)); q.frustumCulled = false; scene.add(q); }
     const box = new THREE.BoxGeometry();
     for (const m of this.generic.values()) {
       const a = new THREE.Mesh(box, m), b = new THREE.InstancedMesh(box, m, 1); a.frustumCulled = false; b.frustumCulled = false; scene.add(a, b);
@@ -236,7 +257,7 @@ export class Taa {
 
   dispose() {
     for (const t of this.history) t.dispose();
-    this.mask.dispose(); this.mResolve.dispose();
+    this.mask.dispose(); for (const m of this.made.values()) m.dispose(); this.made.clear();
     for (const m of this.generic.values()) m.dispose();
     for (const e of this.entries) e.o.layers.disable(MASK_LAYER);
     this.entries = []; this.tagged = null;
