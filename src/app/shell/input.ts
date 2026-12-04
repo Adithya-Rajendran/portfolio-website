@@ -80,6 +80,7 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
   addEventListener('pointerout', (e) => { if (!e.relatedTarget) station.pointerGone(); });
   addEventListener('blur', () => { station.pointerGone(); });
   document.addEventListener('visibilitychange', () => { station.setHidden(document.hidden); });
+  if (document.hidden) station.setHidden(true);
   addEventListener('pointermove', (e) => {
     station.pointer(e.clientX, e.clientY, e.pointerType, { scene: e.target === canvas, steer: !hand?.on, at: e.timeStamp });
   });
