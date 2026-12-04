@@ -49,7 +49,7 @@ const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn
     float m = max(a.x, max(a.y, a.z));
     if (m > 1.0) h = center + v/m;
     vec3 y = mix(h, cur, alpha), o = max(rgb(y/max(1.0 - y.x, 1e-4)), 0.0);
-    o += exp2(floor(log2(max(o, vec3(1e-6)))) - 10.0)*fract(52.9829189*fract(dot(gl_FragCoord.xy + uFrame*5.588238, vec2(0.06711056, 0.00583715))));
+    o += exp2(floor(log2(max(o, vec3(1e-6)))) - 10.0)*(fract(52.9829189*fract(dot(gl_FragCoord.xy + uFrame*5.588238, vec2(0.06711056, 0.00583715)))) - 0.5);
     gl_FragColor = vec4(safe(o), 1.0);
   }`;
 
