@@ -12,7 +12,7 @@ import { isRoomWords, type RoomOptions, type SceneInfo } from './info.ts';
 import { Phases } from './phases.ts';
 import { RoomTextures, startKTX2 } from './textures.ts';
 import { createLook, glassMat } from './materials.ts';
-import { addThings, dressModel } from './graph.ts';
+import { addThings, dressModel, thingsCode } from './graph.ts';
 import { buildSky } from './sky.ts';
 import { RoomPicks, contactPick, doorPick, exhibitPick, holoPick, readingPick, roomVolumes, screenPicks } from './picks.ts';
 import { RoomFrame } from './frame.ts';
@@ -28,7 +28,8 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const { renderer, camera, mirror, maxAniso, onProgress, want, words, display } = opts;
   const base = `assets/${id}`, loader = startKTX2(renderer);
   const info: SceneInfo = await fetch(`${base}/scene.json`, { cache: 'no-cache' }).then((r) => r.json());
-  const phases = new Phases(info);
+  const phases = new Phases(info), code = thingsCode(info, text);
+  code.catch(() => {});
   const gltfPromise = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}/room.glb?v=${info.v || 0}`);
   const LIVE = !!info.finish && !SKIP.has('live');
   const tex = new RoomTextures(id, base, info, loader, renderer, camera, maxAniso, onProgress, phases);
@@ -48,7 +49,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const screens = createScreens(text.screens, renderer, Math.min(8, maxAniso), num('screens', 0.9));
   const { screenMeshes, pivots, liveCam } = dressModel(id, k, gltf.scene, scene, screens, glass, floors, hidden);
   const sky = buildSky(k, scene, hidden, { CAM, SUN, sunNow, PORTAL });
-  const { hologram, drone, routeMap, comms } = await addThings(k, scene, text, volumes, base, { SUN, view: opts.view });
+  const { hologram, drone, routeMap, comms } = await addThings(k, scene, text, volumes, base, { SUN, view: opts.view, code });
   const reader = words ? createReader({ scene, camera, text: { ...words, mark: text.nav }, onShown: opts.onShown, clearance: opts.clearance, titleOf: opts.titleOf, view: opts.view, pointer: opts.pointer }) : null;
   if (reader) hidden.push(reader.root);
   const rp = new RoomPicks({ info, text, display, words, scene, camera, CAM, TGT, reader, drone, comms, volumes, shelf, routeMap });

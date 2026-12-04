@@ -2,8 +2,8 @@
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
-const ENTRY = ['index', 'preload-helper', 'plain'];
-const EAGER = [...ENTRY, 'boot', 'port', 'main', 'content', 'station', 'live', 'web'];
+const ENTRY = ['index', 'preload-helper', 'plain', 'dev'];
+const EAGER = [...ENTRY, 'boot', 'engine', 'port', 'main', 'content', 'station', 'live', 'web'];
 const COVER = ['Progress', 'use-primitive', 'name-check-stub', 'events'];
 const THINGS = ['Things', 'use-primitive', 'input-source', 'announce', 'roving-focus', 'elements', 'events', 'collection', 'env'];
 const HUD_LATER = ['Button', 'button', 'action', 'form'];
@@ -12,7 +12,8 @@ const ROUTER = ['Router'];
 const AT_REST = [...EAGER, ...COVER, ...THINGS, ...HUD_LATER, ...ROUTER, ...BRIDGE];
 const INSPECTING = [...AT_REST, 'InspectBar', 'button', 'field-context', 'name-check-stub'];
 const READING = [...INSPECTING, 'Reader', 'views', 'pointer', 'tabbable', 'Toast', 'popup', 'attrs', 'keyboard'];
-const DEMO = [...AT_REST, 'Demo', 'field-context'];
+const DEMO = [...AT_REST, 'Demo', 'field-context', 'hologram'];
+const ROOM_THINGS = ['hologram', 'drone', 'routemap', 'comms'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
 
@@ -26,6 +27,7 @@ function scripts(page: Page) {
 }
 
 const outside = (seen: string[], allowed: string[]) => seen.filter((s) => !allowed.includes(s));
+const thingsOf = (seen: string[]) => seen.filter((s) => ROOM_THINGS.includes(s));
 
 const DONE = () => {
   performance.setResourceTimingBufferSize(100_000);
@@ -69,7 +71,7 @@ test.describe('page layer', () => {
     expect(await page.locator('[data-slot="scene-picks"]').count(), 'the buttons of the things wait for the room').toBe(0);
   });
 
-  for (const [path, room] of [['/', 'lobby'], ['/portfolio/', 'projects']]) {
+  for (const [path, room, thing] of [['/', 'lobby', ['hologram']], ['/portfolio/', 'projects', []]] as const) {
     test(`the room at ${path} loads only the scripts of a room at rest, with the buttons of the things, the button of UI SDK of the head-up display after the cover lifts, and the router and the agent bridge after the opening starts`, async ({ page }, info) => {
       const errors = attachErrorCollector(page);
       await page.addInitScript(DONE);
@@ -80,10 +82,11 @@ test.describe('page layer', () => {
       await page.waitForTimeout(1000);
       await page.waitForLoadState('networkidle');
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];
-      expect(outside(before, [...EAGER, ...COVER, ...THINGS]), 'scripts before the cover lifts').toEqual([]);
+      expect(outside(before, [...EAGER, ...COVER, ...THINGS, ...thing]), 'scripts before the cover lifts').toEqual([]);
       expect(before, 'the page layer').toContain('main');
       expect(before, 'the agent bridge waits until the cover lifts').not.toContain('Agent');
-      expect(outside(seen(), AT_REST), 'scripts of a room at rest').toEqual([]);
+      expect(outside(seen(), [...AT_REST, ...thing]), 'scripts of a room at rest').toEqual([]);
+      expect(thingsOf(seen()), 'only the code of the room\'s own thing').toEqual([...thing]);
       expect(seen()).toContain('Things');
       await expect.poll(seen, { message: 'the router after the cover lifts', timeout: 15_000 }).toContain('Router');
       await expect.poll(seen, { message: 'the agent bridge after the cover lifts', timeout: 15_000 }).toContain('Agent');
@@ -146,7 +149,8 @@ test.describe('page layer', () => {
     await page.goto('/contact/');
     await ready(page, 'comms');
     await page.waitForFunction(() => document.querySelectorAll('section#comms a').length === 3, undefined, { timeout: 30_000 });
-    expect(outside(seen(), [...AT_REST, 'Contact'])).toEqual([]);
+    expect(outside(seen(), [...AT_REST, 'comms', 'Contact'])).toEqual([]);
+    expect(thingsOf(seen()), 'only the code of the room\'s own thing').toEqual(['comms']);
     expect(seen()).toContain('Contact');
     expect(errors).toEqual([]);
   });
