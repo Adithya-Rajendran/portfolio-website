@@ -282,6 +282,20 @@ test.describe('failures', () => {
     expect(errors).toEqual([]);
   });
 
+  test('when the code of the hologram does not load, the lobby opens without it and the next room change works', async ({ page }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.route(chunk('hologram'), (r) => r.abort());
+    await page.goto('/');
+    await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'lobby' && !!document.querySelector('#loader.done'), undefined, LONG);
+    expect(await page.evaluate(() => (window as any).__station.room.get().status)).toBe('ready');
+    expect(await page.evaluate(() => document.getElementById('loader')!.hasAttribute('data-failed'))).toBe(false);
+    await page.evaluate(() => (window as any).__lobby.enter('about'));
+    await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'about' && (window as any).__station.room.get().status === 'ready', undefined, LONG);
+    expect(await page.evaluate(() => document.getElementById('loader')!.hasAttribute('data-failed'))).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('when the room does not load at /about/, the page becomes plain', async ({ page }, info) => {
     desktopOnly(info.project.name);
     const errors = pageErrors(page);

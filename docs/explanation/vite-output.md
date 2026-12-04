@@ -14,8 +14,14 @@ It writes all files into `dist/`, and Git does not keep this directory.
 
 Vite makes a small bundle from `src/main.js`.
 Vite makes a second bundle from `src/app/shell/boot.ts`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
+The engine and three.js are in one file of the second bundle, because the parts of the engine that load later also use them.
 
-The two bundles share no file, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
+The two bundles share only some small files, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
+
+The hologram, the drone, the route map and the field of Comms each have a bundle.
+A room loads only the bundle of its thing, and it starts this load when it reads its `scene.json`.
+The code that builds the shaders of the next rooms also has a bundle.
+The page loads this bundle only when the browser does not show the tab.
 
 Vite also makes a bundle from `src/app/main.tsx` and Solid.
 It makes a bundle from the demo and its CSS file, and a bundle for each part of UI SDK.
