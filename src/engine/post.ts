@@ -197,14 +197,14 @@ export class Post {
       this.warm.set(key, m);
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
     }
-    let free: (() => void) | null = null;
-    if (this.taa && !this.warm.has('taa')) { this.warm.set('taa', this.taa.mResolve); free = this.taa.warm(scene, this.quad.geometry); }
-    if (!scene.children.length) return;
-    const was = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(null);
-    const done = this.renderer.compileAsync(scene, this.cam);
-    this.renderer.setRenderTarget(was);
-    try { await done; } finally { free?.(); }
+    const jobs: [THREE.Scene, THREE.WebGLRenderTarget | null][] = [[scene, null]], was = this.renderer.getRenderTarget();
+    let free: (() => void) | null = null, into: THREE.WebGLRenderTarget | null = null;
+    if (this.taa && !this.warm.has('taa')) {
+      this.warm.set('taa', this.taa.mResolve); const off = new THREE.Scene(); free = this.taa.warm(off, this.quad.geometry);
+      into = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }); jobs.push([off, into]);
+    }
+    const done = jobs.filter(([s]) => s.children.length).map(([s, t]) => { this.renderer.setRenderTarget(t); const p = this.renderer.compileAsync(s, this.cam); this.renderer.setRenderTarget(was); return p; });
+    try { await Promise.all(done); } finally { free?.(); into?.dispose(); }
   }
 
   setSize(w: number, h: number) {
