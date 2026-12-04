@@ -24,7 +24,7 @@ describe('taa', () => {
   });
 
   it('restores the camera after a jittered frame and walks the sequence from a reset', () => {
-    const taa = new Taa({ type: THREE.HalfFloatType }, null);
+    const taa = new Taa();
     const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const before = cam.projectionMatrix.clone(), inv = cam.projectionMatrixInverse.clone(), seen: number[][] = [];
     for (let i = 0; i < 20; i++) {
@@ -44,10 +44,9 @@ describe('taa', () => {
   });
 
   it('reports the memory of its targets', () => {
-    const half = new Taa({ type: THREE.HalfFloatType }, null), packed = new Taa({ type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }, null);
-    half.setSize(1920, 1080); packed.setSize(1920, 1080);
-    expect(half.bytes()).toEqual({ history: 2 * 1920 * 1080 * 8, motion: 960 * 540 * 4, depth: 1920 * 1080 * 4 });
-    expect(packed.bytes()).toEqual({ history: 2 * 1920 * 1080 * 4, motion: 960 * 540 * 4, depth: 1920 * 1080 * 4 });
-    half.dispose(); packed.dispose();
+    const taa = new Taa();
+    taa.setSize(1920, 1080);
+    expect(taa.bytes()).toEqual({ history: 2 * 1920 * 1080 * 8, motion: 960 * 540 * 4, depth: 1920 * 1080 * 4 });
+    taa.dispose();
   });
 });

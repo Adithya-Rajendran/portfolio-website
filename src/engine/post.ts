@@ -3,15 +3,6 @@ import * as THREE from 'three';
 import { VERT_CLIP } from './kit/index.ts';
 import { Taa, type TaaOptions } from './taa.ts';
 
-const KEEP = `bool kept(vec2 p){
-        float s = 0.0;
-        for (int i = 0; i < 4; i++) {
-          vec2 a = uKeep[i], e = uKeep[(i + 1) - 4*((i + 1)/4)] - a; float z = e.x*(p.y - a.y) - e.y*(p.x - a.x);
-          if (z*s < 0.0) return false;
-          if (z != 0.0) s = z;
-        }
-        return true;
-      }`;
 const LUMA = `float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }`;
 const SAFE = `vec3 safe(vec3 c){ if (any(isnan(c)) || any(isinf(c))) return vec3(0.0); return clamp(c, 0.0, 64.0); }`;
 
@@ -25,7 +16,6 @@ export interface PostEffects {
   uniforms: Record<string, THREE.IUniform>;
   pars: string;
   compose: string;
-  haze?: { once: string; tap: string };
   bloom(post: Post): void;
   final(post: Post): void;
   targets(): Record<string, THREE.WebGLRenderTarget[]>;
@@ -51,15 +41,15 @@ export class Post {
     this.scene = this._makeScene();
     this.bloom = Array.from({ length: levels }, () => new THREE.WebGLRenderTarget(2, 2, { ...this.fmt, depthBuffer: false }));
 
-    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr, knee, gain; varying vec2 vUv; ${LUMA} ${SAFE}
-      vec3 s(vec2 o){ return safe(texture2D(t, vUv + o*px).rgb)*gain; }
+    this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr, knee; varying vec2 vUv; ${LUMA} ${SAFE}
+      vec3 s(vec2 o){ return safe(texture2D(t, vUv + o*px).rgb); }
       void main(){
         vec3 a = s(vec2(-1.0,-1.0)), b = s(vec2(1.0,-1.0)), c = s(vec2(-1.0,1.0)), d = s(vec2(1.0,1.0));
         float wa = 1.0/(1.0+luma(a)), wb = 1.0/(1.0+luma(b)), wc = 1.0/(1.0+luma(c)), wd = 1.0/(1.0+luma(d));
         vec3 m = (a*wa + b*wb + c*wc + d*wd)/(wa + wb + wc + wd);
         float l = luma(m), soft = clamp(l - thr + knee, 0.0, 2.0*knee); soft = soft*soft/(4.0*knee + 1e-4);
         gl_FragColor = vec4(m*max(soft, l - thr)/max(l, 1e-4), 1.0);
-      }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: look.threshold ?? 1.3 }, knee: { value: 0.6 }, gain: { value: 1 } });
+      }`, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: look.threshold ?? 1.3 }, knee: { value: 0.6 } });
 
     this.mDown = mat(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
       void main(){
@@ -117,7 +107,15 @@ export class Post {
       vec3 antialiased(vec2 uv){ return fetch(uv); }
       #endif
       ${effects?.pars ?? ''}
-      ${KEEP}
+      bool kept(vec2 p){
+        float s = 0.0;
+        for (int i = 0; i < 4; i++) {
+          vec2 a = uKeep[i], e = uKeep[(i + 1) - 4*((i + 1)/4)] - a; float z = e.x*(p.y - a.y) - e.y*(p.x - a.x);
+          if (z*s < 0.0) return false;
+          if (z != 0.0) s = z;
+        }
+        return true;
+      }
       void main(){
         vec3 c = antialiased(vUv), bl = texture2D(tBloom, vUv).rgb, base = c;
         ${effects?.compose ?? 'c += bl*uBloom;'}
@@ -135,9 +133,7 @@ export class Post {
         uSat: { value: look.saturation ?? 1.08 }, uPx: { value: new THREE.Vector2() }, uVig: { value: look.vignette ?? 0.42 }, uGrain: { value: look.grain ?? 0.045 }, uTime: { value: 0 },
         uKeepOn: { value: false }, uKeepCap: { value: look.keep ?? 0.02 }, uKeep: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) },
         toneMappingExposure: { value: look.exposure ?? 0.9 }, ...effects?.uniforms, ...(taa && { uSharp: { value: sharpen } }) });
-    if (taa && hdr) this.taa = new Taa(this.fmt, effects && { pars: `${effects.pars}
-      uniform vec2 uKeep[4]; uniform bool uKeepOn; ${KEEP}`, haze: { once: `${effects.haze?.once ?? ''}
-    if (uKeepOn && kept(vUv)) fx = vec3(0.0);`, tap: effects.haze?.tap ?? '' }, uniforms: { ...effects.uniforms, uKeepOn: this.mFinal.uniforms.uKeepOn, uKeep: this.mFinal.uniforms.uKeep } }, taa);
+    if (taa && hdr) this.taa = new Taa(taa);
   }
 
   get resolving() { return this.taaOn && !!this.taa; }
@@ -173,7 +169,7 @@ export class Post {
   setTAA(on: boolean) {
     on = on && !!this.taa;
     if (on === this.taaOn) return;
-    this.taaOn = on; this._remake(); this.taa?.reset(); this._applyDefines();
+    this.taaOn = on; this._remake(); if (on) this.taa?.reset(); else this.taa?.release(); this._applyDefines();
   }
 
   setDefines(next: Record<string, boolean>) {
@@ -187,8 +183,6 @@ export class Post {
     const on = Object.keys(this.defines).filter((k) => this.defines[k]).sort(), plain = on.filter((k) => k !== 'FXAA'), of = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 1]));
     this.mFinal.defines = of(this.resolving ? [...plain, 'TAA'] : on);
     this.mFinal.needsUpdate = true;
-    this.mPre.uniforms.gain.value = this.resolving ? this.taa!.bloom : 1;
-    this.taa?.setDefines(of(plain));
   }
 
   setFXAA(on: boolean) { this.setDefines({ FXAA: on }); this.fxaa = on; }
@@ -204,14 +198,7 @@ export class Post {
       const q = new THREE.Mesh(this.quad.geometry, m); q.frustumCulled = false; scene.add(q);
     }
     let free: (() => void) | null = null;
-    if (this.taa) {
-      const fresh = new Map<string, Record<string, number>>();
-      for (const v of all) {
-        const merged = { ...this.defines, ...v }, keys = Object.keys(merged).filter((k) => merged[k] && k !== 'FXAA' && k !== 'TAA').sort(), key = 'taa:' + keys.join(',');
-        if (!this.warm.has(key)) { this.warm.set(key, this.mFinal); fresh.set(key, Object.fromEntries(keys.map((k) => [k, 1]))); }
-      }
-      if (fresh.size) free = this.taa.warm(scene, this.quad.geometry, [...fresh.values()]);
-    }
+    if (this.taa && !this.warm.has('taa')) { this.warm.set('taa', this.taa.mResolve); free = this.taa.warm(scene, this.quad.geometry); }
     if (!scene.children.length) return;
     const was = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(null);
@@ -249,9 +236,9 @@ export class Post {
     const r = this.renderer, b = this.bloom, autoClear = r.autoClear; r.autoClear = false;
     const u = this.mFinal.uniforms, taa = this.taa, depth = this.scene.depthTexture;
     if (this.taaOn && taa && depth) {
-      this.effects?.final(this);
       taa.resolve((m, t) => this._pass(m, t), this.scene, depth);
       if (!skipBloom) this._bloom(taa.output, 1 / taa.width, 1 / taa.height);
+      this.effects?.final(this);
       u.tScene.value = taa.output; u.tBloom.value = b[0].texture; u.uTime.value = time;
       u.uPx.value.set(1 / taa.width, 1 / taa.height);
     } else {
@@ -265,7 +252,7 @@ export class Post {
   }
 
   dispose() {
-    this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (!k.startsWith('taa:')) m.dispose(); this.warm.clear();
+    this.scene.dispose(); this.bloom.forEach((t) => t.dispose()); for (const [k, m] of this.warm) if (k !== 'taa') m.dispose(); this.warm.clear();
     this.taa?.dispose();
   }
 }

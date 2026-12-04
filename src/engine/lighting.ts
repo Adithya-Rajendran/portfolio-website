@@ -168,7 +168,7 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     gl_FragColor = vec4(c, crease > uCrease ? -z : z);
   }`;
 
-const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask, uMaskSoft; uniform vec2 uNF, uOpenZ;
+const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask, uMaskSoft; uniform vec2 uNF;
   float linZ(float d){ float zn = d*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
   float viewZ(vec2 uv){ return linZ(texture2D(tDepth, uv).r); }
   float open(vec2 uv){
@@ -206,24 +206,13 @@ const COMPOSE = `
   c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
   #endif
   c += bl*uBloom;
-  #if defined(FX_BUFFER) && !defined(TAA)
+  #ifdef FX_BUFFER
   c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
   #endif
 `;
-
-const HAZE = {
-  once: `
-    #ifdef FX_BUFFER
-    fx = fxAt(vUv);
-    #endif`,
-  tap: `
-      #ifdef FX_BUFFER
-      c += fx*(1.0 - uHazeMask*smoothstep(uOpenZ.x, uOpenZ.y, z));
-      #endif`,
-};
 
 const FX_LAYER = 7;
 
@@ -234,7 +223,6 @@ export class Lighting implements PostEffects {
   level: FxLevel = 'off';
   readonly pars = PARS;
   readonly compose = COMPOSE;
-  readonly haze = HAZE;
   readonly uniforms: Record<string, THREE.IUniform>;
   private room: RoomLight | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
@@ -277,7 +265,7 @@ export class Lighting implements PostEffects {
   private readonly fin = {
     tFx: uni<THREE.Texture | null>(null), tStreak: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null),
     uStreak: uni(0.016 * num('streakk', 1)), uHal: uni(0.2 * num('halk', 1)), uCA: uni(0.006 * num('cak', 1)), uNF: uni(new THREE.Vector2(0.3, 3000)),
-    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 1)), uOpenZ: uni(new THREE.Vector2(1, 1)),
+    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 1)),
   };
   private readonly sunAt = new THREE.Vector4();
   private readonly eye = new THREE.Vector3();
@@ -489,8 +477,6 @@ export class Lighting implements PostEffects {
     const f = this.fin, cb = this.comb, b = post.bloom, depth = this.level === 'full' ? this.depthRT.depthTexture : post.scene.depthTexture;
     f.tDepth.value = depth; cb.tDepth.value = depth;
     f.uNF.value.set(camera.near, camera.far); cb.uNF.value.copy(f.uNF.value);
-    const n = camera.near, fa = camera.far, raw = (z: number) => 0.5 * ((fa + n) / (fa - n) - (2 * fa * n) / ((fa - n) * z)) + 0.5;
-    f.uOpenZ.value.set(raw(80), raw(200));
     cb.tWide.value = b[Math.min(2, b.length - 1)].texture;
     cb.uRays.value = 0;
     const room = this.room;
