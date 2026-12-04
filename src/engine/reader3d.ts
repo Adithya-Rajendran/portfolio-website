@@ -1,0 +1,216 @@
+// The reader in the scene: the READ glyph, the frame panel, its beam and the ways it opens, and the place of the page's reader on the screen.
+import * as THREE from 'three';
+import { GLOW, CY, V, VERT_UV, uTime } from './kit/index.ts';
+import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
+import { reducedMotion, smoothstep } from './kit/motion.ts';
+import { aimRay, tanHalf } from './kit/view.ts';
+import { createScan } from './opening/scan.ts';
+import { createReceive } from './opening/receive.ts';
+import { createUnfold } from './opening/unfold.ts';
+import type { Pick, ReaderState } from './types.ts';
+import type { Light, Opening, ReadSource, Reader, ReaderOptions, Span } from './types-f4c.d.ts';
+
+interface Placing {
+  p: THREE.Vector3;
+  q: THREE.Quaternion;
+  s: THREE.Vector3;
+  veil?: number;
+  grown?: number;
+}
+
+function must<T>(v: T | null | undefined, what: string): T {
+  if (v == null) throw new Error(`the reader has no ${what}`);
+  return v;
+}
+
+const clamp = THREE.MathUtils.clamp;
+const still = reducedMotion();
+const ramp = (t: number, [a, b]: Span): number => smoothstep(a, b, t);
+const ease = (u: THREE.IUniform<number>, to: number, k: number): number => { u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * k; return u.value; };
+const VEIL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+
+function glyphTex(word: string): THREE.CanvasTexture {
+  const c = canvas2d(768, 256);
+  c.fillStyle = '#000'; c.fillRect(0, 0, 768, 256); c.lineCap = 'square';
+  c.strokeStyle = '#0f0'; c.lineWidth = 7;
+  for (const [x, sx] of [[40, 1], [728, -1]]) for (const [y, sy] of [[40, 1], [216, -1]]) { c.beginPath(); c.moveTo(x + sx * 46, y); c.lineTo(x, y); c.lineTo(x, y + sy * 46); c.stroke(); }
+  c.strokeStyle = '#00f'; c.lineWidth = 3; c.strokeRect(64, 64, 640, 128);
+  const gap = word.length > 5 ? 0.21 : 0.52, fit = (px: number) => { c.font = `600 ${px}px ${SANS}`; spacing(c, Math.round(px * gap)); return c.measureText(word).width; };
+  let px = 100; const wide = fit(px); if (wide > 590) fit(px = Math.floor(px * 590 / wide));
+  c.fillStyle = '#f00'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 384 + Math.round(px * gap) / 2, 133);
+  return canvasTexture(c.canvas, { anisotropy: 8 });
+}
+const light: Light = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ ...GLOW, side: THREE.DoubleSide, uniforms,
+  vertexShader: VERT_UV, fragmentShader, ...extra });
+
+const pathOf = (url: string) => url.split('#')[0];
+
+export function createReader({ scene, camera, text, onShown, clearance, titleOf, view, pointer: pointed }: ReaderOptions): Reader {
+  const root = new THREE.Group(); root.name = 'Reader'; scene.add(root);
+
+  const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map<string, THREE.CanvasTexture>(), word = (w: string): THREE.CanvasTexture => { let t = words.get(w); if (!t) { t = glyphTex(w); words.set(w, t); } return t; }, tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
+  const glyph = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), light(`uniform sampler2D tA, tB; uniform float uShow, uWord, uHover, uProgress; varying vec2 vUv;
+    void main(){
+      float open = smoothstep(0.0, 1.0, uShow), w = abs(vUv.x - 0.5)*2.0;
+      if (w > open) discard;
+      vec3 ink = mix(texture2D(tA, vUv, -0.6).rgb, texture2D(tB, vUv, -0.6).rgb, smoothstep(0.3, 0.7, uWord));
+      vec2 p = vUv*vec2(768.0, 256.0), q = min(p - 40.0, vec2(728.0, 216.0) - p);
+      float fw = max(fwidth(p.x), 1.0), plate = smoothstep(-fw, fw, min(q.x, q.y));
+      float to = mix(64.0, 704.0, uProgress), bar = (1.0 - smoothstep(3.0, 3.0 + fw, abs(p.y - 64.0)))*smoothstep(64.0 - fw, 64.0, p.x)*(1.0 - smoothstep(to - fw, to, p.x))*uWord;
+      float lead = exp(-pow((open - w)*30.0, 2.0))*(1.0 - open);
+      vec3 c = vec3(0.62, 0.93, 1.0)*(ink.r*(1.15 + 0.45*uHover) + bar*1.7 + lead*1.5)
+             + ${CY}*(ink.g*(1.05 + 1.2*uHover) + ink.b*(0.24 + 0.56*uHover)*(1.0 - bar));
+      gl_FragColor = vec4(vec3(0.0022, 0.006, 0.0095)*plate + c, plate*0.88*open);
+    }`, { tA, tB, uShow, uWord, uHover, uProgress }, { ...VEIL, depthTest: false }));
+  glyph.name = 'ReadGlyph'; glyph.renderOrder = 20; glyph.frustumCulled = false; root.add(glyph);
+  const hit = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ visible: false })); glyph.add(hit);
+  const ray = new THREE.Raycaster();
+  let asked = -1, over = false;
+
+  const anchor = new THREE.Object3D(); anchor.name = 'ReadAnchor';
+
+  const uOpen = { value: 0 }, uFrom = { value: 0 }, uReveal = { value: 0 }, uSize = { value: new THREE.Vector2(800, 500) }, uHead = { value: 52 };
+  const uPhone = { value: 0 };
+  const uVeil = { value: 1 }, uGrown = { value: 1 };
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ ...VEIL, depthTest: false, side: THREE.DoubleSide,
+    uniforms: { uOpen, uFrom, uReveal, uSize, uVeil, uGrown },
+    vertexShader: VERT_UV,
+    fragmentShader: `uniform float uOpen, uFrom, uReveal, uVeil, uGrown; uniform vec2 uSize; varying vec2 vUv;
+      void main(){
+        float lo = uFrom*(1.0 - uOpen), hi = lo + uOpen;
+        if (vUv.y < lo || vUv.y > hi) discard;
+        vec2 p = vUv*uSize, q = min(p, uSize - p)*uGrown;
+        float edge = 1.0 - smoothstep(0.0, 1.6, min(q.x, q.y));
+        float tick = max(step(q.x, 22.0)*step(q.y, 3.0), step(q.y, 22.0)*step(q.x, 3.0));
+        float lead = (exp(-pow((hi - vUv.y)*uSize.y/5.0, 2.0)) + step(0.001, uFrom)*exp(-pow((vUv.y - lo)*uSize.y/5.0, 2.0)))*(1.0 - step(0.999, uOpen));
+        float v = 1.0 - vUv.y, line = exp(-pow((uReveal - v)*uSize.y/2.5, 2.0))*step(0.001, uReveal)*(1.0 - step(0.999, uReveal));
+        float rows = 0.5 + 0.5*sin(p.y*1.5708);
+        vec3 c = ${CY}*(edge*0.30 + tick*1.1 + lead*2.2 + line*1.6 + 0.004*rows + 0.01*(1.0 - smoothstep(0.0, 90.0, q.y)));
+        gl_FragColor = vec4(vec3(0.0022, 0.006, 0.0095)*uVeil + c, 0.998*uVeil);
+      }` }));
+  panel.name = 'ReadFrame'; panel.renderOrder = 8; panel.visible = false; root.add(panel);
+  const beamGeo = new THREE.BufferGeometry(); beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+  beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2)); beamGeo.setIndex([0, 1, 2, 2, 1, 3]);
+  const uBeam = { value: 0 }, uFlow = { value: 0 };
+  const beam = new THREE.Mesh(beamGeo, light(`uniform float uK, uFlow; varying vec2 vUv;
+    void main(){ float s = 0.55 + 0.45*sin(vUv.x*70.0 + sin(vUv.x*13.0)*4.0), rise = 0.7 + 0.3*sin(vUv.y*26.0 - uFlow + vUv.x*9.0);
+      float side = smoothstep(0.0, 0.08, vUv.x)*smoothstep(1.0, 0.92, vUv.x);
+      gl_FragColor = vec4(${CY}*s*rise*side*pow(1.0 - vUv.y, 1.3)*0.5*uK, 1.0); }`, { uK: uBeam, uFlow }));
+  beam.name = 'ReadBeam'; beam.frustumCulled = false; beam.renderOrder = 7; root.add(beam);
+
+  const ways: Record<string, Opening> = (() => { const kit = { root, anchor, camera, panel, light, ramp, ease, still, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead, uVeil, uGrown }; return { scan: createScan(kit), unfold: createUnfold(kit), receive: createReceive(kit) }; })();
+  const scan = must(ways.scan, 'scan way');
+  let way = scan;
+
+
+  let placed = '';
+  const px = { w: 800, h: 500, top: 76 }, pose = { pos: V(), tgt: V() }, rest = { p: V(), q: new THREE.Quaternion(), s: V(1, 1, 1) }, _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _v = V(), _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0);
+  let offer: (() => ReadSource | null) | null = null, offeredBy: Pick | null = null, src: ReadSource | null = null, laid: ReadSource | null = null;
+  const current = () => src ?? offer?.() ?? null;
+  function lay(s: ReadSource | null) {
+    if (s === laid) return; laid = s; anchor.removeFromParent();
+    if (s) {
+      (s.sheet.parent ?? root).add(anchor); anchor.position.copy(s.sheet.position); anchor.quaternion.copy(s.sheet.quaternion); anchor.scale.set(s.sheet.size[0], s.sheet.size[1], 1); anchor.updateMatrixWorld(true);
+      way = ways[s.how ?? 'scan'] ?? scan; tA.value = word(s.word ?? text.read); tB.value = word((way.word === null ? undefined : text[way.word]) ?? text.scanning);
+    }
+    for (const w of Object.values(ways)) w.lay(s && w === way ? s : null);
+  }
+  function layout() {
+    const s = current(); if (!s) return pose;
+    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), bottom = phone ? 132 : 130, facing = s.facing;
+    px.top = phone ? 58 : 76; px.w = Math.round(Math.min(1040, W - (phone ? 12 : 80))); px.h = Math.round(H - px.top - bottom);
+    const span = s.span ?? Math.min(0.6, s.sheet.size[0]), k = span / Math.min(clamp(H * 0.4, 220, 480), W * 0.6), d = k * H / (2 * tan);
+    const foot = s.foot(), at = foot.clone().addScaledVector(facing, 0.22), eyeY = foot.y + (H / 2 - bottom * 0.45) * k;
+    pose.tgt.set(at.x, eyeY, at.z); pose.pos.copy(pose.tgt).addScaledVector(facing, d);
+    panel.position.set(at.x, eyeY + (H / 2 - (px.top + px.h / 2)) * k, at.z); panel.scale.set(px.w * k, px.h * k, 1); panel.lookAt(_v.copy(panel.position).add(facing)); panel.updateMatrixWorld();
+    rest.p.copy(panel.position); rest.q.copy(panel.quaternion); rest.s.copy(panel.scale);
+    uSize.value.set(px.w, px.h); uPhone.value = +phone;
+    return pose;
+  }
+  function place() {
+    const [W, H] = view();
+    _m.makeScale(1 / px.w, -1 / px.h, 1).setPosition(-0.5, 0.5, 0).premultiply(panel.matrixWorld).premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix)
+      .premultiply(_n.set(W / 2, 0, 0, W / 2, 0, -H / 2, 0, H / 2, 0, 0, 1, 0, 0, 0, 0, 1));
+    const e = _m.elements, w = e[15]; e[2] = e[6] = e[14] = 0; e[10] = 1;
+    const rest = Math.abs(e[0] / w - 1) < 2e-3 && Math.abs(e[5] / w - 1) < 2e-3 && Math.abs(e[1]) + Math.abs(e[4]) + Math.abs(e[3]) + Math.abs(e[7]) < 2e-5 * w;
+    placed = rest ? `translate(${Math.round(e[12] / w)}px, ${Math.round(e[13] / w)}px)` : `matrix3d(${Array.from(e, (x) => +x.toFixed(6)).join(',')})`;
+  }
+
+  let state: ReaderState = 'closed', t0 = 0, folding = 0, ready = false, shown = false, shut: Placing | null = null;
+  function read() {
+    const s = offer?.(); if (!s || state !== 'closed') return false;
+    src = s; state = 'scanning'; t0 = uTime.value - (still ? 9 : 0); ready = false; shown = false; folding = 0; shut = null; lay(s); way.start?.();
+    return true;
+  }
+  function close() {
+    if (state === 'closed') return;
+    if (state === 'scanning' && way.shape && panel.visible) shut = { p: panel.position.clone(), q: panel.quaternion.clone(), s: panel.scale.clone(), veil: uVeil.value, grown: uGrown.value };
+    state = 'closed'; src = null; folding = uTime.value; ready = false; shown = false;
+  }
+  function content(on: boolean, head?: number) {
+    if (head) uHead.value = head;
+    if (state === 'closed' || on === ready) return;
+    ready = on; if (on) onShown?.();
+  }
+
+  let last = 0;
+  function update(t: number) {
+    const on = state !== 'closed', s = current(), can = !!s, dt = clamp(t - last, 0, 0.1); last = t; lay(s);
+    const w = way, hold = w.ACT[0] + 0.72 * (w.ACT[1] - w.ACT[0]);
+    if (state === 'scanning' && w.waits && !ready && !still && t - t0 > hold) t0 = t - hold;
+    const T = t - t0;
+    ease(uShow, can && w.asks && (!on || (T < w.ACT[1] && !w.quiet?.())) ? 1 : 0, 0.14);
+    glyph.visible = uShow.value > 0.01 && !!laid;
+    if (glyph.visible) { ease(uWord, on && !w.quiet?.() ? 1 : 0, 0.25); uProgress.value = on ? ramp(T, w.ACT) : uWord.value > 0 ? uProgress.value : 0; }
+    else { uWord.value = on && !w.quiet?.() ? 1 : 0; uProgress.value = 0; }
+    if (glyph.visible) {
+      const tan = tanHalf(camera.fov), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
+      anchor.localToWorld(_v.set(0, -0.5, 0)); _c.copy(_v).sub(camera.position);
+      const [W, H] = view(), depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / H, gw = clamp(W * 0.2, 104, 168) * m, h = gw / 3;
+      const x = (_v.clone().project(camera).x * 0.5 + 0.5) * W, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
+      const low = _c.dot(up) - 14 * m - h / 2, floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
+      glyph.position.copy(_v).addScaledVector(up, Math.max(low, floor) - _c.dot(up)); glyph.quaternion.copy(camera.quaternion); glyph.scale.setScalar(gw / 3);
+    }
+    const pointer = pointed();
+    if (!(glyph.visible && pointer && state === 'closed')) over = false;
+    else if (t - asked > 0.08 || t < asked) {
+      const [W, H] = view(); asked = t; aimRay(ray, camera, pointer[0], pointer[1], W, H); glyph.updateMatrixWorld(true);
+      over = ray.intersectObject(hit, false).length > 0;
+    }
+    uHover.value = still ? +over : clamp(uHover.value + (over ? dt : -dt) / 0.18, 0, 1);
+    for (const x of Object.values(ways)) x.update({ on: on && x === w, T, t, dt });
+    const open = on ? ramp(T, w.UNFOLD) : Math.max(0, uOpen.value - (still ? 1 : (t - folding) > 0 ? 0.09 : 0));
+    if (on) uFrom.value = w.from;
+    uOpen.value = open; uReveal.value = on ? ramp(T, w.REVEAL) : 0; panel.visible = open > 0.002;
+    if (panel.visible) {
+      const at: Placing = !on && shut || rest;
+      panel.position.copy(at.p); panel.quaternion.copy(at.q); panel.scale.copy(at.s); uVeil.value = at.veil ?? 1; uGrown.value = at.grown ?? 1;
+      if (on) w.shape?.(T); panel.updateMatrixWorld();
+    } else shut = null;
+    if (on && w.beam) { const b0 = w.BEAM ?? w.UNFOLD[0]; uBeam.value = ramp(T, [b0, b0 + 0.4]) * (1 - 0.68 * ramp(T, [w.REVEAL[1], w.REVEAL[1] + 0.6])); uFlow.value += dt * 5 * (1 - ramp(T, [w.REVEAL[0], w.REVEAL[1] + 0.6])); }
+    else ease(uBeam, 0, 0.12);
+    beam.visible = uBeam.value > 0.01 && !!laid && !!w.beam?.(_a, _b, laid);
+    if (beam.visible) {
+      const p = beamGeo.attributes.position, reach = Math.min(1, 0.75 * _a.distanceTo(_b) / panel.scale.x);
+      p.setXYZ(0, ..._a.toArray()); p.setXYZ(1, ..._b.toArray());
+      p.setXYZ(2, ...panel.localToWorld(_v.set(-reach / 2, -0.5, 0)).toArray()); p.setXYZ(3, ...panel.localToWorld(_v.set(reach / 2, -0.5, 0)).toArray()); p.needsUpdate = true;
+    }
+    if (on && T >= w.REVEAL[0] && ready) {
+      shown = true;
+      if (state === 'scanning' && Math.max(uReveal.value, still ? 1 : 0) >= 1) state = 'open';
+      place();
+    }
+  }
+  return {
+    root, hit, update, read, close, pose: layout,
+    offer(fn, by = null) { offer = fn; offeredBy = by; },
+    offeredBy: () => offeredBy,
+    available: () => state === 'closed' && !!offer?.(),
+    state: () => state,
+    url: () => src?.url ?? null, title: () => (src && titleOf(pathOf(src.url))) || null,
+    settled: () => state === 'open' && uTime.value - t0 > way.REVEAL[1] + 0.8,
+    content,
+    frame: () => (state === 'closed' || !shown ? null : { width: px.w, height: px.h, transform: placed, reveal: Math.max(uReveal.value, still ? 1 : 0) }),
+    dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(retire); anchor.removeFromParent(); },
+  };
+}

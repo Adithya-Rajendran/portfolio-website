@@ -530,7 +530,7 @@
    "strength": 12.0
   }
  },
- "v": 1795393828,
+ "v": 1795740229,
  "groups": [
   "archC",
   "archL",
@@ -564,5 +564,10 @@
   "glossy": "live",
   "ao_distance": 1.0
  },
- "lights": []
+ "lights": [],
+ "shafts": {
+  "density": 0.9,
+  "dust": 0.5,
+  "reach": 6
+ }
 }

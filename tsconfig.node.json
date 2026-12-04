@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "checkJs": false,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "*.ts",
+    "tests/**/*.ts",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.setup.ts",
+    "src/pages/site/**/*.ts",
+    "src/pages/site/**/*.tsx",
+    "src/globals.d.ts"
+  ],
+  "exclude": []
+}

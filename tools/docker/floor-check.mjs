@@ -1,18 +1,18 @@
-// Check both eyes against the virtual image of a reflection-only lamp in EVERY room.
-// In the three window rooms, also read their actual sun maps at both eyes, then after 18 s of roll.
-// node floor-check.mjs URL
+// Check of both eyes against the virtual image of a reflection-only lamp in each room
 import {chromium} from 'playwright';import assert from 'node:assert/strict';
-const base=process.argv[2],errors=[],rooms={lobby:[.42,2.65],about:[.35,2.45],projects:[.42,2.6],experience:[.1,4.45],writing:[3.1,2.25]}; // bare deck, not a rug or plinth
+import { ROOM_PATH } from './roompath.mjs';
+import { streamAbort } from './reqfail.mjs';
+const base=process.argv[2],errors=[],rooms={lobby:[.42,2.65],about:[.35,2.45],projects:[.42,2.6],experience:[.1,4.45],writing:[3.1,2.25]};
 const browser=await chromium.launch({args:['--use-angle=gl-egl','--enable-gpu','--ignore-gpu-blocklist']});
 try {
  const page=await browser.newPage({viewport:{width:960,height:540},reducedMotion:'no-preference'});
- page.on('pageerror',e=>errors.push(e.message));page.on('requestfailed',r=>errors.push(r.url()));
+ page.on('pageerror',e=>errors.push(e.message));page.on('requestfailed',r=>streamAbort(r) || errors.push(r.url()));
  page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  for(const [room,patch] of Object.entries(rooms)){
-  const url=new URL(base);url.search=new URLSearchParams({room,shot:'hero',scale:1,tier:1,roll:120,lightcheck:1,grain:0,chand:0,bloom:0,skip:'dust'});
+  const url=new URL(base);url.pathname=ROOM_PATH[room];url.search=new URLSearchParams({shot:'hero',scale:1,tier:1,roll:120,lightcheck:1,grain:0,chand:0,bloom:0,skip:'dust'});
   await page.goto(url.href);await page.waitForFunction(id=>window.__lobby?.mode().room===id&&document.querySelector('#loader.done'),room,{timeout:120000});
   const measure=await page.evaluate(async ([x,z])=>{
-   const T=await import('three'),{uMirror}=await import('./js/kit.js'),l=window.__lobby,R=l.renderer,gl=R.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
+   const T=window.__modules.THREE,{uMirror}=window.__modules.kit,l=window.__lobby,R=l.renderer,gl=R.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
    const pos=new T.Vector3(x,.34,z),virtual=new T.Vector3(x,-.34,z),target=[x,0,z+.2],eyes=[[x-1.05,1.4,z+2.2],[x+.95,1.55,z+2.3]];
    const mark=new T.Mesh(new T.SphereGeometry(.044,20,12),new T.ShaderMaterial({uniforms:{uMirror},vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uMirror;void main(){if(uMirror<.5)discard; gl_FragColor=vec4(10.,0.,0.,1.);}'}));mark.position.copy(pos);l.scene.add(mark);
    const S=256,rt=new T.WebGLRenderTarget(S,S,{depthBuffer:false}),quadScene=new T.Scene(),cam=new T.Camera();let tShadow;

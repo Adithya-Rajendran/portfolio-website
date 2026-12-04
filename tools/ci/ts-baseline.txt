@@ -1,0 +1,21 @@
+src/pages/blueprint.js	TS2339	Property 'classList' does not exist on type 'EventTarget'.
+src/pages/blueprint.js	TS2339	Property 'dataset' does not exist on type 'Element'.
+src/pages/blueprint.js	TS2339	Property 'dataset' does not exist on type 'Element'.
+src/pages/blueprint.js	TS2339	Property 'dataset' does not exist on type 'Element'.
+src/pages/blueprint.js	TS2339	Property 'geometry' does not exist on type 'Object3D<Object3DEventMap>'.
+src/pages/blueprint.js	TS2339	Property 'isMesh' does not exist on type 'Object3D<Object3DEventMap>'.
+src/pages/blueprint.js	TS2339	Property 'tagName' does not exist on type 'EventTarget'.
+src/pages/blueprint.js	TS2339	Property 'textContent' does not exist on type 'EventTarget'.
+src/pages/blueprint.js	TS2345	Argument of type 'string | number | boolean' is not assignable to parameter of type 'number'.
+src/pages/blueprint.js	TS2345	Argument of type 'string | number' is not assignable to parameter of type 'number'.
+src/pages/blueprint.js	TS2345	Argument of type 'string | number' is not assignable to parameter of type 'number'.
+src/pages/blueprint.js	TS2365	Operator '+' cannot be applied to types 'string | number | boolean' and 'number'.
+src/pages/blueprint.js	TS2365	Operator '+' cannot be applied to types 'string | number | boolean' and 'number'.
+src/pages/blueprint.js	TS2365	Operator '+' cannot be applied to types 'string | number | boolean' and 'number'.
+src/pages/blueprint.js	TS2365	Operator '<' cannot be applied to types 'string | number' and 'number'.
+src/pages/blueprint.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
+src/pages/blueprint.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
+src/pages/blueprint.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
+src/pages/blueprint.js	TS2556	A spread argument must either have a tuple type or be passed to a rest parameter.
+tests/e2e/fixtures/site.ts	TS2322	Type '(...a: unknown[]) => GPUCanvasContext | null' is not assignable to type '{ (contextId: "2d", options?: CanvasRenderingContext2DSettings | undefined): CanvasRenderingContext2D | null; (contextId: "bitmaprenderer", options?: ImageBitmapRenderingContextSettings | undefined): ImageBitmapRenderingContext | null; (contextId: "webgl", options?: WebGLContextAttributes | undefined): WebGLRenderin...'.
+tests/e2e/pages/station.ts	TS2769	No overload matches this call.

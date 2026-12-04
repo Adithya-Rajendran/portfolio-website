@@ -1,16 +1,19 @@
 # Cloudflare static assets. Everything under /assets/ is requested with ?v=<bake version> (from scene.json, which is
-# always re-checked), so it can be cached for good. The vendored three.js never changes within a release.
+# always re-checked), so it can be cached for good. The build names each file under /app/ by the hash of its content,
+# so it can be cached for good too. The Basis transcoder under /vendor/ never changes within a release.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /assets/*/scene.json
   ! Cache-Control
   Cache-Control: no-cache
+/app/*
+  Cache-Control: public, max-age=31536000, immutable
 /vendor/*
   Cache-Control: public, max-age=2592000
 
-# Written by tools/site.py and tools/site_extras.py. Cloudflare joins the values of every rule that matches a path, so
+# Written by the page generator, src/pages/site. Cloudflare joins the values of every rule that matches a path, so
 # these rules are disjoint from each other and from the ones above (:slug is one path segment, * the rest).
-# Pages and the JSON the rooms read (the posts, the projects, the profile) are always revalidated (no-cache: ask, and
+# Pages, the JSON the rooms read (the posts, the projects, the profile) and the article.json of each page are always revalidated (no-cache: ask, and
 # a 304 when unchanged), so a new post or a correction shows at once.
 /blog/
   Cache-Control: no-cache
@@ -18,17 +21,31 @@
   Cache-Control: no-cache
 /blog/index.json
   Cache-Control: no-cache
+/blog/article.json
+  Cache-Control: no-cache
+/blog/:slug/article.json
+  Cache-Control: no-cache
 /portfolio/
   Cache-Control: no-cache
 /portfolio/:slug/
   Cache-Control: no-cache
 /portfolio/index.json
   Cache-Control: no-cache
+/portfolio/article.json
+  Cache-Control: no-cache
+/portfolio/:slug/article.json
+  Cache-Control: no-cache
 /about/
+  Cache-Control: no-cache
+/about/article.json
   Cache-Control: no-cache
 /experience/
   Cache-Control: no-cache
+/experience/article.json
+  Cache-Control: no-cache
 /contact/
+  Cache-Control: no-cache
+/contact/article.json
   Cache-Control: no-cache
 /profile.json
   Cache-Control: no-cache

@@ -1,0 +1,11 @@
+src/pages/blueprint.js	eslint(no-unused-expressions)	Expected expression to be used
+src/pages/blueprint.js	eslint(no-unused-expressions)	Expected expression to be used
+src/pages/blueprint.js	eslint(no-unused-vars)	Variable 'mode' is assigned a value but never used. Unused variables should start with a '_'.
+src/pages/blueprint.js	eslint(no-unused-vars)	Variable 'name' is declared but never used. Unused variables should start with a '_'.
+tests/e2e/fixtures/site.ts	eslint(no-empty-pattern)	Empty object binding pattern
+tests/e2e/specs/endpoints.spec.ts	unicorn(prefer-string-starts-ends-with)	Prefer String#endsWith over a regex with a dollar sign.
+tests/e2e/specs/plainpage.spec.ts	unicorn(no-useless-spread)	Using a spread operator here creates a new array unnecessarily.
+tools/docker/bench.mjs	eslint(no-unused-vars)	Variable 't0' is declared but never used. Unused variables should start with a '_'.
+tools/docker/edgeflicker.mjs	eslint(no-unused-expressions)	Expected expression to be used
+tools/docker/edgeflicker.mjs	eslint(no-unused-expressions)	Expected expression to be used
+tools/montage.mjs	eslint(no-unused-vars)	Variable 'rows' is declared but never used. Unused variables should start with a '_'.

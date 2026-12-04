@@ -1,11 +1,12 @@
 {
   "brand": "ARK AURORA",
-  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  THE CATALOGUE", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
+  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  THE CATALOGUE", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "progress": "How far this is read", "notes": "Notes", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
   "display": {
     "read": "READ", "inspect": "INSPECT", "open": "OPEN", "write": "WRITE", "enter": "ENTER", "stops": "{n} STOPS", "sealed": "SEALED",
     "catalogue": "CATALOGUE", "choose": "CHOOSE A VOLUME", "exhibit": "EXHIBIT",
-    "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR", "touch": "TAP TO INSPECT" }
+    "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR  ·  V TO SWITCH THE VIEW", "touch": "TAP TO INSPECT" }
   },
+  "agent": { "enabled": true },
   "credit": "Earth imagery: NASA Blue Marble / Black Marble",
   "depart": "03:47:12",
   "live": {
@@ -238,20 +239,7 @@
       "comms": {
         "title": "CONTACT", "name": "", "intro": "", "invitation": "", "openTo": "OPEN TO", "seeking": [],
         "standby": { "kicker": "CONTACT", "invite": "Get in touch." },
-        "links": [], "resume": "Résumé", "opens": "opens in a new tab",
-        "address": "", "endpoint": "", "subject": "A message through your website", "max": 2000,
-        "write": {
-          "cta": "WRITE A MESSAGE  →", "invite": "Write to me.", "message": "Your message",
-          "mail": "Open in your mail app", "copy": "Copy", "copied": "Copied",
-          "email": "Your email", "emailFor": "so I can reply", "emailHint": "you@example.com", "send": "Send"
-        },
-        "status": {
-          "handed": "Opening your mail app…",
-          "sending": "Sending…",
-          "sent": "Sent.",
-          "failed": "That did not send. Try again?",
-          "email": "Your email is needed for a reply."
-        }
+        "links": [], "resume": "Résumé", "opens": "opens in a new tab", "writeNote": "Write to me"
       }
     }
   }

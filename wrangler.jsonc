@@ -1,8 +1,10 @@
-// Cloudflare Workers, static assets only: `npx wrangler deploy` uploads public/ as it is (no build step, no Worker code).
-// Cloudflare compresses text (HTML, JS, JSON, WASM) on the way out; the big files are already compressed inside
-// (KTX2 + Zstandard textures, meshopt geometry). Cache rules: public/_headers.
+// Cloudflare Workers, static assets only: `npx wrangler deploy` uploads dist/, the output of `pnpm build` (no Worker code).
 {
-  "name": "arcadia-station",
+  "name": "portfolio-v2",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./public", "not_found_handling": "404-page" }
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "observability": { "enabled": true, "redact_query_string": true, "logs": { "enabled": true } },
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
 }

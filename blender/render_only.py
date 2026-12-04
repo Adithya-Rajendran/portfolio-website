@@ -1,4 +1,4 @@
-"""List objects Cycles renders that viewport tools (ray_cast, selection, export) may not see."""
+# List of the rendered objects that the viewport hides, with the collection and layer flags
 import bpy
 s = bpy.context.scene; vl = bpy.context.view_layer
 for o in s.objects:

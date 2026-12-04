@@ -1,2 +1,15 @@
-# kept out of the upload: the generator's own record of what it wrote (tools/site.py)
+# kept out of the upload: the generator's own record of what it wrote (src/pages/site)
 .generated-files
+
+# developer and review pages: the previews and the test server serve them, the deployed site never does
+# (docs/reference/review-pages.md). The build puts their scripts under /app/review/.
+/blueprint.html
+/blueprint/
+/asset.html
+/asset-catalogue/
+/lighting-review/
+/exhibit-review.png
+/material-chair-review.png
+/room-realism-review.png
+/app/review/
+/app/*.map

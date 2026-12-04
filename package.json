@@ -1,0 +1,41 @@
+{
+  "name": "arcadia-station",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm pages --shell index.html --out public && vite",
+    "build": "vite build && vite build --mode review && pnpm pages --shell dist/index.html --out dist",
+    "pages": "vite build --mode pages && node node_modules/.cache/pages/cli.js",
+    "preview": "vite preview",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "typecheck": "node tools/ci/ratchet.mjs typecheck",
+    "lint": "node tools/ci/ratchet.mjs lint",
+    "test": "vitest run",
+    "test:component": "vitest run --project component"
+  },
+  "dependencies": {
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.3",
+    "@ui-sdk/core": "0.1.0-beta.16",
+    "@ui-sdk/solid": "0.1.0-beta.16",
+    "solid-js": "2.0.3",
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@solidjs/diagnostics": "2.0.3",
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@types/node": "24.19.4",
+    "@types/three": "0.181.0",
+    "@vitest/browser": "5.1.1",
+    "@vitest/browser-playwright": "5.1.1",
+    "eslint-plugin-solid": "0.20.1",
+    "oxlint": "1.95.0",
+    "playwright": "1.65.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}
