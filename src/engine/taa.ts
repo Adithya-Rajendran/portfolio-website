@@ -14,7 +14,7 @@ export function jitterProjection(m: THREE.Matrix4, sx: number, sy: number, w: nu
 }
 
 const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn, uJit; uniform mat4 uReproj;
-  uniform float uReset, uAge, uAlpha, uStill, uReact, uFloor, uMask, uFrame, uW[9]; varying vec2 vUv;
+  uniform float uReset, uAge, uAlpha, uStill, uReact, uFloor, uMask, uFrame, uW[5]; varying vec2 vUv;
   vec3 ycc(vec3 c){ return vec3(0.25*c.r + 0.5*c.g + 0.25*c.b, 0.5*c.r - 0.5*c.b, -0.25*c.r + 0.5*c.g - 0.25*c.b); }
   vec3 tm(vec3 c){ vec3 y = ycc(c); return y/(1.0 + y.x); }
   vec3 rgb(vec3 y){ return vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z); }
@@ -29,12 +29,12 @@ const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn
     ivec2 n = ivec2(uIn) - 1, c0 = clamp(ivec2(vUv*uIn - uJit), ivec2(0), n), zq = c0;
     vec3 sum = vec3(0.0), lo = vec3(1e9), hi = vec3(-1e9);
     float ws = 0.0, zmin = 2.0;
-    for (int i = 0; i < 9; i++) {
-      ivec2 o = ivec2(i - 3*(i/3) - 1, i/3 - 1), q = clamp(c0 + o, ivec2(0), n);
+    for (int i = 0; i < 5; i++) {
+      ivec2 o = i == 0 ? ivec2(0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(1, 0) : i == 3 ? ivec2(0, -1) : ivec2(0, 1), q = clamp(c0 + o, ivec2(0), n);
       vec3 s = tm(safe(texelFetch(tCur, q, 0).rgb));
       sum += s*uW[i]; ws += uW[i];
       lo = min(lo, s); hi = max(hi, s);
-      if ((i & 1) == 1 || i == 4) { float z = texelFetch(tSceneZ, q, 0).r; if (z < zmin) { zmin = z; zq = q; } }
+      float z = texelFetch(tSceneZ, q, 0).r; if (z < zmin) { zmin = z; zq = q; }
     }
     vec3 cur = sum/max(ws, 1e-6);
     vec2 mv = mover(zq);
@@ -43,7 +43,7 @@ const RESOLVE = `uniform sampler2D tCur, tSceneZ, tHist, tMask; uniform vec2 uIn
     float speed = clamp(length(hp)*0.5, 0.0, 1.0), mask = moving ? speed : 0.0, alpha = max(mix(uAlpha*uStill, uAlpha, speed), uAge);
     alpha = max(alpha, mask*uReact);
     if (uReset > 0.5 || any(lessThan(hu, vec2(0.0))) || any(greaterThan(hu, vec2(1.0)))) alpha = 1.0;
-    vec3 center = 0.5*(hi + lo), ext = max(0.5*(hi - lo)*mix(1.0, 0.75, mask), vec3(uFloor*center.x + 1e-3));
+    vec3 center = 0.5*(hi + lo), ext = max(0.75*(hi - lo)*mix(1.0, 0.75, mask), vec3(uFloor*center.x + 1e-3));
     vec3 hr = dot(hp, hp) < 1e-6 ? texelFetch(tHist, ivec2(gl_FragCoord.xy), 0).rgb : texture2D(tHist, hu).rgb;
     vec3 h = tm(safe(hr)), v = h - center, a = abs(v/ext);
     float m = max(a.x, max(a.y, a.z));
@@ -88,7 +88,7 @@ export class Taa {
     tCur: uni<THREE.Texture | null>(null), tSceneZ: uni<THREE.Texture | null>(null), tHist: uni<THREE.Texture | null>(null), tMask: uni<THREE.Texture | null>(null),
     uIn: uni(new THREE.Vector2(1, 1)), uJit: uni(new THREE.Vector2()),
     uReproj: uni(new THREE.Matrix4()),
-    uReset: uni(1), uAge: uni(1), uAlpha: uni(0.1), uStill: uni(0.1), uReact: uni(0.1), uFloor: uni(0.05), uMask: uni(0), uFrame: uni(0), uW: uni(Array.from({ length: 9 }, () => 0)),
+    uReset: uni(1), uAge: uni(1), uAlpha: uni(0.1), uStill: uni(0.1), uReact: uni(0.1), uFloor: uni(0.05), uMask: uni(0), uFrame: uni(0), uW: uni(Array.from({ length: 5 }, () => 0)),
   };
   private readonly saved = new THREE.Matrix4();
   private readonly savedInv = new THREE.Matrix4();
@@ -212,7 +212,7 @@ export class Taa {
     const u = this.u, src = this.history[this.read], dst = this.history[1 - this.read];
     u.tCur.value = input.texture; u.tSceneZ.value = depth; u.tHist.value = src.texture; u.tMask.value = this.mask.texture;
     u.uIn.value.set(input.width, input.height); u.uJit.value.copy(this.jitter);
-    for (let i = 0; i < 9; i++) { const dx = (i % 3) - 1 + this.jitter.x, dy = Math.floor(i / 3) - 1 + this.jitter.y, w = Math.max(1 - 0.6 * (dx * dx + dy * dy), 0); u.uW.value[i] = w * w; }
+    [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([ox, oy], i) => { const dx = ox + this.jitter.x, dy = oy + this.jitter.y, w = Math.max(1 - 0.6 * (dx * dx + dy * dy), 0); u.uW.value[i] = w * w; });
     u.uReproj.value.multiplyMatrices(this.valid ? this.prevVP : this.vp, this.invVPj); u.uReset.value = this.valid ? 0 : 1; u.uAge.value = 1 / (this.frame + 1); u.uFrame.value = this.frame % 64;
     pass(this.mResolve, dst);
     this.prevVP.copy(this.vp);
