@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => mode === 'pages' ? pages : mode === 'r
         rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [
           { name: 'name-check-stub', test: /@ui-sdk\/core\/dist\/foundation\/(text\/(locale|name-check-stub)|kernel\/bound-keys)\.js$/ },
           { name: 'input-source', test: /@ui-sdk\/core\/dist\/foundation\/kernel\/(order|trusted|modality|change|input-source)\.js$/ },
+          { name: 'engine', test: /\/node_modules\/(\.pnpm\/three@[^/]+\/node_modules\/)?three\/|\/src\/engine\/(?!dev\.js$|room\/(warm|skeleton)\.ts$|(comms|drone|hologram|routemap)\.ts$)/ },
         ] } } } },
       plugins: [solid({ diagnostics: true }), publicPages(), notFoundStyles()],
       optimizeDeps: { exclude: ['@ui-sdk/core'] },

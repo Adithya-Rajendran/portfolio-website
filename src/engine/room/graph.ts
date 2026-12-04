@@ -1,16 +1,12 @@
 // The room's scene graph: a material on each mesh of the baked model, the depth pass, the turning parts, the live reflection camera and the room's things.
 import * as THREE from 'three';
 import { SKIP, num, B, V } from '../kit/index.ts';
-import { createHologram } from '../hologram.ts';
-import { createRouteMap } from '../routemap.ts';
-import { createDrone } from '../drone.ts';
-import { createComms } from '../comms.ts';
 import { receiveWindowSun } from '../sunlight.ts';
 import type { Screens } from '../screens.ts';
 import type { Book } from '../types-f4d.d.ts';
 import { bakedMat, floorMat, flatMat, zMats, type Look } from './materials.ts';
 import { buildLampGrid, lampsForMesh } from './lamps.ts';
-import type { RoomWords } from './info.ts';
+import type { RoomWords, SceneInfo } from './info.ts';
 
 export interface ScreenMesh { mesh: THREE.Mesh; screen: number }
 export interface Model { screenMeshes: ScreenMesh[]; pivots: Map<number, THREE.Group>; liveCam: THREE.CubeCamera | null }
@@ -67,15 +63,26 @@ export function dressModel(id: string, k: Look, model: THREE.Group, scene: THREE
   return { screenMeshes, pivots, liveCam };
 }
 
-export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, volumes: Book[], base: string, { SUN, view }: { SUN: THREE.Vector3; view: () => [number, number] }) {
+export function thingsCode(info: SceneInfo, text: RoomWords) {
+  return Promise.all([
+    info.holo && text.hologram && !SKIP.has('holo') ? import('../hologram.ts') : null,
+    info.drone ? import('../drone.ts') : null,
+    info.map && text.stations?.length ? import('../routemap.ts') : null,
+    info.comms && text.comms ? import('../comms.ts') : null,
+  ]);
+}
+
+export async function addThings(k: Look, scene: THREE.Scene, text: RoomWords, volumes: Book[], base: string,
+  { SUN, view, code = thingsCode(k.info, text) }: { SUN: THREE.Vector3; view: () => [number, number]; code?: ReturnType<typeof thingsCode> }) {
   const { info, probe, shadow, uSunVP, uSunDir, uSunE, visibility } = k;
+  const [holoCode, droneCode, mapCode, commsCode] = await code;
   const sunlit = (root: THREE.Object3D) => { if (probe && shadow && !SKIP.has('sunlight')) receiveWindowSun(root,{uSunVP,uSunDir,uSunE,tShadow:{value:shadow.rt.depthTexture}},visibility); };
-  const hologram = info.holo && text.hologram && !SKIP.has('holo')
-    ? await createHologram({ scene, position: B(info.holo).add(V(0, 0.1, 0)), sunDir: SUN, text: text.hologram, base, ver: `?v=${info.v || 0}`, radius: 0.74, gain: num('holo', 2.0) }) : null;
-  const drone = info.drone ? createDrone({ scene, dock: B(info.drone.dock), deliver: B(info.drone.deliver), slots: info.drone.slots.map(B), volumes }) : null;
+  const hologram = holoCode && info.holo && text.hologram
+    ? await holoCode.createHologram({ scene, position: B(info.holo).add(V(0, 0.1, 0)), sunDir: SUN, text: text.hologram, base, ver: `?v=${info.v || 0}`, radius: 0.74, gain: num('holo', 2.0) }) : null;
+  const drone = droneCode && info.drone ? droneCode.createDrone({ scene, dock: B(info.drone.dock), deliver: B(info.drone.deliver), slots: info.drone.slots.map(B), volumes }) : null;
   if (drone) sunlit(drone.root);
-  const routeMap = info.map && text.stations?.length ? createRouteMap({ scene, center: B(info.map.c), stops: text.stations, radius: info.map.r, gain: num('map', 1.6) }) : null;
-  const comms = info.comms && text.comms ? createComms({ scene, center: B(info.comms.c), facing: B(info.comms.facing).setY(0).normalize(), text: text.comms, view }) : null;
+  const routeMap = mapCode && info.map && text.stations?.length ? mapCode.createRouteMap({ scene, center: B(info.map.c), stops: text.stations, radius: info.map.r, gain: num('map', 1.6) }) : null;
+  const comms = commsCode && info.comms && text.comms ? commsCode.createComms({ scene, center: B(info.comms.c), facing: B(info.comms.facing).setY(0).normalize(), text: text.comms, view }) : null;
   if (comms) sunlit(comms.drone);
   return { hologram, drone, routeMap, comms };
 }

@@ -7,7 +7,7 @@ import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from '
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
-import { nextTask, shaderCopy, warmQuads, warmRoom, type Warmed } from './room/warm.ts';
+import type { Warmed } from './room/warm.ts';
 import { saveData } from './room/textures.ts';
 import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
@@ -182,13 +182,14 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const known = new Set<RoomId>(), warmLog: Warmed[] = [], warmFailed: string[] = [];
   let warmWait = '', wake: (() => void) | null = null;
-  let ahead: AbortController | null = null;
+  let ahead: AbortController | null = null, warmCode: Promise<typeof import('./room/warm.ts')> | null = null;
   const lowPower = () => gov.tier === 1 && gov.scale <= gov.min + 1e-3;
   const canWarm = () => !!room && !busy && active && hidden && !lowPower() && !saveData();
-  async function warmStep(signal: AbortSignal) {
+  type WarmCode = typeof import('./room/warm.ts');
+  async function warmStep(signal: AbortSignal, w: WarmCode) {
     for (;;) {
       if (signal.aborted) throw signal.reason;
-      if (canWarm()) { warmWait = ''; await nextTask(); if (canWarm() && !signal.aborted) return; continue; }
+      if (canWarm()) { warmWait = ''; await w.nextTask(); if (canWarm() && !signal.aborted) return; continue; }
       warmWait = [!room && 'room', busy && 'busy', !active && 'inactive', !hidden && 'visible', lowPower() && 'power', saveData() && 'save'].filter(Boolean).join(',');
       await new Promise<void>((done) => { wake = done; setTimeout(done, 1000); });
     }
@@ -197,21 +198,24 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     const list: unknown = r.info.doors, doors = Array.isArray(list) ? list.flatMap((d: { to?: string; stops?: [string, string][] }) => (d.stops ? d.stops.map((s) => s[1]) : [d.to ?? ''])) : [];
     return [...new Set([...doors, ...Object.keys(content.rooms)])].filter((id) => !!id && isRoom(id) && id !== r.id && !known.has(id));
   }
-  const warmPost = (signal: AbortSignal) => (lighting ? async (light: boolean) => {
-    await warmStep(signal);
+  const warmPost = (signal: AbortSignal, w: WarmCode) => (lighting ? async (light: boolean) => {
+    await warmStep(signal, w);
     const { variants, combine, defines } = lighting.warmSet(light);
-    await warmQuads(renderer, defines.map((d) => shaderCopy(combine, d)), mirror.rt, canWarm, () => warmStep(signal));
-    for (const v of variants) { await warmStep(signal); await post.precompile([v]); }
+    await w.warmQuads(renderer, defines.map((d) => w.shaderCopy(combine, d)), mirror.rt, canWarm, () => warmStep(signal, w));
+    for (const v of variants) { await warmStep(signal, w); await post.precompile([v]); }
   } : undefined);
   async function warmAhead() {
     if (ahead || SKIP.has('warm')) return;
     const run = new AbortController(), { signal } = run;
     ahead = run;
     try {
+      let w: WarmCode;
+      try { w = await (warmCode ??= import('./room/warm.ts')); }
+      catch (e) { warmCode = null; warmFailed.push('code: ' + String(e instanceof Error ? e.message : e).slice(0, 600)); return; }
       for (let id = room && nextRooms(room)[0]; id && !signal.aborted; id = room && nextRooms(room)[0]) {
-        if (!(await warmStep(signal).then(() => true, () => false))) break;
+        if (!(await warmStep(signal, w).then(() => true, () => false))) break;
         if (id !== (room && nextRooms(room)[0])) continue;
-        try { warmLog.push(await warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal), may: canWarm, signal, after: warmPost(signal) })); }
+        try { warmLog.push(await w.warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal, w), may: canWarm, signal, after: warmPost(signal, w) })); }
         catch (e) { if (signal.aborted) break; warmFailed.push(id + ': ' + String(e instanceof Error ? e.stack ?? e : e).slice(0, 600)); console.warn(id + ': the shaders were not built ahead', e); }
         known.add(id);
       }
