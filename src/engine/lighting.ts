@@ -206,18 +206,13 @@ const COMPOSE = `
   c += bl*uBloom*vec3(1.0, 0.32, 0.12)*uHal;
   #endif
   c += bl*uBloom;
-  #if defined(FX_BUFFER) && !defined(TAA)
+  #ifdef FX_BUFFER
   c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
   #endif
 `;
-
-const HAZE = `
-    #ifdef FX_BUFFER
-    fx = uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
-    #endif`;
 
 const FX_LAYER = 7;
 
@@ -228,7 +223,6 @@ export class Lighting implements PostEffects {
   level: FxLevel = 'off';
   readonly pars = PARS;
   readonly compose = COMPOSE;
-  readonly haze = HAZE;
   readonly uniforms: Record<string, THREE.IUniform>;
   private room: RoomLight | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
