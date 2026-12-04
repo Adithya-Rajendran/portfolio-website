@@ -1,4 +1,4 @@
-// Temporal anti-aliasing: Halton camera jitter, motion vectors of moving things, and the resolve pass in YCoCg with variance clipping.
+// Temporal anti-aliasing: Halton camera jitter, motion vectors of moving things, and the resolve pass in YCoCg with a min and max clip box.
 import * as THREE from 'three';
 import type { Format } from './post.ts';
 
