@@ -183,8 +183,8 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const known = new Set<RoomId>(), warmLog: Warmed[] = [], warmFailed: string[] = [];
   let warmWait = '', wake: (() => void) | null = null;
-  let ahead: AbortController | null = null, warmCode: Promise<WarmCode> | null = null;
-  const warmer = () => (warmCode ??= import('./room/warm.ts').catch((e: unknown) => { warmCode = null; warmFailed.push('code: ' + String(e instanceof Error ? e.message : e).slice(0, 600)); throw e; }));
+  let ahead: AbortController | null = null, warmCode: Promise<WarmCode> | null = null, warmMisses = 0;
+  const warmer = () => (warmCode ??= import('./room/warm.ts').catch((e: unknown) => { if (++warmMisses < 2) warmCode = null; warmFailed.push('code: ' + String(e instanceof Error ? e.message : e).slice(0, 600)); throw e; }));
   const lowPower = () => gov.tier === 1 && gov.scale <= gov.min + 1e-3;
   const canWarm = () => !!room && !busy && active && hidden && !lowPower() && !saveData();
   async function warmStep(signal: AbortSignal) {
@@ -236,6 +236,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
         onShown: () => { if (room && !busy) host.onShown?.(); }, want, change });
     } catch (e) {
+      busy = false;
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
     }

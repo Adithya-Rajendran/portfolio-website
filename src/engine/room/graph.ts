@@ -63,12 +63,14 @@ export function dressModel(id: string, k: Look, model: THREE.Group, scene: THREE
   return { screenMeshes, pivots, liveCam };
 }
 
+const optional = <T>(name: string, code: Promise<T>) => code.catch((e: unknown) => { console.warn(name + ': the code did not load, so the room opens without it', e); return null; });
+
 export function thingsCode(info: SceneInfo, text: RoomWords) {
   return Promise.all([
-    info.holo && text.hologram && !SKIP.has('holo') ? import('../hologram.ts') : null,
-    info.drone ? import('../drone.ts') : null,
-    info.map && text.stations?.length ? import('../routemap.ts') : null,
-    info.comms && text.comms ? import('../comms.ts') : null,
+    info.holo && text.hologram && !SKIP.has('holo') ? optional('hologram', import('../hologram.ts')) : null,
+    info.drone ? optional('drone', import('../drone.ts')) : null,
+    info.map && text.stations?.length ? optional('route map', import('../routemap.ts')) : null,
+    info.comms && text.comms ? optional('comms', import('../comms.ts')) : null,
   ]);
 }
 
