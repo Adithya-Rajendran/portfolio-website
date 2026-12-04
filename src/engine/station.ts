@@ -22,6 +22,7 @@ import { store, polled } from './readable.ts';
 import type { Content, ContactInfo, Focused, Pick, PickId, PickKind, PointerHow, ReaderInfo, Rect, Room, RoomId, RoomStatus,
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
+type WarmCode = typeof import('./room/warm.ts');
 type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; fx?: boolean; fxHeld?: boolean; fxAt?: number } | null;
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
@@ -182,14 +183,14 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
   const known = new Set<RoomId>(), warmLog: Warmed[] = [], warmFailed: string[] = [];
   let warmWait = '', wake: (() => void) | null = null;
-  let ahead: AbortController | null = null, warmCode: Promise<typeof import('./room/warm.ts')> | null = null;
+  let ahead: AbortController | null = null, warmCode: Promise<WarmCode> | null = null;
+  const warmer = () => (warmCode ??= import('./room/warm.ts').catch((e: unknown) => { warmCode = null; warmFailed.push('code: ' + String(e instanceof Error ? e.message : e).slice(0, 600)); throw e; }));
   const lowPower = () => gov.tier === 1 && gov.scale <= gov.min + 1e-3;
   const canWarm = () => !!room && !busy && active && hidden && !lowPower() && !saveData();
-  type WarmCode = typeof import('./room/warm.ts');
-  async function warmStep(signal: AbortSignal, w: WarmCode) {
+  async function warmStep(signal: AbortSignal) {
     for (;;) {
       if (signal.aborted) throw signal.reason;
-      if (canWarm()) { warmWait = ''; await w.nextTask(); if (canWarm() && !signal.aborted) return; continue; }
+      if (canWarm()) { warmWait = ''; await (await warmer()).nextTask(); if (canWarm() && !signal.aborted) return; continue; }
       warmWait = [!room && 'room', busy && 'busy', !active && 'inactive', !hidden && 'visible', lowPower() && 'power', saveData() && 'save'].filter(Boolean).join(',');
       await new Promise<void>((done) => { wake = done; setTimeout(done, 1000); });
     }
@@ -199,23 +200,22 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     return [...new Set([...doors, ...Object.keys(content.rooms)])].filter((id) => !!id && isRoom(id) && id !== r.id && !known.has(id));
   }
   const warmPost = (signal: AbortSignal, w: WarmCode) => (lighting ? async (light: boolean) => {
-    await warmStep(signal, w);
+    await warmStep(signal);
     const { variants, combine, defines } = lighting.warmSet(light);
-    await w.warmQuads(renderer, defines.map((d) => w.shaderCopy(combine, d)), mirror.rt, canWarm, () => warmStep(signal, w));
-    for (const v of variants) { await warmStep(signal, w); await post.precompile([v]); }
+    await w.warmQuads(renderer, defines.map((d) => w.shaderCopy(combine, d)), mirror.rt, canWarm, () => warmStep(signal));
+    for (const v of variants) { await warmStep(signal); await post.precompile([v]); }
   } : undefined);
   async function warmAhead() {
     if (ahead || SKIP.has('warm')) return;
     const run = new AbortController(), { signal } = run;
     ahead = run;
     try {
-      let w: WarmCode;
-      try { w = await (warmCode ??= import('./room/warm.ts')); }
-      catch (e) { warmCode = null; warmFailed.push('code: ' + String(e instanceof Error ? e.message : e).slice(0, 600)); return; }
       for (let id = room && nextRooms(room)[0]; id && !signal.aborted; id = room && nextRooms(room)[0]) {
-        if (!(await warmStep(signal, w).then(() => true, () => false))) break;
+        if (!(await warmStep(signal).then(() => true, () => false))) break;
         if (id !== (room && nextRooms(room)[0])) continue;
-        try { warmLog.push(await w.warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal, w), may: canWarm, signal, after: warmPost(signal, w) })); }
+        const w = await warmer().catch(() => null);
+        if (!w) break;
+        try { warmLog.push(await w.warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal), may: canWarm, signal, after: warmPost(signal, w) })); }
         catch (e) { if (signal.aborted) break; warmFailed.push(id + ': ' + String(e instanceof Error ? e.stack ?? e : e).slice(0, 600)); console.warn(id + ': the shaders were not built ahead', e); }
         known.add(id);
       }
