@@ -7,6 +7,8 @@ import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from '
 import { reducedMotion, smooth01 } from './kit/motion.ts';
 import { tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
+import { nextTask, shaderCopy, warmQuads, warmRoom, type Warmed } from './room/warm.ts';
+import { saveData } from './room/textures.ts';
 import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
@@ -27,6 +29,7 @@ const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms)
 export function createStation(canvas: HTMLCanvasElement, content: Content, site: SiteData, host: StationHost): Station {
   const renderer = new THREE.WebGLRenderer({ canvas, ...GL_ATTRS });
   renderer.toneMapping = THREE.NoToneMapping;
+  renderer.debug.checkShaderErrors = DEV && num('shadercheck', 1) > 0;
   renderer.info.autoReset = false;
   const gl = renderer.getContext() as WebGL2RenderingContext, FLOAT = !!gl.getExtension('EXT_color_buffer_float'), HDR_OK = FLOAT || !!gl.getExtension('EXT_color_buffer_half_float');
   const timer = createGpuTimer(gl);
@@ -41,7 +44,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     sharpen: 0.25, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
     bloom: 0.0375 * num('bloom', 1), keep: num('keep', 0.02), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
   lighting?.use(camera);
-  let room: Room | null = null, busy = false, active = true, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
+  let room: Room | null = null, busy = false, active = true, hidden = false, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
   const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
@@ -188,10 +191,49 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   }
 
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);
+  const known = new Set<RoomId>(), warmLog: Warmed[] = [], warmFailed: string[] = [];
+  let warmWait = '', wake: (() => void) | null = null;
+  let ahead: AbortController | null = null;
+  const lowPower = () => gov.tier === 1 && gov.scale <= gov.min + 1e-3;
+  const canWarm = () => !!room && !busy && active && hidden && !lowPower() && !saveData();
+  async function warmStep(signal: AbortSignal) {
+    for (;;) {
+      if (signal.aborted) throw signal.reason;
+      if (canWarm()) { warmWait = ''; await nextTask(); if (canWarm() && !signal.aborted) return; continue; }
+      warmWait = [!room && 'room', busy && 'busy', !active && 'inactive', !hidden && 'visible', lowPower() && 'power', saveData() && 'save'].filter(Boolean).join(',');
+      await new Promise<void>((done) => { wake = done; setTimeout(done, 1000); });
+    }
+  }
+  function nextRooms(r: Room): RoomId[] {
+    const list: unknown = r.info.doors, doors = Array.isArray(list) ? list.flatMap((d: { to?: string; stops?: [string, string][] }) => (d.stops ? d.stops.map((s) => s[1]) : [d.to ?? ''])) : [];
+    return [...new Set([...doors, ...Object.keys(content.rooms)])].filter((id) => !!id && isRoom(id) && id !== r.id && !known.has(id));
+  }
+  const warmPost = (signal: AbortSignal) => (lighting ? async (light: boolean) => {
+    await warmStep(signal);
+    const { variants, combine, defines } = lighting.warmSet(light);
+    await warmQuads(renderer, defines.map((d) => shaderCopy(combine, d)), mirror.rt, canWarm, () => warmStep(signal));
+    for (const v of variants) { await warmStep(signal); await post.precompile([v]); }
+  } : undefined);
+  async function warmAhead() {
+    if (ahead || SKIP.has('warm')) return;
+    const run = new AbortController(), { signal } = run;
+    ahead = run;
+    try {
+      for (let id = room && nextRooms(room)[0]; id && !signal.aborted; id = room && nextRooms(room)[0]) {
+        if (!(await warmStep(signal).then(() => true, () => false))) break;
+        if (id !== (room && nextRooms(room)[0])) continue;
+        try { warmLog.push(await warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal), may: canWarm, signal, after: warmPost(signal) })); }
+        catch (e) { if (signal.aborted) break; warmFailed.push(id + ': ' + String(e instanceof Error ? e.stack ?? e : e).slice(0, 600)); console.warn(id + ': the shaders were not built ahead', e); }
+        known.add(id);
+      }
+    } finally { if (ahead === run) ahead = null; }
+  }
+  const warmState = () => ({ rooms: warmLog.map((w) => w.id), bytes: warmLog.reduce((n, w) => n + w.bytes, 0), programs: warmLog.reduce((n, w) => n + w.programs, 0),
+    ms: warmLog.reduce((n, w) => n + w.ms, 0), running: !!ahead, waiting: warmWait, parallel: renderer.extensions.has('KHR_parallel_shader_compile'), failed: [...warmFailed], each: warmLog.map((w) => ({ ...w })) });
   async function enter(id: RoomId, { want }: { want?: string } = {}) {
     if (busy || !isRoom(id) || id === room?.id) return;
     const label = content.rooms[id].loading, change = !!room;
-    busy = true; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
+    busy = true; ahead?.abort(); ahead = null; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
     if (room) { await sleep(500); setFocus(null); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); lighting?.setRoom(null, post); }
     roomState.set({ id: null, status: 'loading', progress: 0, label });
@@ -204,7 +246,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
     }
-    room = next;
+    room = next; known.add(id); room.scene.userData.warm = warmState;
     room.scene.matrixWorldAutoUpdate = false; room.scene.matrixAutoUpdate = false;
     setFloors(room.floors);
     savedRoom = null;
@@ -223,6 +265,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     busy = false;
     picks.poll(); view$.poll(); reader.poll(); contact.poll();
     roomState.set({ id, status: 'ready', progress: 1, label });
+    void warmAhead();
   }
 
   async function readAt(url: string, { fly = false }: { fly?: boolean } = {}) {
@@ -320,7 +363,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       if (Q.has('focus')) setTimeout(() => setFocus(room?.picks[num('focus', 0)] ?? null), 300);
       frame();
     },
-    dispose() { cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
+    dispose() { ahead?.abort(); cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
     enter,
     room: roomState,
     reads: (url) => !!room?.reads(url),
@@ -389,7 +432,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     },
     setActive(on) { active = on; },
     resize(width, height, dpr) { W = width; H = height; DPR = dpr; resize(); reader.poll(); },
-    setHidden(hidden) { if (!hidden) { timer.reset(); gov.rest(500); } },
+    setHidden(now) { hidden = now; if (!now) { timer.reset(); gov.rest(500); } else { wake?.(); void warmAhead(); } },
     debug: {
       renderer, camera, post, gov, series,
       get room() { return room; },

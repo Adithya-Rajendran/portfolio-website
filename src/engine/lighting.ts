@@ -249,6 +249,7 @@ export class Lighting implements PostEffects {
   private depthList: DepthEntry[] = [];
   private tagged: THREE.Scene | null = null;
   private sinceTag = 0;
+  private lit: boolean | null = null;
   private dirtReady = false;
   private noise: THREE.Data3DTexture | null = null;
   private readonly mShaft: THREE.ShaderMaterial;
@@ -305,7 +306,7 @@ export class Lighting implements PostEffects {
   }
 
   private on(name: FxName) { return this.level !== 'off' && this.asked.has(name); }
-  private shafts() { return this.on('shafts') && !!this.room; }
+  private shafts() { return this.on('shafts') && (this.lit ?? !!this.room); }
   private buffer() { return this.shafts() || this.on('haze') || this.on('lens'); }
 
   private definesAt(level: FxLevel): Record<string, boolean> {
@@ -352,14 +353,19 @@ export class Lighting implements PostEffects {
   private apply(post: Post) {
     post.setSceneDepth(this.level === 'cheap' && this.buffer());
     post.setDefines(this.defines());
-    const defines: Record<string, number> = {};
-    if (this.shafts()) defines.FX_SHAFTS = 1;
-    if (this.on('haze')) defines.FX_HAZE = 1;
-    if (this.on('lens')) defines.FX_LENS = 1;
+    const defines = this.combineDefines();
     if (JSON.stringify(defines) !== JSON.stringify(this.mCombine.defines ?? {})) { this.mCombine.defines = defines; this.mCombine.needsUpdate = true; }
     this.room?.showCone(!this.shafts());
     this.room?.litDust(this.shafts());
     this.size.level = 'off';
+  }
+
+  private combineDefines() {
+    const defines: Record<string, number> = {};
+    if (this.shafts()) defines.FX_SHAFTS = 1;
+    if (this.on('haze')) defines.FX_HAZE = 1;
+    if (this.on('lens')) defines.FX_LENS = 1;
+    return defines;
   }
 
   use(camera: THREE.PerspectiveCamera) { this.camera = camera; }
@@ -379,6 +385,15 @@ export class Lighting implements PostEffects {
     renderer.setRenderTarget(was);
     await done;
     quad.dispose();
+  }
+
+  warmSet(light: boolean) {
+    const was = this.level;
+    this.lit = light;
+    try {
+      const variants = this.variants(), defines = (['full', 'cheap'] as const).map((level) => { this.level = level; return this.combineDefines(); });
+      return { variants, combine: this.mCombine, defines };
+    } finally { this.lit = null; this.level = was; }
   }
 
   private depthFor(material: THREE.Material): THREE.Material {

@@ -1,4 +1,4 @@
-// Static server for tests in the Playwright container
+// Static server for tests in the Playwright container, with byte ranges
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
@@ -22,6 +22,17 @@ createServer((req, res) => {
     if (!path.endsWith('/')) { res.writeHead(301, { location: path + '/' + url.search }).end(); return; }
     f = join(f, 'index.html'); try { st = statSync(f); } catch { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
   }
-  res.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache' });
+  const type = TYPES[extname(f)] || 'application/octet-stream', range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (range && +range[1] >= st.size) {
+    res.writeHead(416, { 'content-range': 'bytes */' + st.size }).end();
+    return;
+  }
+  if (range) {
+    const start = +range[1], end = Math.min(range[2] ? +range[2] : st.size - 1, st.size - 1);
+    res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': 'bytes ' + start + '-' + end + '/' + st.size, 'cache-control': 'no-cache' });
+    createReadStream(f, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, { 'content-type': type, 'content-length': st.size, 'cache-control': 'no-cache' });
   createReadStream(f).pipe(res);
 }).listen(port, '127.0.0.1', () => console.error(`serving ${dir} on 127.0.0.1:${port}`));

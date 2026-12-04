@@ -25,7 +25,7 @@ export const why = (e: unknown): unknown => (typeof e === 'object' && e !== null
 
 const drop = (m: THREE.CompressedTextureMipmap) => { Reflect.set(m, 'data', null); };
 
-function saveData() {
+export function saveData() {
   const c: unknown = Reflect.get(navigator, 'connection');
   return typeof c === 'object' && c !== null && 'saveData' in c && !!c.saveData;
 }

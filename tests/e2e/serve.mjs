@@ -1,4 +1,4 @@
-// Static HTTP server for the end-to-end specs
+// Static HTTP server for the end-to-end specs, with byte ranges
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
@@ -108,8 +108,21 @@ createServer((req, res) => {
     }
   }
 
+  const type = TYPES[extname(target)] || 'application/octet-stream';
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+  if (range && +range[1] >= st.size) {
+    res.writeHead(416, { 'content-range': 'bytes */' + st.size }).end();
+    return;
+  }
+  if (range) {
+    const start = +range[1];
+    const end = Math.min(range[2] ? +range[2] : st.size - 1, st.size - 1);
+    res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': 'bytes ' + start + '-' + end + '/' + st.size, 'cache-control': 'no-cache' });
+    createReadStream(target, { start, end }).pipe(res);
+    return;
+  }
   res.writeHead(200, {
-    'content-type': TYPES[extname(target)] || 'application/octet-stream',
+    'content-type': type,
     'content-length': st.size,
     'cache-control': 'no-cache',
   });
