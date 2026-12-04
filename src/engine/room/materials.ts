@@ -15,7 +15,7 @@ export const EARTH = num('earth', 1);
 export type Look = ReturnType<typeof createLook>;
 type Uniforms = Record<string, THREE.IUniform>;
 
-export function createLook(info: SceneInfo, tex: RoomTextures, mirror: Mirror, LIVE: boolean, sunNow: THREE.Vector3) {
+export function createLook(info: SceneInfo, tex: Pick<RoomTextures, 'bake'>, mirror: Mirror, LIVE: boolean, sunNow: THREE.Vector3) {
   const bakeTex = (name: string, aniso?: number, panorama?: boolean) => tex.bake(name, aniso, panorama);
   const DEC = `vec3 dec(vec4 t){ return t.rgb*t.rgb*${info.hdr_range.toFixed(1)}; }`;
   const strip = stripMat(info);

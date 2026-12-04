@@ -24,6 +24,12 @@ This reference gives the files that `tools/pack.py` makes for each room in `publ
 - `<name>.head.ktx2` holds the other levels. The cover goes away when the room has the head files.
 - On a change of room, the station waits until the GPU has the shaders of the new room. The station waits for a maximum of 5 seconds.
 - On a change of room, the station draws the new room one time and waits for the GPU before the cover goes away.
+- When the tab is not visible, the station builds the shaders of the rooms that the visitor can go to next.
+- For each of these rooms, the station reads `scene.json` and only the first part of `room.glb`, with no textures.
+- The station builds one shader program at a time, and it keeps the programs for the visit.
+- When the tab is visible again, the station stops. It continues when the tab is not visible again.
+- The station does not build these shaders with `Save-Data` or at the minimum quality.
+- With `skip=warm` in the address, the station does not build these shaders.
 - The browser loads the tail after the head and joins the two parts. `tex_split` in `scene.json` gives the cuts.
 - After the cover goes away, the browser sends each full texture and each later layer to the GPU in parts.
 - The parts of one frame have a maximum of 1024 KB.
