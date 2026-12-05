@@ -1,4 +1,4 @@
-// warmRoom: a room's shader programs built before a visit from scene.json and the room.glb head, with no textures, one at a time while the tab is hidden.
+// warmRoom: a room's shader programs built before a visit from scene.json and the room.glb head (room.head.json), with no textures, one at a time while the tab is hidden.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIP, num, B, dispose } from '../kit/index.ts';
@@ -81,7 +81,7 @@ export async function warmRoom(id: RoomId, text: RoomText, parts: WarmParts): Pr
   const body = await response.text(); bytes += body.length;
   const info = JSON.parse(body) as SceneInfo;
   await step();
-  const head = await readHead(`${base}/room.glb?v=${info.v || 0}`, { signal, between: step }); bytes += head.bytes;
+  const head = await readHead(`${base}/room.glb?v=${info.v || 0}`, { signal, between: step, head: `${base}/room.head.json?v=${info.v || 0}` }); bytes += head.bytes;
   await step();
   const gltf = await timed('parse', () => new GLTFLoader().parseAsync(skeleton(head.json), ''));
   await step();

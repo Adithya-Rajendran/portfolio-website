@@ -1,4 +1,4 @@
-// The head of a room.glb and a copy of it with no vertex data: the parts that a scene graph needs to build its materials.
+// The head of a room.glb, read from its room.head.json or by range, and a copy of it with no vertex data: the parts that a scene graph needs to build its materials.
 export interface Accessor { count: number; componentType: number; type: string; bufferView?: number; byteOffset?: number; normalized?: boolean; sparse?: unknown; min?: number[]; max?: number[] }
 export interface Gltf {
   accessors?: Accessor[]; bufferViews?: unknown[]; buffers?: unknown[]; images?: unknown[]; textures?: unknown[]; samplers?: unknown[];
@@ -26,9 +26,28 @@ export function jsonLength(head: Uint8Array): number | null {
   return view.getUint32(12, true);
 }
 
-export interface ReadOptions { signal?: AbortSignal; between?(): Promise<void> }
+export interface ReadOptions { signal?: AbortSignal; between?(): Promise<void>; head?: string }
 
-export async function readHead(url: string, { signal, between }: ReadOptions = {}): Promise<{ json: Gltf; bytes: number }> {
+function asGltf(url: string, text: string): Gltf {
+  const json: unknown = JSON.parse(text);
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) throw new Error(`${url}: the JSON chunk is not an object`);
+  return json as Gltf;
+}
+
+async function readHeadFile(url: string, signal?: AbortSignal): Promise<{ json: Gltf; bytes: number } | null> {
+  const response = await fetch(url, { signal });
+  if (!response.ok || /text\/html/.test(response.headers.get('content-type') ?? '')) { await response.body?.cancel(); return null; }
+  const body = new Uint8Array(await response.arrayBuffer());
+  if (body.byteLength > MAX_JSON) throw new Error(`${url}: the JSON chunk has ${body.byteLength} bytes, more than ${MAX_JSON}`);
+  return { json: asGltf(url, new TextDecoder().decode(body)), bytes: body.byteLength };
+}
+
+export async function readHead(url: string, { signal, between, head }: ReadOptions = {}): Promise<{ json: Gltf; bytes: number }> {
+  if (head) {
+    const file = await readHeadFile(head, signal);
+    if (file) return file;
+    await between?.();
+  }
   const parts: Uint8Array[] = [];
   let have = 0, bytes = 0, need = FIRST, length: number | null = null;
   while (have < need) {
@@ -52,9 +71,7 @@ export async function readHead(url: string, { signal, between }: ReadOptions = {
   }
   const all = flat(parts, have);
   if (length === null || have < 20 + length) throw new Error(`${url}: the file ends before its JSON chunk`);
-  const json: unknown = JSON.parse(new TextDecoder().decode(all.subarray(20, 20 + length)));
-  if (typeof json !== 'object' || json === null) throw new Error(`${url}: the JSON chunk is not an object`);
-  return { json: json as Gltf, bytes };
+  return { json: asGltf(url, new TextDecoder().decode(all.subarray(20, 20 + length))), bytes };
 }
 
 export function skeleton(source: Gltf): ArrayBuffer {
