@@ -1,4 +1,4 @@
-// The head of a room.glb, read from its room.head.json or by range, and a copy of it with no vertex data: the parts that a scene graph needs to build its materials.
+// The head of a room.glb, from room.head.json or by range, and a copy of it with no vertex data for a scene graph's materials.
 export interface Accessor { count: number; componentType: number; type: string; bufferView?: number; byteOffset?: number; normalized?: boolean; sparse?: unknown; min?: number[]; max?: number[] }
 export interface Gltf {
   accessors?: Accessor[]; bufferViews?: unknown[]; buffers?: unknown[]; images?: unknown[]; textures?: unknown[]; samplers?: unknown[];

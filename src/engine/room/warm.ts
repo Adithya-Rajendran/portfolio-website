@@ -1,4 +1,4 @@
-// warmRoom: a room's shader programs built before a visit from scene.json and the room.glb head (room.head.json), with no textures, one at a time while the tab is hidden.
+// warmRoom: a room's shader programs built before a visit from scene.json and room.head.json, with no textures, one at a time while the tab is hidden.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIP, num, B, dispose } from '../kit/index.ts';
