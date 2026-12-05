@@ -491,6 +491,7 @@ This table gives the approved technical names and technical verbs of the project
 | probe | name | probes | A panorama that a room uses for reflections. |
 | process | name | processes | A program that runs. |
 | processor | name | - | The part of a computer that runs programs. |
+| production branch | name | production branches | The branch from which Workers Builds deploys the site. |
 | profile | name | profiles | The data about the owner in `data/profile.json`. |
 | project | verb | projected | To show an image on a surface with light. |
 | projector | name | - | A device that makes a hologram. |
@@ -747,6 +748,7 @@ This table gives the approved technical names and technical verbs of the project
 | Windows | name | - | An operating system. |
 | wing | name | - | Only in "wing chair": a chair with a side at the height of the head. |
 | worker | name | workers | A process that runs tests at the same time as other processes. |
+| Workers Builds | name | - | The service of Cloudflare that makes and deploys the site from a branch of the repository. |
 | workspace | name | - | Only in "schema workspace": a set of document types in Sanity. |
 | worktree | name | worktrees | A directory with a copy of one branch of the repository. |
 | world | name | - | The 3D area of a scene. |
