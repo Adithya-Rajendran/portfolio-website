@@ -1,10 +1,32 @@
-# Tests for tools/pack.py: what each room's textures are packed into, the room.head.json of each room.glb, and js/ktx2small.js.
+# Tests for tools/pack.py: where its tools are, what each room's textures are packed into, the room.head.json of each room.glb, and js/ktx2small.js.
 import importlib.util, os, unittest
+from unittest import mock
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('pack', os.path.join(TOOLS, 'pack.py'))
 pack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pack)
+
+
+def fresh_pack():
+    spec = importlib.util.spec_from_file_location('pack_fresh', os.path.join(TOOLS, 'pack.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ToolsDirectory(unittest.TestCase):
+    def test_pack_tools_names_the_directory_of_the_three_tools(self):
+        with mock.patch.dict(os.environ, {'PACK_TOOLS': '/t'}):
+            m = fresh_pack()
+        self.assertEqual((m.KTX, m.DWEBP, m.GLTFPACK), ('/t/ktx/bin/ktx', '/t/webp/bin/dwebp', '/t/gltfpack/gltfpack'))
+        self.assertEqual(m.ENV['LD_LIBRARY_PATH'], '/t/ktx/lib')
+
+    def test_without_pack_tools_the_tools_are_in_local_opt(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop('PACK_TOOLS', None)
+            m = fresh_pack()
+        self.assertEqual(m.OPT, os.path.expanduser('~/.local/opt'))
 
 
 class Plan(unittest.TestCase):

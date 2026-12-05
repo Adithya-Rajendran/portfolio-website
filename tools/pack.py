@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geomcheck
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OPT = os.path.expanduser('~/.local/opt')
+OPT = os.path.expanduser(os.environ.get('PACK_TOOLS') or '~/.local/opt')
 KTX, DWEBP, GLTFPACK = f'{OPT}/ktx/bin/ktx', f'{OPT}/webp/bin/dwebp', f'{OPT}/gltfpack/gltfpack'
 ENV = dict(os.environ, LD_LIBRARY_PATH=f'{OPT}/ktx/lib')
 UASTC = ['--encode', 'uastc', '--uastc-quality', '2', '--zstd', '18']
