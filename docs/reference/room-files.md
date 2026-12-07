@@ -13,6 +13,7 @@ This reference gives the files that `tools/pack.py` makes for each room in `publ
 |---|---|
 | `scene.json` | The cameras, the doors and the things in the room. See [the scene file](scene-json.md). |
 | `room.glb` | The geometry. |
+| `room.head.json` | A copy of the JSON part of `room.glb`, with no vertex data. |
 | `tex/` | The textures of the baked light, in KTX2 format. |
 
 ## Textures
@@ -25,7 +26,8 @@ This reference gives the files that `tools/pack.py` makes for each room in `publ
 - On a change of room, the station waits until the GPU has the shaders of the new room. The station waits for a maximum of 5 seconds.
 - On a change of room, the station draws the new room one time and waits for the GPU before the cover goes away.
 - When the tab is not visible, the station builds the shaders of the rooms that the visitor can go to next.
-- For each of these rooms, the station reads `scene.json` and only the first part of `room.glb`, with no textures.
+- For each of these rooms, the station reads `scene.json` and `room.head.json`, with no textures.
+- When a room has no `room.head.json`, the station reads only the first part of `room.glb`.
 - The station builds one shader program at a time, and it keeps the programs for the visit.
 - When the tab is visible again, the station stops. It continues when the tab is not visible again.
 - The station does not build these shaders with `Save-Data` or at the minimum quality.
