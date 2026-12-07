@@ -253,6 +253,7 @@ This table gives the approved technical names and technical verbs of the project
 | gilt | name | - | A color on the spine of a book that reflects light. |
 | Git | name | - | The version control program of the repository. |
 | GitHub | name | - | The service that keeps the public copy of the repository and its pull requests. |
+| GitHub release | name | GitHub releases | A set of files that GitHub keeps for download under one name, for example `rooms-<pack key>`. |
 | glass | name | - | A material that light goes through. |
 | glossary | name | - | This reference, the list of approved technical names and technical verbs. |
 | glossy | name | - | Only in "glossy lobe": the clear reflection of a surface. |
@@ -429,7 +430,9 @@ This table gives the approved technical names and technical verbs of the project
 | owner | name | owners | The person who has the repository and the site. |
 | p95 | name | - | The value that 95 of 100 measured values are less than. |
 | pack | verb | packs, packed, packing | To make the room files for the site from the bake files with `tools/pack.py`. |
+| pack key | name | pack keys | The value that `tools/ci/pack-key.sh` writes for the files of a commit that the packed rooms come from. |
 | package | name | packages | A set of files that a tool such as `npm` installs. |
+| packer | name | - | The program of the owner that packs the rooms of a commit with `tools/ci/pack-rooms.sh` and makes the GitHub release `rooms-<pack key>`. |
 | pad | name | pads | The soft part of a seat. |
 | paint | name | - | Only in "first paint": the first time that the browser shows the page. |
 | pair | name | pairs | Two things together. |
