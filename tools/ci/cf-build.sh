@@ -1,17 +1,46 @@
 #!/bin/bash
-# Build of dist/ for Cloudflare Workers Builds: the pinned pack tools, the packed rooms, the packages and the pages
+# Build of dist/ for Cloudflare Workers Builds with the packed rooms of the release rooms-<pack key>
 set -euo pipefail
 trap 'echo "cf-build: FAILED at line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")/../.."
-PACK_TOOLS="$(mktemp -d)"
-export PACK_TOOLS
-trap 'rm -rf "$PACK_TOOLS"' EXIT
 step() { echo "cf-build: $* ($SECONDS s)"; }
-step "tools"
-bash tools/get-pack-tools.sh
-step "pack"
+key="$(bash tools/ci/pack-key.sh)"
+base="${ROOMS_URL_BASE:-https://github.com/Adithya-Rajendran/portfolio-website/releases/download}/rooms-$key"
+work="$(mktemp -d)"
+PACK_TOOLS="$work/tools"
+export PACK_TOOLS
+trap 'rm -rf "$work"' EXIT
+fetch() {
+  local code rc=0
+  code="$(curl -fsSL --retry 5 --retry-delay 3 --connect-timeout 20 -o "$work/$1" -w '%{http_code}' "$base/$1")" || rc=$?
+  [ "$rc" -ne 0 ] || return 0
+  if [ "$code" = 404 ] || [ "$rc" -eq 37 ]; then
+    echo "cf-build: rooms-$key is not published yet; the packer publishes it, then retry the build" >&2
+    exit 1
+  fi
+  echo "cf-build: could not download $base/$1 (curl exit $rc, HTTP $code)" >&2
+  exit 1
+}
+step "rooms-$key"
+fetch rooms.tar.gz.sha256
+grep -Eqx '[0-9a-f]{64}  rooms\.tar\.gz' "$work/rooms.tar.gz.sha256" || { echo "cf-build: rooms.tar.gz.sha256 is not one sha256sum line for rooms.tar.gz" >&2; exit 1; }
+fetch rooms.tar.gz
+( cd "$work" && sha256sum -c --quiet rooms.tar.gz.sha256 ) || { echo "cf-build: rooms.tar.gz does not have the SHA-256 in rooms.tar.gz.sha256" >&2; exit 1; }
+tar -tzf "$work/rooms.tar.gz" > "$work/list"
+if grep -Ev '^public/assets/' "$work/list" | grep -q . || grep -Eq '(^|/)\.\.(/|$)' "$work/list"; then
+  echo "cf-build: rooms.tar.gz has a path out of public/assets/" >&2
+  exit 1
+fi
 rm -rf public/assets
-python3 tools/pack.py
+tar -xzf "$work/rooms.tar.gz" --no-same-owner
+for src in assets-src/*/; do
+  room="$(basename "$src")"
+  for f in scene.json room.glb room.head.json; do
+    [ -f "public/assets/$room/$f" ] || { echo "cf-build: rooms.tar.gz has no public/assets/$room/$f" >&2; exit 1; }
+  done
+done
+step "tools"
+bash tools/get-pack-tools.sh webp
 step "install"
 pnpm install --frozen-lockfile
 step "build"

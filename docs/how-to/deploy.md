@@ -7,13 +7,17 @@ depends: [docs/how-to/prepare-checkout.md, docs/explanation/vite-output.md]
 
 Use this guide to deploy the site with Workers Builds.
 When you push a commit to the production branch, Workers Builds runs two commands on Cloudflare.
-`bash tools/ci/cf-build.sh` installs the pack tools, packs the rooms and makes [the Vite output](../explanation/vite-output.md) and the pages in `dist/`.
+`bash tools/ci/cf-build.sh` downloads the packed rooms of the commit from a release of the repository.
+Then it makes [the Vite output](../explanation/vite-output.md) and the pages in `dist/`.
 `npx wrangler deploy` uploads `dist/`, with the configuration in `wrangler.jsonc` and the cache rules in `public/_headers`.
 
 ## Prerequisites
 
 - You have access to the Worker `portfolio-v2` on Cloudflare.
 - Workers Builds connects the Worker to the repository.
+- The packer published the release `rooms-<pack key>` of the commit, with the files `rooms.tar.gz` and `rooms.tar.gz.sha256`.
+- The packer makes these files with `bash tools/ci/pack-rooms.sh <directory>` on a pack machine with Docker.
+- `bash tools/ci/pack-key.sh` writes the pack key of the commit.
 
 ## Steps
 
@@ -33,5 +37,6 @@ When you push a commit to the production branch, Workers Builds runs two command
 
 ## Troubleshooting
 
+- The log shows `is not published yet`: the release of the pack key does not exist. Retry the build after the packer publishes the release.
+- The log shows `does not have the SHA-256 in rooms.tar.gz.sha256`: the download of `rooms.tar.gz` is not complete. Retry the build.
 - The log shows `does not have the pinned SHA-256`: the hash of a tool file is not the hash in `tools/get-pack-tools.sh`. Do not change the hash before you examine the new file.
-- Workers Builds stops after 20 minutes: deploy `dist/` from [a new checkout](prepare-checkout.md) with `npx wrangler deploy`.
