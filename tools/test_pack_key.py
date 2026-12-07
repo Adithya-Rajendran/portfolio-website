@@ -119,7 +119,8 @@ class PackKey(unittest.TestCase):
     def test_the_local_modules_of_pack_py_are_inputs(self):
         with open(os.path.join(TOOLS, 'pack.py')) as f: source = f.read()
         with open(SCRIPT) as f: script = f.read()
-        names = {n.strip() for line in re.findall(r'^import (.+)$', source, re.M) for n in line.split(',')}
+        names = {n.split(' as ')[0].strip() for line in re.findall(r'^\s*import (.+)$', source, re.M) for n in line.split(',')}
+        names |= set(re.findall(r'^\s*from (\w+) import ', source, re.M))
         local = sorted(n for n in names if os.path.isfile(os.path.join(TOOLS, n + '.py')))
         self.assertEqual(local, ['geomcheck'])
         for n in local: self.assertIn(f'tools/{n}.py', script)

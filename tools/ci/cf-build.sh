@@ -23,12 +23,19 @@ fetch() {
 }
 step "rooms-$key"
 fetch rooms.tar.gz.sha256
-grep -Eqx '[0-9a-f]{64}  rooms\.tar\.gz' "$work/rooms.tar.gz.sha256" || { echo "cf-build: rooms.tar.gz.sha256 is not one sha256sum line for rooms.tar.gz" >&2; exit 1; }
+if [ "$(awk 'END { print NR }' "$work/rooms.tar.gz.sha256")" != 1 ] || ! grep -Eqx '[0-9a-f]{64}  rooms\.tar\.gz' "$work/rooms.tar.gz.sha256"; then
+  echo "cf-build: rooms.tar.gz.sha256 is not one sha256sum line for rooms.tar.gz" >&2
+  exit 1
+fi
 fetch rooms.tar.gz
 ( cd "$work" && sha256sum -c --quiet rooms.tar.gz.sha256 ) || { echo "cf-build: rooms.tar.gz does not have the SHA-256 in rooms.tar.gz.sha256" >&2; exit 1; }
 tar -tzf "$work/rooms.tar.gz" > "$work/list"
 if grep -Ev '^public/assets/' "$work/list" | grep -q . || grep -Eq '(^|/)\.\.(/|$)' "$work/list"; then
   echo "cf-build: rooms.tar.gz has a path out of public/assets/" >&2
+  exit 1
+fi
+if tar -tvzf "$work/rooms.tar.gz" | cut -c1 | grep -qv '^[-d]$'; then
+  echo "cf-build: rooms.tar.gz has an entry that is not a file or a directory" >&2
   exit 1
 fi
 rm -rf public/assets

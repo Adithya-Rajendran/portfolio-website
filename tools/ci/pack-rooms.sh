@@ -29,8 +29,10 @@ for d in "$work/src/assets-src"/*/; do
   rooms+=("public/assets/$room")
 done
 step "archive"
-tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX --format=gnu -C "$work/src" -cf - "${rooms[@]}" | gzip -n -9 > "$work/rooms.tar.gz"
-mv "$work/rooms.tar.gz" "$out/rooms.tar.gz"
+mkdir "$work/out"
+docker run --rm --user "$(id -u):$(id -g)" -v "$work/src":/src:ro -v "$work/out":/out -w /src "$image" \
+  bash -c 'set -euo pipefail; tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX --format=gnu -cf - "$@" | gzip -n -9 > /out/rooms.tar.gz' _ "${rooms[@]}"
+mv "$work/out/rooms.tar.gz" "$out/rooms.tar.gz"
 ( cd "$out" && sha256sum rooms.tar.gz > rooms.tar.gz.sha256 )
 echo "$key" > "$out/pack-key"
 step "done: rooms.tar.gz $(stat -c %s "$out/rooms.tar.gz") bytes, $(cut -c1-16 "$out/rooms.tar.gz.sha256")"
