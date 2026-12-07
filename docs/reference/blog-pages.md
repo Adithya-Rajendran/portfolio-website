@@ -57,7 +57,7 @@ The page `public/blog/<slug>/index.html` has this `<main>` element:
 
 ## Images and files of a post
 
-- The generator writes each image as WebP, with a maximum of 1600 px on each side and with no metadata. It turns an image upright when the camera recorded it on its side. It uses `~/.local/opt/webp/bin/cwebp`.
+- The generator writes each image as WebP, with a maximum of 1600 px on each side and with no metadata. It turns an image upright when the camera recorded it on its side. It uses `webp/bin/cwebp` in the directory that `PACK_TOOLS` gives, or in `~/.local/opt` when there is no `PACK_TOOLS` variable.
 - `width` and `height` are the size of the file that it writes.
 - The name of an image is `<source name>.<8 hex of source and encoding>.webp`, so a cache can keep its URL for all time.
 - The generator copies the social card without a change for `og:image`.
