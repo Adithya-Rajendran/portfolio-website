@@ -1,4 +1,4 @@
-// Unit tests of the room.glb head: the read of the JSON chunk with and without a range, and the copy with no vertex data.
+// Unit tests of the room.glb head: the read of the JSON chunk from room.head.json, with and without a range, and the copy with no vertex data.
 import { afterEach, expect, test, vi } from 'vitest';
 import { jsonLength, readHead, skeleton, type Gltf } from './skeleton.ts';
 
@@ -38,6 +38,13 @@ function serve(file: Uint8Array, ranges: boolean, sent: number[], shift = 0) {
     return Promise.resolve(new Response(body, { status: ranges && asked ? 206 : 200, headers }));
   });
 }
+
+function withHead(file: Uint8Array, head: () => Response, sent: number[]) {
+  const glb = serve(file, true, sent);
+  return vi.fn((url: string, init?: RequestInit) => (url.startsWith('room.head.json') ? Promise.resolve(head()) : glb(url, init)));
+}
+
+const chunk = (file: Uint8Array) => file.slice(20, 20 + (jsonLength(file) ?? 0));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -89,6 +96,52 @@ test('a JSON chunk longer than the first range is read with a second range', asy
   expect(json.extras).toEqual(big.extras);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(bytes).toBe(20 + (jsonLength(file) ?? 0));
+});
+
+test('the head file is read with one request with no range, and gives the same head as the glb', async () => {
+  const big: Gltf = { ...source, extras: { pad: 'x'.repeat(70000) } }, file = glb(big, 50000), head = chunk(file), sent: number[] = [];
+  const fetch = withHead(file, () => new Response(head, { headers: { 'content-type': 'application/json' } }), sent);
+  vi.stubGlobal('fetch', fetch);
+  const between = vi.fn(() => Promise.resolve());
+  const { json, bytes } = await readHead('room.glb', { head: 'room.head.json?v=3', between });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0]?.[0]).toBe('room.head.json?v=3');
+  expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get('Range')).toBeNull();
+  expect([bytes, between.mock.calls.length]).toEqual([head.length, 0]);
+  vi.stubGlobal('fetch', serve(file, true, []));
+  expect(json).toEqual((await readHead('room.glb')).json);
+});
+
+test('a missing head file falls back to ranges of the glb', async () => {
+  const file = glb(source, 50000), sent: number[] = [], fetch = withHead(file, () => new Response('Not found', { status: 404 }), sent);
+  vi.stubGlobal('fetch', fetch);
+  const { json, bytes } = await readHead('room.glb', { head: 'room.head.json' });
+  expect(json.nodes).toEqual(source.nodes);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(new Headers(fetch.mock.calls[1]?.[1]?.headers).get('Range')).toBe('bytes=0-32767');
+  expect(bytes).toBe(32768);
+});
+
+test('a page sent in place of the head file falls back to ranges of the glb', async () => {
+  const file = glb(source, 50000), fetch = withHead(file, () => new Response('<!doctype html><p>app</p>', { headers: { 'content-type': 'text/html; charset=utf-8' } }), []);
+  vi.stubGlobal('fetch', fetch);
+  const { json } = await readHead('room.glb', { head: 'room.head.json' });
+  expect(json.meshes).toEqual(source.meshes);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('a head file that is not a JSON object is refused', async () => {
+  const file = glb(source, 100);
+  vi.stubGlobal('fetch', withHead(file, () => new Response('[1, 2]', { headers: { 'content-type': 'application/json' } }), []));
+  await expect(readHead('room.glb', { head: 'room.head.json' })).rejects.toThrow('room.head.json: the JSON chunk is not an object');
+});
+
+test('the read of the head file stops when it is aborted', async () => {
+  const stop = new AbortController(), fetch = vi.fn((_url: string, init?: RequestInit) => Promise.reject(init?.signal?.reason as Error));
+  stop.abort(new Error('stopped'));
+  vi.stubGlobal('fetch', fetch);
+  await expect(readHead('room.glb', { head: 'room.head.json', signal: stop.signal })).rejects.toThrow('stopped');
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 test('a file that is not binary glTF is refused', async () => {

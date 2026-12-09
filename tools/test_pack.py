@@ -1,10 +1,32 @@
-# Tests for tools/pack.py: what each room's textures are packed into, and js/ktx2small.js.
+# Tests for tools/pack.py: where its tools are, what each room's textures are packed into, the room.head.json of each room.glb, and js/ktx2small.js.
 import importlib.util, os, unittest
+from unittest import mock
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('pack', os.path.join(TOOLS, 'pack.py'))
 pack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pack)
+
+
+def fresh_pack():
+    spec = importlib.util.spec_from_file_location('pack_fresh', os.path.join(TOOLS, 'pack.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ToolsDirectory(unittest.TestCase):
+    def test_pack_tools_names_the_directory_of_the_three_tools(self):
+        with mock.patch.dict(os.environ, {'PACK_TOOLS': '/t'}):
+            m = fresh_pack()
+        self.assertEqual((m.KTX, m.DWEBP, m.GLTFPACK), ('/t/ktx/bin/ktx', '/t/webp/bin/dwebp', '/t/gltfpack/gltfpack'))
+        self.assertEqual(m.ENV['LD_LIBRARY_PATH'], '/t/ktx/lib')
+
+    def test_without_pack_tools_the_tools_are_in_local_opt(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop('PACK_TOOLS', None)
+            m = fresh_pack()
+        self.assertEqual(m.OPT, os.path.expanduser('~/.local/opt'))
 
 
 class Plan(unittest.TestCase):
@@ -75,6 +97,67 @@ class Split(unittest.TestCase):
             path = os.path.join(d, 'y.ktx2')
             with open(path, 'wb') as f: f.write(b'not a texture' * 20)
             self.assertIsNone(pack.small_bytes(path))
+
+
+class Head(unittest.TestCase):
+    @staticmethod
+    def glb(doc, tail=64):
+        import json, struct
+        text = json.dumps(doc).encode(); text += b' ' * (-len(text) % 4)
+        bin_ = bytes(range(256)) * (tail // 256) + bytes(tail % 256)
+        body = struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(bin_), 0x004E4942) + bin_
+        return struct.pack('<III', 0x46546C67, 2, 12 + len(body)) + body
+
+    @staticmethod
+    def chunk(data):
+        import struct
+        n = struct.unpack_from('<I', data, 12)[0]
+        return data[20:20 + n]
+
+    def write(self, d, data):
+        glb, out = os.path.join(d, 'room.glb'), os.path.join(d, 'room.head.json')
+        with open(glb, 'wb') as f: f.write(data)
+        pack.write_head(glb, out)
+        with open(out, 'rb') as f: return f.read()
+
+    def test_the_head_file_is_the_json_chunk_byte_for_byte(self):
+        import json, tempfile
+        doc = {'asset': {'version': '2.0'}, 'nodes': [{'name': 'wäll', 'extras': {'grp': 'wall'}}], 'pad': 'x' * 70001}
+        with tempfile.TemporaryDirectory() as d:
+            data = self.glb(doc, 5000)
+            head = self.write(d, data)
+            self.assertEqual(head, self.chunk(data))
+            self.assertEqual(len(head) % 4, 0)
+            self.assertEqual(json.loads(head), doc)
+
+    def test_a_file_that_is_not_binary_gltf_or_ends_in_its_json_chunk_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for data in (b'not a model at all, just text', self.glb({'a': 'x' * 100})[:60]):
+                with self.assertRaises(SystemExit): self.write(d, data)
+
+    def test_each_packed_room_has_a_head_file_equal_to_its_json_chunk(self):
+        root = os.environ.get('ASSETS') or os.path.join(TOOLS, '..', 'public', 'assets')
+        rooms = [r for r in sorted(os.listdir(root)) if os.path.isfile(os.path.join(root, r, 'room.glb'))] if os.path.isdir(root) else []
+        if not rooms: self.skipTest('no packed rooms')
+        for room in rooms:
+            with open(os.path.join(root, room, 'room.glb'), 'rb') as f: data = f.read()
+            with open(os.path.join(root, room, 'room.head.json'), 'rb') as f: self.assertEqual(f.read(), self.chunk(data), room)
+
+    def test_the_head_file_is_cached_like_the_other_room_files(self):
+        import re
+        rules, cur = [], None
+        with open(os.path.join(TOOLS, '..', 'public', '_headers')) as f:
+            for line in f:
+                if not line.strip() or line.lstrip().startswith('#'): continue
+                if line[0] not in ' \t':
+                    pat = ''.join('[^/]+' if p.startswith(':') else '.*' if p == '*' else re.escape(p) for p in re.split(r'(:[a-z]+|\*)', line.strip()) if p)
+                    cur = [re.compile(pat + '$'), []]; rules.append(cur)
+                elif line.strip().startswith('Cache-Control:'): cur[1].append(line.split(':', 1)[1].strip())
+        cache = lambda path: [v for rx, vs in rules if rx.match(path) for v in vs]
+        for room in ('lobby', 'about', 'comms'):
+            self.assertEqual(cache(f'/assets/{room}/room.head.json'), cache(f'/assets/{room}/room.glb'))
+            self.assertEqual(cache(f'/assets/{room}/room.head.json'), ['public, max-age=31536000, immutable'])
 
 
 class SmallKTX2(unittest.TestCase):

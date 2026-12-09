@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geomcheck
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OPT = os.path.expanduser('~/.local/opt')
+OPT = os.path.expanduser(os.environ.get('PACK_TOOLS') or '~/.local/opt')
 KTX, DWEBP, GLTFPACK = f'{OPT}/ktx/bin/ktx', f'{OPT}/webp/bin/dwebp', f'{OPT}/gltfpack/gltfpack'
 ENV = dict(os.environ, LD_LIBRARY_PATH=f'{OPT}/ktx/lib')
 UASTC = ['--encode', 'uastc', '--uastc-quality', '2', '--zstd', '18']
@@ -26,6 +26,14 @@ def split(path, cut):
     with open(base + '.head.ktx2', 'wb') as f: f.write(data[:cut])
     with open(base + '.tail.ktx2', 'wb') as f: f.write(data[cut:])
     os.remove(path)
+
+def write_head(glb, out):
+    with open(glb, 'rb') as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:4] != b'glTF' or head[16:20] != b'JSON': sys.exit(f'{glb}: not a binary glTF file')
+        length = struct.unpack_from('<I', head, 12)[0]; data = f.read(length)
+    if len(data) != length: sys.exit(f'{glb}: the file ends before its JSON chunk')
+    with open(out, 'wb') as f: f.write(data)
 
 def run(*cmd):
     r = subprocess.run(cmd, env=ENV, capture_output=True, text=True)
@@ -128,6 +136,7 @@ def encode(room, src, dst, tmp, needed, rgba, info):
     info['tex_split'] = {'drop': DROP, 'cut': cuts}
     with open(f'{dst}/scene.json', 'w') as f: json.dump(info, f, indent=1)
     run(GLTFPACK, '-i', f'{src}/room.glb', '-o', f'{dst}/room.glb', '-cc', '-kn', '-ke', '-km', '-kv', '-vp', '16', '-vtf', '-vn', '10', '-vc', '12')
+    write_head(f'{dst}/room.glb', f'{dst}/room.head.json')
     size = lambda d: sum(os.path.getsize(os.path.join(p, f)) for p, _, fs in os.walk(d) for f in fs) / 1e6
     print('%-11s %5.1f MB -> %5.1f MB   (%d files -> %d)' % (room, size(src), size(dst), sum(len(f) for *_, f in os.walk(src)), sum(len(f) for *_, f in os.walk(dst))), flush=True)
 

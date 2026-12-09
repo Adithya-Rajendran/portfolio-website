@@ -7,7 +7,7 @@ import { basename, join, relative } from 'node:path';
 import { IMAGES, ROOT } from './paths.ts';
 import { ContentError, Exit } from './errors.ts';
 
-export const WEBP = join(homedir(), '.local/opt/webp/bin');
+export const WEBP = join(process.env.PACK_TOOLS || join(homedir(), '.local/opt'), 'webp/bin');
 export const MAX_SIDE = 1600;
 export const ENCODING = 'v1: photos -q 82; PNG the smaller of -lossless and -q 85; EXIF orientation applied; -metadata none';
 
