@@ -108,19 +108,26 @@
 .shelf-switch > p { display: none; }
 @supports selector(:has(details[open])) {
   .shelf-window {
-    position: relative; overflow: hidden; aspect-ratio: 5 / 3;
+    position: relative; overflow: hidden; aspect-ratio: 16 / 9;
     background: #12212d; border-radius: 5px; border: 1px solid var(--rule);
   }
   .post .shelf-window img {
-    display: block; max-width: none; max-height: none; width: calc(100% / .35); height: auto;
-    border: 0; margin: 0; transform: translate(calc(-10.5% - var(--pan-x, 0%)), calc(-7.5% - var(--pan-y, 0%)));
+    --x: calc(9% + var(--pan-x, 0%)); --y: calc(7.5% + var(--pan-y, 0%));
+    display: block; width: 100%; height: 100%; max-height: none; border: 0; margin: 0;
+    object-view-box: inset(var(--y) calc(62% - var(--x)) calc(62% - var(--y)) var(--x));
+  }
+  @supports not (object-view-box: inset(0)) {
+    .post .shelf-window img {
+      max-width: none; width: calc(100% / .38); height: auto;
+      transform: translate(calc(0% - var(--x)), calc(0% - var(--y)));
+    }
   }
   .shelf-photos:has(details:nth-child(even)[open]) { --pan-x: 50%; }
   .shelf-photos:has(details:nth-child(n+3)[open]) { --pan-y: 50%; }
-  .shelf-window i { position: absolute; display: none; border-radius: 5px; box-shadow: 0 0 0 900px #020e1c7d; border: 2px solid #bcf1ff; }
-  .shelf-photos:has(details:nth-child(2)[open]) .shelf-window i { display: block; top: 42%; left: 40%; width: 14%; height: 23%; }
-  .shelf-photos:has(details:nth-child(3)[open]) .shelf-window i { display: block; top: 69%; left: 40%; width: 14%; height: 23%; }
-  .shelf-photos:has(details:nth-child(4)[open]) .shelf-window i { display: block; top: 45%; left: 6%; width: 22%; height: 21%; }
+  .shelf-window i { position: absolute; display: none; pointer-events: none; border-radius: 5px; box-shadow: 0 0 0 900px #020e1c7d; border: 2px solid #bcf1ff; }
+  .shelf-photos:has(details:nth-child(2)[open]) .shelf-window i { display: block; top: 41%; left: 41%; width: 13%; height: 23%; }
+  .shelf-photos:has(details:nth-child(3)[open]) .shelf-window i { display: block; top: 68%; left: 41%; width: 13%; height: 23%; }
+  .shelf-photos:has(details:nth-child(4)[open]) .shelf-window i { display: block; top: 44%; left: 9%; width: 21%; height: 21%; }
   .shelf-switch {
     display: grid; --row: max(46px, 3.2rem); --gap: 6px; --cell: calc((100% + var(--gap)) / 4);
   }
@@ -138,15 +145,19 @@
   .shelf-switch summary:hover { border-color: var(--cy); }
   .shelf-switch [open] summary { background: var(--cy); color: #02101d; border-color: var(--cy); }
   .shelf-switch summary:focus-visible { outline: 2px solid white; outline-offset: 2px; }
-  .shelf-switch p { margin: 0; }
+  .shelf-switch p { margin: 0; min-block-size: 2lh; }
+  .shelf-switch details:not([open]) > p { display: none; }
   .shelf-switch [open] p { pointer-events: auto; }
-  .shelf-switch details::details-content { content-visibility: visible; visibility: hidden; }
-  .shelf-switch details[open]::details-content { visibility: visible; }
+  @container (max-width: 29rem) {
+    .shelf-switch p { min-block-size: 3lh; }
+  }
   .shelf-switch:not(:has([open])) > p { display: block; grid-area: 1 / 1; margin-top: calc(var(--row) + 14px); }
   @container (max-width: 25rem) {
+    .shelf-switch p { min-block-size: 4lh; }
     .shelf-switch summary { font-size: .84rem; }
   }
   @container (max-width: 20rem) {
+    .shelf-switch p { min-block-size: 5lh; }
     .shelf-switch { --cell: calc((100% + var(--gap)) / 2); --shift: calc(var(--row) + var(--gap)); }
     .shelf-switch details:nth-child(-n+2) summary { margin-bottom: calc(var(--shift) + 14px); }
     .shelf-switch details:nth-child(3) summary { margin: var(--shift) 0 14px; }

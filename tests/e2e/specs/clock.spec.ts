@@ -162,3 +162,37 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   }
   expect(errors).toEqual([]);
 });
+
+test.describe('shelf photos on the standard page', () => {
+  test.use({ javaScriptEnabled: false });
+  test('the four views switch without scripts or a change in the position of the caption', async ({ page, profile }) => {
+    await page.goto('/portfolio/robot-scene-memory/');
+    const photos = page.locator('#page .shelf-photos');
+    const options = photos.locator('summary');
+    const caption = photos.locator('figcaption');
+    await photos.scrollIntoViewIfNeeded();
+    await photos.locator('.shelf-window img').evaluate(async (image: HTMLImageElement) => {
+      await Promise.all([image.decode(), document.fonts.ready]);
+    });
+    const offset = () => caption.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const original = await offset();
+    for (const i of [1, 2, 3, 0, -1]) {
+      const choice = options.nth(Math.max(0, i));
+      if (profile.phone) await choice.tap();
+      else await choice.press('Enter');
+      await expect(photos.locator('.shelf-switch p:visible')).toHaveCount(1);
+      await expect(photos.locator('details:not([open]) > p:visible')).toHaveCount(0);
+      const open = photos.locator('details[open]');
+      if (i >= 0) {
+        await expect(open).toHaveCount(1);
+        await expect(photos.locator('details').nth(i)).toHaveAttribute('open', '');
+      } else {
+        await expect(open).toHaveCount(0);
+        await expect(photos.locator('.shelf-switch > p')).toBeVisible();
+      }
+      await expect(photos.locator('.shelf-window i')).toBeVisible({ visible: i > 0 });
+      expect(Math.abs(await offset() - original)).toBeLessThan(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+});
