@@ -26,14 +26,20 @@ for (const path of Object.keys(ROOM_OF)) {
     await expect(group).toHaveCount(1);
     const labels = await group.getByRole('button').evaluateAll((els) => els.map((el) => ({
       id: (el as HTMLElement).dataset.pick, name: el.getAttribute('aria-label') ?? '', sign: el.querySelector('.point-name span')?.textContent ?? '',
+      result: el.querySelector('.point-name small')?.textContent ?? '', text: el.querySelector('.point-name')?.textContent?.trim(),
     })));
     const doors: Record<string, string> = { 'HUB LIFT': 'Writing', 'LAB ROUTE': 'Projects' };
     expect(labels.map((b) => b.id)).toEqual(picks.map((p: any) => p.id));
-    labels.forEach(({ name, sign }, i) => {
+    labels.forEach(({ name, sign, result, text }, i) => {
       const p = picks[i];
       expect(sign.length).toBeGreaterThan(0);
       expect(name.toLowerCase()).toContain(sign.toLowerCase());
+      if (result) {
+        expect(text).toBe(sign + ' ' + result);
+        expect(name).toContain(text);
+      }
       if (doors[p.name]) expect(name).toBe(doors[p.name] + ': Enter');
+      else if (result && sign.toLowerCase() === p.name.toLowerCase()) expect(name).toBe(`${sign} ${result}: ${p.verb}`);
       else expect(name.endsWith(`${p.name}: ${p.verb}`)).toBe(true);
     });
     for (const p of picks) expect(p.name.length * p.verb.length, `${p.id} has a name and a verb`).toBeGreaterThan(0);

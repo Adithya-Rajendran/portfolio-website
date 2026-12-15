@@ -12,7 +12,7 @@ export function TrialHeader(props: { title: string; close: () => void }): JSX.El
       document.querySelector<HTMLElement>('.picks [data-pick="' + CSS.escape(pick) + '"]')?.focus({ preventScroll: true });
     });
   };
-  return <header>
+  return <header role="none">
     <button type="button" class="trial-projects" onClick={leave} aria-label="Project room" title="Return to the project room">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <path d="M14 8H2.5m5-5-5 5 5 5" />

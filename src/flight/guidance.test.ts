@@ -1,6 +1,6 @@
 // Tests for the room labels on the arrival pictures.
 import { expect, test } from 'vitest';
-import { sign } from '../app/components/points.ts';
+import { markerLabel, sign, spokenSign } from '../app/components/points.ts';
 import { previewLabels, previewPoint } from './guidance.ts';
 import { roomMargins } from './labels.ts';
 import { roomCodes } from '../content/locations.ts';
@@ -12,6 +12,16 @@ test('the station entrance offers the lab, the library and the station design', 
   expect(previewPoint('projects', 'robot-scene-memory').path).toBe('/portfolio/robot-scene-memory/');
   expect(sign(previewPoint('writing', 'CATALOGUE'))).toBe('All notes');
   expect(sign(previewPoint('comms', 'CONTACT'))).toBe('Get in touch');
+});
+
+test('the same name and result identify a marker on the picture and in the live room', () => {
+  const design = previewPoint('lobby', 'STATION DESIGN');
+  expect(markerLabel(design)).toBe('Station design 30 drawings');
+  expect(spokenSign(design)).toBe(markerLabel(design));
+  const camera = previewPoint('projects', 'robot-scene-memory');
+  expect(markerLabel(camera)).toBe('Object memory 12-photo pilot');
+  expect(spokenSign({ ...camera, name: 'ROBOT SCENE-MEMORY' })).toBe('Object memory 12-photo pilot · ROBOT SCENE-MEMORY');
+  expect(spokenSign(previewPoint('lobby', 'LAB ROUTE'))).toBe('Projects');
 });
 
 for (const [w, h] of [[320, 568], [320, 880], [390, 844], [568, 320], [844, 390], [1024, 768], [1366, 768], [1920, 1080], [3440, 1440]]) {

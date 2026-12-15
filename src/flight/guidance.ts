@@ -1,7 +1,7 @@
 // Interactive targets on the room picture before the first live frame.
 import { anticipate } from './transit.ts';
-import { destination, importance, sign, finding, result } from '../app/components/points.ts';
-import { noteShortcuts, studyShortcuts } from '../content/locations.ts';
+import { destination, importance, sign, finding, result, markerLabel } from '../app/components/points.ts';
+import { noteShortcuts, roomCodes, studyShortcuts } from '../content/locations.ts';
 import { siteIndex } from '../content/load.js';
 import type { StationPick, SiteData } from '../engine/types.ts';
 import { placeLabels, roomMargins } from './labels.ts';
@@ -134,7 +134,7 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       const dx = spot.x - x, dy = spot.y - y;
       const label = sign(pick), link = pick.kind === 'door';
       const button = link ? node('a', 'arrival-pin') : node('button', 'arrival-pin');
-      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-label', markerLabel(pick));
       button.dataset.target = pick.id;
       button.style.left = x + 'px';
       button.style.top = y + 'px';
@@ -149,8 +149,9 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       text.append(node('span', '', label));
       const value = result(pick);
       if (value) {
-        text.append(node('small', '', value));
-        button.setAttribute('aria-description', finding(pick) ?? value);
+        text.append(' ', node('small', '', value));
+        const detail = finding(pick);
+        if (detail) button.setAttribute('aria-description', detail);
       }
       text.append(node('b', '', link ? '→' : '+'));
       flag.append(node('span', 'leader'), node('span', 'reticle'), text);
@@ -195,6 +196,8 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     posts = index.posts;
     draw();
   });
+  deck.setAttribute('role', 'region');
+  deck.setAttribute('aria-label', roomCodes[room][1] + ' preview');
   deck.removeAttribute('aria-hidden');
   deck.append(nav, detail);
   if (selected) inspect(previewPoint(room, selected));

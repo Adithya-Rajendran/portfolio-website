@@ -46,6 +46,8 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   await expect(page.locator('#named > span')).toHaveText(project.title);
   await expect(find).toHaveAttribute('aria-controls', 'clock-test');
   await activate(find);
+  await expect(panel.getByRole('banner')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Project room' })).toBeVisible();
   await expect(panel).toHaveAccessibleDescription(/illustration.*12-image pilot used one fixed view/i);
   const move = panel.getByRole('button', { name: /Move camera/ });
   await expect(move).toBeFocused();

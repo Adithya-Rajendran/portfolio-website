@@ -92,10 +92,17 @@ export function sign(pick: StationPick) {
   return signs[slug] ?? words(pick.name).slice(0, 15).trim();
 }
 
+export function markerLabel(pick: StationPick) {
+  const label = sign(pick), value = result(pick);
+  return value ? label + ' ' + value : label;
+}
+
 export function spokenSign(pick: StationPick) {
-  const label = sign(pick);
+  const label = markerLabel(pick);
   if (destination(pick)) return label;
-  return pick.name.toLowerCase().includes(label.toLowerCase()) ? pick.name : label + ' · ' + pick.name;
+  const name = pick.name.toLowerCase();
+  if (name.includes(label.toLowerCase())) return pick.name;
+  return name === sign(pick).toLowerCase() ? label : label + ' · ' + pick.name;
 }
 
 export function caption(pick: StationPick) {

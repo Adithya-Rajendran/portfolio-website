@@ -96,6 +96,10 @@ test.describe('page layer', () => {
     const guide = page.locator('#transit');
     const marker = guide.getByRole('button', { name: 'Detection' });
     await expect(guide.locator('picture[data-ready]')).toHaveCSS('opacity', '1');
+    await expect(guide).toHaveRole('region');
+    await expect(guide).toHaveAccessibleName('Fabrication bay preview');
+    await expect(marker).toHaveAccessibleName('Detection +1.60 KITTI AP');
+    await expect(marker.locator('.point-name')).toHaveText(/Detection \+1\.60 KITTI AP/);
     await pressMarker(marker.locator('.point-name'), profile.phone);
     await expectArrival(guide, 'rover', 'Detection', project.title);
     await expect(guide.locator('.arrival-finding')).toContainText('KITTI');
@@ -143,6 +147,7 @@ test.describe('page layer', () => {
       await expect(pins.locator('.arrival-tip')).toBeVisible();
       await expect(pins.locator('.arrival-tip')).toHaveText(profile.phone ? 'Tap Object memory to find the clock' : 'Choose Object memory to find the clock');
       await expect(guide.locator('picture[data-ready]')).toHaveCSS('opacity', '1');
+      await expect(point).toHaveAccessibleName('Object memory 12-photo pilot');
       await expectClearTargets(pins.locator('.point-name'));
       await info.attach('Explore while loading', { body: await page.screenshot(), contentType: 'image/png' });
       await pressMarker(point.locator('.point-name'), profile.phone);

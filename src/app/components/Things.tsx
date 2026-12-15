@@ -44,7 +44,7 @@ export function Things(): JSX.Element {
               <span class="reticle" />
               <span class="point-name">
                 <span>{sign(pick)}</span>
-                <Show when={result(pick)}>{(value) => <small>{value()}</small>}</Show>
+                <Show when={result(pick)}>{(value) => <>{' '}<small>{value()}</small></>}</Show>
                 <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65">
                   <path d={pick.kind === 'door' ? 'M2 9h13m-6-6 6 6-6 6' : 'M3 9h12M9 3v12'} />
                 </svg>
