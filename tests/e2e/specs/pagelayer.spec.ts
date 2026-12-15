@@ -147,7 +147,7 @@ test.describe('page layer', () => {
       await info.attach('Explore while loading', { body: await page.screenshot(), contentType: 'image/png' });
       await pressMarker(point.locator('.point-name'), profile.phone);
       await expectArrival(detail, 'clock', 'Object memory', project.title);
-      await expect(detail.locator('.arrival-finding')).toContainText('Simulated arm · The detector missed the clock');
+      await expect(detail.locator('.arrival-finding')).toContainText('Simulated arm · My fixed camera caught the clock 10 times. The detector missed all 10.');
       await expect(detail.getByRole('link', { name: /Read project/ })).toHaveAttribute('href', viewPath(project.url, { view: 'read' }));
       await info.attach('Project available before its 3D model', { body: await page.screenshot(), contentType: 'image/png' });
       if (profile.phone) await detail.getByRole('button', { name: /Back/ }).tap();

@@ -112,7 +112,10 @@ export function Bar(): JSX.Element {
               <a class="field-study" href="/portfolio/?view=3d" onClick={followLink}>Visit Projects →</a>
             </Show>
             <Show when={related()}>{(item) => (
-              <a class="project-link" href={item().url} onClick={followLink}>{item().short} →</a>
+              <a class="project-link" href={item().url} onClick={followLink}>
+                <Show when={item().url.startsWith('/blog/')}><span>Field note</span></Show>
+                {item().short} →
+              </a>
             )}</Show>
             <Show when={finding(selected())}>{(text) => <small>{text()}</small>}</Show>
           </Show>

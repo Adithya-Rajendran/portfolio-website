@@ -219,6 +219,22 @@ describe('Reader', () => {
     await page.viewport(1280, 720);
   });
 
+  it('finishes a contents jump on exit unless a gesture took over', async () => {
+    const { host, open, tick } = show();
+    await open();
+    tick(AT_REST);
+    const scroll = host().querySelector<HTMLElement>('.reader-scroll')!;
+    readerPort.jump('two');
+    readerPort.finishJump();
+    expect(readerPort.place()?.anchor).toBe('two');
+    expect(scroll.scrollTop).toBeGreaterThan(100);
+    readerPort.jump('');
+    scroll.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -40 }));
+    scroll.scrollTo({ top: 100, behavior: 'instant' });
+    readerPort.finishJump();
+    expect(scroll.scrollTop).toBe(100);
+  });
+
   it('copies code, says COPIED on the button and in a polite note', async () => {
     const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     const { host, open, tick } = show();
@@ -281,16 +297,19 @@ describe('Reader', () => {
     const { host, open, tick } = show();
     const url = '/portfolio/driving-detection-evaluation/';
     await open(url, true);
-    for (const width of [280, 320, 354, 360, 375, 379, 390]) {
+    for (const width of [280, 319, 320, 354, 360, 375, 384, 385, 390, 430, 431, 520, 521, 590]) {
       await page.viewport(width, 640);
       tick({ ...AT_REST, width: width - 16, transform: 'translate(8px, 6px)' });
       await settle();
       const row = host().querySelector<HTMLElement>('.reader-head')!;
       expect(row.scrollWidth).toBe(row.clientWidth);
       const room = row.querySelector<HTMLAnchorElement>('.reader-room')!;
-      expect(room.innerText.trim().toLowerCase()).toBe('projects');
+      expect(room.innerText.trim().toLowerCase()).toBe('room');
+      const list = row.querySelector<HTMLAnchorElement>('.reader-list')!;
+      expect(list.href).toBe(location.origin + '/portfolio/#project-list');
+      expect(readerPort.place(list)).toMatchObject({ control: 'list', url });
       expect(readerPort.place(room)).toMatchObject({ control: 'room', url });
-      const targets = ['.reader-room', '.reader-jump', '.reader-study', '.reader-close'].map((s) => row.querySelector<HTMLElement>(s)!.getBoundingClientRect());
+      const targets = ['.reader-room', '.reader-list', '.reader-jump', '.reader-study', '.reader-close'].map((s) => row.querySelector<HTMLElement>(s)!.getBoundingClientRect());
       for (const r of targets) {
         expect(r.width).toBeGreaterThanOrEqual(44);
         expect(r.height).toBeGreaterThanOrEqual(44);

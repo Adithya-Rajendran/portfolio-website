@@ -1,4 +1,5 @@
 // The Solid components of an article, for the plain pages at build time and for the reader: posts, projects, the lists and the profile pages
+import { projectListAnchor } from '../../../content/locations.ts';
 import type { El } from './parts.tsx';
 import { blocks, inline, join, nested } from './parts.tsx';
 import type { BlogView, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, ShelfView, View } from './types.ts';
@@ -132,7 +133,7 @@ function project(v: ProjectView): El {
 }
 
 function portfolio(v: PortfolioView): El {
-  const parts: El[] = [['  ', <h1>Projects</h1>], ['  ', <p class="post-lede">{v.intro}</p>]];
+  const parts: El[] = [['  ', <h1 id={projectListAnchor}>Projects</h1>], ['  ', <p class="post-lede">{v.intro}</p>]];
   if (v.resources?.length) parts.push(['  ', <nav class="project-resources" aria-label="From the projects">
     {v.resources.map((link) => <a href={link.url}>{link.label} <span aria-hidden="true">→</span></a>)}
   </nav>]);

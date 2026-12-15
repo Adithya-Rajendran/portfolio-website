@@ -18,7 +18,7 @@ export async function startArticle(status: HTMLElement, path: string, follow: (a
   const back = document.createElement('a');
   back.href = projects ? '/portfolio/' : '/blog/';
   back.className = 'reader-room';
-  back.textContent = projects ? '← Projects' : '← Writing';
+  back.textContent = projects ? '← Project room' : '← Writing';
   const title = document.createElement('span');
   title.className = 'reader-title';
   title.textContent = article.querySelector('h1')?.textContent ?? '';

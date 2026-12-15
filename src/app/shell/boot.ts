@@ -34,6 +34,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     if (failed || document.getElementById('loader')?.dataset.failed) return;
     failed = true;
     cancelEntry();
+    readerPort.finishJump();
     keepPassage();
     st?.setActive(false);
     console.error(detail);
@@ -95,8 +96,13 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     return;
   }
   const station = st;
-  station.setActive(!plain());
-  new MutationObserver(() => station.setActive(!plain())).observe(html, { attributes: true, attributeFilter: ['class'] });
+  const activate = () => {
+    const active = !plain();
+    window.history.scrollRestoration = active ? 'manual' : 'auto';
+    station.setActive(active);
+  };
+  activate();
+  new MutationObserver(activate).observe(html, { attributes: true, attributeFilter: ['class'] });
   const setMode = (name: string) => { html.className = name; station.setActive(!plain()); };
   if (DEV) window.__modules = station.debug.modules;
   readerPort.setFollow(onLink);

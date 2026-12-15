@@ -30,6 +30,8 @@ export const studyLabels = {
   wheel: 'Test gravity',
 } as const;
 
+export const projectListAnchor = 'project-list';
+
 export const studyShortcuts = [
   { slug: 'driving-detection-evaluation', label: 'Read detector study' },
   { slug: 'robot-scene-memory', label: 'Read robot pilot' },
@@ -50,7 +52,7 @@ export function projectLink(slug?: string) {
     case 'gb10-memory-guard':
       return { url: '/blog/dgx-spark-unified-memory-oom-hardening/', label: 'Why my GX10 stopped answering', short: 'Why SSH froze' };
     case 'homelab':
-      return { url: '/blog/my-homelab/', label: 'What survives a cloud rebuild?', short: 'Rebuild my cloud' };
+      return { url: '/blog/my-homelab/', label: 'What survives a cloud rebuild?', short: 'What survives a rebuild?' };
     case 'personal-website':
       return { url: '/station/', label: 'Station design and 30 drawings', short: 'Station plans' };
   }

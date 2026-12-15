@@ -119,9 +119,17 @@ The number between these buttons gives the current stop and the number of stops 
 
 In each example, `Back to model` or `Escape` closes the dialog with the project in focus.
 
-`All projects` in the reader and `Projects` in the dialog give the view of the five exhibits.
+`Project room` in the reader or the dialog gives the view of the five exhibits.
 
-On a small screen, the two controls show `Projects`.
+`All projects` in a project article opens the full list in the reader.
+
+On a small screen, `Room` gives the view of the exhibits.
+
+At a width below 320 pixels, `Projects` opens the full list.
+
+If you select `Exit 3D` during a change of section, the standard page opens at the new section.
+
+If you select `Exit 3D` in the camera article, the standard page shows the same image of the shelf.
 
 `Read project` opens the article for that exhibit.
 

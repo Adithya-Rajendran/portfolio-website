@@ -153,6 +153,23 @@ test('exit follows the active heading from Canonical to Skills and back to a tim
   await expect(page.locator('#page #tcr-2023 h2')).toBeInViewport();
 });
 
+test('immediate exit during a contents jump opens the selected entry above the fold', async ({ page }) => {
+  await page.goto('/experience/#skills');
+  await expect(page.locator('#reader.open .reader-rail [aria-current="location"]')).toHaveAttribute('href', '#skills', long);
+  await page.locator('#reader.open').evaluate((reader) => {
+    const menu = reader.querySelector<HTMLSelectElement>('.reader-jump select')!;
+    if (menu.offsetWidth) {
+      menu.value = 'tcr-2023-title';
+      menu.dispatchEvent(new Event('change', { bubbles: true }));
+    } else reader.querySelector<HTMLAnchorElement>('.reader-rail a[href="#tcr-2023-title"]')!.click();
+    document.querySelector<HTMLButtonElement>('#leave')!.click();
+  });
+  await standard(page);
+  await expect(page).toHaveURL('/experience/?view=read#tcr-2023');
+  await expect(page.locator('#page #tcr-2023 h2')).toBeInViewport({ ratio: 1 });
+  expect(await choice(page)).toBe('read');
+});
+
 test('the same page can enter, exit and re-enter without losing its mode on reload', async ({ page }) => {
   await page.goto('/about/?view=read');
   const enter = page.locator('[data-enter]');

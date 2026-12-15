@@ -126,6 +126,8 @@ body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #
 :is(#clock-test, #experiment) > header .trial-projects { color: var(--cy); gap: 7px; flex: none; min-height: 44px; }
 :is(#clock-test, #experiment) > header > p { margin-right: auto; margin-left: 10px; }
 @media (max-width: 679px) {
+  .trial-projects > span { text-transform: capitalize; }
+  .trial-projects > span > span { display: none; }
   :is(#clock-test, #experiment) > header > p { margin: 0 auto; text-align: center; }
   :is(#clock-test, #experiment) > header p span { display: none; }
   :is(#clock-test, #experiment) > header button { padding-inline: 8px; gap: 6px; white-space: nowrap; }

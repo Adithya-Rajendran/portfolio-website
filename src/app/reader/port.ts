@@ -5,6 +5,7 @@ export type Follow = (href: string | null, link?: HTMLAnchorElement) => boolean 
 
 export interface ReaderView {
   jump(anchor: string): void;
+  finishJump(): void;
   place(link?: HTMLAnchorElement): ReadingPlace | null;
 }
 
@@ -22,6 +23,7 @@ export const readerPort = {
   follow: (href: string | null, link?: HTMLAnchorElement): boolean | void => follow(href, link),
   place: (link?: HTMLAnchorElement): ReadingPlace | null => view?.place(link) ?? null,
   jump(anchor: string): void { view?.jump(anchor); },
+  finishJump(): void { view?.finishJump(); },
   scrollTo(anchor: string): void { first = anchor; },
   takeFirst(): string | null { const anchor = first; first = null; return anchor; },
   attach(next: ReaderView): () => void {

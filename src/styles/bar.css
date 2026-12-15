@@ -43,6 +43,14 @@
   display: inline-flex; align-items: center; color: var(--cy); font: 550 14px/1.2 var(--display);
   padding: 5px 11px; border-color: #74deed88;
 }
+#named .project-link span {
+  display: inline-block; margin-right: 9px; padding-right: 9px; border-right: 1px solid #75c5d999; white-space: nowrap;
+  color: #e1f2fa; font: 500 11px/1.25 var(--mono); letter-spacing: .04em; text-transform: uppercase;
+}
+@media (max-width: 440px) {
+  #inspectbar #named .project-link { font-size: 13px; padding-inline: 8px; }
+  #named .project-link span { font-size: 10px; margin-right: 7px; padding-right: 7px; }
+}
 @media (max-height: 500px) { #inspectbar #named .project-link { display: none; } }
 #named:has(.field-study) { display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(9px, 3vw, 22px); }
 #named:has(.field-study) small { flex: 0 0 100%; margin-top: 3px; }

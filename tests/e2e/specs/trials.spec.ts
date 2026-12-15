@@ -19,6 +19,8 @@ test('project results lead into the field note, back to the model and on to stat
   await expect(labels.filter({ hasText: 'Object memory' }).locator('small')).toHaveText('12-photo pilot');
   await pressMarker(labels.filter({ hasText: 'Local AI' }), profile.phone);
   await expect(link).toHaveAttribute('href', note, long);
+  await expect(link).toContainText('Field note');
+  await expect(link).toContainText('Why SSH froze');
   await page.waitForFunction(() => window.__station?.gliding.get() === false, undefined, long);
   if (profile.phone) await link.tap(); else await link.click();
   await expect(page.locator('#reader.open h1')).toContainText('GX10', long);
@@ -61,8 +63,24 @@ for (const slug of ['driving-detection-evaluation', 'robot-scene-memory']) {
     await figure.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(figure).toBeInViewport();
     await expect(page.locator('#reader .reader-rail a[aria-current]')).toHaveCount(0);
+    const missing = async (container: Locator) => {
+      await expect(container.locator('details[open] summary')).toHaveText('Clock gone');
+      await expect(container.locator('details[open] p')).toBeVisible();
+      await expect(container.locator('.shelf-window i')).toBeVisible();
+      const frame = await container.locator('.shelf-window img').evaluate((img) => {
+        const style = getComputedStyle(img);
+        return ['--pan-x', '--pan-y'].map((prop) => style.getPropertyValue(prop).trim());
+      });
+      expect(frame).toEqual(['50%', '50%']);
+    };
+    if (study === pilot) {
+      const choice = figure.locator('summary', { hasText: 'Clock gone' });
+      if (profile.phone) await choice.tap(); else await choice.press('Enter');
+      await missing(figure);
+    }
     await page.locator('#leave').click();
     await expect(page).toHaveURL(path + '?view=read#project-figure');
+    if (study === pilot) await missing(page.locator('#page #project-figure'));
     await expect(page.locator('#page #project-figure')).toBeInViewport();
     await page.reload();
     await expect(page.locator('#page #project-figure')).toBeInViewport();

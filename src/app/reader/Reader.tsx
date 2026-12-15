@@ -1,7 +1,7 @@
 // The reader's frame: the title, CLOSE, the contents, the article in its scroll area, the progress, the copy buttons and their toast.
 import { For, Show, createEffect, createMemo, createSignal, flush, getOwner, isDisposed, onSettled, runWithOwner } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
-import { study } from '../../content/locations.ts';
+import { projectListAnchor, study } from '../../content/locations.ts';
 import type { ReaderInfo } from '../../engine/types.ts';
 import { useStation } from '../state/station.ts';
 import { useContent } from '../state/content.ts';
@@ -49,14 +49,13 @@ export function Reader(): JSX.Element {
   const [current, setCurrent] = createSignal(-1);
   const [fraction, setFraction] = createSignal(0);
   const projects = () => !!state.reader().url?.startsWith('/portfolio/');
-  const trial = createMemo(() => {
-    const path = state.reader().url?.split('#')[0] ?? '';
-    return study(/^\/portfolio\/([^/]+)\/?$/.exec(path)?.[1]);
-  });
+  const project = createMemo(() => /^\/portfolio\/([^/]+)\/?$/.exec(state.reader().url?.split('#')[0] ?? '')?.[1]);
+  const trial = createMemo(() => study(project()));
   const mark = () => content.rooms[state.reader().opening ?? state.room().id ?? '']?.nav ?? '';
   let host!: HTMLDivElement, head!: HTMLDivElement, rail!: HTMLElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
   let marks: HTMLElement[] = [], goTo: string | null = null;
   let endHeading = -1, atEnd = false;
+  let pendingJump: string | null = null;
 
   function followHeading(index: number) {
     if (index < 0) { rail.scrollTop = 0; return; }
@@ -140,6 +139,7 @@ export function Reader(): JSX.Element {
     const top = h ? h.offsetTop - (parseFloat(getComputedStyle(h).scrollMarginTop) || 0) : 0;
     const max = scroll.scrollHeight - scroll.clientHeight;
     endHeading = h && top >= max - 1 ? marks.findIndex((mark) => h === mark || h === mark.parentElement) : -1;
+    pendingJump = behavior === 'smooth' && Math.abs(Math.min(max, Math.max(0, top)) - scroll.scrollTop) > 1 ? anchor : null;
     scroll.scrollTo({ top, behavior });
     if (top >= max - 1 && scroll.scrollTop >= max - 1) progress(true);
   }
@@ -155,6 +155,7 @@ export function Reader(): JSX.Element {
       return h;
     };
     const leave = () => {
+      pendingJump = null;
       url = null; token++; ready = false; opened = false; goTo = null; readerPort.takeFirst();
       host.hidden = true; host.classList.remove('open'); host.style.clipPath = '';
       const focus = document.activeElement;
@@ -165,6 +166,7 @@ export function Reader(): JSX.Element {
       host.toggleAttribute('data-opening', !!info.opening);
       if (info.state === 'closed') { if (url !== null) leave(); return; }
       if (info.url === url) { station.setReaderContentReady(ready, measure()); return; }
+      pendingJump = null;
       url = info.url; ready = false; opened = false; fresh = true; startTop = undefined;
       const mine = ++token, [path, anchor] = (url ?? '').split('#');
       goTo = anchor || null;
@@ -201,7 +203,7 @@ export function Reader(): JSX.Element {
         opened = true; host.style.clipPath = ''; host.classList.add('open');
         const previous = url && savedReading(url);
         const link = previous && previous.link >= 0 ? body.querySelectorAll('a')[previous.link]
-          : previous && previous.control ? head.querySelector<HTMLAnchorElement>(previous.control === 'study' ? '.reader-study' : '.reader-room') : null;
+          : previous && previous.control ? head.querySelector<HTMLAnchorElement>('.reader-' + previous.control) : null;
         if (link) link.focus();
         else scroll.focus({ preventScroll: true });
       }
@@ -223,18 +225,30 @@ export function Reader(): JSX.Element {
     const position = (link?: HTMLAnchorElement) => url && ready && !host.hidden && (opened || (link && host.contains(link)))
       ? {
           url, top: scroll.scrollTop, anchor: anchor(), link: link ? [...body.querySelectorAll('a')].indexOf(link) : -1,
-          control: link?.classList.contains('reader-study') ? 'study' as const : link?.classList.contains('reader-room') ? 'room' as const : undefined,
+          control: link?.classList.contains('reader-study') ? 'study' as const : link?.classList.contains('reader-room') ? 'room' as const :
+            link?.classList.contains('reader-list') ? 'list' as const : undefined,
         }
       : null;
-    const stops = [station.reader.subscribe(follow), station.onFrame(place), readerPort.attach({ jump, place: position })];
+    const finishJump = () => {
+      if (!ready || host.hidden) return;
+      if (pendingJump !== null) jump(pendingJump, 'instant');
+      progress();
+      flush();
+    };
+    const stops = [station.reader.subscribe(follow), station.onFrame(place), readerPort.attach({ jump, finishJump, place: position })];
+    const cancelJump = () => { pendingJump = null; };
     const keepPlace = () => {
+      cancelJump();
       if (!url || !scroll.scrollTop || url.split('#')[0] !== location.pathname || !/^\/(?:portfolio|blog)\/[^/]+\/$/.test(location.pathname)) return;
       const place = position();
-      if (place) saveReading({ ...place, source: station.reader.get().source });
+      if (place && savedReading(url)?.top !== place.top) saveReading({ ...place, source: station.reader.get().source });
     };
+    const input = ['pointerdown', 'wheel', 'touchstart', 'keydown'];
+    for (const type of input) scroll.addEventListener(type, cancelJump, { passive: true });
     scroll.addEventListener('scrollend', keepPlace);
     addEventListener('resize', onResize);
     return () => {
+      for (const type of input) scroll.removeEventListener(type, cancelJump);
       scroll.removeEventListener('scrollend', keepPlace);
       removeEventListener('resize', onResize);
       for (const stop of stops) stop();
@@ -245,12 +259,20 @@ export function Reader(): JSX.Element {
     <div id="reader" role="region" aria-label={words.label} hidden ref={(el) => { host = el; }} onClick={onClick}>
       <div class="reader-head" ref={(el) => { head = el; }}>
         <Show when={projects()} fallback={<span class="reader-mark">{mark()}</span>}>
-          <a class="reader-room" href="/portfolio/" aria-label="All projects" title="Return to the project room">
+          <a class="reader-room" href="/portfolio/" aria-label="Project room" title="Return to the project room">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M2 2h4.5v4.5H2z M9.5 2H14v4.5H9.5z M2 9.5h4.5V14H2z M9.5 9.5H14V14H9.5z" />
+              <path d="M14 8H2.5m5-5-5 5 5 5" />
             </svg>
-            <span><span>All </span>projects</span>
+            <span><span>Project </span>room</span>
           </a>
+          <Show when={project()}>
+            <a class="reader-list" href={'/portfolio/#' + projectListAnchor} aria-label="All projects" title={content.rooms.projects?.cta || 'All projects'}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2 2h4.5v4.5H2z M9.5 2H14v4.5H9.5z M2 9.5h4.5V14H2z M9.5 9.5H14V14H9.5z" />
+              </svg>
+              <span><span>All </span>projects</span>
+            </a>
+          </Show>
         </Show>
         <span class="reader-title">{title()}</span>
         <Show when={heads().length}>

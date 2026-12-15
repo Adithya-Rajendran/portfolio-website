@@ -8,7 +8,7 @@ export interface ReadingPlace {
   anchor?: string;
   link: number;
   room?: RoomId;
-  control?: 'study' | 'room';
+  control?: 'study' | 'room' | 'list';
   source?: string;
 }
 

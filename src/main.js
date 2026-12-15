@@ -40,6 +40,7 @@ function readingPage() {
 }
 
 function readHere() {
+  readerPort.finishJump();
   keepPassage();
   const page = readingPage();
   if (page.href === location.href) return location.reload();

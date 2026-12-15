@@ -53,11 +53,11 @@ export function result(pick: StationPick) {
 }
 
 const evidence: Record<string, string> = {
-  'driving-detection-evaluation': 'One NMS flag moved YOLO26m from 26.2 to 27.8 AP on KITTI.',
-  'robot-scene-memory': 'Simulated arm · The detector missed the clock in all ten photos where it was visible.',
-  'local-coding-agent-benchmarks': 'Seven local setups solved 8 to 13 of the same 18 tasks on a GX10.',
-  homelab: 'Three Raspberry Pis provision my OpenStack lab over PXE.',
-  'personal-website': 'Two rotating decks, six public rooms and 30 engineering drawings.',
+  'driving-detection-evaluation': 'I changed one NMS setting. YOLO26m went from 26.2 to 27.8 AP on the same 3,769 KITTI frames.',
+  'robot-scene-memory': 'Simulated arm · My fixed camera caught the clock 10 times. The detector missed all 10.',
+  'local-coding-agent-benchmarks': 'I tested seven setups on one GX10. Each solved 8 to 13 of the same 18 coding tasks.',
+  homelab: 'I built a seven-machine lab. MAAS stays up on three Raspberry Pis while I rebuild OpenStack.',
+  'personal-website': 'I used the same 3D model for the six rooms and all 30 station drawings.',
 };
 
 export function headline(pick: StationPick) {

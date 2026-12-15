@@ -348,6 +348,7 @@ describe('Pages', () => {
 
   test('test_portfolio_list', () => {
     const sec = mainOf('portfolio/index.html').one('section', 'post-list');
+    expect(sec.one('h1').attrs.id).toBe('project-list');
     expect(sec.kids().map((c) => c.tag)).toEqual(['h1', 'p', 'h2', 'ol', 'h2', 'ol']);
     expect([sec.one('h1').text(), sec.one('p', 'post-lede').text()]).toEqual(['Projects', profile.projects_intro]);
     expect(sec.kids('h2').map((x) => [x.attrs.id, x.text()])).toEqual([['selected', 'Selected projects'], ['more', 'Experiments & systems']]);
