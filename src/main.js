@@ -7,6 +7,7 @@ import { loadData, loadRooms } from './content/load.js';
 import { GL_ATTRS } from './engine/context.js';
 import { params } from './engine/dev.js';
 import { stayPlain } from './app/shell/plain.ts';
+import { keepPassage, resumePassage } from './content/reading-place.ts';
 import { navigation, photographs, readingTools } from './content/reader.js';
 
 const original = location.pathname;
@@ -39,6 +40,7 @@ function readingPage() {
 }
 
 function readHere() {
+  keepPassage();
   const page = readingPage();
   if (page.href === location.href) return location.reload();
   location.replace(page);
@@ -187,7 +189,8 @@ photographs(dataSaver ? 0 : Math.round(Math.min(480, innerHeight * .55)));
 const rooms = readingTools();
 const entry = new URL(location.href);
 const failure = entry.searchParams.get('failed3d');
-if ((failure === 'gl' || failure === 'load') && entry.searchParams.get('view') === 'read' && document.querySelector('#page article.project')) {
+if (entry.searchParams.get('view') === 'read') resumePassage();
+if ((failure === 'gl' || failure === 'load') && entry.searchParams.get('view') === 'read' && document.getElementById('page')) {
   entry.searchParams.delete('failed3d');
   replaceLocation(entry);
   window.stationPlain(failure);

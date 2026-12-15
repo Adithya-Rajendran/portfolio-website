@@ -1,6 +1,6 @@
 // Round trips from the in-station reader to the active project model or experiment and back.
 import type { Locator } from '@playwright/test';
-import { viewPath } from '../helpers/browser.ts';
+import { pressMarker, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const long = { timeout: 120_000 };
@@ -58,3 +58,53 @@ for (const [slug, action, dialog] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('All projects restores the room on Forward and returns to the right control on Back', async ({ page, profile, siteData }) => {
+  test.setTimeout(300_000);
+  const errors = attachErrorCollector(page);
+  const article = siteData.projects.find((p) => p.slug === 'driving-detection-evaluation')!;
+  const activate = (el: Locator) => profile.phone ? el.tap() : el.press('Enter');
+  const pane = page.locator('#reader.open .reader-scroll');
+  const link = page.locator('#reader.open').getByRole('link', { name: 'All projects' });
+  const study = page.locator('#reader.open .reader-study');
+  const marker = page.locator('.picks [data-pin="name"] .point-name').filter({ hasText: 'Detection' });
+  const bay = async () => {
+    await expect(page).toHaveURL('/portfolio/');
+    await expect(page.locator('#reader')).toBeHidden(long);
+    await expect(page.locator('#experiment')).toBeHidden(long);
+    await expect(marker).toBeVisible(long);
+    await page.waitForFunction(() => window.__station?.focused.get() === null && !window.__station.gliding.get(), undefined, long);
+  };
+  await page.goto(article.url);
+  await expect(page.locator('#loader.done')).toBeAttached(long);
+  await expect(link).toBeVisible(long);
+  const initial = await pane.evaluate((el) => { el.scrollTop = 590; return { top: el.scrollTop, count: history.length }; });
+  expect(initial.top).toBeGreaterThan(250);
+  for (const experiment of [false, true]) {
+    if (experiment) {
+      await activate(study);
+      await activate(page.locator('#experiment[open]').getByRole('button', { name: 'All projects' }));
+    } else await activate(link);
+    await bay();
+    expect(await page.evaluate(() => history.length)).toBe(initial.count + 1);
+    await page.goBack();
+    await expect(page).toHaveURL(article.url);
+    await expect(experiment ? study : link).toBeFocused(long);
+    await expect.poll(() => pane.evaluate((el) => el.scrollTop), long).toBeCloseTo(initial.top, 0);
+    await page.goForward();
+    await bay();
+    if (!experiment) {
+      await page.goBack();
+      await expect(link).toBeFocused(long);
+    }
+  }
+  await pressMarker(marker, profile.phone);
+  await expect(page.locator('#named > span')).toHaveText(article.title, long);
+  await activate(page.locator('#enter'));
+  await expect(link).toBeVisible(long);
+  await page.goBack();
+  await expect(page).toHaveURL('/portfolio/');
+  await expect(page.locator('#reader')).toBeHidden(long);
+  await expect(page.locator('#named > span')).toHaveText(article.title, long);
+  expect(errors).toEqual([]);
+});

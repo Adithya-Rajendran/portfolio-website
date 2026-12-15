@@ -77,11 +77,18 @@ This reference gives the public files and the tools that read the portfolio and 
 | `query_coding_benchmarks` | A call can have `model`, `engine`, `minFixes` and `sortBy`. | Each item gives the number of fixes, time, GPU energy and minimum free memory for one configuration. |
 | `simulate_homelab` | `sequence` is a list of up to three items from `3 Pis`, `Juju` and `OpenStack`. | The result gives the effect of each step, the number of active machines and the next step. |
 
-- The 3D camera moves, but the test with 12 images used one camera position.
+- In the result of `inspect_clock_view`, the value of `cameraPercent` changes the 3D view only.
+- `shelfResults.pilot` gives the results for 12 images from a camera in one position.
+- `visibleClockPhotos` gives the number of images that show the clock.
+- `visibleClockDetections` and `visibleClockVerifications` give the number of correct results for that clock in those images.
+- `shelfResults.note` and `shelfResults.report` give the paths to the field note and the PDF of the project.
+- `shelfResults.twins` gives the number of pairs of equal images for each model of the shelf.
+- `shelfResults.retests` gives the errors before and after a check of the camera position for two sets of views.
 - The search for a configuration uses the full name of the model or the engine.
 - The default order is `medianMinutesPerTask`, with the minimum time first.
 - The other values of `sortBy` are `totalGpuWh`, `fixes` and `minimumFreeGiB`.
 - The first item has the minimum energy, the maximum number of fixes or the maximum free memory.
+- A complete start sequence adds `rebuild` with the failure of one machine and the result of each check.
 - The test of the sequence does not connect to a machine.
 
 ### `calculate_station`

@@ -2,13 +2,13 @@
   "name": "Adithya Rajendran",
   "headline": "Multidisciplinary engineer",
   "tagline": "I build private clouds and teach robots when to take a second look.",
-  "introduction": "I study robot perception at San José State University. Right now I’m trying to tell when a robot should take a second look. Before SJSU, I deployed private clouds for customers at Canonical.",
+  "introduction": "I study robot perception at San José State University. I want robots to know when they need a second look. Before SJSU, I led private cloud deployments for customers at Canonical.",
   "bio": "There’s a chess clock on the shelf in my camera experiment. In one set of photos, my detector missed it every time it was in view. If a robot had to find that clock, what should it do next?\n\nThat’s one of the questions I’m working on during my M.S. in Engineering at San José State University. I built a Raspberry Pi camera rig to study how a robot can use an earlier view of a room. I also test how much a detector’s score changes when I change the way I evaluate it.\n\nAt Canonical, I led private cloud deployments with OpenStack, Kubernetes and Ceph. When a deployment stalled, I had to trace the problem across applications, Linux and the network, then explain to the customer what we could test next.\n\nI started out in the Slug Security Club at UC Santa Cruz. I still keep a lab at home where I can take a cloud apart, reproduce a failure and put it back together.\n\nI’d like to build robots that can keep track of the spaces they share with people. Space exploration interests me for the same reason. How does a robot decide where to look when nobody can walk over and point out what it missed?",
   "work_summary": "I’m a multidisciplinary engineer working across infrastructure and intelligent robotics. I led private cloud deployments at Canonical. At San José State, I study how robots remember objects they can no longer see.",
   "location": "San José, California",
   "seo_description": "Adithya Rajendran is a multidisciplinary engineer working in cloud infrastructure and intelligent robotics. Explore his projects and field notes in a 3D station.",
-  "writing_description": "Engineering notes on GPU memory, Linux containers and private clouds. I write about what broke in my lab, how I found the cause and what I’d test next.",
-  "projects_intro": "I test what a robot can see, when it should look again and how much computing power the work takes.",
+  "writing_description": "I write about robot perception, GPU memory and running a private cloud at home. Each field note starts with something I couldn’t explain.",
+  "projects_intro": "I build perception software for robots and the infrastructure to test it. Try an experiment, then dig into the measurements behind it.",
   "contact_intro": "What are you working on?",
   "contact_invitation": "I’d like to hear from teams working on robot perception, object memory or reliable ML systems. I’m looking for a summer 2027 internship and full-time work in 2028.",
   "focus_areas": [
@@ -143,8 +143,8 @@
   ],
   "current_curiosities": [
     {
-      "title": "When should a robot stop trusting where it last saw an object?",
-      "note": "A book can hide a clock that hasn’t moved. I’m testing what a robot can learn by comparing a new image with a reference photo.",
+      "title": "When does a second look help a robot?",
+      "note": "I found 88 pairs of simulated images that look identical with and without the object. Now I want to know which camera position would settle the question.",
       "project": "robot-scene-memory"
     },
     {
@@ -156,8 +156,24 @@
       "note": "Checking the next shelf takes time. So does interrupting a person. I’m interested in how a robot could weigh those costs."
     }
   ],
-  "curiosities_updated_at": "2026-10-26",
+  "curiosities_updated_at": "2026-12-15",
   "talks_and_papers": [
+    {
+      "title": "Flip One Object: A Counterfactual Audit of When Scene-Memory Verifiers Erase Real Objects",
+      "kind": "report",
+      "date": "2026-12-15",
+      "authors": "Adithya Rajendran",
+      "venue": "San José State University · CMPE 249 solo project",
+      "abstract": "I changed whether an object was still on a shelf and held the rest of the scene fixed. In 88 pairs of simulated images, the pixels matched exactly. I tested when four methods would erase an object that was still there.",
+      "project": "robot-scene-memory",
+      "links": [
+        {
+          "label": "Read the scene-memory report (PDF)",
+          "kind": "paper",
+          "file": "85d46a673fd24df204dd3a747ca90e479da75b49.pdf"
+        }
+      ]
+    },
     {
       "title": "One Flag and Two Gaps: What Zero-Shot COCO-to-Driving Detection Results Hide",
       "kind": "report",
@@ -192,7 +208,7 @@
       "organization": "San José State University",
       "org_short": "SJSU",
       "title": "M.S. Engineering (Interdisciplinary)",
-      "summary": "I study how robots use images to recognize objects and decide when another view could resolve a mistake.",
+      "summary": "I study robot perception. For my solo scene-memory project, I built a Raspberry Pi camera rig and tested four ways to decide whether an object was gone. My simulation covered 16 layouts.",
       "start_date": "2026-08-01",
       "expected_end_year": 2028,
       "is_current": true
@@ -205,13 +221,13 @@
       "title": "Field Software Engineer I (promoted from Associate Field Engineer after the first year)",
       "employment": "full-time",
       "location": "Remote",
-      "summary": "I worked with customers from the first architecture discussion through deployment and troubleshooting.",
+      "summary": "I led private cloud deployments from the first architecture discussion through installation and troubleshooting. On a multi-site rollout of MAAS, Canonical’s bare-metal provisioning system, I kept sites moving in parallel when work at others was blocked.",
       "start_date": "2024-05-01",
       "end_date": "2026-07-01",
       "is_current": false,
       "highlights": [
-        "Led multi-rack deployments of OpenStack, Kubernetes and Ceph, including clusters with erasure-coded storage.",
-        "Led a MAAS rollout across multiple sites. I kept work going at other sites during delays and taught the customer how to deploy the systems.",
+        "Deployed OpenStack, Kubernetes and Ceph across multiple racks, including clusters with erasure-coded storage.",
+        "Led a working session with the customer to teach their team how to deploy machines with MAAS.",
         "Traced failures across Linux kernels, applications, network links and switch configurations. I fixed bugs and documented their causes.",
         "Automated deployments and operations with Python, Terraform and Bash. I wrote CIS and DISA STIG tailoring files and mapped controls to fleet management tools.",
         "Led technical presales, built OpenStack and MicroCloud demos for customers, drafted statements of work and mentored new field engineers.",

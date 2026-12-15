@@ -96,9 +96,9 @@ export function experimentTools(pages: () => Promise<PublishedPage[]>) {
     };
   }
   return [
-    tool('clock', 'inspect_clock_view', 'Move the simulated camera around the clock and estimate how much is visible. The pilot used a fixed camera.', {
+    tool('clock', 'inspect_clock_view', 'Move the simulated camera around the clock and estimate how much is visible. Returns the fixed-camera pilot and separate simulated shelf tests.', {
       cameraPercent: range({ min: 0, max: 100, step: 1 }, 'Position along the arc from view A (0, default) to view B (100).'),
-    }, (data, { cameraPercent = 0 }) => ({ cameraPercent, visiblePercent: data.visiblePercentByCameraPercent[cameraPercent] })),
+    }, (data, { cameraPercent = 0 }) => ({ cameraPercent, visiblePercent: data.visiblePercentByCameraPercent[cameraPercent], shelfResults: data.shelfResults })),
     tool('rover', 'compare_detector_settings', 'Compare measured KITTI average precision for one YOLO26m NMS setting with the NMS-free head.', {
       nms: choice(['single', 'multi'], 'Keep a single label (default) or multiple labels per box.'),
     }, (data, { nms = 'single' }) => ({
@@ -114,9 +114,9 @@ export function experimentTools(pages: () => Promise<PublishedPage[]>) {
       const results = data.results.filter((row) => (!model || row.model === model) && (!engine || row.engine === engine) && row.fixes >= minFixes);
       const sign = sortBy === 'fixes' || sortBy === 'minimumFreeGiB' ? -1 : 1;
       results.sort((a, b) => sign * (a[sortBy] - b[sortBy]));
-      return { published: data.published, tasks: data.tasks, fastestMedian: data.fastestMedian, results };
+      return { published: data.published, tasks: data.tasks, fastestMedian: data.fastestMedian, allSetupPriorities: data.priorities, results };
     }),
-    tool('cloud', 'simulate_homelab', 'Replay the homelab startup sequence and check dependencies without contacting any machines.', { sequence },
+    tool('cloud', 'simulate_homelab', 'Replay the homelab startup sequence and check dependencies without contacting any machines. Complete the sequence for the commissioning failure and diagnosis.', { sequence },
       (data, { sequence = [] }) => {
         let step = 0;
         const attempts = sequence.map((layer) => {
@@ -124,7 +124,7 @@ export function experimentTools(pages: () => Promise<PublishedPage[]>) {
           if (next) step = next.step;
           return { layer, online: data.stages[step].online, started: !!next && !next.reason, ...(next?.reason && { blocked: next.reason }) };
         });
-        return { attempts, ...data.stages[step] };
+        return { attempts, ...data.stages[step], ...(step === layers.length && { rebuild: data.commissioning }) };
       }),
     tool('station', 'calculate_station', 'Inspect Arcadia’s design estimates for apparent gravity, orbit energy, eclipse storage and heat rejection. Negative deltas indicate deficits.',
       stationFields, (data, input) => ({

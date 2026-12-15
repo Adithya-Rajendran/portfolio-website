@@ -7,7 +7,7 @@ import { ORIGIN, streamAbort } from '../helpers/kit.ts';
 
 type Layer = { have: number[]; failed: number[]; rgba: boolean; parts: boolean };
 type State = {
-  sky: [number, number, number]; chand: number[] | null; hold: boolean; layers: Record<string, Layer>;
+  sky: [number, number, number]; hold: boolean; layers: Record<string, Layer>;
   split: number; small: number; queued: number; running: number; staged: number;
   quality: { early: number; choice: TextureQuality; target: Exclude<TextureQuality, 'auto'>; resident: number[] };
   cover?: { at: number[]; first: number[]; rechosen: number; ok: boolean };
@@ -88,12 +88,18 @@ function everyLayer(s: State, skyCount: number) {
   skyIsPresent(s);
 }
 
-async function orreryTurns(page: Page, s: State) {
-  if (!s.chand) throw new Error('Missing orrery');
-  await page.waitForFunction((before) => {
-    const current = window.__lobby.scene.userData.stream.state().chand;
-    return before.some((n, i) => Math.abs(n - current[i]) > 1e-4);
-  }, s.chand, { polling: 100, timeout: 10000 });
+async function stationTurns(page: Page) {
+  const angles = () => page.evaluate(() => {
+    const model = window.__lobby.scene.getObjectByName('Arcadia');
+    if (!model?.visible) throw new Error('Missing the station projection');
+    return [model.children[1].rotation.x, model.children[2].rotation.x];
+  });
+  const before = await angles();
+  await expect.poll(async () => {
+    const current = await angles();
+    const difference = current.map((angle, i) => angle - before[i]);
+    return difference[0] * difference[1] < 0 && Math.abs(difference[0] + difference[1]) < .0001;
+  }, { timeout: 10_000, message: 'the two projected rings turn in opposite directions after streaming' }).toBe(true);
 }
 
 test.describe('layers', () => {
@@ -126,7 +132,7 @@ test.describe('layers', () => {
       expect(paths.some((p) => files.mid.has(p))).toBe(true);
       expect(paths.some((p) => files.tail.has(p))).toBe(true);
       expect(new Set(paths).size).toBe(paths.length);
-      if (room === 'lobby') await orreryTurns(page, s);
+      if (room === 'lobby') await stationTurns(page);
     });
   }
 
@@ -143,10 +149,10 @@ test.describe('layers', () => {
     expect(paths.some((p) => files.tail.has(p))).toBe(false);
   });
 
-  test('refused layers get four attempts per file and release the orrery', async ({ page, request }) => {
+  test('refused sky layers get four attempts per file and leave the station projection running', async ({ page, request }) => {
     const { file } = await manifest(request, 'lobby');
     const missing = file('archC_s5');
-    const attempts = new Map([file('foliage_c1'), file('archC_s4'), missing].map((path) => [path, 0]));
+    const attempts = new Map([file('foliage_s3'), file('archC_s4'), missing].map((path) => [path, 0]));
     let failures = 0, notFound = 0;
     page.on('requestfailed', (r) => {
       if (attempts.has(new URL(r.url()).pathname) && !streamAbort(r)) failures++;
@@ -161,13 +167,15 @@ test.describe('layers', () => {
     });
     await open(page, 'lobby', '/?roll=600', 'economy');
     const s = await settled(page);
-    expect(s.layers.foliage_c.failed).toContain(1);
-    expect(s.layers.archC_s.failed).toEqual([4, 5]);
+    for (const name of ['foliage_s', 'archC_s']) {
+      expect(s.layers[name].failed).toEqual([3, 4, 5]);
+      expect(s.layers[name].have).toEqual([0, 1, 2]);
+    }
     expect([...attempts.values()]).toEqual([4, 4, 4]);
     expect(failures).toBe(8);
     expect(notFound).toBe(4);
     skyIsPresent(s);
-    await orreryTurns(page, s);
+    await stationTurns(page);
   });
 
   test('a refused final part keeps exactly one texture at its previous level', async ({ page, request }) => {

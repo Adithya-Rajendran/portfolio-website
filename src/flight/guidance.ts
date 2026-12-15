@@ -1,7 +1,9 @@
 // Interactive targets on the room picture before the first live frame.
-import { importance, sign, finding, result } from '../app/components/points.ts';
-import { studyShortcuts } from '../content/locations.ts';
-import type { StationPick } from '../engine/types.ts';
+import { anticipate } from './transit.ts';
+import { destination, importance, sign, finding, result } from '../app/components/points.ts';
+import { noteShortcuts, studyShortcuts } from '../content/locations.ts';
+import { siteIndex } from '../content/load.js';
+import type { StationPick, SiteData } from '../engine/types.ts';
 import { placeLabels, roomMargins } from './labels.ts';
 import { arrivalTargets } from './targets.ts';
 import '../styles/signals.css';
@@ -12,7 +14,7 @@ export function previewPoint(room: string, key: string): StationPick {
   if (room === 'lobby' && key === 'STATION DESIGN') return { ...point, surface: 'projection', path: '/station/' };
   if (room === 'lobby') return { ...point, kind: 'door', stops: key === 'HUB LIFT' ? ['about', 'experience', 'writing'] : ['projects'] };
   if (room === 'projects') return { ...point, surface: 'model', path: '/portfolio/' + key + '/' };
-  if (room === 'writing') return key === 'CATALOGUE' ? { ...point, kind: 'terminal' } : { ...point, path: '/blog/' + key + '/' };
+  if (room === 'writing') return { ...point, kind: 'terminal' };
   if (room === 'about') return { ...point, surface: 'model', path: key === 'FIELD BOOK' ? '/about/' : undefined };
   if (room === 'experience') return { ...point, kind: 'station', path: '/experience/' };
   return { ...point, kind: 'contact', path: '/contact/' };
@@ -37,13 +39,21 @@ function node<K extends keyof HTMLElementTagNameMap>(kind: K, css: string, conte
   return el;
 }
 
-export function guide(deck: HTMLElement, room: string, choose: (key: string | null) => HTMLPictureElement | undefined, selected?: string) {
+export function guide(deck: HTMLElement, room: string, choose: (key: string | null) => HTMLPictureElement | undefined, selected?: string, enter?: (link: HTMLAnchorElement) => void) {
   const nav = node('nav', 'arrival-pins');
   nav.setAttribute('aria-label', 'Explore this room');
   const detail = node('div', 'arrival-selection');
   detail.hidden = true;
   const controls = new AbortController();
   let backTo = '';
+  let posts: SiteData['posts'] = [];
+  const openHere = (link: HTMLAnchorElement) => {
+    link.addEventListener('click', (event) => {
+      if (!enter || event.defaultPrevented || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+      event.preventDefault();
+      enter(link);
+    });
+  };
   function close() {
     if (detail.hidden) return;
     choose(null);
@@ -59,38 +69,56 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     back.type = 'button';
     back.addEventListener('click', close);
     const content = node('div', 'arrival-caption');
-    const entry = point.path && (picture || room === 'writing')
-      ? document.querySelector('#page .post-list li > a[href="' + CSS.escape(point.path) + '"]') : null;
-    const name = entry?.textContent?.trim() || sign(point);
-    const note = room === 'writing' && entry?.parentElement;
-    if (note) {
-      content.classList.add('arrival-note');
-      content.setAttribute('role', 'group');
-      content.setAttribute('aria-label', name);
-      const copy = node('div', 'arrival-abstract');
-      const meta = note.querySelector('.post-meta')?.textContent?.trim();
-      const summary = note.querySelector('p:not(.post-meta)')?.textContent?.trim();
-      if (meta) copy.append(node('p', 'arrival-meta', meta));
-      copy.append(node('h2', 'arrival-subject', name));
-      if (summary) copy.append(node('p', 'arrival-finding', summary));
-      content.append(copy);
-    } else content.append(node('strong', 'arrival-subject', name));
-    if (picture) {
+    const subject = node('strong', 'arrival-subject', sign(point));
+    content.append(subject);
+    if (picture && point.path) {
+      const entry = document.querySelector('#page .post-list li > a[href="' + CSS.escape(point.path) + '"]');
+      if (entry?.textContent) subject.textContent = entry.textContent.trim();
+      else void (siteIndex() as Promise<SiteData>).then(({ projects }) => {
+        const item = projects.find((project) => project.url === point.path);
+        if (item) subject.textContent = item.title;
+      });
       detail.append(picture);
       content.append(node('span', 'arrival-finding', finding(point)));
     }
     if (point.surface === 'projection') {
       content.append(node('span', 'arrival-finding', 'Explore Arcadia’s twin rings, transfer hub and six rooms in the engineering drawings.'));
     }
+    const catalogue = room === 'writing' && point.kind === 'terminal';
+    if (catalogue) {
+      content.classList.add('arrival-note');
+      const list = node('nav', 'arrival-list', 'Loading notes…');
+      list.setAttribute('aria-label', 'Field notes');
+      list.setAttribute('aria-busy', 'true');
+      content.append(list);
+      const showList = (items: SiteData['posts']) => {
+        if (controls.signal.aborted) return;
+        list.replaceChildren();
+        for (const post of items) {
+          const link = node('a', '', post.title);
+          link.href = post.url;
+          link.append(node('span', '', post.minutes + ' min'));
+          openHere(link);
+          list.append(link);
+        }
+        if (!items.length) list.textContent = 'Open the reading list to browse all notes.';
+        list.removeAttribute('aria-busy');
+      };
+      if (posts.length) showList(posts);
+      else void (siteIndex() as Promise<SiteData>).then((index) => showList(index.posts));
+    }
     const actions = node('div', 'arrival-actions');
     actions.append(back);
     const path = point.path ?? (point.kind === 'terminal' ? '/blog/' : null);
     if (path) {
-      const link = node('a', 'arrival-read', room === 'projects' ? 'Read project →' : room === 'writing' ? (point.kind === 'terminal' ? 'All notes →' : 'Read note →') : 'Read now →');
+      const link = node('a', 'arrival-read', room === 'projects' ? 'Read project →' : room === 'writing' ? 'Reading list →' : 'Read now →');
       if (point.surface === 'projection') {
         link.textContent = 'Station plans ↗';
         link.href = path;
-      } else link.href = path + '?view=read';
+      } else {
+        link.href = path + '?view=read';
+        if (picture) openHere(link);
+      }
       actions.append(link);
     }
     content.append(actions);
@@ -127,8 +155,13 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       text.append(node('b', '', link ? '→' : '+'));
       flag.append(node('span', 'leader'), node('span', 'reticle'), text);
       button.append(flag);
-      if (button instanceof HTMLAnchorElement) button.href = pick.id === 'HUB LIFT' ? '/blog/?view=3d' : '/portfolio/?view=3d';
-      else {
+      if (button instanceof HTMLAnchorElement) {
+        button.href = pick.id === 'HUB LIFT' ? '/blog/?view=3d' : '/portfolio/?view=3d';
+        const prepare = () => anticipate(destination(pick));
+        button.addEventListener('pointerenter', prepare);
+        button.addEventListener('focus', prepare);
+        openHere(button);
+      } else {
         button.type = 'button';
         button.addEventListener('click', () => inspect(pick));
       }
@@ -139,12 +172,14 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     const tip = node('span', 'arrival-tip', verb + (clock ? ' Object memory to find the clock' : ' a marker to explore'));
     nav.replaceChildren(...next);
     if (pins.length) nav.append(tip);
-    if (room === 'projects') {
+    if (room === 'projects' || room === 'writing') {
       const studies = node('div', 'study-links');
-      for (const item of studyShortcuts) {
-        if (!pins.some((pin) => pin.slug === item.slug)) continue;
+      const writing = room === 'writing';
+      for (const item of writing ? noteShortcuts : studyShortcuts) {
+        if (!(writing ? posts : pins).some((pin) => pin.slug === item.slug)) continue;
         const link = node('a', '', item.label);
-        link.href = '/portfolio/' + item.slug + '/';
+        link.href = 'url' in item ? item.url : (writing ? '/blog/' : '/portfolio/') + item.slug + '/';
+        openHere(link);
         const arrow = node('span', '', '→');
         arrow.setAttribute('aria-hidden', 'true');
         link.append(arrow);
@@ -155,13 +190,18 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     if (focus) next.find((button) => button.dataset.target === focus)?.focus({ preventScroll: true });
   }
   draw();
+  if (room === 'writing') void (siteIndex() as Promise<SiteData>).then((index) => {
+    if (controls.signal.aborted) return;
+    posts = index.posts;
+    draw();
+  });
   deck.removeAttribute('aria-hidden');
   deck.append(nav, detail);
   if (selected) inspect(previewPoint(room, selected));
   const { signal } = controls;
   addEventListener('resize', draw, { signal });
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !detail.hidden) { e.preventDefault(); close(); }
+    if (e.key === 'Escape' && !e.defaultPrevented && !deck.hasAttribute('data-reading') && !detail.hidden) { e.preventDefault(); close(); }
   }, { signal });
   return () => {
     controls.abort();

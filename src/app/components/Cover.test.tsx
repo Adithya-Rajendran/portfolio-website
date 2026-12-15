@@ -54,8 +54,10 @@ describe('Cover', () => {
     const cover = document.createElement('div');
     cover.id = 'transit';
     cover.style.visibility = 'hidden';
-    cover.innerHTML = '<picture><source media="not all" srcset="unused.avif"><img alt=""></picture>';
-    const picture = cover.querySelector('picture')!;
+    cover.innerHTML = '<picture data-room="writing"><source media="not all" srcset="unused.avif"><img alt=""></picture>'
+      + '<section class="first-article"><picture><source media="not all" srcset="figure.avif"><img alt=""></picture></section>';
+    const picture = cover.querySelector('picture[data-room]')!;
+    const figure = cover.querySelector('.first-article picture')!;
     const image = picture.querySelector('img')!;
     document.body.append(cover);
     try {
@@ -67,6 +69,8 @@ describe('Cover', () => {
       await vi.waitFor(() => expect(picture.isConnected).toBe(false));
       expect(image.parentNode).toBe(picture);
       expect(picture.querySelector('[srcset], [src]')).toBeNull();
+      expect(figure.isConnected).toBe(true);
+      expect(figure.querySelector('source')?.getAttribute('srcset')).toBe('figure.avif');
     } finally { cover.remove(); }
   });
 

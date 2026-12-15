@@ -6,7 +6,7 @@ order: 2
 status: active
 types: [infrastructure]
 technologies: ["MAAS", "Ubuntu Core", "MicroCloud (LXD)", "Landscape", "Juju", "Canonical OpenStack", "Ceph", "VLANs", "PXE"]
-role: "Owner and operator"
+role: "I designed the network, assembled the lab and run all seven machines."
 started: 2022-01-01
 date_precision: year
 dates_approximate: false

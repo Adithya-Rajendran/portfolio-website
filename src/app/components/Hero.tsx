@@ -1,9 +1,9 @@
 // The hero of the head-up display: the kicker, the headline, the lines with live values and the button of the room.
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo } from 'solid-js';
-import { studyShortcuts } from '../../content/locations.ts';
+import { noteShortcuts, studyShortcuts } from '../../content/locations.ts';
 import { fill, live } from '../../content/live.js';
-import type { RoomId } from '../../engine/types.ts';
+import type { RoomId, Volume } from '../../engine/types.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
 import { Button } from '../ui/Button.tsx';
@@ -19,13 +19,18 @@ export function Hero(props: { room: RoomId | null }): JSX.Element {
     text();
     return live() as Record<string, unknown>;
   });
-  const studies = createMemo(() => props.room === 'projects'
-    ? studyShortcuts.filter(({ slug }) => state.picks().some((pick) => pick.path === '/portfolio/' + slug + '/'))
-    : []);
+  const studies = createMemo(() => {
+    if (props.room === 'writing') {
+      const notes = text()?.volumes as Volume[] | undefined;
+      return noteShortcuts.filter(({ slug }) => notes?.some((post) => post.slug === slug));
+    }
+    if (props.room === 'projects') return studyShortcuts.filter(({ slug }) => state.picks().some((pick) => pick.path === '/portfolio/' + slug + '/'));
+    return [];
+  });
   const read = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
     if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    page.readPost(event.currentTarget.pathname);
+    page.readPost(event.currentTarget.pathname + event.currentTarget.hash);
   };
   const act = () => {
     const id = station.room.get().id;
@@ -55,7 +60,7 @@ export function Hero(props: { room: RoomId | null }): JSX.Element {
       <Show when={studies().length}>
         <div class="study-links">
           <For each={studies()}>{(item) => (
-            <a href={'/portfolio/' + item.slug + '/'} onClick={read}>{item.label}<span aria-hidden="true">→</span></a>
+            <a href={'url' in item ? item.url : text()!.path + item.slug + '/'} onClick={read}>{item.label}<span aria-hidden="true">→</span></a>
           )}</For>
         </div>
       </Show>

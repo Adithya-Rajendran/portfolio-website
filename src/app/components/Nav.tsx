@@ -2,6 +2,7 @@
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
 import type { RoomId, ViewName } from '../../engine/types.ts';
+import { anticipate } from '../../flight/transit.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
 
@@ -28,7 +29,7 @@ export function Nav(props: { room: RoomId | null }): JSX.Element {
     <nav aria-label="Rooms" onKeyDown={move}>
       <For each={rooms}>
         {(room) => (
-          <a href={page.urlFor(room.id)} data-room={room.id} class={{ here: room.id === props.room }} aria-current={room.id === props.room ? 'page' : undefined} onClick={(e) => go(e, room.id)}>{room.label}</a>
+          <a href={page.urlFor(room.id)} data-room={room.id} onPointerEnter={() => { if (props.room !== room.id) anticipate(room.id); }} class={{ here: room.id === props.room }} aria-current={room.id === props.room ? 'page' : undefined} onClick={(e) => go(e, room.id)}>{room.label}</a>
         )}
       </For>
       <span class="sep" aria-hidden="true" />

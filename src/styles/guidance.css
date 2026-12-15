@@ -38,6 +38,9 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
 @media (max-height: 500px) {
   .arrival-tip { display: none; }
 }
+#transit:not(:has(> picture:is([data-ready], [data-unavailable]):not([data-previous]))) :is(.arrival-pin, .arrival-tip) {
+  visibility: hidden;
+}
 .arrival-pin {
   display: block; position: absolute; width: 1px; height: 1px;
   padding: 0; border: none; outline: 0; background: none; color: var(--fg);
@@ -105,24 +108,27 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
   inset: calc(-1 * var(--fade)) auto calc(-1 * var(--offset)) calc(-1 * max(var(--edge), env(safe-area-inset-left)));
   background: linear-gradient(180deg, transparent, #020d1bce var(--fade), #010a14ef);
 }
-.arrival-abstract { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.arrival-meta { margin: 0 0 8px; color: var(--am); font: 500 .77rem/1.35 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
-.arrival-note .arrival-subject { margin: 0; text-wrap: balance; }
-.arrival-note .arrival-finding {
-  display: block; margin: 8px 0 0; max-width: 63ch; text-wrap: pretty;
-  color: #e6f4fd; font-size: clamp(.95rem, 1.2vw, 1.1rem);
+.arrival-list {
+  display: grid; margin: 14px 0 4px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  color: var(--soft); font: 500 15px/1.35 var(--display);
 }
+.arrival-list a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 11px 4px; border-top: 1px solid var(--rule);
+  color: var(--fg); font: 550 clamp(15px, 1.45vw, 19px)/1.3 var(--display); text-decoration: none;
+}
+.arrival-list a:hover, .arrival-list a:focus-visible { color: var(--cy); background: #60ccff15; }
+.arrival-list a:focus-visible { outline: 2px solid var(--cy); outline-offset: -2px; }
+.arrival-list span { flex: none; font: 500 12px/1.3 var(--mono); color: var(--soft); }
+.arrival-note .arrival-subject { margin: 0; text-wrap: balance; }
 .arrival-note .arrival-actions { flex: none; }
 @media (min-width: 950px) {
   .arrival-note::before { mask-image: linear-gradient(90deg, black 36rem, transparent min(98vw, 66rem)); }
 }
 @media (max-width: 440px), (max-height: 500px) {
-  .arrival-meta { margin-bottom: 6px; font-size: .7rem; }
   .arrival-note .arrival-subject { font-size: clamp(20px, 6vw, 23px); text-wrap: pretty; }
-  .arrival-note .arrival-finding { margin-top: 6px; font-size: .9rem; line-height: 1.38; }
 }
 @media (max-height: 500px) {
   .arrival-note { --offset: max(61px, calc(env(safe-area-inset-bottom) + 48px)); }
   .arrival-note .arrival-subject { font-size: clamp(20px, 3.4vw, 25px); }
-  .arrival-note .arrival-finding { max-width: none; }
 }

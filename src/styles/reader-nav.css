@@ -22,6 +22,16 @@ html:not(.station) #pagenav {
 #pagenav details a { min-height: 48px; font-size: 16px; }
 #pagenav details a + a { border-top: 1px solid var(--rule); }
 @media (max-width: 860px) {
+  html:not(.station):has(#page) { scroll-padding-top: calc(60px + env(safe-area-inset-top)); }
+  html:not(.station) #pagenav:has(~ #page) {
+    position: sticky; top: 0; padding-block: calc(7px + env(safe-area-inset-top)) 7px;
+    background: linear-gradient(#06101c, #07111cf7); box-shadow: 0 1px var(--rule);
+  }
+  #pagenav details div {
+    max-height: calc(100vh - 68px);
+    max-height: calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+  }
   #pagenav .wide-menu { display: none; }
   #pagenav details { display: block; }
   #pagenav .ship { gap: 8px; }

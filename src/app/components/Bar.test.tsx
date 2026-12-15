@@ -405,7 +405,17 @@ describe('Bar', () => {
       await userEvent.click(buttons[2]);
       expect(status()).toContain('MAAS');
       for (const button of buttons) await userEvent.click(button);
-      expect(status()).toContain('7 / 7 online');
+      const online = () => panel.querySelector('.rack strong[aria-live="polite"]')!.textContent;
+      expect(online()).toContain('7 / 7 online');
+      expect(status()).toContain('OpenStack and Ceph');
+      expect(document.activeElement).toBe(panel.querySelector('.rebuild'));
+      await userEvent.keyboard('{Enter}');
+      expect(online()).toContain('6 / 7 online');
+      expect(document.activeElement).toBe(panel.querySelector('.fault button'));
+      await userEvent.keyboard('{Tab}{Enter}');
+      expect(online()).toContain('7 / 7 online');
+      expect(status()).toContain('access mode');
+      expect(document.activeElement).toBe(panel.querySelector('.rebuild'));
     } else {
       await userEvent.keyboard('{Home}');
       expect(status()).toContain('0.000 g');

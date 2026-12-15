@@ -23,6 +23,8 @@ test('project results lead into the field note, back to the model and on to stat
   if (profile.phone) await link.tap(); else await link.click();
   await expect(page.locator('#reader.open h1')).toContainText('GX10', long);
   await expect(page).toHaveURL(note);
+  await expect(page.locator('#loader.done')).toBeAttached(long);
+  await expect(page.locator('#reader')).not.toHaveAttribute('data-opening', '');
   await page.goBack();
   await expect(link).toHaveAttribute('href', note, long);
   await expect(link).toBeFocused(long);
@@ -31,6 +33,9 @@ test('project results lead into the field note, back to the model and on to stat
   await expect(link).toHaveAttribute('href', '/station/', long);
   await link.click();
   await expect(page).toHaveURL('/station/');
+  await expect(page.locator('h1')).toHaveText(/Arcadia\s*Station/);
+  await page.waitForLoadState('load');
+  await expect.poll(() => page.locator('.brand img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await page.goto('/portfolio/?view=read');
   await expect(page.locator('.project-resources a')).toHaveCount(2);
   await expect(page.locator('.project-resources a').first()).toHaveAttribute('href', note);
@@ -108,6 +113,8 @@ for (const [slug, action, dialog] of [
     const launcher = page.getByRole('button', { name: action, exact: true });
     await expect(launcher).toBeFocused();
     await expect(page.locator('#reader')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource')
+      .some((r) => /\/app\/Router-[\w-]+\.js$/.test(new URL(r.name).pathname))), long).toBe(true);
     await page.goBack();
     await expect(page).toHaveURL(address);
     await expect(page.locator('#page h1')).toHaveText(project.title);
@@ -196,6 +203,15 @@ async function compute({ panel, activate }: Study) {
   await row(0, 8, 4.3, 81, 49);
   await activate(panel.getByRole('button', { name: 'Previous setup' }));
   await row(6, 12, 18.7, 252, 33);
+  await activate(panel.getByRole('button', { name: 'Most fixes' }));
+  await row(1, 13, 8.7, 140, 40);
+  await expect(panel.getByRole('status')).toContainText('8.7 vs. 12.1');
+  await activate(panel.getByRole('button', { name: 'Most free RAM' }));
+  await row(5, 8, 12.6, 404, 64);
+  await activate(panel.getByRole('button', { name: 'Fastest' }));
+  await row(0, 8, 4.3, 81, 49);
+  await expect(panel.locator('.priorities [aria-pressed="true"]')).toHaveText('Fastest');
+  await expect(panel.getByRole('link', { name: 'Why SSH froze' })).toHaveAttribute('href', '/blog/dgx-spark-unified-memory-oom-hardening/');
 }
 
 async function cloud({ panel, activate }: Study) {
@@ -204,7 +220,7 @@ async function cloud({ panel, activate }: Study) {
   const juju = panel.getByRole('button', { name: /Juju/ });
   const stack = panel.getByRole('button', { name: /OpenStack/ });
   const online = async (count: number) => {
-    await expect(rack.locator('strong')).toHaveText(`${count} / 7 online`);
+    await expect(panel.locator('strong[aria-live="polite"]')).toHaveText(`${count} / 7 online`);
     await expect(panel.locator('.slot-lights i[data-lit="true"]')).toHaveCount(count);
   };
   await expect(pis).toBeFocused();
@@ -215,19 +231,37 @@ async function cloud({ panel, activate }: Study) {
   await online(0);
   await activate(pis);
   await expect(pis).toBeDisabled();
+  await expect(juju).toBeFocused();
   await activate(stack);
   await expect(rack).toContainText('Bring up Juju on the Dell first');
   await online(3);
   await activate(juju);
+  await expect(stack).toBeFocused();
   await online(4);
   await activate(stack);
   await online(7);
   await expect(panel).toHaveAccessibleName('Cloud online');
   await expect(rack).toContainText('OpenStack and Ceph are up');
   await expect(panel.locator('small')).toContainText('No live servers');
+  const rebuild = panel.getByRole('button', { name: 'Rebuild cloud' });
+  await expect(rebuild).toBeFocused();
+  await activate(rebuild);
+  await expect(panel.getByRole('button', { name: 'Juju controller' })).toBeFocused();
+  await online(6);
+  await expect(rack).toContainText('DHCP');
+  await expect(panel.locator('.slot-lights [data-stuck]')).toHaveCount(1);
+  await activate(panel.getByRole('button', { name: 'Juju controller' }));
+  await expect(rack).toContainText('tagged traffic');
+  await online(6);
+  await activate(panel.getByRole('button', { name: 'Switch port' }));
+  await expect(rebuild).toBeFocused();
+  await expect(rack).toContainText('access mode');
+  await online(7);
+  await expect(panel.getByRole('link', { name: /Why boot failed/ })).toHaveAttribute('href', '/blog/my-homelab/#when-a-machine-sees-dhcp-but-gets-no-address');
   await activate(panel.getByRole('button', { name: /Restart/ }));
   await online(0);
   await expect(pis).toBeEnabled();
+  await expect(pis).toBeFocused();
   await expect(panel).toHaveAccessibleName('Start the lab');
 }
 
@@ -277,11 +311,13 @@ async function wheel({ panel, activate, phone, still }: Study) {
   await expect.poll(positions).not.toEqual(stopped);
   await activate(panel.getByRole('button', { name: 'Separate rings' }));
   await expect(panel.locator('.rotors')).toBeHidden();
+  await expect(panel.getByRole('link', { name: /Rings/ })).toHaveAttribute('href', '/station/#ar-102');
   await activate(panel.getByRole('button', { name: 'Fold wings' }));
+  await expect(panel.getByRole('link', { name: /Power/ })).toHaveAttribute('href', '/station/#ar-303');
   await activate(panel.getByRole('button', { name: 'Deploy wings' }));
   await activate(panel.getByRole('button', { name: 'Reassemble' }));
   await expect(panel.locator('.rotors')).toBeVisible();
-  await expect(panel.getByRole('link', { name: /Station plans/ })).toHaveAttribute('href', '/station/');
+  await expect(panel.getByRole('link', { name: /Gravity/ })).toHaveAttribute('href', '/station/#ar-301');
 }
 
 for (const [slug, rows, columns] of [

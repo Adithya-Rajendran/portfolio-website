@@ -31,7 +31,9 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   if (!isRoomWords(text)) throw new Error(`${id}: missing room content`);
   const { renderer, camera, mirror, maxAniso, onProgress, want, words, display } = opts;
   const base = `assets/${id}`, loader = startKTX2(renderer);
-  const { info, model, shadowSize } = await roomFiles(base, opts.software);
+  const { signal } = opts;
+  const { info, model, shadowSize } = await roomFiles(base, opts.software, signal);
+  signal?.throwIfAborted();
   const company = (info.survey || info.drone) && !SKIP.has('machines') ?
     import('./machines.ts').catch((e: unknown) => { console.warn('Service equipment could not load', e); return null; }) : null;
   const phases = new Phases(info), code = thingsCode(info, text);
@@ -40,8 +42,20 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   const gltfPromise = loadModel(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), model);
   const LIVE = !!info.finish && !SKIP.has('live');
   const tex = new RoomTextures(id, base, info, loader, renderer, camera, maxAniso, onProgress, phases);
+  const abandon = () => tex.dispose();
+  signal?.addEventListener('abort', abandon, { once: true });
   tex.predict(LIVE);
-  const [gltf, paint] = await Promise.all([gltfPromise, bindings]).catch((error: unknown) => { tex.dispose(); throw error; });
+  const [gltf, paint] = await Promise.all([gltfPromise, bindings]).catch((error: unknown) => {
+    signal?.removeEventListener('abort', abandon);
+    tex.dispose();
+    tex.forget([...tex.cache.keys()]);
+    throw error;
+  });
+  if (signal?.aborted) {
+    tex.forget([...tex.cache.keys()]);
+    dispose(gltf.scene, (m) => programsOf(renderer).retire(m));
+    signal.throwIfAborted();
+  }
   tex.progress.modelReady();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010204);
   const CAM = B(info.cam), TGT = B(info.tgt), SUN = B(info.sun || [0, 1, 0.2]).normalize(), sunNow = SUN.clone(), PORTAL = B(info.portal || [0, 1e4, 0]);
@@ -94,7 +108,7 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   let machines: ReturnType<typeof import('./machines.ts')['machines']> | undefined;
   let disposed = false, clock = 0, started: number | undefined;
   void company?.then(module => {
-    if (!module || disposed) return;
+    if (!module || disposed || signal?.aborted) return;
     const small = compact(opts.software);
     machines = module.machines(id, scene, k, camera, small);
     if (started != null) machines.update(clock);
@@ -112,11 +126,30 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
   };
   compileRoom(false);
   programsOf(renderer).adopt(scene, DEV);
-  await tex.finish().catch((error: unknown) => { disposed = true; machines?.dispose(); throw error; });
+  const release = () => {
+    disposed = true;
+    machines?.dispose(); lens?.dispose(); tex.dispose();
+    reader?.dispose((m) => programsOf(renderer).retire(m));
+    rp.waiting?.done(null);
+    drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose();
+    dispose(scene, (m) => programsOf(renderer).retire(m));
+    screens.dispose(); shadow?.rt.dispose();
+    if (shadow) programsOf(renderer).retire(shadow.mat);
+  };
+  let commsLit: ReturnType<typeof probeEnvironment> | null = null;
+  try {
+    await tex.finish();
+    signal?.throwIfAborted();
+  } catch (error) {
+    release();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', abandon);
+  }
   if (!DEV && unused.length) tex.forget(unused);
   if (softwareProbe) await drained(renderer.getContext() as WebGL2RenderingContext, PROBE_WAIT_MS);
   if (drone && probe && probeU) drone.setEnv((drone.lit = probeEnvironment(renderer, probeU, probe)).texture);
-  const commsLit = comms && probe && probeU ? probeEnvironment(renderer, probeU, probe) : null;
+  commsLit = comms && probe && probeU ? probeEnvironment(renderer, probeU, probe) : null;
   if (comms && commsLit) comms.setEnv(commsLit.texture);
   if (opts.change || softwareProbe) await bounded(compileRoom(true), WAIT_MS, id + ': the shader builds');
   const shadowDepth = shadow?.rt.depthTexture ?? null;
@@ -140,6 +173,6 @@ export async function loadRoom(id: RoomId, text: RoomText, opts: RoomOptions): P
     } : null,
     update: (t) => { shift(t); frame.update(t); lens?.update(t); },
     capture: liveRT ? (r) => frame.capture(r) : null,
-    dispose: () => { disposed = true; machines?.dispose(); lens?.dispose(); tex.dispose(); reader?.dispose((m) => programsOf(renderer).retire(m)); rp.waiting?.done(null); drone?.lit?.dispose?.(); commsLit?.dispose(); comms?.dispose(); chart?.dispose(); liveRT?.dispose(); liveBlank?.dispose(); dispose(scene, (m) => programsOf(renderer).retire(m)); screens.dispose(); shadow?.rt.dispose(); if (shadow) programsOf(renderer).retire(shadow.mat); },
+    dispose: release,
   };
 }

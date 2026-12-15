@@ -3,9 +3,12 @@ import { Dynamic, type JSX } from '@solidjs/web';
 import { createEffect, createMemo, createSignal, flush, For, onCleanup, Show } from 'solid-js';
 import type { ExhibitCamera, OverlayPoints, WheelDrive } from '../../engine/types.ts';
 import { displays, intervals } from '../../engine/room/displays.ts';
-import { benchmarkTasks, bootLayers, configurations, detector, differenceAP, online, stack, startLayer, versusFastest } from '../../content/experiments.ts';
+import { benchmarkTasks, bestRun, bootLayers, commissioning, configurations, detector, differenceAP, online, priorities, stack, startLayer, versusFastest } from '../../content/experiments.ts';
 import { rotation } from '../../station/figures.ts';
 import design from '../../../station/design.json';
+import { readerPort } from '../reader/port.ts';
+import { projectLink } from '../../content/locations.ts';
+import { TrialHeader } from './TrialHeader.tsx';
 import { StudyButton } from './StudyButton.tsx';
 import { useStation } from '../state/station.ts';
 import '../../styles/trials.css';
@@ -33,6 +36,25 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
   let model: ExhibitCamera;
   function fit() {
     if (panel.open) station.demonstrate?.(model, windowArea.getBoundingClientRect());
+  }
+  const related = () => {
+    if (props.model === 'wheel') {
+      if (fold()) return { label: 'Power · AR-303 ↗', url: '/station/#ar-303' };
+      if (split()) return { label: 'Rings · AR-102 ↗', url: '/station/#ar-102' };
+      return { label: 'Gravity · AR-301 ↗', url: '/station/#ar-301' };
+    }
+    if (props.model === 'cloud') return { label: 'Why boot failed', url: commissioning.note };
+    if (props.model === 'compute') {
+      const note = projectLink('local-coding-agent-benchmarks')!;
+      return { label: note.short, url: note.url };
+    }
+  };
+  function follow(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.currentTarget;
+    if (link.pathname === '/station/') return;
+    finish();
+    if (readerPort.follow(link.pathname + link.hash, link) !== false) event.preventDefault();
   }
   function separate() {
     drive.split = !drive.split;
@@ -87,10 +109,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
     <StudyButton model={props.model} start={start} />
     <dialog id="experiment" ref={(el) => { panel = el; }} aria-labelledby="study-title" data-model={props.model}
       onClose={() => { if (!panel.open) finish(); }} onCancel={(e) => { e.preventDefault(); finish(); }}>
-      <header>
-        <p>A02 <i>/</i> {instrument().title}</p>
-        <button type="button" onClick={finish}>Back to model <b aria-hidden="true">×</b></button>
-      </header>
+      <TrialHeader title={instrument().title} close={finish} />
       <div class="instrument-body">
         <div class="instrument-window">
           <div class="instrument-view" aria-hidden="true" ref={(el) => { windowArea = el; }} />
@@ -118,7 +137,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
           </Show>
           <footer>
             <button class="read-study" type="button" onClick={() => { finish(); station.read(); }}>Read project <span aria-hidden="true">→</span></button>
-            <Show when={props.model === 'wheel'}><a href="/station/">Station plans ↗</a></Show>
+            <Show when={related()}>{(item) => <a href={item().url} class="project-link" onClick={follow}>{item().label}</a>}</Show>
           </footer>
         </section>
       </div>
@@ -164,18 +183,29 @@ function Detector(props: Meter): JSX.Element {
 
 function Compute(props: Meter): JSX.Element {
   const [index, setIndex] = createSignal(0);
+  const [goal, setGoal] = createSignal('');
+  function select(index: number, metric = '') { setIndex(index); setGoal(metric); }
   const row = () => configurations[index()];
   const difference = createMemo(() => versusFastest(row()));
-  const relative = () => index() === 0
+  const relative = () => goal() === 'fixes'
+    ? 'Flash-Next and Laguna fixed 13 each. Flash-Next had the lower median, 8.7 vs. 12.1 minutes.'
+    : goal() === 'free' ? 'The most spare memory, but only 8 fixes. This run also used the most GPU energy.'
+    : index() === 0
     ? 'Fastest median. Try another setup to see what the extra time buys.'
     : (difference().fixes ? '+' + difference().fixes + ' fixes' : 'Same fix count') + ' at +' + difference().minutes.toFixed(1) + ' min per task vs. the fastest median.';
-  function step(d: number) { setIndex((i) => (i + d + configurations.length) % configurations.length); }
+  function step(d: number) { select((index() + d + configurations.length) % configurations.length); }
   return <>
     <h2 id="study-title">Does faster fix more?</h2>
-    <p class="study-brief">I ran the same {benchmarkTasks} coding tasks on one GX10 with seven different setups.</p>
+    <p class="study-brief">Choose a priority for the same {benchmarkTasks} coding tasks on one GX10.</p>
+    <div class="study-switch priorities" role="group" aria-label="Best setup by priority">
+      <For each={priorities}>{(item) =>
+        <button type="button" title={item.title} data-priority={item.key} aria-pressed={goal() === item.key ? 'true' : 'false'}
+          onClick={() => select(configurations.indexOf(bestRun(item.key)), item.key)}>{item.label}</button>
+      }</For>
+    </div>
     <div class="bench-select">
       <button type="button" aria-label="Previous setup" onClick={() => step(-1)}>‹</button>
-      <select aria-label="Model and server" value={index()} onChange={(e) => setIndex(Number(e.currentTarget.value))}>
+      <select aria-label="Model and server" value={index()} onChange={(e) => select(Number(e.currentTarget.value))}>
         <For each={configurations}>
           {(config, i) => <option value={i()}>{config.name} · {config.engine}</option>}
         </For>
@@ -205,16 +235,46 @@ function Compute(props: Meter): JSX.Element {
 function Cloud(props: Meter): JSX.Element {
   const [step, setStep] = createSignal(0);
   const [reason, setReason] = createSignal('');
-  const count = () => online(step());
+  const [rebuild, setRebuild] = createSignal<'idle' | 'blocked' | 'controller' | 'port'>('idle');
+  const blocked = () => rebuild() === 'blocked' || rebuild() === 'controller';
+  const count = () => blocked() ? 6 : online(step());
+  let rack!: HTMLDivElement;
+  function nextControl() {
+    flush();
+    rack.parentElement?.querySelector<HTMLButtonElement>('.fault button, .chain [data-ready], .rebuild')?.focus();
+  }
+  function rebuildLab(state: 'blocked' | 'port') {
+    setRebuild(state);
+    nextControl();
+  }
+  const hint = () => {
+    const state = rebuild();
+    if (state === 'idle') return reason() || stack[step()].hint;
+    return state === 'blocked' ? commissioning.symptom : commissioning[state];
+  };
+  function restart() {
+    setStep(0);
+    setReason('');
+    setRebuild('idle');
+    nextControl();
+  }
   function boot(layer: number) {
     const next = startLayer(step(), layer);
     if (!next) return;
     setReason(next.reason);
+    if (next.step === step()) return;
     setStep(next.step);
+    nextControl();
   }
   return <>
-    <h2 id="study-title">{stack[step()].title}</h2>
-    <p class="study-brief">Bring up seven machines in the right order. Each layer depends on the one before it.</p>
+    <h2 id="study-title">{blocked() ? 'One machine won’t boot' : stack[step()].title}</h2>
+    <p class="study-brief">{blocked() ? 'Two cloud nodes came back after a reinstall. The third stalled. The Pis and Dell stayed online.' : 'Start seven machines in order. Each layer needs the one before it.'}</p>
+    <Show when={!blocked()} fallback={
+      <div class="study-switch fault" role="group" aria-label="Trace the boot failure">
+        <button type="button" aria-pressed={rebuild() === 'controller' ? 'true' : 'false'} onClick={() => setRebuild('controller')}>Juju controller</button>
+        <button type="button" onClick={() => rebuildLab('port')}>Switch port</button>
+      </div>
+    }>
     <div class="study-switch chain" role="group" aria-label="Start a layer">
       <For each={bootLayers}>{(layer, i) =>
         <button type="button" data-first={i() === 0 ? '' : undefined} data-ready={step() === i() ? '' : undefined} aria-pressed={step() > i() ? 'true' : 'false'} aria-disabled={step() > i() ? 'true' : 'false'} onClick={() => boot(i())}>
@@ -222,16 +282,20 @@ function Cloud(props: Meter): JSX.Element {
         </button>}
       </For>
     </div>
-    <div class="rack" role="status" aria-atomic="true">
-      <div><strong>{count()} <em>/ 7 online</em></strong>
-        <button type="button" onClick={() => { setStep(0); setReason(''); }}>↻ Restart</button>
+    </Show>
+    <div class="rack" ref={(el) => { rack = el; }}>
+      <div><strong aria-live="polite" aria-atomic="true">{count()} <em>/ 7 online</em></strong>
+        <Show when={step() === bootLayers.length && !blocked()}>
+          <button class="rebuild" type="button" onClick={() => rebuildLab('blocked')}>Rebuild cloud</button>
+        </Show>
+        <button type="button" onClick={restart}>↻ Restart</button>
       </div>
-      <p>{reason() || stack[step()].hint}</p>
+      <p role="status">{hint()}</p>
     </div>
-    <small>Illustration of my provisioning sequence. No live servers.</small>
+    <small>Simulated rebuild based on my lab. No live servers.</small>
     <div class="slot-lights" aria-hidden="true">
       <For each={props.marks}>{(point, i) =>
-        <i data-lit={i() < count() ? 'true' : 'false'} style={{ left: point.x + 'px', top: point.y + 'px' }} />}
+        <i data-stuck={blocked() && i() === 6 ? '' : undefined} data-lit={i() < count() ? 'true' : 'false'} style={{ left: point.x + 'px', top: point.y + 'px' }} />}
       </For>
     </div>
   </>;

@@ -35,13 +35,22 @@ export const studyShortcuts = [
   { slug: 'robot-scene-memory', label: 'Read robot pilot' },
 ] as const;
 
+export const bootFailure = '/blog/my-homelab/#when-a-machine-sees-dhcp-but-gets-no-address';
+
+export const noteShortcuts = [
+  { slug: 'hidden-or-gone', label: 'The missing box' },
+  { slug: 'my-homelab', label: 'Why boot failed', url: bootFailure },
+] as const;
+
 export function projectLink(slug?: string) {
   switch (slug) {
+    case 'robot-scene-memory':
+      return { url: '/blog/hidden-or-gone/', label: 'Would you erase the box?', short: 'Hidden or gone?' };
     case 'local-coding-agent-benchmarks':
     case 'gb10-memory-guard':
-      return { url: '/blog/dgx-spark-unified-memory-oom-hardening/', label: 'Keeping my GX10 reachable', short: 'GX10 field note' };
+      return { url: '/blog/dgx-spark-unified-memory-oom-hardening/', label: 'Why my GX10 stopped answering', short: 'Why SSH froze' };
     case 'homelab':
-      return { url: '/blog/my-homelab/', label: 'How I rebuild the lab', short: 'Lab field note' };
+      return { url: '/blog/my-homelab/', label: 'What survives a cloud rebuild?', short: 'Rebuild my cloud' };
     case 'personal-website':
       return { url: '/station/', label: 'Station design and 30 drawings', short: 'Station plans' };
   }

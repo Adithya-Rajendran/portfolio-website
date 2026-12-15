@@ -62,7 +62,18 @@ test('the clock follows the camera path at every slider position and keeps the p
       source: '/portfolio/robot-scene-memory/', demo: { url: study('robot-scene-memory')!.url },
     });
   }
-  expect(await call('inspect_clock_view')).toMatchObject({ cameraPercent: 0, visiblePercent: 0 });
+  expect(await call('inspect_clock_view')).toMatchObject({
+    cameraPercent: 0, visiblePercent: 0,
+    shelfResults: {
+      pilot: {
+        testPhotos: 12, decisions: 48, visibleClockDetections: 0, visibleClockPhotos: 10, visibleClockVerifications: 10,
+        originalCorrect: 45, revisedCorrect: 48, tunedOnTestPhotos: true,
+      },
+      note: '/blog/hidden-or-gone/', report: '/blog/files/Scene-Memory-Course-Report.pdf',
+      twins: { evidence: 'simulation', matchedPairs: { MuJoCo: 88, IsaacSim: 0 } },
+      retests: { replication: { checked: { falseDeletions: 2, found: 35 } } },
+    },
+  });
 });
 
 test('the detector reports paired intervals for the correct differences and no multi-label timing', async () => {
@@ -81,6 +92,10 @@ test('benchmark filtering preserves ties, the fastest reference and the original
   const query = (input = {}) => call('query_coding_benchmarks', input);
   expect(await query({ minFixes: 13 })).toMatchObject({
     tasks: 18, evidence: 'measurement', scope: expect.stringContaining('one attempt'), fastestMedian: configurations[0].name,
+    allSetupPriorities: [
+      { metric: 'minutes', model: 'Qwen3.6-35B-A3B' }, { metric: 'fixes', model: 'Flash-Next 4-bit' },
+      { metric: 'free', model: 'Nemotron-3.5-Bolt' },
+    ],
     results: [
       { model: 'Flash-Next 4-bit', engine: 'llama.cpp', fixes: 13, medianMinutesPerTask: 8.7, totalGpuWh: 140, minimumFreeGiB: 40,
         vsFastest: { fixes: 5, medianMinutesPerTask: 4.4 } },
@@ -98,6 +113,10 @@ test('benchmark filtering preserves ties, the fastest reference and the original
 test('the homelab checks each layer in order, reports blocked attempts and never carries state between calls', async () => {
   const { call } = register();
   const simulate = (sequence: string[]) => call('simulate_homelab', { sequence });
+  expect(await simulate(['3 Pis'])).not.toHaveProperty('rebuild');
+  expect(await simulate(['3 Pis', 'Juju', 'OpenStack'])).toMatchObject({
+    online: 7, rebuild: { symptom: expect.stringContaining('DHCP'), port: expect.stringContaining('tagged frames') },
+  });
   expect(await simulate(['Juju', '3 Pis', 'OpenStack'])).toMatchObject({
     evidence: 'simulation', online: 3, nextLayer: 'Juju',
     attempts: [{ blocked: expect.stringContaining('MAAS') }, { started: true }, { blocked: expect.stringContaining('controller') }],

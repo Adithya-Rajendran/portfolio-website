@@ -143,12 +143,12 @@ export function llmsTxt(posts: Rec[], profile: Rec, resumeName: string | null, p
   '', '## Experiments and calculations', '',
   'The experiment field in pages.json gives the tool name, evidence, scope and results for each demo and the station design.',
   'WebMCP browsers offer search_portfolio and read_portfolio_page. These additional read-only tools accept new inputs without opening 3D or changing the page.', '');
-  if (models.has('clock')) out.push('- inspect_clock_view — Set cameraPercent from 0 to 100 in the simulation. The pilot used one fixed view.');
+  if (models.has('clock')) out.push('- inspect_clock_view — Set cameraPercent from 0 to 100 in the simulation. The real pilot used one fixed view. See shelfResults for the pilot counts, paired simulations and retests.');
   if (models.has('rover')) out.push('- compare_detector_settings — Set nms to single or multi for measured KITTI average precision and paired intervals.');
-  if (models.has('compute')) out.push('- query_coding_benchmarks — Filter the GX10 results by model, engine or minFixes. GPU energy covers the whole run.');
+  if (models.has('compute')) out.push('- query_coding_benchmarks — Filter the GX10 results by model, engine or minFixes. GPU energy covers the whole run. allSetupPriorities gives the best configurations across all seven setups.');
   if (models.has('cloud')) {
     const layers = bootLayers.map((layer) => JSON.stringify(layer.label)).join(', ');
-    out.push('- simulate_homelab — Pass a sequence such as [' + layers + '] to check dependencies offline.');
+    out.push('- simulate_homelab — Pass a sequence such as [' + layers + '] to check dependencies offline. A successful boot includes the rebuild failure and the switch diagnosis.');
   }
   out.push('- calculate_station — Set rpm, extraKW, sinkK, wingOut or radiatorOut for gravity, energy and heat estimates. Omit all inputs for design values.',
     '', '## Writing');

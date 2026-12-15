@@ -47,7 +47,9 @@ The projects `phone` and `reduced` do not use these files.
 | `tests/e2e/specs/orbit.spec.ts` | The exterior, a drag or a touch, the room links, `Inspect in 3D` and the path from a marker to an article. |
 | `tests/e2e/specs/doors.spec.ts` | The doors, the tour and a check of [the hologram](visitor-controls.md#the-hologram-in-the-atrium) with the data of the study. |
 | `tests/e2e/specs/plans.spec.ts` | The drawings, downloads, controls of the study and 3D view of the assembly. |
-| `tests/e2e/specs/clock.spec.ts` | The two views of the clock, the camera controls and the link to the project. |
+| `tests/e2e/specs/arrival.spec.ts` | Changes of room during a load, the first article and the position in the text after exit from 3D. |
+| `tests/e2e/specs/story.spec.ts` | The return from a project or a test to the article, the exhibit or the room. |
+| `tests/e2e/specs/clock.spec.ts` | The two views of the clock, the shelf images and the results of each test. |
 | `tests/e2e/specs/trials.spec.ts` | The other four examples in [the tour of Fabrication](visitor-controls.md#the-tour-in-fabrication), the marks on each model and the links to articles. |
 | `tests/e2e/specs/pagelayer.spec.ts` | The parts of the page layer that load before the room, after the first frame and when the visitor selects a pick. |
 

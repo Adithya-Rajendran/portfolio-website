@@ -24,6 +24,7 @@ import { createGpuTimer } from './gpu-timer.ts';
 import { drained, frameQueue, holdStudy, sceneScale, type StudyFrame } from './frame-pacing.ts';
 import { firstFrame, type FrameProbe } from './first-frame.ts';
 import { automaticResolution, reflectionRatio, screenRatio, softwareRenderer } from './resolution.ts';
+import { readerBounds, readerFrame } from './reader-frame.ts';
 import { createMirror, setFloors, renderMirror } from './mirror.ts';
 import { pickHit, rectOf as rectOfPick, toRect, tourOrder as orderOf } from './picking.ts';
 import { store, polled } from './readable.ts';
@@ -242,11 +243,16 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const gliding = polled(() => focus.f < 1);
   const view$ = polled((): ViewName => (viewTarget >= 0.5 ? 'close' : 'wide'));
   const roomState = store<RoomStatus>({ id: null, status: 'loading', progress: 0, label: '' });
+  let pendingRead: { room: RoomId; url: string } | null = null;
   const readerNow = (): ReaderInfo => {
+    if (pendingRead) {
+      const { room: opening, url } = pendingRead;
+      return { opening, state: 'open', url, title: titles.get(url.split('#')[0]) ?? null, phone: W <= 720 };
+    }
     const r = room?.reader;
     return { source: r?.offeredBy()?.name, state: r?.state() ?? 'closed', url: r?.url() ?? null, title: r?.title() ?? null, phone: W <= 720 };
   };
-  const reader = polled(readerNow, () => [room?.reader?.state() ?? 'closed', room?.reader?.url() ?? null, W <= 720]);
+  const reader = polled(readerNow, () => [pendingRead, room?.reader?.state() ?? 'closed', room?.reader?.url() ?? null, W <= 720]);
   const contactNow = (): ContactInfo => ({ open: !!room?.comms?.expanded(), links: room?.comms?.links() ?? [] });
   const contact = polled(contactNow, () => !!room?.comms?.expanded());
 
@@ -262,7 +268,8 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     pick?.inspection?.reset();
     const folio = room?.id === 'about' && pick?.surface === 'model' && pick.name === 'FIELD BOOK';
     room?.scene.userData.stream?.focus?.(folio ? 'folio' : pick?.inspection?.key);
-    quickRead = !!pick?.reads && delayed();
+    quickRead = !!pick?.reads && (delayed() || !!pendingRead);
+    if (pick?.reads) pendingRead = null;
     if (quickRead) room?.reader?.revealNow();
     readingChanged = true;
     focus.arc = room?.id === 'projects' && !focus.pick?.reads && !pick?.reads;
@@ -339,7 +346,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   }
   const warmState = () => ({ rooms: warmLog.map((w) => w.id), bytes: warmLog.reduce((n, w) => n + w.bytes, 0), programs: warmLog.reduce((n, w) => n + w.programs, 0),
     ms: warmLog.reduce((n, w) => n + w.ms, 0), running: !!ahead, waiting: warmWait, parallel: renderer.extensions.has('KHR_parallel_shader_compile'), failed: [...warmFailed], each: warmLog.map((w) => ({ ...w })) });
-  async function enter(id: RoomId, { want, selectedModel }: EnterOptions = {}) {
+  async function enter(id: RoomId, { want, selectedModel, signal }: EnterOptions = {}) {
     if (busy || !isRoom(id) || id === room?.id) return;
     const label = content.rooms[id].loading, change = !!room;
     busy = true; crop = pausedStudy = null;
@@ -352,14 +359,17 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     roomState.set({ id: null, status: 'loading', progress: 0, label });
     let next: Room;
     try {
-      next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, software, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
+      signal?.throwIfAborted();
+      next = await loadRoom(id, content.rooms[id], { signal, renderer, camera, mirror, maxAniso, software, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
         clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
         onShown: () => { if (room && !busy) host.onShown?.(); }, want, change });
     } catch (e) {
       busy = false;
+      if (signal?.aborted) return;
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
     }
+    if (signal?.aborted) { next.dispose(); busy = false; return; }
     post.temporal?.reset();
     room = next; known.add(id); room.scene.userData.warm = warmState;
     room.scene.matrixWorldAutoUpdate = false; room.scene.matrixAutoUpdate = false;
@@ -385,6 +395,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         warming = false;
       }
     }
+    if (signal?.aborted) {
+      room.dispose(); room = null; lighting?.setRoom(null, post); busy = false;
+      return;
+    }
     timer.reset();
     tour = null; view = viewTarget = SHOT; t0 = uTime.value;
     focus.f = 1; focus.arc = false;
@@ -402,7 +416,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     if (!room?.read) return false;
     if ((fly && room.terminal) || focus.pick?.reads) setFocus(room.terminal ?? null);
     const here = room, pick = await room.read(url, fly, source);
-    if (pick && room === here) setFocus(pick);
+    if (pick && room === here && (!pendingRead || pendingRead.url === url)) setFocus(pick);
     return !!pick;
   }
 
@@ -579,7 +593,18 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       if (Q.has('focus')) setTimeout(() => setFocus(room?.picks[num('focus', 0)] ?? null), 300);
       frame();
     },
-    dispose() { started = false; queue.clear(); releaseProbe(); ahead?.abort(); cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); post.dispose(); mirror.rt.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
+    dispose() {
+      started = false;
+      queue.clear(); releaseProbe(); ahead?.abort(); cancelAnimationFrame(raf);
+      if (leaving) clearTimeout(leaving);
+      room?.dispose(); room = null;
+      const finish = () => {
+        lighting?.dispose(); post.dispose(); mirror.rt.dispose();
+        programsOf(renderer).dispose(); renderer.dispose();
+      };
+      if (bloomBuild) void bloomBuild.then(finish);
+      else finish();
+    },
     enter,
     room: roomState,
     reads: (url) => !!room?.reads(url),
@@ -628,11 +653,16 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     wideAtRest,
     hintTurnDone,
     reader,
+    previewRead(room, url) {
+      if (url === (pendingRead?.url ?? null) && (!url || room === pendingRead?.room)) return;
+      pendingRead = url ? { room, url } : null;
+      reader.poll();
+    },
     readAt,
     closeReader() { if (focus.pick?.reads) back(); },
     jump() { },
     readerScrollTo() { },
-    frameOf: () => room?.reader?.frame() ?? null,
+    frameOf: () => pendingRead ? readerFrame(W, readerBounds(W, H)) : room?.reader?.frame() ?? null,
     routeCard() {
       const i = focus.pick?.station;
       return !busy && !leaving && i != null ? room?.routeCard?.(i) ?? null : null;

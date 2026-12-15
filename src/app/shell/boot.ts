@@ -1,8 +1,9 @@
 // The start of the station page: the Station, the page layer under the router, the address and the room in agreement, the failures and the test hooks.
 import type { Component } from 'solid-js';
 import { exhibit, linkedModel } from '../../content/locations.ts';
+import { keepPassage } from '../../content/reading-place.ts';
 import { furnish } from '../../content/site.js';
-import { land, selectedModel, transit } from '../../flight/transit.ts';
+import { connectDoors, land, openingNote, selectedModel, transit } from '../../flight/transit.ts';
 import { DEV, params } from '../../engine/dev.js';
 import { createStation } from '../../engine/station.ts';
 import type { Content, Focused, RoomId, SiteData, Station, StationHost } from '../../engine/types.ts';
@@ -28,20 +29,26 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const html = document.documentElement, plain = () => !html.classList.contains('station');
   let st: Station | null = null, layer: Mounted | null = null, failed = false;
+  let inflight: { id: RoomId; cancel: AbortController } | null = null;
   function fail(detail: string) {
     if (failed || document.getElementById('loader')?.dataset.failed) return;
     failed = true;
+    cancelEntry();
+    keepPassage();
     st?.setActive(false);
     console.error(detail);
     if (document.getElementById('page')) window.stationPlain('load');
     if (layer) layer.fail(failureWords()); else showFailure();
     if (!document.getElementById('page')) coverFailure();
   }
-  addEventListener('error', (e) => fail('ERROR: ' + (e.message || 'failed to start')));
+  addEventListener('error', (e) => {
+    if (!e.error && e.message.startsWith('ResizeObserver loop')) return;
+    fail('ERROR: ' + (e.message || 'failed to start'));
+  });
   addEventListener('unhandledrejection', (e) => fail('ERROR: ' + ((e.reason as Error | undefined)?.message || e.reason || 'failed to load')));
   const [content, site] = await data;
   const requested = location.pathname.replace(/\/index\.html$/, '/');
-  if (/^\/blog\/[^/]+\/$/.test(requested) && document.querySelector('#page article.post') &&
+  if (/^\/blog\/[^/]+\/$/.test(requested) && document.querySelector('#page article.post, .first-article article.post') &&
       !site.posts.some(({ url }) => url === requested)) {
     stayPlain('The library index does not include this article.', 'load');
     return;
@@ -61,7 +68,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   if (dir !== location.pathname) history.set({ value: here, replace: true });
   const own = new Set<string>();
   let write: ((url: string, replace: boolean) => void) | null = null;
-  let started = false, inflight = false, silent = 0, unturn: (() => void) | null = null, input: Input | null = null;
+  let started = false, silent = 0, unturn: (() => void) | null = null, input: Input | null = null;
   const route = () => {
     const where = split(here), next = routeOf(where);
     const saved = history.get() === here ? savedReading(where.pathname + where.hash) : null;
@@ -71,7 +78,8 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     }
     return next;
   };
-  const busy = () => inflight || failed;
+  const busy = () => !!inflight || failed;
+  function cancelEntry() { inflight?.cancel.abort(); }
   const isRoom = (id: unknown): id is RoomId => typeof id === 'string' && Object.hasOwn(content.rooms, id);
 
   const host: StationHost = {
@@ -100,13 +108,19 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
 
   function go(url: string, replace = false) {
     here = url;
-    if (!write) { history.set({ value: url, replace }); return; }
+    if (!write) { history.set({ value: url, replace }); rememberModel(); return; }
     own.add(url);
     write(url, replace);
   }
+  function rememberModel() {
+    if (here !== urlFor('projects') || history.get() !== here || station.room.get().id !== 'projects') return;
+    const f = station.focused.get();
+    if (!f?.reads && f?.offeredPath && f.name !== savedStop('projects')) saveReading(null, { room: 'projects', pick: f.name });
+  }
   function remember(link?: HTMLAnchorElement) {
-    const place = readerPort.place(link), room = station.room.get().id;
-    const pick = link?.matches('.field-study, .project-link') && station.focused.get()?.name;
+    const place = readerPort.place(link), room = station.reader.get().opening ?? station.room.get().id;
+    const f = station.focused.get();
+    const pick = (link?.matches('.field-study, .project-link') || (room === 'projects' && f?.offeredPath)) && f?.name;
     saveReading(place && room ? { ...place, room, source: station.reader.get().source } : place, room && pick ? { room, pick } : undefined);
   }
   function lead(id: RoomId, link?: HTMLAnchorElement) {
@@ -120,7 +134,8 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     arrived(address) {
       const mine = own.has(address);
       own.clear();
-      if (mine || address === here) return;
+      if (mine) { rememberModel(); return; }
+      if (address === here) return;
       here = address;
       if (started) reconcile();
     },
@@ -128,9 +143,30 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   const heard = () => sink.arrived(location.pathname + location.search + location.hash);
   addEventListener('popstate', heard);
 
+  connectDoors((path, hash) => {
+    if (failed || plain()) return;
+    const to = routeOf({ pathname: path, hash: '' });
+    if (to.read && !titles.has(to.read)) { location.assign(path + '?view=read' + hash); return; }
+    go(path + search + hash);
+    reconcile();
+  });
+
+  function preview(r: ReturnType<typeof route>) {
+    const article = r.read && titles.has(r.read.split('#')[0]) && !plain() ? r.read : null;
+    openingNote(article?.split('#')[0] ?? '');
+    station.previewRead(r.id, article);
+    document.title = (article && titles.get(article.split('#')[0])) || content.rooms[r.id].title;
+  }
+
   function reconcile() {
-    if (busy()) return;
+    if (failed) return;
     const r = route();
+    if (inflight) {
+      if (!plain()) transit(r.id, split(here));
+      if (inflight.id !== r.id) inflight.cancel.abort();
+      preview(r);
+      return;
+    }
     if (r.id !== station.room.get().id) { void enterRoom(r.id); return; }
     if (plain()) return;
     const f = station.focused.get();
@@ -139,9 +175,12 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
       else readPost(r.read, false);
     } else if (f?.reads) {
       const now = split(here), model = linkedModel(now.pathname, now.search);
-      const target = model && station.picks.get().find((p) => p.surface === 'model' && p.path === '/portfolio/' + model + '/');
-      if (target) station.focus(target.id, { travel: false });
-      else back();
+      if (r.id !== 'projects') return back();
+      const previous = history.get() === here ? savedStop(r.id) : null;
+      const target = station.picks.get().find((p) => model
+        ? p.surface === 'model' && p.path === '/portfolio/' + model + '/'
+        : previous && p.name === previous);
+      station.focus(target?.id ?? null, { travel: false });
     }
   }
   function syncUrl() {
@@ -154,7 +193,10 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     if (model) {
       if (f?.offeredPath !== '/portfolio/' + model + '/') go(url, true);
     } else if (now.pathname + now.search === url.split('#')[0]) {
-      if (!read) saveReading(null);
+      if (!read) {
+        if (id0 === 'projects' && f?.offeredPath) rememberModel();
+        else saveReading(null);
+      }
       if (now.hash !== (id ? `#${id}` : '')) go(url, true);
     }
     else go(url);
@@ -162,8 +204,6 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   }
   function readPost(url: string, fly: boolean) {
     silent++;
-    const at = url.split('#')[1];
-    if (at) readerPort.scrollTo(at);
     try { return station.readAt(url, { fly, source: fly ? undefined : savedReading(url)?.source }); } finally { silent--; }
   }
   function onLink(href: string | null, link?: HTMLAnchorElement): boolean | void {
@@ -171,6 +211,22 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     const room = station.room.get().id;
     const u = new URL(href, location.origin), [at] = roomAt(u.pathname.replace(/\/?$/, '/')), to = routeOf(u);
     if (u.origin !== location.origin || (!at && u.pathname !== '/')) return false;
+    if (link?.classList.contains('reader-room')) {
+      remember(link);
+      if (inflight) {
+        go(urlFor(to.id));
+        transit(to.id, split(here), true);
+        reconcile();
+      } else if (room !== to.id) lead(to.id, link);
+      else station.focus(null, { travel: false });
+      return;
+    }
+    if (inflight) {
+      remember(link);
+      go(linkedModel(u.pathname, u.search) ? u.pathname + u.search : u.pathname + search + u.hash);
+      reconcile();
+      return;
+    }
     if (linkedModel(u.pathname, u.search)) {
       if (busy()) return;
       remember(link);
@@ -188,12 +244,34 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
     if (to.id === room) readPost(to.read, true);
     else { go(to.read.split('#')[0] + search + u.hash); reconcile(); }
   }
-  function back() { station.back(); }
-  async function enterRoom(id: RoomId) {
+  function back() {
+    if (inflight && station.reader.get().opening) {
+      remember();
+      go(urlFor(route().id));
+      reconcile();
+    } else station.back();
+  }
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && inflight && station.reader.get().opening) {
+      event.preventDefault();
+      back();
+    }
+  });
+  async function enterRoom(id: RoomId): Promise<void> {
     if (busy() || !isRoom(id) || id === station.room.get().id) return;
-    inflight = true;
+    const cancel = new AbortController();
+    inflight = { id, cancel };
     transit(id, split(here));
-    try { await station.enter(id, { want: route().read?.split('/')[2], selectedModel }); } catch (e) { inflight = false; fail('ERROR: ' + message(e)); return; }
+    preview(route());
+    try {
+      await station.enter(id, { want: route().read?.split('/')[2], selectedModel, signal: cancel.signal });
+    } catch (e) {
+      if (!cancel.signal.aborted) { inflight = null; fail('ERROR: ' + message(e)); return; }
+    }
+    if (cancel.signal.aborted) {
+      inflight = null;
+      return enterRoom(route().id);
+    }
     const arrival = land(id);
     if (arrival && !route().read && route().id === id && !plain()) {
       const key = arrival.chosen || arrival.target, previous = !key && history.get() === here && savedStop(id);
@@ -208,9 +286,9 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
       });
     }
     if (station.turn && input) unturn = input.turning(station.turn);
-    document.title = content.rooms[id].title;
+    document.title = station.reader.get().title || content.rooms[id].title;
     document.body.classList.toggle('bright', !!content.rooms[id].bright);
-    inflight = false;
+    inflight = null;
     reconcile();
   }
 
@@ -232,7 +310,15 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   layer = await Promise.all([pageLayer, demo])
     .then(([page, Demo]) => page.mount(document.getElementById('app') as HTMLElement, { station, page: options, demo: Demo, content, addresses: sink, history }))
     .catch((e: unknown) => { why = message(e); return null; });
-  if (!layer) { station.dispose(); stayPlain('The page layer did not start: ' + why, 'load'); return; }
+  if (!layer) {
+    failed = true;
+    station.setActive(false);
+    cancelEntry();
+    stayPlain('The page layer did not start: ' + why, 'load');
+    await entering;
+    station.dispose();
+    return;
+  }
   const mounted = layer;
   if (failed) {
     mounted.fail(failureWords());

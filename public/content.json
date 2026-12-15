@@ -81,7 +81,7 @@
       "credit": true,
       "kicker": "A03   /   LIBRARY",
       "headline": ["Field notes"],
-      "sub": ["Notes from my homelab on GPU memory, Linux and infrastructure."],
+      "sub": ["What I learned from a missing box, three hard resets and a cloud I can erase."],
       "cta": "Choose a field note",
       "cue": { "pointer": "CLICK TO CHOOSE A BOOK", "touch": "TAP TO CHOOSE A BOOK" },
       "facts": [["DECK", "A03"], ["IN THE CATALOGUE", "{count} VOLUMES"]],

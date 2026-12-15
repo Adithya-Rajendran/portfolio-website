@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { escape } from '@solidjs/web';
 import { article } from '../../app/components/article/Article.tsx';
+import { pilotShots } from '../../content/scene-memory.ts';
 import { study, projectLink } from '../../content/locations.ts';
 import { configurations, detector } from '../../content/experiments.ts';
 import type { BlogView, Comparison, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, View } from '../../app/components/article/types.ts';
@@ -257,7 +258,7 @@ function projectContext(slug: string, site: Site, doc?: Doc): ProjectView['conte
   };
   if (slug === 'robot-scene-memory' && doc?.ids.has('what-the-first-pilot-changed')) return {
     heading: '45/48 → 48/48 on the same 12 photos',
-    detail: 'I fixed two false removals and one uncertain call. The camera stayed fixed. Testing on new shelf arrangements is next.',
+    detail: 'I fixed two false removals and one uncertain call using the same photos. I tested new camera views separately in simulation.',
     label: 'See what went wrong', url: '/portfolio/' + slug + '/#what-the-first-pilot-changed',
   };
   const link = projectLink(slug);
@@ -307,12 +308,7 @@ export function projectPage(shell: string, p: Rec, doc: Doc, profile: Rec, site:
     cover = { id: figureId, img, caption: p.cover_caption || null };
     if (p.slug === 'robot-scene-memory' && p.cover === '12840419b409b9b20e54683e668a4d2a76e26f67-1536x864.jpg') {
       img.sizes = '(max-width: 610px) 250vw, 1536px';
-      cover.shelf = [
-        { label: 'All visible', description: 'The yellow boxes mark four targets. The chess clock sits on the upper left.' },
-        { label: 'Cup hidden', description: 'The detector found the canister blocking the upper cup. The verifier correctly called the cup hidden.' },
-        { label: 'Mug hidden', description: 'A book hides the mug. The detector missed the book, so my verifier first reported a removal.' },
-        { label: 'Clock gone', description: 'I removed the clock and the canister together. That confused my sharpness check. The first answer was “unknown.”' },
-      ];
+      cover.shelf = pilotShots.map(({ label, description }) => ({ label, description }));
     }
     card = [SITE + img.src, img.width, img.height, p.cover_alt || p.title];
   }

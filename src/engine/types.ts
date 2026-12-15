@@ -43,6 +43,7 @@ export interface ClockView {
 }
 
 export interface EnterOptions {
+  signal?: AbortSignal;
   want?: string;
   selectedModel?: () => { model: string; study: boolean } | undefined;
 }
@@ -109,6 +110,7 @@ export interface StationPick {
 }
 
 export interface ReaderInfo {
+  opening?: RoomId;
   source?: string;
   state: ReaderState;
   url: string | null;
@@ -426,6 +428,7 @@ export interface Station {
   hintTurnDone: Readable<boolean>;
 
   reader: Readable<ReaderInfo>;
+  previewRead(room: RoomId, url: string | null): void;
   readAt(url: string, options?: { fly?: boolean; source?: string }): Promise<boolean>;
   closeReader(): void;
   jump(anchor: string): void;

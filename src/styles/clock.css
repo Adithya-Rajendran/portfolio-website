@@ -54,6 +54,22 @@ body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #
 .camera-controls > div { display: grid; grid-template-columns: 1.17fr 1fr; gap: 8px; margin-top: 9px; }
 #clock-test :is(.camera-controls:not([data-revealed]) .move-clock, [data-revealed] .read-clock) { background: var(--cy); color: #011220; border-color: var(--cy); }
 #clock-test :is(.camera-controls:not([data-revealed]) .move-clock, [data-revealed] .read-clock):is(:hover, :focus-visible) { background: #cff6ff; color: #011220; }
+#clock-test[data-review] { justify-content: flex-start; gap: 0; background: #010a13ec; }
+#clock-test[data-review] > :is(.tracked, section) { display: none; }
+#clock-test .evidence-wait { margin: auto; }
+#clock-test #clock-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#clock-test .see-evidence {
+  margin-top: 14px; padding: 3px 13px 3px 3px; display: inline-flex; gap: 12px; align-items: center;
+  background: #051628eb; border: 1px solid #badbe44d; text-align: left; letter-spacing: -.015em;
+}
+#clock-test .see-evidence:hover { border-color: var(--cy); background: #0d263a; }
+.see-evidence em {
+  display: block; font: 500 11px/1.45 var(--mono); color: var(--am);
+  letter-spacing: .045em; text-transform: uppercase;
+}
+.see-evidence > span:last-child { color: var(--cy); font-size: 19px; margin-left: auto; }
+.clock-thumb { position: relative; overflow: hidden; border-radius: 3px; width: 76px; height: 47px; background: var(--night); flex: none; }
+.clock-thumb img { position: absolute; width: 520%; left: -34%; top: -85%; }
 #clock-test .tracked {
   --tone: #ffb37a; position: absolute; left: 0; top: 0; color: var(--tone);
   filter: drop-shadow(0 1px 3px #041120); pointer-events: none;
@@ -105,4 +121,42 @@ body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #
   .camera-controls > div { margin-top: 0; }
   .camera-controls label { gap: 8px; }
   .tracked > div { font-size: .72rem; }
+}
+
+:is(#clock-test, #experiment) > header .trial-projects { color: var(--cy); gap: 7px; flex: none; min-height: 44px; }
+:is(#clock-test, #experiment) > header > p { margin-right: auto; margin-left: 10px; }
+@media (max-width: 679px) {
+  :is(#clock-test, #experiment) > header > p { margin: 0 auto; text-align: center; }
+  :is(#clock-test, #experiment) > header p span { display: none; }
+  :is(#clock-test, #experiment) > header button { padding-inline: 8px; gap: 6px; white-space: nowrap; }
+}
+@media (max-width: 439px) {
+  :is(#clock-test, #experiment) > header > p { font-size: 10px; }
+  #experiment > header > p { display: none; }
+  #clock-test .see-evidence { margin-top: 8px; width: 100%; gap: 9px; padding-right: 9px; }
+  .clock-thumb { width: 64px; height: 40px; }
+  .see-evidence em { font-size: 10px; }
+}
+@media (max-width: 379px) {
+  #clock-test > header > p { font-size: 9px; text-transform: none; }
+  #clock-test > header .trial-projects svg { display: none; }
+  #clock-test > header button { padding-inline: 6px; font-size: 13px; }
+  #clock-test .see-evidence { font-size: 13px; }
+  .clock-thumb { width: 52px; height: 36px; }
+}
+@media (max-height: 645px) {
+  #clock-test .see-evidence { margin-top: 5px; font-size: 13px; padding-block: 2px; }
+  .clock-thumb { width: 59px; height: 37px; }
+  .see-evidence em { font-size: 10px; }
+}
+@media (max-height: 420px) {
+  #clock-test .see-evidence { width: 100%; padding-inline: 4px; gap: 6px; }
+  #clock-test .question p { font-size: .82rem; }
+  #clock-test .camera-controls input { height: 44px; }
+}
+@media (max-height: 359px) {
+  #clock-test > section { padding-bottom: 4px; }
+  #clock-test .question h2 { font-size: 19px; }
+  #clock-test .question p { font-size: .8rem; line-height: 1.27; }
+  .clock-thumb { width: 50px; height: 35px; }
 }

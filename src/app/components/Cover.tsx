@@ -20,7 +20,7 @@ function releasePreview(ready: boolean) {
   const clear = (event?: TransitionEvent) => {
     if ((event && event.target !== cover) || getComputedStyle(cover).visibility !== 'hidden') return;
     cover.removeEventListener('transitionend', clear);
-    for (const picture of cover.querySelectorAll('picture')) {
+    for (const picture of cover.querySelectorAll('picture[data-room]')) {
       picture.querySelector('img')?.removeAttribute('src');
       for (const source of picture.querySelectorAll('source')) source.removeAttribute('srcset');
       picture.remove();

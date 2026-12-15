@@ -9,6 +9,7 @@ const signs: Record<string, string> = {
   'local-coding-agent-benchmarks': 'Local AI',
   homelab: 'Homelab',
   'personal-website': 'Arcadia',
+  'hidden-or-gone': 'Hidden or gone?',
   'kubernetes-on-the-nvidia-dgx-spark': 'MicroK8s',
   'running-gui-apps-in-lxc-containers': 'LXD apps',
   'my-homelab': 'Homelab',
@@ -32,8 +33,8 @@ function words(value: string) {
 }
 
 const milestones: Record<string, string> = {
-  'sjsu-2026': 'I study robotics and AI in the M.S. Engineering program at San José State.',
-  'canonical-2024': 'I led private cloud deployments with OpenStack, Kubernetes and Ceph at Canonical.',
+  'sjsu-2026': 'I built a camera rig and tested robot perception across 16 simulated layouts.',
+  'canonical-2024': 'I led multi-rack cloud deployments and a multi-site MAAS rollout at Canonical.',
   'tcr-2023': 'As a cybersecurity intern, I checked cloud configurations against compliance requirements.',
   'ucsc-2019': 'I studied computer science at UC Santa Cruz, from network security to AI.',
 };
@@ -53,7 +54,7 @@ export function result(pick: StationPick) {
 
 const evidence: Record<string, string> = {
   'driving-detection-evaluation': 'One NMS flag moved YOLO26m from 26.2 to 27.8 AP on KITTI.',
-  'robot-scene-memory': 'I corrected three errors, from 45/48 to 48/48 on the same 12 photos.',
+  'robot-scene-memory': 'Simulated arm · The detector missed the clock in all ten photos where it was visible.',
   'local-coding-agent-benchmarks': 'Seven local setups solved 8 to 13 of the same 18 tasks on a GX10.',
   homelab: 'Three Raspberry Pis provision my OpenStack lab over PXE.',
   'personal-website': 'Two rotating decks, six public rooms and 30 engineering drawings.',

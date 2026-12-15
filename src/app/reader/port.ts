@@ -8,7 +8,7 @@ export interface ReaderView {
   place(link?: HTMLAnchorElement): ReadingPlace | null;
 }
 
-export const FIRST_PATH = location.pathname;
+export const FIRST_PATH = globalThis.location?.pathname ?? '/';
 
 let follow: Follow = () => false;
 let titled: (path: string, title: string) => void = () => {};

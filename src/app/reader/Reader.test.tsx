@@ -281,23 +281,25 @@ describe('Reader', () => {
     const { host, open, tick } = show();
     const url = '/portfolio/driving-detection-evaluation/';
     await open(url, true);
-    for (const width of [280, 320, 360, 390]) {
+    for (const width of [280, 320, 354, 360, 375, 379, 390]) {
       await page.viewport(width, 640);
       tick({ ...AT_REST, width: width - 16, transform: 'translate(8px, 6px)' });
       await settle();
       const row = host().querySelector<HTMLElement>('.reader-head')!;
       expect(row.scrollWidth).toBe(row.clientWidth);
-      const targets = ['.reader-jump', '.reader-study', '.reader-close'].map((s) => row.querySelector<HTMLElement>(s)!.getBoundingClientRect());
+      const room = row.querySelector<HTMLAnchorElement>('.reader-room')!;
+      expect(room.innerText.trim().toLowerCase()).toBe('projects');
+      expect(readerPort.place(room)).toMatchObject({ control: 'room', url });
+      const targets = ['.reader-room', '.reader-jump', '.reader-study', '.reader-close'].map((s) => row.querySelector<HTMLElement>(s)!.getBoundingClientRect());
       for (const r of targets) {
         expect(r.width).toBeGreaterThanOrEqual(44);
         expect(r.height).toBeGreaterThanOrEqual(44);
       }
-      expect(targets[0].right).toBeLessThan(targets[1].left);
-      expect(targets[1].right).toBeLessThan(targets[2].left);
+      for (let i = 1; i < targets.length; i++) expect(targets[i - 1].right).toBeLessThan(targets[i].left);
     }
     const button = host().querySelector<HTMLAnchorElement>('.reader-study')!;
     expect(button.getAttribute('aria-label')).toBe('Flip the result in 3D');
-    expect(readerPort.place(button)).toMatchObject({ study: true, url });
+    expect(readerPort.place(button)).toMatchObject({ control: 'study', url });
     await userEvent.click(button);
     expect(follow).toHaveBeenCalledWith('/portfolio/?view=3d&model=driving-detection-evaluation&try=1', button);
     await open(HERE);

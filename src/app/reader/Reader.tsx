@@ -9,7 +9,7 @@ import { ScrollArea } from '../ui/ScrollArea.tsx';
 import { Progress } from '../ui/Progress.tsx';
 import type { Notes } from '../ui/Toast.tsx';
 import { articleFor } from './article.ts';
-import { savedReading } from '../routes/history.ts';
+import { savedReading, saveReading } from '../routes/history.ts';
 import { clipOf, offScreen } from './place.ts';
 import { readerPort } from './port.ts';
 import '../../styles/reader.css';
@@ -48,11 +48,12 @@ export function Reader(): JSX.Element {
   const [heads, setHeads] = createSignal<Head[]>([]);
   const [current, setCurrent] = createSignal(-1);
   const [fraction, setFraction] = createSignal(0);
+  const projects = () => !!state.reader().url?.startsWith('/portfolio/');
   const trial = createMemo(() => {
     const path = state.reader().url?.split('#')[0] ?? '';
     return study(/^\/portfolio\/([^/]+)\/?$/.exec(path)?.[1]);
   });
-  const mark = () => content.rooms[state.room().id ?? '']?.nav ?? '';
+  const mark = () => content.rooms[state.reader().opening ?? state.room().id ?? '']?.nav ?? '';
   let host!: HTMLDivElement, head!: HTMLDivElement, rail!: HTMLElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
   let marks: HTMLElement[] = [], goTo: string | null = null;
   let endHeading = -1, atEnd = false;
@@ -111,7 +112,9 @@ export function Reader(): JSX.Element {
     try {
       await navigator.clipboard.writeText(pre?.textContent ?? '');
       b.textContent = words.copied;
-      notesLater().then((n) => n?.ui.note(n.notes, words.copied, COPIED_MS), (e: unknown) => console.error(e));
+      notesLater().then((n) => {
+        if (n && !host.hidden && body.contains(b)) n.ui.note(n.notes, words.copied, COPIED_MS);
+      }, (e: unknown) => console.warn('Copy notice unavailable', e));
       setTimeout(() => { b.textContent = words.copy; }, COPIED_MS);
     } catch {
       b.textContent = words.copy;
@@ -142,6 +145,7 @@ export function Reader(): JSX.Element {
   }
 
   onSettled(() => {
+    let startTop: number | undefined;
     let url: string | null = null, token = 0, ready = false, opened = false, fresh = false, width = 0, height = 0;
     const measure = () => {
       const was = host.hidden;
@@ -158,16 +162,24 @@ export function Reader(): JSX.Element {
     };
     const follow = (info: ReaderInfo) => {
       host.classList.toggle('phone', info.phone);
+      host.toggleAttribute('data-opening', !!info.opening);
       if (info.state === 'closed') { if (url !== null) leave(); return; }
       if (info.url === url) { station.setReaderContentReady(ready, measure()); return; }
-      url = info.url; ready = false; opened = false; fresh = true;
+      url = info.url; ready = false; opened = false; fresh = true; startTop = undefined;
       const mine = ++token, [path, anchor] = (url ?? '').split('#');
       goTo = anchor || null;
       station.setReaderContentReady(false, measure());
-      articleFor(path).then((el) => { if (mine !== token) return; show(el); const h1 = el.querySelector('h1')?.textContent?.trim(); if (h1) readerPort.titled(path, h1); }, (err) => { console.error(err); if (mine === token) show(null); })
+      articleFor(path).then((el) => {
+        if (mine !== token) return;
+        startTop = el.closest('.first-article .reader-scroll')?.scrollTop;
+        show(el);
+        const h1 = el.querySelector('h1')?.textContent?.trim();
+        if (h1) readerPort.titled(path, h1);
+      }, (err) => { console.error(err); if (mine === token) show(null); })
         .finally(() => { if (mine !== token) return; flush(); ready = true; station.setReaderContentReady(true); place(); });
     };
     const place = () => {
+      if (!ready && station.reader.get().opening) return;
       const f = station.frameOf('reader');
       if (!f) { if (!host.hidden) host.hidden = true; return; }
       const resized = f.width !== width || f.height !== height;
@@ -178,8 +190,8 @@ export function Reader(): JSX.Element {
         const previous = fresh && url ? savedReading(url) : null;
         const asked = readerPort.takeFirst(), at = goTo ?? asked;
         goTo = null;
-        if (fresh) { fresh = false; scroll.scrollTop = previous?.top ?? 0; }
-        if (at && !previous) jump(at, 'instant');
+        if (fresh) { fresh = false; scroll.scrollTop = previous?.top ?? startTop ?? 0; }
+        if (at && !previous && startTop === undefined) jump(at, 'instant');
       }
       host.style.transform = f.transform;
       host.style.visibility = offScreen(f, innerWidth, innerHeight) ? 'hidden' : '';
@@ -189,13 +201,15 @@ export function Reader(): JSX.Element {
         opened = true; host.style.clipPath = ''; host.classList.add('open');
         const previous = url && savedReading(url);
         const link = previous && previous.link >= 0 ? body.querySelectorAll('a')[previous.link]
-          : previous && previous.study ? head.querySelector<HTMLAnchorElement>('.reader-study') : null;
+          : previous && previous.control ? head.querySelector<HTMLAnchorElement>(previous.control === 'study' ? '.reader-study' : '.reader-room') : null;
         if (link) link.focus();
         else scroll.focus({ preventScroll: true });
-        notesLater().catch((e: unknown) => console.error(e));
       }
     };
-    const onResize = () => { if (url !== null) station.setReaderContentReady(ready, measure()); };
+    const onResize = () => {
+      if (url !== null) station.setReaderContentReady(ready, measure());
+      if (station.reader.get().opening) place();
+    };
     follow(station.reader.get());
     const anchor = () => {
       const heading = marks[current()];
@@ -207,17 +221,37 @@ export function Reader(): JSX.Element {
       return heading?.closest('section.entry[id]')?.id ?? heading?.id ?? (marks.length ? '' : undefined);
     };
     const position = (link?: HTMLAnchorElement) => url && ready && !host.hidden && (opened || (link && host.contains(link)))
-      ? { url, top: scroll.scrollTop, anchor: anchor(), link: link ? [...body.querySelectorAll('a')].indexOf(link) : -1, ...(link?.classList.contains('reader-study') && { study: true }) }
+      ? {
+          url, top: scroll.scrollTop, anchor: anchor(), link: link ? [...body.querySelectorAll('a')].indexOf(link) : -1,
+          control: link?.classList.contains('reader-study') ? 'study' as const : link?.classList.contains('reader-room') ? 'room' as const : undefined,
+        }
       : null;
     const stops = [station.reader.subscribe(follow), station.onFrame(place), readerPort.attach({ jump, place: position })];
+    const keepPlace = () => {
+      if (!url || !scroll.scrollTop || url.split('#')[0] !== location.pathname || !/^\/(?:portfolio|blog)\/[^/]+\/$/.test(location.pathname)) return;
+      const place = position();
+      if (place) saveReading({ ...place, source: station.reader.get().source });
+    };
+    scroll.addEventListener('scrollend', keepPlace);
     addEventListener('resize', onResize);
-    return () => { removeEventListener('resize', onResize); for (const stop of stops) stop(); };
+    return () => {
+      scroll.removeEventListener('scrollend', keepPlace);
+      removeEventListener('resize', onResize);
+      for (const stop of stops) stop();
+    };
   });
 
   return (
     <div id="reader" role="region" aria-label={words.label} hidden ref={(el) => { host = el; }} onClick={onClick}>
       <div class="reader-head" ref={(el) => { head = el; }}>
-        <span class="reader-mark">{mark()}</span>
+        <Show when={projects()} fallback={<span class="reader-mark">{mark()}</span>}>
+          <a class="reader-room" href="/portfolio/" aria-label="All projects" title="Return to the project room">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M2 2h4.5v4.5H2z M9.5 2H14v4.5H9.5z M2 9.5h4.5V14H2z M9.5 9.5H14V14H9.5z" />
+            </svg>
+            <span><span>All </span>projects</span>
+          </a>
+        </Show>
         <span class="reader-title">{title()}</span>
         <Show when={heads().length}>
           <label class="reader-jump">

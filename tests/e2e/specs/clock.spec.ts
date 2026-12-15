@@ -72,6 +72,40 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
     expect(contrast, 'reset label contrast under the pointer').toBeGreaterThanOrEqual(4.5);
   }
   await snapshot('Clock in view');
+  const study = page.locator('#clock-test');
+  await activate(study.locator('.see-evidence'));
+  await expect(study).toHaveAccessibleName('What did the detector miss?');
+  await expect(study.locator('[data-study="photos"]')).toBeFocused();
+  await expect(study.locator('.shelf-shot img')).toBeVisible();
+  await expect(study.locator('.decision-data h3')).toHaveText('Missed');
+  await activate(study.locator('.revise-decision'));
+  await expect(study.locator('.decision-data h3')).toHaveText('Present');
+  await activate(study.locator('[data-case="2"]'));
+  await expect(study.locator('.decision-data h3')).toHaveText('Removed');
+  await activate(study.locator('.revise-decision'));
+  await expect(study.locator('.decision-data h3')).toHaveText('Hidden');
+  await activate(study.locator('.next-case'));
+  await expect(study).toHaveAccessibleName('Would you erase the box?');
+  await expect(study.locator('.twin-shot img')).toBeVisible();
+  await expect(study.locator('.decision-data h3')).toHaveText('Box visible');
+  for (const [state, answer] of [['hidden', 'False deletion'], ['removed', 'Correct removal']]) {
+    await activate(study.locator('[data-scene="' + state + '"]'));
+    await expect(study.locator('.decision-data h3')).toHaveText(answer);
+    await expect(study.locator('.decision-data span')).toContainText('answered “removed”');
+  }
+  await activate(study.locator('.next-case'));
+  const counts = study.locator('.case-counts strong');
+  await expect(counts).toHaveText(['12 / 96 kept', '66 / 96 removed']);
+  await activate(study.locator('[data-filter]'));
+  await expect(counts).toHaveText(['0 / 96 kept', '51 / 96 removed']);
+  await activate(study.locator('[data-replication]'));
+  await expect(counts).toHaveText(['2 / 64 kept', '35 / 64 removed']);
+  await expect(study.locator('.case-answer')).toContainText('prevented 4 false deletions but missed 9 more');
+  await expect(study.getByRole('link', { name: /Read the field note/ })).toHaveAttribute('href', '/blog/hidden-or-gone/');
+  if (profile.phone) await activate(study.locator('.case-tabs > button').first());
+  else await page.keyboard.press('Escape');
+  await expect(study.locator('.see-evidence')).toBeFocused();
+  await viewpoint(panel, 100);
   await activate(reset);
   await viewpoint(panel, 0);
   expect(await distance()).toBeLessThan(.01);
@@ -111,7 +145,7 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   await expect(panel).toBeHidden();
   await expect(page.locator('#reader article h1')).toHaveText(project.title, long);
   await expect(page).toHaveURL(viewPath(project.url));
-  await expect(page.locator('#reader .post-body')).toContainText('The current pilot uses one viewpoint');
+  await expect(page.locator('#reader .post-body')).toContainText('I took one reference photo and 12 test photos.');
   const photos = page.locator('#reader.open .shelf-photos');
   await expect(photos).toBeVisible();
   const controls = photos.locator('summary');

@@ -15,7 +15,7 @@ const routes = {
 
 const models = {
   rover: ['detectors', 'A small rover on the driving detection stand.'],
-  clock: ['robot', 'A robot arm behind a chess clock and a movable screen.'],
+  clock: ['robot', 'A simulated robot arm behind a chess clock and a movable screen.'],
   compute: ['coding agents', 'The GB10 model with its exposed heat sink.'],
   cloud: ['OpenStack', 'A server rack in the fabrication bay.'],
   wheel: ['Arcadia Station', 'The station model on its rotating platform.'],

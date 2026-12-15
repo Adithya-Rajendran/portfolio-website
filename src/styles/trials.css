@@ -74,6 +74,17 @@
 #experiment .study-switch [aria-disabled="true"] { cursor: default; }
 #experiment .study-switch.chain button { min-width: max-content; padding-inline: 8px; }
 #experiment .study-switch.chain button:last-child { flex-grow: 1.35; }
+#experiment .study-switch.priorities button { padding-inline: 5px; font-size: clamp(13px, 1.08vw, 16px); }
+#experiment .priorities button:last-child { flex-grow: 1.45; }
+#experiment .rack > div { gap: 7px; }
+#experiment .rack > div:has(.rebuild) { display: grid; grid-template-columns: auto 1fr auto; }
+#experiment .rack > div:has(.rebuild) strong { font-size: clamp(22px, 1.99vw, 32px); letter-spacing: -.02em; white-space: nowrap; }
+#experiment .rack > div:has(.rebuild) em { font-size: 13px; }
+#experiment .rack > div:has(.rebuild) button { padding-inline: 7px; font-size: .87rem; }
+#experiment .rack .rebuild { color: var(--cy); border-color: var(--cy); }
+#experiment .slot-lights i[data-stuck] { background: var(--am); box-shadow: 0 0 0 1px #5f2604, 0 0 9px 4px #ff983ea8; }
+#experiment footer .project-link { text-wrap: balance; color: var(--cy); justify-content: center; }
+#experiment .study-switch.fault button { padding-inline: 8px; }
 #experiment .bench-select button { padding: 0; width: 44px; font-size: 26px; }
 #experiment .bench-select select { padding-inline: 10px; }
 .detector-meter { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -216,7 +227,7 @@
   #experiment footer :is(button, a) { flex: 1; justify-content: center; }
   #experiment .bench dt, #experiment .detector-meter span { font-size: .665rem; }
   #experiment .bench-select select { font-size: .825rem; }
-  #experiment .bench-select button { width: 39px; }
+  #experiment .bench-select button { width: 44px; }
   #experiment small { font-size: .75rem; }
   .slot-lights i { width: 6px; }
 }
@@ -233,7 +244,41 @@
   #experiment[data-model="wheel"] section { padding-block: 3px; gap: 5px; }
   #experiment[data-model="wheel"] .gravity i { display: inline; }
 }
-@media (max-height: 335px) {
-  #experiment[data-model="wheel"] :is(.study-switch button, footer button, footer a) { min-height: 38px; }
-  #experiment[data-model="wheel"] .spin-control input { height: 38px; }
+@media (max-height: 455px) and (min-width: 540px), (max-width: 439px) and (max-height: 690px) {
+  #experiment { --gap: 6px; }
+  #experiment .study-brief { font-size: .825rem; line-height: 1.25; }
+  #experiment :is(.priorities,.bench-select,.study-switch) { gap: 4px; }
+  #experiment section .rack p { min-height: 0; line-height: 1.3; }
+  #experiment .rack > div:has(.rebuild) button, #experiment .priorities button { padding-inline: 4px; font-size: .78rem; }
+  #experiment .rack > div:has(.rebuild) em { font-size: 11px; }
+  #experiment section small { line-height: 1.28; }
+  #experiment footer :is(.project-link,.read-study) { font-size: .795rem; padding-inline: 4px; }
+  #experiment .read-study span { display: none; }
+}
+@media (max-height: 389px) and (min-width: 540px) {
+  #experiment { --gap: 5px; --meter: 24px; }
+  #experiment section { padding-block: 2px; }
+  #experiment h2 { font-size: 20px; }
+  #experiment .study-brief { display: none; }
+  #experiment section p, #experiment section .rack p { font-size: .82rem; line-height: 1.25; }
+  #experiment .bench p { min-height: 2.5em; }
+  #experiment .detector-meter { gap: 6px; }
+  #experiment .bench .fixes { margin-block: 4px; }
+  #experiment .study-switch button { padding-block: 4px; }
+  #experiment .bench-select select { padding-inline: 3px; }
+  #experiment .rack > div:has(.rebuild) { gap: 4px; }
+}
+@media (max-height: 355px) and (min-width: 540px) {
+  #experiment { --gap: 4px; }
+  #experiment[data-model="compute"] section > small { display: none; }
+  #experiment[data-model="wheel"] section { gap: 3px; }
+  #experiment .gravity span, #experiment .gravity i { font-size: .74rem; }
+}
+@media (max-width: 360px) and (min-height: 500px) {
+  #experiment section .study-brief { font-size: .8rem; }
+  #experiment section .bench p { line-height: 1.25; min-height: 2.5em; }
+  #experiment .instrument-window { min-height: min(23vh, 138px); margin-bottom: 6px; }
+  #experiment .gpu-label { transform: translate(-52%, 42%); }
+  #experiment .gpu-label i { height: 11px; }
+  #experiment section { max-height: calc(100% - min(23vh, 138px) - 11px); }
 }

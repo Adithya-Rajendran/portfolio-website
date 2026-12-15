@@ -65,6 +65,7 @@ export type RoomWords = RoomText & {
 };
 
 export interface RoomOptions {
+  signal?: AbortSignal;
   renderer: THREE.WebGLRenderer;
   software?: boolean;
   camera: THREE.PerspectiveCamera;

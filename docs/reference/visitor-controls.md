@@ -9,13 +9,13 @@ This reference gives the controls for orbit, the rooms and the drawings.
 
 ## On the standard page
 
-- `Menu` opens the links of the site on a small screen.
+- `Menu` opens the links of the site on a small screen, also after a scroll down the page.
 - `Escape` in the open menu closes it and gives the focus back to `Menu`.
 - The current link has `aria-current="page"` or `aria-current="location"` for a page in its section.
 - `Explore in 3D` opens the room of a page or the article in that room.
 - `Read in 3D` opens the project in the reader in Fabrication.
 - `Orbit in 3D` on the standard home page starts the view of the full station in motion.
-- `Try it in 3D` opens [the camera and the clock](#the-clock-in-fabrication).
+- `Find the clock in 3D` opens [the camera and the clock](#the-clock-in-fabrication).
 - On the home page, `Inspect in 3D` on a project gives the focus to its exhibit in Fabrication.
 - The title of the same project opens its article.
 
@@ -36,7 +36,10 @@ This reference gives the controls for orbit, the rooms and the drawings.
 - A marker on a door opens the next room in 3D.
 - A marker on an exhibit gives its name and selects it for the first frame of the room.
 - `Back` or `Escape` gives the list of markers again.
-- `Read project` opens the standard page of the project before the 3D model loads.
+- `Read project` opens the article in the reader before the 3D model loads.
+- In Fabrication, `Read detector study` and `Read robot pilot` open the two articles.
+- In the Library, `The missing box` opens the note on the test of the camera.
+- `Why boot failed` opens the section on a machine that starts without an address.
 
 ## In a room
 
@@ -116,6 +119,10 @@ The number between these buttons gives the current stop and the number of stops 
 
 In each example, `Back to model` or `Escape` closes the dialog with the project in focus.
 
+`All projects` in the reader and `Projects` in the dialog give the view of the five exhibits.
+
+On a small screen, the two controls show `Projects`.
+
 `Read project` opens the article for that exhibit.
 
 ### Controls of the examples
@@ -124,12 +131,20 @@ In each example, `Back to model` or `Escape` closes the dialog with the project 
 |---|---|---|
 | `Flip the result` | `Multi-label` | The difference in `AP` changes from `−0.70` to `+0.90`. |
 | `Compare runs` | `Previous setup` or `Next setup` | The model shows the minimum free memory for the current test. |
+| `Compare runs` | `Fastest` | The test with the minimum value of `Median` for one task. |
+| `Compare runs` | `Most fixes` | The test with the minimum value of `Median` of the two tests with 13 fixes. |
+| `Compare runs` | `Most free RAM` | The test that kept the most memory free. |
 | `Boot the lab` | `3 Pis`, `Juju` and `OpenStack` | In this sequence the number of active machines goes from 0 to 3, 4 and 7. |
+| `Boot the lab` | `Rebuild cloud` | One machine starts without an address. |
+| `Boot the lab` | `Juju controller` | The message shows that the failure starts before `Juju` can use the machine. |
+| `Boot the lab` | `Switch port` | All 7 machines start with the correct port setting. |
 | `Boot the lab` | `Restart` | The example goes back to 0 active machines. |
 | `Test gravity` | `Spin rate` | The spin changes between 0 and 2.4 `rpm`. |
 | `Test gravity` | `Design speed` | The spin goes to 2 `rpm`. |
 | `Test gravity` | `Pause dots` or `Move dots` | The marks on the two rotors stop or move. |
-| `Test gravity` | `Station plans` | The drawings and the study of the station. |
+| `Test gravity` | `Gravity · AR-301` | The drawing for the speed and the gravity at the floor. |
+| `Test gravity` | `Separate rings` | The two rotors move apart and the link goes to `AR-102`. |
+| `Test gravity` | `Fold wings` | The model folds the solar wings and the link goes to `AR-303`. |
 
 ## The clock in Fabrication
 
@@ -146,6 +161,15 @@ The test in the article used 12 images from one fixed camera position.
 | `Reset view` | The camera goes back to `View A`. |
 
 The number in % gives the part of the clock in view, from 0% to 100%.
+
+`Can you spot the clock?` opens the test data.
+
+| View | Result |
+|---|---|
+| `Real photos` | Four images from the shelf show the initial results and the effect of a change to the code. |
+| `Hidden box` | The two images from the 3D model have the same pixels with the box in position or with the box removed. |
+| `Retest` | The visitor can compare the number of errors with and without the check of the camera position. |
+| `3D view` | The camera goes back to the model. |
 
 ## Keys of a room
 

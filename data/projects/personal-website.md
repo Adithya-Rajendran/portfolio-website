@@ -4,6 +4,7 @@ name: "Arcadia Station"
 summary: "I built an orbital robotics lab for my portfolio. The six rooms, station model and 30 drawings share a set of dimensions. You can test the design by taking a solar wing offline."
 order: 4
 status: active
+role: "I set the design brief, directed the 3D build and tested the site. I used AI to develop the models, code and drawings."
 types: [software]
 technologies: ["Blender", "Cycles", "Python", "Three.js", "TypeScript", "Solid", "Cloudflare Workers"]
 problem: "Could the view from a room agree with the drawing of that room? I wanted to be able to follow a detail all the way from an orbit calculation to a window."

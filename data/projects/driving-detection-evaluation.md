@@ -7,7 +7,7 @@ status: completed
 status_note: "Completed CMPE 249 course study, October 2026."
 types: [research, software]
 technologies: ["Python", "PyTorch", "Ultralytics", "pycocotools", "TensorRT", "Jetson Orin Nano"]
-role: "Evaluation harness, experiments, and analysis"
+role: "I wrote the evaluator, ran the comparisons and measured latency on a Jetson Orin Nano."
 started: 2026-01-01
 ended: 2026-01-01
 date_precision: year

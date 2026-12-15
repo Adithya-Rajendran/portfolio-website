@@ -7,4 +7,6 @@ export async function loadSite() {
 }
 
 export const loadRooms = () => fetch('/content.json').then((r) => r.json());
-export const loadData = (rooms = loadRooms()) => Promise.all([rooms, loadSite()]);
+let catalogue;
+export const siteIndex = () => catalogue ??= loadSite();
+export const loadData = (rooms = loadRooms()) => Promise.all([rooms, siteIndex()]);

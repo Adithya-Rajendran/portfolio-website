@@ -1,4 +1,6 @@
 // KITTI and GX10 measurements, score comparisons and the homelab startup sequence.
+import { bootFailure } from './locations.ts';
+
 export const detector = {
   protocol: { frames: 3769, inputPixels: 640, mappedClasses: 4, pairedImageResamples: 300 },
   reference: 26.9,
@@ -17,6 +19,26 @@ export const configurations = [
   { name: 'Nemotron-3.5-Bolt', engine: 'vLLM', fixes: 8, minutes: 12.6, energy: 404, free: 64 },
   { name: 'Qwen3.8-27B', engine: 'vLLM', fixes: 12, minutes: 18.7, energy: 252, free: 33 },
 ] as const;
+
+export const priorities = [
+  { key: 'minutes', label: 'Fastest', title: 'Lowest median time per task' },
+  { key: 'fixes', label: 'Most fixes', title: 'Most fixes, with the faster median breaking a tie' },
+  { key: 'free', label: 'Most free RAM', title: 'Most memory available at the lowest point' },
+] as const;
+
+export function bestRun(key: typeof priorities[number]['key']) {
+  return configurations.reduce((best, candidate) => {
+    const delta = key === 'minutes' ? best.minutes - candidate.minutes : candidate[key] - best[key];
+    return delta > 0 || (delta === 0 && candidate.minutes < best.minutes) ? candidate : best;
+  });
+}
+
+export const commissioning = {
+  note: bootFailure,
+  symptom: 'One MS-01 sees DHCP traffic but gets no address. Which part would you check first?',
+  controller: 'Juju needs a provisioned host. The failure is earlier. Look at how the switch handles tagged traffic.',
+  port: 'The port was in access mode. It dropped tagged frames. Matching the port to the VLAN lets the host boot.',
+} as const;
 
 export const stack = [
   { label: '3 Pis', nodes: 3, title: 'Start the lab', hint: 'Start with the only machines I install by hand.' },

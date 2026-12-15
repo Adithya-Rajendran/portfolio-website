@@ -12,6 +12,7 @@ if (!out) throw new Error('Usage: node tools/social.mjs OUTPUT_DIRECTORY [--port
 const portfolio = args[0] === '--portfolio';
 if (portfolio) args.shift();
 const art = {
+  'hidden-or-gone': ['clock', 78, 'Robot perception'],
   'dgx-spark-unified-memory-oom-hardening': ['compute', 78, 'ASUS GX10'],
   'kubernetes-on-the-nvidia-dgx-spark': ['portal', 60, 'MicroK8s'],
   'my-homelab': ['cloud', 78, 'Homelab'],

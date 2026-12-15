@@ -59,8 +59,8 @@ export function ordered(projects: Iterable<Rec>): Rec[] {
 const stories = new Map<string, [string, string, string]>([
   ['driving-detection-evaluation', ['Driving perception', 'A sensor rover in the fabrication bay.',
     'I enabled multi-label NMS on 3,769 KITTI frames. YOLO26m rose from 26.2 to 27.8 AP, overtaking its NMS-free head at 26.9.']],
-  ['robot-scene-memory', ['Object memory', 'A robot arm beside a chess clock and books.',
-    'I built a Raspberry Pi camera rig. My verifier twice mistook a hidden object for a missing one. I fixed both cases on the same 12 images.']],
+  ['robot-scene-memory', ['Object memory', 'A simulated robot arm beside a chess clock and books.',
+    'I tested a detector and my verifier on the same 12 images. The detector missed all ten views of the clock. My verifier caught all ten. What about a hidden object?']],
   ['local-coding-agent-benchmarks', ['Local AI', 'The GB10 compute exhibit.',
     'I ran the same 18 tasks on one ASUS GX10. Seven setups fixed 8 to 13 bugs each. I published timings and GPU energy readings.']],
 ]);

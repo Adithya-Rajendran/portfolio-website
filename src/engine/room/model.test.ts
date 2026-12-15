@@ -39,7 +39,9 @@ test('the first room uses exactly one manifest and one early compressed transfer
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   const { model } = await open();
   expect(model.url).toBe(base + '/mobile.glb?v=revision');
-  expect(request.mock.calls).toEqual([[manifest, { cache: 'no-cache' }], [base + '/mobile.glb.gz?v=revision', { priority: 'low' }]]);
+  const signal = request.mock.calls[0][1].signal;
+  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(request.mock.calls).toEqual([[manifest, { cache: 'no-cache', signal }], [base + '/mobile.glb.gz?v=revision', { priority: 'low', signal }]]);
   expect(loader.parseAsync).toHaveBeenCalledWith(bytes.buffer, base + '/');
   expect(loader.loadAsync).not.toHaveBeenCalled();
   primeRoom('writing', gl);
@@ -61,6 +63,19 @@ test('a pending manifest belongs to the loader when the room opens immediately',
   expect(request.mock.calls[1]).toEqual([base + '/mobile.glb.gz?v=13', { priority: 'auto' }]);
   expect(model.url).toBe(base + '/mobile.glb?v=13');
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('an abandoned room cancels the primed download without starting the uncompressed fallback', async () => {
+  const { request, primeRoom, roomFiles, loadModel, loader } = await fixture();
+  primeRoom('writing', gl);
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  const trip = new AbortController();
+  const { model } = await roomFiles(base, true, trip.signal);
+  trip.abort();
+  await expect(loadModel(loader, model)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(request.mock.calls[1][1].signal?.aborted).toBe(true);
+  expect(loader.loadAsync).not.toHaveBeenCalled();
+  expect(loader.parseAsync).not.toHaveBeenCalled();
 });
 
 test('a different destination never consumes the first room manifest', async () => {

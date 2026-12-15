@@ -4,6 +4,7 @@ import { GLOW, CY, V, VERT_UV, uTime } from './kit/index.ts';
 import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
 import { reducedMotion, smoothstep } from './kit/motion.ts';
 import { aimRay, tanHalf } from './kit/view.ts';
+import { readerBounds, readerFrame } from './reader-frame.ts';
 import { createScan } from './opening/scan.ts';
 import { createAssembly } from './opening/assembly.ts';
 import { createReceive } from './opening/receive.ts';
@@ -122,12 +123,9 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
   }
   function layout() {
     const s = current(); if (!s) return pose;
-    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), short = H <= 525, facing = s.facing;
-    const compact = H < 800, inset = Math.round(H * .06);
-    const bottom = short || phone ? 12 : compact ? 52 : Math.max(56, inset);
-    px.top = short ? 56 : phone ? 61 : compact ? 56 : Math.max(64, inset);
-    px.w = Math.round(phone ? W - 12 : short ? W - 34 : W * (W <= 1100 ? .90 : .88));
-    px.h = Math.max(104, Math.round(H - px.top - bottom));
+    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), facing = s.facing;
+    const { top, w, h, bottom } = readerBounds(W, H);
+    px.top = top; px.w = w; px.h = h;
     const span = s.span ?? Math.min(0.6, s.sheet.size[0]), k = span / Math.min(clamp(H * 0.4, 220, 480), W * 0.6), d = k * H / (2 * tan);
     const foot = s.foot(), at = foot.clone().addScaledVector(facing, 0.22), eyeY = foot.y + (H / 2 - bottom * 0.45) * k;
     pose.tgt.set(at.x, eyeY, at.z); pose.pos.copy(pose.tgt).addScaledVector(facing, d);
@@ -233,10 +231,7 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     content,
     frame() {
       if (state === 'closed' || !shown) return null;
-      if (immediate) {
-        const left = Math.round((view()[0] - px.w) / 2);
-        return { width: px.w, height: px.h, transform: `translate(${left}px, ${px.top}px)`, reveal: 1 };
-      }
+      if (immediate) return readerFrame(view()[0], px);
       return { width: px.w, height: px.h, transform: placed, reveal: uReveal.value };
     },
     dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(retire); anchor.removeFromParent(); },

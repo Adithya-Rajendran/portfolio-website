@@ -161,13 +161,13 @@ describe('Site', () => {
   test('test_heading_ids_avoid_the_pages_ids', () => {
     const post = '---\ntitle: "Ids"\ndescription: "Headings named like parts of the page."\npublished: 2026-03-01\n---\n\n'
       + '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n\n## Back\n\n## Ways\n\n## UI SDK popover reset\n\n'
-      + '## Route card\n\n## Experiment\n\n## Study title\n';
+      + '## Route card\n\n## Experiment\n\n## Study title\n\n## Case title\n';
     const o = freshOut();
     generate(['--posts', postsDir({ ids: post }), '--out', o]);
     const sections = JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts.find((p: { slug: string }) => p.slug === 'ids').sections;
     expect(sections.map((x: { id: string }) => x.id)).toEqual([
       'reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2', 'back-2', 'ways-2', 'h-ui-sdk-popover-reset',
-      'route-card-2', 'experiment-2', 'study-title-2',
+      'route-card-2', 'experiment-2', 'study-title-2', 'case-title-2',
     ]);
     const t = new Tree(readFileSync(join(o, 'blog', 'ids', 'index.html'), 'utf8'));
     expect(new Set(t.ids).size).toBe(t.ids.length);
@@ -336,9 +336,10 @@ describe('Site', () => {
     expect(p.sections[1]).toEqual({ id: 'a-third-level-heading-with-code-in-it', title: 'A third-level heading with code in it', level: 3 });
     const list = readFileSync(join(out, 'blog', 'index.html'), 'utf8');
     expect(list).toContain('<title>Writing — Adithya Rajendran</title>');
-    expect(list).toContain('<meta name="description" content="Engineering notes on GPU memory');
+    const lede = 'I write about robot perception, GPU memory and running a private cloud at home.';
+    expect(list).toContain('<meta name="description" content="' + lede);
     expect(list).toContain('"@type": "Blog"');
-    expect(list).toContain('<section class="post-list">\n  <h1>Writing</h1>\n  <p class="post-lede">Engineering notes');
+    expect(list).toContain('<section class="post-list">\n  <h1>Writing</h1>\n  <p class="post-lede">' + lede);
     expect(list).toContain('    <li><a href="/blog/every-construct/">Every construct: a post that uses all of the Markdown the site accepts</a> '
       + '<p>A fixture for the renderer\'s tests.');
     expect(list).toContain('\n        <p class="post-meta"><time datetime="2026-01-15">15 January 2026</time> · 1 min read</p></li>\n  </ol>');

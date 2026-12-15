@@ -8,7 +8,7 @@ import { getTextureQuality, streamHints } from './streaming.ts';
 
 type Geometry = Pick<SceneInfo, 'mobile_model' | 'model_v' | 'model_gzip' | 'v'>;
 type Packed = { url: string; bytes: Promise<ArrayBuffer | null> };
-type Arrival = { base: string; reading: Promise<SceneInfo>; packed?: Packed };
+type Arrival = { base: string; reading: Promise<SceneInfo>; packed?: Packed; controller: AbortController };
 let first: Arrival | null | undefined;
 
 export function compact(software = false) {
@@ -28,8 +28,8 @@ export function roomDetail(base: string, info: Geometry, software = false) {
   return { url: file + version, gzip, shadowSize };
 }
 
-async function readScene(base: string): Promise<SceneInfo> {
-  const response = await fetch(`${base}/scene.json`, { cache: 'no-cache' });
+async function readScene(base: string, signal?: AbortSignal): Promise<SceneInfo> {
+  const response = await fetch(`${base}/scene.json`, { cache: 'no-cache', signal });
   if (!response.ok) throw new Error(`${base}/scene.json: HTTP ${response.status}`);
   return response.json();
 }
@@ -37,26 +37,36 @@ async function readScene(base: string): Promise<SceneInfo> {
 export function primeRoom(id: string, gl: WebGL2RenderingContext) {
   if (first !== undefined) return;
   const base = `assets/${id}`;
-  const request: Arrival = { base, reading: readScene(base) };
+  const controller = new AbortController();
+  const request: Arrival = { base, reading: readScene(base, controller.signal), controller };
   first = request;
   void request.reading.then((info) => {
     if (first !== request) return;
     const { gzip } = roomDetail(base, info, automaticResolution(params()) && softwareRenderer(gl));
-    if (gzip) request.packed = { url: gzip, bytes: unpackGLB(gzip, { priority: 'low' }) };
+    if (gzip) request.packed = { url: gzip, bytes: unpackGLB(gzip, { priority: 'low', signal: controller.signal }) };
   }).catch(() => {});
 }
 
-export async function roomFiles(base: string, software = false) {
+export async function roomFiles(base: string, software = false, signal?: AbortSignal) {
   const request = first;
   first = null;
-  const info = await (request?.base === base ? request.reading.catch(() => readScene(base)) : readScene(base));
+  if (request && request.base !== base) request.controller.abort();
+  if (request?.base === base && signal) {
+    if (signal.aborted) request.controller.abort();
+    else signal.addEventListener('abort', () => request.controller.abort(), { once: true });
+  }
+  const fresh = () => { signal?.throwIfAborted(); return readScene(base, signal); };
+  const info = await (request?.base === base ? request.reading.catch(fresh) : fresh());
+  signal?.throwIfAborted();
   const { url, gzip, shadowSize } = roomDetail(base, info, software);
-  const bytes = gzip ? (request?.packed?.url === gzip ? request.packed.bytes : unpackGLB(gzip, { priority: 'auto' })) : null;
-  return { info, shadowSize, model: { url, bytes } };
+  if (request?.packed && request.packed.url !== gzip) request.controller.abort();
+  const bytes = gzip ? (request?.packed?.url === gzip ? request.packed.bytes : unpackGLB(gzip, { priority: 'auto', signal })) : null;
+  return { info, shadowSize, model: { url, bytes, signal } };
 }
 
-export async function loadModel(loader: Pick<GLTFLoader, 'loadAsync' | 'parseAsync'>, model: { url: string; bytes: Promise<ArrayBuffer | null> | null }) {
+export async function loadModel(loader: Pick<GLTFLoader, 'loadAsync' | 'parseAsync'>, model: { url: string; bytes: Promise<ArrayBuffer | null> | null; signal?: AbortSignal }) {
   const bytes = await model.bytes;
+  model.signal?.throwIfAborted();
   if (bytes) return loader.parseAsync(bytes, model.url.slice(0, model.url.lastIndexOf('/') + 1));
   return loader.loadAsync(model.url);
 }

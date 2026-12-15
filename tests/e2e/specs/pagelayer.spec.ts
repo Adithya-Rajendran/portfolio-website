@@ -3,16 +3,16 @@ import { ENTRY, expectArrival, expectClearTargets, expectReadAction, pressMarker
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
-const SHELL = [...ENTRY, 'later', 'guidance', 'signals', 'streaming', 'frame-pacing', 'studies', 'design', 'figures', 'boot', 'engine', 'three', 'model', 'glb', 'port', 'main', 'content', 'station', 'page', 'live', 'web'];
+const SHELL = [...ENTRY, 'later', 'guidance', 'signals', 'streaming', 'frame-pacing', 'studies', 'design', 'figures', 'boot', 'engine', 'three', 'model', 'glb', 'main', 'content', 'station', 'page', 'live', 'web'];
 const CONTROLS = [
   'Progress', 'use-primitive', 'name-check-stub', 'events', 'layoutPins', 'input-source', 'announce', 'roving-focus',
   'elements', 'collection', 'env', 'Button', 'button', 'action', 'form', 'InspectBar', 'field-context', 'attrs', 'match',
 ];
 const LOADING = [...SHELL, ...CONTROLS];
 const AT_REST = [...LOADING, 'Router', 'Agent', 'platform'];
-const READING = [...AT_REST, 'Reader', 'views', 'pointer', 'tabbable', 'Toast', 'popup', 'keyboard'];
-const DEMO = [...AT_REST, 'Demo', 'hologram'];
-const ROOM_THINGS = ['hologram', 'drone', 'routemap', 'comms'];
+const READING = [...AT_REST, 'reader', 'machines', 'Reader', 'views', 'pointer', 'tabbable', 'Toast', 'popup', 'keyboard'];
+const DEMO = [...AT_REST, 'Demo', 'hologram', 'machines'];
+const ROOM_THINGS = ['hologram', 'drone', 'routemap', 'comms', 'machines'];
 
 const stem = (path: string) => path.split('/').pop()!.replace(/-[\w-]{8}\.js$/, '').replace(/\.(js|ts|tsx)$/, '');
 
@@ -103,6 +103,12 @@ test.describe('page layer', () => {
     await expect(read).toHaveAttribute('href', viewPath(project.url, { view: 'read' }));
     await info.attach('Read before entering', { body: await page.screenshot(), contentType: 'image/png' });
     if (profile.phone) await read.tap(); else await read.click();
+    await expect(page).toHaveURL(viewPath(project.url));
+    await expect(page.locator('html')).toHaveClass('station');
+    await expect(page.locator('#reader.open h1')).toHaveText(project.title);
+    await expect(page.locator('#reader.open .post-body')).toContainText('KITTI');
+    await expect(page.locator('#loader')).not.toHaveClass(/done/);
+    await page.locator('#leave').click();
     await expect(page).toHaveURL(viewPath(project.url, { view: 'read' }));
     await expect(page.locator('html')).toHaveClass('browse');
     await expect(page.locator('#page h1')).toHaveText(project.title);
@@ -141,7 +147,7 @@ test.describe('page layer', () => {
       await info.attach('Explore while loading', { body: await page.screenshot(), contentType: 'image/png' });
       await pressMarker(point.locator('.point-name'), profile.phone);
       await expectArrival(detail, 'clock', 'Object memory', project.title);
-      await expect(detail.locator('.arrival-finding')).toContainText('hidden object');
+      await expect(detail.locator('.arrival-finding')).toContainText('Simulated arm · The detector missed the clock');
       await expect(detail.getByRole('link', { name: /Read project/ })).toHaveAttribute('href', viewPath(project.url, { view: 'read' }));
       await info.attach('Project available before its 3D model', { body: await page.screenshot(), contentType: 'image/png' });
       if (profile.phone) await detail.getByRole('button', { name: /Back/ }).tap();
@@ -191,7 +197,7 @@ test.describe('page layer', () => {
     expect(errors).toEqual([]);
   });
 
-  for (const [path, room, thing] of [['/', 'lobby', ['hologram']], ['/portfolio/', 'projects', []]] as const) {
+  for (const [path, room, thing] of [['/', 'lobby', ['hologram', 'machines']], ['/portfolio/', 'projects', ['machines']]] as const) {
     test(`the room at ${path} starts wide with all its controls and defers its router, bridge and reader`, async ({ page, siteData }, info) => {
       const errors = attachErrorCollector(page);
       await page.addInitScript(DONE);
@@ -263,11 +269,12 @@ test.describe('page layer', () => {
     const seen = scripts(page);
     await page.goto(viewPath('/portfolio/'));
     await ready(page, 'projects');
-    expect(outside(seen(), AT_REST)).toEqual([]);
+    expect(outside(seen(), [...AT_REST, 'machines'])).toEqual([]);
     const url = await page.evaluate(async () => ((await (await fetch('/portfolio/index.json')).json()).projects[0].url as string));
     await page.evaluate((u) => (window as any).__lobby.reader.read(u), url);
     await page.waitForFunction(() => (window as any).__lobby.reader.state() === 'open', undefined, { timeout: 60_000 });
     expect(outside(seen(), READING)).toEqual([]);
+    expect(seen()).not.toContain('Toast');
     expect(seen()).toContain('Reader');
     expect(seen()).toContain('views');
     const reader = page.locator('#reader');

@@ -108,7 +108,11 @@ export class RoomPicks {
     const previous = source ? picks.find((p) => p.name === source && of(p)?.url === url) : null;
     if (drone && (!previous || previous === this.terminal)) {
       const i = volumes.findIndex((v) => v.url === path); if (i < 0) return Promise.resolve(null);
-      this.waiting?.done(null); this.waiting = null; reader.offer(this.book, this.terminal);
+      this.waiting?.done(null); this.waiting = null;
+      reader.offer(path === url ? this.book : () => {
+        const book = this.book();
+        return book?.url === path ? { ...book, url } : book;
+      }, this.terminal);
       if (drone.open() !== i) { if (fly) this.call(i); else { if (shelf) { shelf.selected = i; shelf.rev++; } drone.bring(i); } }
       return new Promise((done) => {
         this.waiting = { i, done };

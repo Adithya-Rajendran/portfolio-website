@@ -17,7 +17,7 @@ function chooseView(event) {
   if (control instanceof HTMLAnchorElement) {
     if (control.origin !== location.origin) return;
     const view = new URLSearchParams(control.search).get('view');
-    read = view === 'read' && control.matches('.arrival-read, .orbit-exit');
+    read = view === 'read' && control.matches('.orbit-exit');
     if (!read && view !== '3d' && view !== 'orbit') {
       if (!control.search && control.pathname.endsWith('/') && new URLSearchParams(location.search).get('view') === 'read' && withoutStorage()) control.search = '?view=read';
       return;

@@ -64,6 +64,8 @@ test('Read now interrupts the flight and opens the correct volume before the nex
   expect(drone.update).toHaveBeenCalledExactlyOnceWith(2);
   expect(await flight).toBeNull();
   expect(await instant).toBe(rp.reading);
+  expect(reader.url()).toBe('/second/#bench');
+  expect(await rp.read('/second/', false, 3)).toBe(rp.reading);
   expect(reader.url()).toBe('/second/');
 });
 

@@ -28,6 +28,9 @@ For a model in focus in Fabrication or the Lounge, a second press on the model o
 
 For a project with a 3D demo, the top bar of the reader has a link to the demo.
 With the Back control of the browser, the visitor returns to the initial room and the same place in the article.
+The full view of Fabrication and one exhibit can have the same address.
+For this reason, the history of the browser also keeps the name of the exhibit in focus.
+With this name, Forward can show the same exhibit or the full room.
 
 With reduced motion, the camera goes to the article at once.
 On a slow device at the automatic setting, the reader can also show the article when it has the data.

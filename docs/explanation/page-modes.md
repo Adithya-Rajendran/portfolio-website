@@ -62,9 +62,15 @@ The browser selects a view with the correct width and height for the screen.
 With `Save-Data`, the browser uses the minimum resolution for each view.
 
 At a room address, `src/flight/guidance.ts` adds markers to this image if the labels are on.
-A door marker opens a different room.
-A marker on an exhibit gives its name and a link to the standard page if it has one.
-The visitor can then read a project before its 3D model loads.
+A door changes the address and the name of the room on the same page.
+The browser can keep the last image until it has an image of the next room.
+The page hides the new markers until that image loads or fails.
+The links to the articles work while the browser waits for the image.
+
+The visitor can open an article before the engine starts.
+In this case, `src/flight/reading.ts` shows the article in the area of the reader.
+The reader uses the same article and keeps the position in the text.
+This prevents a second move to a heading after the visitor starts to read.
 
 The room opens in full view if the visitor does not select an exhibit.
 If the visitor selects an exhibit, the camera goes to it.
@@ -74,6 +80,11 @@ In the station, the reader can show an article without a change of page.
 [The controls of the site](../reference/visitor-controls.md) include a way back to the standard page.
 After entry on the same page, the browser can return to the same scroll position.
 If the path changed or the room continues to load, the browser opens the current address with `view=read`.
+
+The line length can change on the standard page.
+For this reason, `src/content/reading-place.ts` saves a position in a block of text or an image in `sessionStorage`.
+The standard page uses this position once, only for the same path and for a maximum of 60 seconds.
+After a scroll with the wheel or an action with the keyboard, mouse or finger, the page stops the changes of position.
 
 ## The page without a class
 

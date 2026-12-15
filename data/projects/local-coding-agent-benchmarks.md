@@ -7,7 +7,7 @@ status: active
 status_note: "I published the data on October 25, 2026. Some code needed to rerun the tests is still missing."
 types: [research, software]
 technologies: ["Python", "Docker Sandboxes", "vLLM", "llama.cpp", "Ollama", "NVIDIA GB10"]
-role: "Benchmark design, runs, telemetry, and analysis"
+role: "I designed the benchmark, ran all seven setups and checked each patch against the tests."
 started: 2026-01-01
 date_precision: year
 dates_approximate: false

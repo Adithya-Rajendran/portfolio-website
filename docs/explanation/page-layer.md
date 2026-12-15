@@ -136,9 +136,11 @@ In each frame, the region reads `frameOf('reader')` and sets the size and the tr
 The object in `src/app/reader/port.ts` connects the region and `boot()`.
 The region gives the links and the title of the article to `boot()` through it.
 `boot()` gives the headings of the addresses to the region through it.
+
 A COPY button copies the code and shows `COPIED` for 1600 ms.
-It also shows a toast of UI SDK that a screen reader reads.
-The frame loads the toast when the reader opens.
+The UI SDK shows a message that a screen reader can read.
+The frame loads the code for this message only after the first copy.
+The first request for an article does not include this code.
 
 ## The Contact region
 

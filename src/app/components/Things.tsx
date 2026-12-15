@@ -1,6 +1,7 @@
 // The buttons of the room's things: projected markers, keyboard navigation and reading.
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
+import { anticipate } from '../../flight/transit.ts';
 import { useStation } from '../state/station.ts';
 import { pinboard } from './pinboard.ts';
 import { destination, finding, result, sign, spokenSign, visit } from './points.ts';
@@ -19,7 +20,7 @@ export function Things(): JSX.Element {
     const f = station.focused.get();
     return f?.pick === id ? f.canRead : !!station.picks.get().find((p) => p.id === id)?.canRead;
   };
-  const blocked = () => station.reader.get().state !== 'closed' || !!station.focused.get()?.typing;
+  const blocked = () => station.room.get().status !== 'ready' || station.reader.get().state !== 'closed' || !!station.focused.get()?.typing;
   return (
     <ScenePicks
       class="picks"
@@ -38,7 +39,7 @@ export function Things(): JSX.Element {
       <For each={state.picks()}>
         {(pick) => (
           <ScenePick class="pick" value={pick.id} name={spokenSign(pick)} aria-description={finding(pick)} verb={destination(pick) ? 'Enter' : pick.verb}>
-            <span class="signal" aria-hidden="true" data-kind={pick.kind}>
+            <span class="signal" aria-hidden="true" data-kind={pick.kind} onPointerEnter={() => anticipate(destination(pick))}>
               <span class="leader" />
               <span class="reticle" />
               <span class="point-name">

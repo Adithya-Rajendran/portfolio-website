@@ -21,6 +21,7 @@
 {
   const html = document.documentElement;
   const search = new URLSearchParams(location.search), view = search.get('view');
+  const originalPath = location.pathname;
   const small = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)').matches;
   html.toggleAttribute('data-handheld', small);
   const detail = /^\/(blog|portfolio)\/[^/]+\/?$/.test(location.pathname);
@@ -110,6 +111,13 @@
         location.replace(target.pathname + '?view=read' + failure);
         return;
       }
+    }
+    if (location.pathname !== originalPath || (detail && !document.querySelector('#page article.post'))) {
+      const page = new URL(location.href);
+      page.searchParams.set('view', 'read');
+      page.searchParams.set('failed3d', why === 'gl' ? 'gl' : 'load');
+      location.replace(page);
+      return;
     }
     const active = document.activeElement?.closest('#leave, #transit, #app');
     html.className = '';
