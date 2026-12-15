@@ -328,7 +328,7 @@ test('the Projects marker leads through the directory and a named model to its f
   await activate(objects.filter({ hasText: 'Object memory' }).first());
   await expect(menu).toBeHidden();
   await expect(page.locator('#named > span')).toHaveText(memory.title);
-  await expect(page.locator('#named small')).toContainText('hidden object');
+  await expect(page.locator('#named small')).toContainText(/Simulated arm.*fixed camera.*clock 10 times.*missed all 10/);
   await expect(page.locator('#count')).toHaveText('2 / 5');
   await expect(page.locator('#angles')).toBeVisible();
   if (profile.still) {
