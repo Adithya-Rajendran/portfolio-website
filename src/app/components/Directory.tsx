@@ -1,7 +1,7 @@
 // The room directory, interactive object list and rendering controls.
 import type { JSX } from '@solidjs/web';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { roomCodes } from '../../content/locations.ts';
+import { doorLabel, doorRoutes, roomCodes } from '../../content/locations.ts';
 import { getTextureQuality, setTextureQuality, type TextureQuality } from '../../engine/room/streaming.ts';
 import type { StationPick } from '../../engine/types.ts';
 import { soundSwitch, type SoundMode } from '../sound/control.ts';
@@ -39,7 +39,7 @@ function icon(id: keyof typeof icons) {
 function subtitle(point: StationPick) {
   if (point.kind === 'terminal') return 'Use the library retrieval drone';
   if (point.kind === 'contact') return 'LinkedIn, GitHub and résumé';
-  if (point.kind === 'door' && !point.stops) return 'Return to the atrium';
+  if (point.kind === 'door' && !point.stops) return 'Return to the Lobby';
   return caption(point);
 }
 
@@ -121,13 +121,18 @@ export function Directory(): JSX.Element {
         <Show when={tab() === 'This room'}>
           <ol class="selection objects">
             <For each={objects()}>
-              {(point, i) => <li>
-                <button type="button" data-object={point.id} onClick={() => { close(); visit(station, point.id); }}>
-                  <b>{String(i() + 1).padStart(2, '0')}</b>
+              {(point, i) => <For each={doorRoutes(point.stops)} fallback={
+                <li><button type="button" data-object={point.id} onClick={() => { close(); visit(station, point.id); }}>
+                  <b>{current() === 'lobby' ? roomCodes.lobby[0] : String(i() + 1).padStart(2, '0')}</b>
                   <span>{sign(point)}<small>{subtitle(point)}</small></span>
                   {icon('next')}
-                </button>
-              </li>}
+                </button></li>
+              }>
+                {(id) => <li><a href={page.urlFor(id)} onClick={(e) => change(e, id)}>
+                  <b>{roomCodes[id][0]}</b><span>{doorLabel(id)}<small>{roomCodes[id][1]}</small></span>
+                  {icon('next')}
+                </a></li>}
+              </For>}
             </For>
           </ol>
         </Show>
@@ -135,7 +140,7 @@ export function Directory(): JSX.Element {
           <ol class="selection cabins">
             <For each={entries}>
               {(id) => <li><a href={page.urlFor(id)} aria-current={current() === id ? 'page' : undefined} onClick={(e) => change(e, id)}>
-                <b>{roomCodes[id][0]}</b><span>{id === 'lobby' ? 'Atrium' : roomCodes[id][2]}
+                <b>{roomCodes[id][0]}</b><span>{roomCodes[id][2]}
                   <small>{id === 'lobby' ? 'Station entrance' : roomCodes[id][1]}</small>
                 </span>{current() === id ? <em>Here</em> : icon('next')}
               </a></li>}

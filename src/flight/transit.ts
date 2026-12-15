@@ -109,8 +109,9 @@ export function land(room: string) {
   openingNote('');
   const focus = !!document.activeElement?.closest('.arrival-pins, .arrival-selection');
   const target = focus && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.target : null;
+  const stop = focus && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.stop : undefined;
   trip.clear?.();
-  return { chosen: trip.chosen, focus, target };
+  return { chosen: trip.chosen, focus, target, stop };
 }
 
 export function prepare(id: string, slug?: string): void {
@@ -143,7 +144,17 @@ export function transit(id = cabin(location.pathname), where: Pick<Location, 'pa
   code.textContent = number;
   const title = document.createElement('span');
   title.textContent = name;
-  const label = document.createElement('div');
+  const label = document.createElement(id === 'lobby' ? 'div' : 'a');
+  if (label instanceof HTMLAnchorElement) {
+    label.href = '/?view=3d';
+    label.title = 'Lobby';
+    label.setAttribute('aria-label', number + ' ' + name + ' · Back to Lobby');
+    label.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+      event.preventDefault();
+      throughDoor(label);
+    });
+  }
   label.className = 'destination';
   label.append(code, title);
   const initial = first && deck.querySelector<HTMLPictureElement>('picture[data-first]');

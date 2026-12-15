@@ -22,7 +22,7 @@ function words(): Content {
     reader: {},
     display: { hint: { pointer: 'POINT AT A THING', touch: 'TAP A THING' } },
     rooms: {
-      lobby: { path: '/', title: 'Atrium', nav: 'ATRIUM', kicker: 'WELCOME ABOARD', headline: ['ARCADIA', 'STATION'], sub: ['EARTH TIME {utc}'], facts: [['DECK', 'ONE'], ['SHELF', '{count} VOLUMES']], close: 'THE OCULUS', loading: 'LOADING', cta: 'LOOK AROUND', credit: true },
+      lobby: { path: '/', title: 'Atrium', nav: 'LOBBY', kicker: 'WELCOME ABOARD', headline: ['ARCADIA', 'STATION'], sub: ['EARTH TIME {utc}'], facts: [['DECK', 'ONE'], ['SHELF', '{count} VOLUMES']], close: 'THE OCULUS', loading: 'LOADING', cta: 'LOOK AROUND', credit: true },
       experience: { path: '/experience/', title: 'Navigation', nav: 'EXPERIENCE' + MARKUP, kicker: 'ROUTE' + MARKUP, headline: ['THE MAP' + MARKUP], sub: [], facts: [['STOPS', 'SIX' + MARKUP]], close: 'THE MAP', loading: 'LOADING', cta: 'READ IT', ctaReads: '/experience/', hint: { until: 'turn', pointer: 'DRAG THE MAP', touch: 'SWIPE THE MAP' } },
     },
   } as unknown as Content;
@@ -88,6 +88,23 @@ describe('Hud', () => {
     expect(page.enter).not.toHaveBeenCalled();
     await userEvent.click(links[1]);
     expect(page.enter).toHaveBeenCalledWith('experience');
+  });
+
+  it('links the brand to the Lobby and restores the wide view when already there', async () => {
+    const { page, values, focus, setView } = show('experience');
+    await ready();
+    const logo = hud().querySelector<HTMLAnchorElement>('a.brand')!;
+    expect(logo.getAttribute('href')).toBe('/?x=1');
+    expect(logo.getAttribute('aria-label')).toContain('Lobby');
+    expect(hud().querySelector('[data-room="lobby"]')!.textContent).toBe('Lobby');
+    await userEvent.click(logo);
+    expect(page.enter).toHaveBeenCalledWith('lobby');
+    values.room.set({ id: 'lobby', status: 'ready', progress: 1, label: '' });
+    await ready();
+    await userEvent.click(logo);
+    expect(focus).toHaveBeenCalledWith(null, { travel: false });
+    expect(setView).toHaveBeenCalledWith('wide');
+    expect(page.enter).toHaveBeenCalledTimes(1);
   });
 
   it('sets the camera view from its buttons and follows the view of the Station', async () => {

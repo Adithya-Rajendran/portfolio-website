@@ -9,6 +9,7 @@ export function drawings() {
   const preview = el<HTMLAnchorElement>('preview');
   const draft = el<HTMLImageElement>('draft');
   const print = el<HTMLAnchorElement>('print-sheet');
+  const pdf = el<HTMLAnchorElement>('drawing-pdf');
   const modal = el<HTMLDialogElement>('reader');
   el('expand').hidden = typeof modal.showModal !== 'function';
   const paper = el<HTMLImageElement>('paper');
@@ -58,7 +59,10 @@ export function drawings() {
     }
     preview.href = target.href;
     el<HTMLAnchorElement>('open-svg').href = target.href;
-    print.hash = 'page=' + sheet;
+    const { book, edition } = target.parentElement!.dataset;
+    pdf.href = book!;
+    pdf.querySelector('span')!.textContent = edition!;
+    print.href = book + '#page=' + sheet;
     draft.src = target.href;
     draft.alt = title + '. ' + detail;
     el('draft-title').textContent = 'AR-' + code + ' · ' + title;
@@ -83,6 +87,13 @@ export function drawings() {
   function hash() {
     return visit(location.hash.slice(4), false);
   }
+
+  register.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLAnchorElement && target.matches(':focus-visible')) {
+      target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  });
 
   for (const element of [...sheets, ...document.querySelectorAll<HTMLAnchorElement>('[data-jump]')]) {
     element.addEventListener('click', (event) => {

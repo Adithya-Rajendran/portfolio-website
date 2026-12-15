@@ -58,6 +58,43 @@
 .study-links a:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
 @media (max-width: 374px) { .study-links a { gap: 3px; } }
 @media (max-height: 500px), (max-width: 309px) { .study-links { display: none; } }
+:is(.pick, .arrival-pin):has(+ .door-links), .door-links {
+  --door-width: 138px; --door-row: 44px; --door-pad: 13px; --door-type: min(.92rem, 16px);
+  --door-rule: 1px solid #f3ad75ce;
+}
+.door-links {
+  position: absolute; top: 0; left: 0; z-index: 3; width: var(--door-width); margin-left: calc(var(--door-width) * -.5);
+  margin-top: calc(var(--door-row) / 2); animation: signal-in .43s ease-out both; pointer-events: none;
+}
+.picks .door-links { position: fixed; }
+.pick:not([data-pin="name"]) + .door-links, .pick[data-docked] + .door-links,
+:root[data-no-labels] .picks .door-links, #hud:is(.hidden, .inspecting) ~ .picks .door-links { display: none; }
+:is(.pick, .arrival-pin):has(+ .door-links) .signal .point-name, .door-links a {
+  width: var(--door-width); height: var(--door-row); padding: 0 var(--door-pad); text-align: left;
+  font: 580 var(--door-type)/1.1 var(--display); color: var(--fg); border: var(--door-rule);
+  display: flex; justify-content: space-between; align-items: center; background: #061523f7; text-decoration: none;
+  box-sizing: border-box; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+}
+:is(.pick, .arrival-pin):has(+ .door-links) .signal .point-name { border-radius: 6px 6px 0 0; border-bottom: 0; }
+:is(.pick, .arrival-pin):has(+ .door-links) .signal .point-name::before { content: none; }
+.door-links a { border-top: 1px solid #ffca912e; border-bottom: 0; }
+.door-links a:last-child { border-bottom: var(--door-rule); border-radius: 0 0 6px 6px; }
+:is(.pick, .arrival-pin):has(+ .door-links) .signal .point-name::after, .door-links a::after {
+  content: ""; flex: 0 0 .46em; height: .46em; margin-right: 2px; transform: rotate(45deg);
+  border-block-start: 1.7px solid; border-inline-end: 1.7px solid; color: #ffba80;
+}
+:is(.pick, .arrival-pin):has(+ .door-links):is(:hover, :focus-visible, [data-over]) .signal .point-name,
+.door-links a:is(:hover, :focus-visible) { background: #ffba80; color: #051423; }
+:is(.pick, .arrival-pin):has(+ .door-links):is(:hover, :focus-visible, [data-over]) .signal .point-name::after,
+.door-links a:is(:hover, :focus-visible)::after { color: inherit; }
+.door-links a:focus-visible { outline: 2px solid var(--cy); outline-offset: 1px; }
+@media (max-width: 714px) {
+  :is(.pick, .arrival-pin):has(+ .door-links), .door-links { --door-width: min(119px, 42vw); --door-pad: 10px; --door-type: min(.82rem, 14px); }
+}
+@media (max-height: 500px) {
+  :is(.pick, .arrival-pin):has(+ .door-links), .door-links { --door-row: 37px; }
+}
+@media (prefers-reduced-motion: reduce) { .door-links { animation: none; } }
 @keyframes signal-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes orbit-ping { 0% { opacity: 0; transform: scale(.65); } 12% { opacity: .75; } 52%, 100% { opacity: 0; transform: scale(1.3); } }
 @media (max-width: 714px) {
@@ -65,7 +102,9 @@
   .signal .point-name svg { width: 13px; }
   .signal .point-name { max-width: min(134px, 43vw); }
   :is(.picks, .arrival-pins):has(.signal[data-kind="terminal"]) .point-name { max-width: 116px; }
-  .signal[data-kind="station"] .point-name { padding-inline: 8px 6px; gap: 3px; font-size: clamp(11px, 3.45vw, 12.5px); }
+  .signal[data-kind="station"] .point-name, :is(.arrival-pins, .picks):has(.door-links) .signal[data-kind="exhibit"] .point-name {
+    padding-inline: 8px 6px; gap: 3px; font-size: clamp(11px, 3.45vw, 12.5px);
+  }
   .signal .reticle { width: 17px; height: 17px; inset: -8.5px; }
 }
 @media (max-height: 500px) { .signal .point-name { --label-limit: 15px; height: 33px; line-height: 1; } }

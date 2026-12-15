@@ -4,7 +4,7 @@ import { placeLabels, roomMargins } from '../../flight/labels.ts';
 import type { Point } from '../../station/layoutPins.ts';
 import { importance } from './points.ts';
 
-type Handle = { key: string; slug: string; el: HTMLElement; weight: number; rank: number; contact: boolean; offset?: Point; at?: Point };
+type Handle = { links?: HTMLElement; key: string; slug: string; el: HTMLElement; weight: number; rank: number; contact: boolean; offset?: Point; at?: Point };
 type Visible = Handle & { box: Rect; x: number; y: number };
 
 const put = (el: HTMLElement, name: string, value: string) => {
@@ -30,7 +30,9 @@ export function pinboard(station: Station) {
       if (!pick) continue;
       const weight = importance(pick);
       const rank = weight + (pick.name.startsWith('NOW') ? .1 : 0);
-      handles.push({ key, el, weight, rank, contact: pick.kind === 'contact', slug: pick.path?.split('/')[2] ?? '' });
+      const next = el.nextElementSibling;
+      const links = next instanceof HTMLElement && next.classList.contains('door-links') ? next : undefined;
+      handles.push({ key, el, links, weight, rank, contact: pick.kind === 'contact', slug: pick.path?.split('/')[2] ?? '' });
     }
     handles.sort((a, b) => b.rank - a.rank);
   }
@@ -74,8 +76,12 @@ export function pinboard(station: Station) {
       dots.push(point);
       const pin = spot ? 'name' : 'dot';
       if (el.dataset.pin !== pin) el.dataset.pin = pin;
-      if (spot) anchor.offset = { x: dx, y: dy };
-      if (anchor.at && Math.abs(anchor.at.x - dx) < .32 && Math.abs(anchor.at.y - dy) < .32) continue;
+      if (spot) {
+        anchor.offset = { x: dx, y: dy };
+        if (point.links) put(point.links, 'transform', `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`);
+      }
+      const tolerance = point.links ? .05 : .32;
+      if (anchor.at && Math.abs(anchor.at.x - dx) < tolerance && Math.abs(anchor.at.y - dy) < tolerance) continue;
       anchor.at = { x: dx, y: dy };
       put(el, '--mx', dx.toFixed(1) + 'px');
       put(el, '--my', dy.toFixed(1) + 'px');

@@ -286,7 +286,9 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
         : item.name === previous);
       if (pick && (arrival.chosen || previous)) station.focus(pick.id, { travel: false, now: true });
       if (arrival.focus || (pick && previous)) requestAnimationFrame(() => {
-        const selector = previous ? '#named :is(.field-study, .project-link)' : pick && !arrival.chosen ? '.picks [data-pick="' + CSS.escape(pick.id) + '"]' : '#back';
+        const selector = arrival.stop ? '.picks [data-stop="' + CSS.escape(arrival.stop) + '"]'
+          : previous ? '#named :is(.field-study, .project-link)'
+          : pick && !arrival.chosen ? '.picks [data-pick="' + CSS.escape(pick.id) + '"]' : '#back';
         const next = document.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>('#hud .room-toggle');
         next?.focus({ preventScroll: true });
       });

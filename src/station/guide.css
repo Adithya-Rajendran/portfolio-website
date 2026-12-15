@@ -150,7 +150,10 @@ input[type=range] { min-height: 44px; margin: 0; width: 100%; }
 .drawing-description { flex: 1 0 min(300px, 100%); font-family: var(--display); line-height: 1.35; }
 .drawing-description p { margin-top: .36em; font: .91em/1.5 var(--text); }
 .file-row { border-top: var(--ring); padding-top: 10px; gap: 4px 1.65em; }
-.drawing-list { height: 0; min-height: 100%; overflow: auto; scrollbar-color: #688a9c #0b1a27; padding-right: .75em; }
+.drawing-list {
+  height: 0; min-height: 100%; overflow: auto; scrollbar-color: #688a9c #0b1a27; padding-right: .75em;
+  scroll-padding-block: 2.75rem .375rem;
+}
 .drawing-list h3 { position: sticky; top: 0; background: var(--night); border-bottom: var(--ring); padding-block: .55em; color: var(--soft); }
 .drawing-list a { display: flex; align-items: center; gap: 1em; min-height: 48px; padding: 10px; color: var(--ink);
   font: 500 clamp(15px, 1.08vw, 18px)/1.35 var(--display); border-bottom: 1px solid #9fcded19; }

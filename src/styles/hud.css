@@ -23,6 +23,14 @@
   pointer-events: auto;
 }
 #hud .brand:hover { color: var(--cy); }
+#hud .home-label { display: none; }
+@media (max-width: 510px) {
+  #hud .brand { min-width: 44px; }
+  #hud #brand { display: none; }
+}
+@media (325px <= width <= 510px) {
+  #hud:not(.inspecting) .home-label { display: inline; font-size: 15px; letter-spacing: -.02em; margin-left: 6px; }
+}
 #hud .brand img { filter: drop-shadow(0 1px 6px #061326); }
 #hud nav {
   display: flex; flex: 1; justify-content: flex-end; gap: clamp(16px, 2vw, 37px); align-items: center;

@@ -26,7 +26,7 @@ const rpm = inputs.spin.rpm;
 export const stationDesign = { design, rpm, issue: inputs.issue, status: inputs.status };
 const book = '/station/arcadia-a.pdf';
 const supplement = '/station/arcadia-habitat.pdf';
-const habitatArt = (code: string) => '/station/habitat/ar-' + code + '.svg';
+const allSheets = [...register, ...habitat.drawings];
 const { crew, service } = habitat.decks;
 const living = 'Each module houses ' + habitat.occupancy.crew / habitat.occupancy.units + ' people. Their cabins, galley and exercise area sit '
   + Math.abs(crew.floor) + ' m below the main floor. One crew member sleeps in the Observation Lounge, so the station has '
@@ -35,7 +35,7 @@ const servicing = 'At ' + Math.abs(service.floor) + ' m below the main floor, te
 const travel = 'The route between lifts measures ' + fixed(habitat.rooms.lobby.routes[0].lengthToFaces)
   + ' m through the Atrium. On the crew deck, a straight passage shortens the trip to ' + fixed(crew.lengthToFaces) + ' m.';
 const scope = 'The drawings show proposed clearances. Moving a stretcher through the doors and into a lift still needs a full-scale test.';
-const art = (code: string) => '/station/drawings/ar-' + code + '.svg';
+const art = (code: string) => (code.startsWith('4') ? '/station/habitat/' : '/station/drawings/') + 'ar-' + code + '.svg';
 const summary = 'I designed a lab with two wheels that turn in opposite directions. Each of the six rooms holds part of my portfolio.';
 const line = 'The docking spine stays fixed. The floor moves around it at ' + fixed(study.rotation.speedMS) + ' m/s.';
 const transfer = 'A spacecraft docks at either end of the spine. The crew enters a pressurized car. The car matches the speed of the drum before it connects to the hatch. A radial lift takes the crew to the deck.';
@@ -151,7 +151,7 @@ function crewSpaces(): El {
   return <aside class="crew-spaces" id="habitat" aria-labelledby="crew-title">
     <div class="split">
       <figure>
-        <a href={habitatArt('400')} aria-label="Open the crew drawing register">
+        <a href={art('400')} data-jump="400" aria-label="Open the crew drawing register">
           <img src="/station/habitat.svg" alt="Two lifts connect the Atrium to the crew deck below and the service deck at the bottom." loading="lazy" width="915" height="600" />
         </a>
         <figcaption><span>A01</span> Three floors of one pressure module</figcaption>
@@ -169,7 +169,7 @@ function crewSpaces(): El {
       <summary>View individual crew drawings</summary>
       <p>{scope}</p>
       <ul>{habitat.drawings.map((s) =>
-        <li><a href={habitatArt(s.code)}><span>{'AR-' + s.code}</span>{sheetName(s)}</a></li>
+        <li><a href={art(s.code)} data-jump={s.code}><span>{'AR-' + s.code}</span>{sheetName(s)}</a></li>
       )}</ul>
     </details>
   </aside>;
@@ -289,7 +289,7 @@ function systems(): El {
   </section>;
 }
 
-const groups = ['Register', 'Station', 'Room plans', 'Calculations & references'];
+const groups = ['Register', 'Station', 'Room plans', 'Calculations & references', 'Crew spaces'];
 const initial = register.find((item) => item.code === '101')!;
 
 function papers(): El {
@@ -297,7 +297,7 @@ function papers(): El {
     <div class="eyebrow">04 <span>/</span> Drawing office</div>
     <div class="section-head">
       <h2>Station blueprints</h2>
-      <p>The drawings show the proposed assembly sequence and the six rooms. Each plan and section uses the geometry of the 3D model.</p>
+      <p>Browse all {allSheets.length} drawings, from the first assembly step to the crew quarters. Each plan and section uses the geometry of the 3D model.</p>
     </div>
     <div class="drawings">
       <div class="drawing-area">
@@ -319,13 +319,13 @@ function papers(): El {
         <div class="file-row">
           <a href={book + '#page=' + initial.sheet} id="print-sheet">Print sheet {arrow('out')}</a>
           <a href={art(initial.code)} id="open-svg">Open SVG {arrow('out')}</a>
-          <a href={book} download>Full PDF {arrow('down')}</a>
+          <a href={book} download id="drawing-pdf"><span>Main set (PDF)</span> {arrow('down')}</a>
         </div>
       </div>
       <nav aria-label="Drawing register" class="drawing-list">{groups.map((group, i) =>
-        <div>
+        <div data-book={i === 4 ? supplement : book} data-edition={i === 4 ? 'Crew set (PDF)' : 'Main set (PDF)'}>
           <h3>{group}</h3>
-          {register.filter((s) => Number(s.code[0]) === i).map((s) =>
+          {allSheets.filter((s) => Number(s.code[0]) === i).map((s) =>
             <a data-code={s.code} data-title={sheetName(s)} data-detail={s.detail} data-sheet={s.sheet} href={art(s.code)}>
               <span><noscript><span id={'ar-' + s.code} style={{ 'scroll-margin-top': '3rem' }} /></noscript>{s.code}</span>{sheetName(s)}
             </a>)}
@@ -434,7 +434,7 @@ function downloads(): El {
       <p>The exterior model and the drawings use the same dimensions. Each room plan shows a section through the 3D mesh. Blender Cycles calculates the light on the room surfaces.</p>
       <ul>{studyLimits.referenceIds.map((item) => <li>{item}</li>)}</ul>
       {sheet('306', 'Basis of the design')}
-      <a href={habitatArt('404')}>Crew design references {arrow('out')}</a>
+      {sheet('404', 'Crew design references')}
     </details>
   </section>;
 }
@@ -447,9 +447,9 @@ export function stationPage(shell: string, profile: Rec): string {
     '@type': 'CreativeWork', name, description, image, author: person(profile), isPartOf: { '@type': 'WebSite', url: SITE + '/' },
     genre: 'Space architecture concept', version: inputs.issue, dateCreated: inputs.issued,
     encoding: files.map(([label, format, path]) => ({ '@type': 'MediaObject', name: label, contentUrl: SITE + path, description: format })),
-    hasPart: [...register, ...habitat.drawings].map((s) => ({
+    hasPart: allSheets.map((s) => ({
       '@type': 'ImageObject', name: 'AR-' + s.code + ' ' + sheetName(s),
-      contentUrl: SITE + (s.code.startsWith('4') ? habitatArt(s.code) : art(s.code)), description: s.detail,
+      contentUrl: SITE + art(s.code), description: s.detail,
     })),
   };
   const head = html(() => approachPreload()) + '\n' + pageHead(profile, title, description, '/station/', ld, 'website', title, [image, 1440, 810, approachAlt])
@@ -487,7 +487,7 @@ export function stationText(profile: Rec): string {
     '## Open engineering questions', list(studyLimits.open),
     '## Design files', list(files.map(([label, format, url]) => link(label + ' · ' + format, url))),
     '## Drawing index', list(register.map((s) => link('AR-' + s.code + ' · ' + sheetName(s), art(s.code)) + ' — ' + s.detail)),
-    '## Crew drawing index', list(habitat.drawings.map((s) => link('AR-' + s.code + ' · ' + sheetName(s), habitatArt(s.code)) + ' — ' + s.detail)),
+    '## Crew drawing index', list(habitat.drawings.map((s) => link('AR-' + s.code + ' · ' + sheetName(s), art(s.code)) + ' — ' + s.detail)),
     '## References', list(studyLimits.referenceIds),
     '### Crew spaces', list(habitat.sources.map((row) => row.join(' · '))),
   ].join('\n\n') + '\n';

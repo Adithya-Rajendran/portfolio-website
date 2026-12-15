@@ -1,7 +1,7 @@
 // Interactive targets on the room picture before the first live frame.
 import { anticipate } from './transit.ts';
 import { destination, importance, sign, finding, result, markerLabel } from '../app/components/points.ts';
-import { noteShortcuts, roomCodes, studyShortcuts } from '../content/locations.ts';
+import { doorLabel, doorRoutes, lobbyDoors, noteShortcuts, roomCodes, roomLink, studyShortcuts } from '../content/locations.ts';
 import { siteIndex } from '../content/load.js';
 import type { StationPick, SiteData } from '../engine/types.ts';
 import { placeLabels, roomMargins } from './labels.ts';
@@ -12,7 +12,7 @@ import '../styles/guidance.css';
 export function previewPoint(room: string, key: string): StationPick {
   const point: StationPick = { id: key, kind: 'exhibit', name: key, verb: '', canRead: false };
   if (room === 'lobby' && key === 'STATION DESIGN') return { ...point, surface: 'projection', path: '/station/' };
-  if (room === 'lobby') return { ...point, kind: 'door', stops: key === 'HUB LIFT' ? ['about', 'experience', 'writing'] : ['projects'] };
+  if (room === 'lobby') return { ...point, kind: 'door', stops: [...lobbyDoors[key === 'HUB LIFT' ? 'HUB LIFT' : 'LAB ROUTE']] };
   if (room === 'projects') return { ...point, surface: 'model', path: '/portfolio/' + key + '/' };
   if (room === 'writing') return { ...point, kind: 'terminal' };
   if (room === 'about') return { ...point, surface: 'model', path: key === 'FIELD BOOK' ? '/about/' : undefined };
@@ -54,6 +54,13 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       enter(link);
     });
   };
+  function route(link: HTMLAnchorElement, id: string) {
+    link.href = roomLink(id);
+    const prepare = () => anticipate(id);
+    link.addEventListener('pointerenter', prepare);
+    link.addEventListener('focus', prepare);
+    openHere(link);
+  }
   function close() {
     if (detail.hidden) return;
     choose(null);
@@ -129,8 +136,9 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
   }
   function draw() {
     const focus = document.activeElement instanceof HTMLElement && nav.contains(document.activeElement) ? document.activeElement.dataset.target : '';
+    const stop = document.activeElement instanceof HTMLElement && nav.contains(document.activeElement) ? document.activeElement.dataset.stop : '';
     const pins = previewLabels(room, innerWidth, innerHeight);
-    const next = pins.map(({ pick, x, y, spot }) => {
+    const next = pins.flatMap<HTMLElement>(({ pick, x, y, spot }) => {
       const dx = spot.x - x, dy = spot.y - y;
       const label = sign(pick), link = pick.kind === 'door';
       const button = link ? node('a', 'arrival-pin') : node('button', 'arrival-pin');
@@ -153,15 +161,20 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
         const detail = finding(pick);
         if (detail) button.setAttribute('aria-description', detail);
       }
-      text.append(node('b', '', link ? '→' : '+'));
+      if (!link) text.append(node('b', '', '+'));
       flag.append(node('span', 'leader'), node('span', 'reticle'), text);
       button.append(flag);
       if (button instanceof HTMLAnchorElement) {
-        button.href = pick.id === 'HUB LIFT' ? '/blog/?view=3d' : '/portfolio/?view=3d';
-        const prepare = () => anticipate(destination(pick));
-        button.addEventListener('pointerenter', prepare);
-        button.addEventListener('focus', prepare);
-        openHere(button);
+        route(button, destination(pick)!);
+        const links = node('div', 'door-links');
+        links.style.transform = 'translate(' + spot.x + 'px,' + spot.y + 'px)';
+        for (const id of doorRoutes(pick.stops).slice(1)) {
+          const link = node('a', '', doorLabel(id));
+          link.dataset.stop = id;
+          route(link, id);
+          links.append(link);
+        }
+        return [button, links];
       } else {
         button.type = 'button';
         button.addEventListener('click', () => inspect(pick));
@@ -188,7 +201,8 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       }
       if (studies.childElementCount) nav.append(studies);
     }
-    if (focus) next.find((button) => button.dataset.target === focus)?.focus({ preventScroll: true });
+    if (stop) nav.querySelector<HTMLElement>('[data-stop="' + CSS.escape(stop) + '"]')?.focus({ preventScroll: true });
+    else if (focus) next.find((button) => button.dataset.target === focus)?.focus({ preventScroll: true });
   }
   draw();
   if (room === 'writing') void (siteIndex() as Promise<SiteData>).then((index) => {

@@ -348,7 +348,7 @@ describe('Bar', () => {
     await until(() => !!document.getElementById('enter'));
     const stops = document.querySelector<HTMLElement>('.station-stops')!;
     expect(stops.querySelectorAll('a')).toHaveLength(5);
-    expect(stops.querySelector('[aria-current]')!.textContent).toContain('Atrium');
+    expect(stops.querySelector('[aria-current]')!.textContent).toContain('Lobby');
     expect(bar().querySelector('.station-data')!.textContent).toContain('224 m');
     const offered = stops.querySelector<HTMLAnchorElement>('a')!;
     expect(offered.getAttribute('href')).toBe('/projects/');

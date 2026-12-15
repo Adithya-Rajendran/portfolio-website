@@ -11,7 +11,7 @@
   "rooms": {
     "lobby": {
       "path": "/",
-      "nav": "ATRIUM",
+      "nav": "LOBBY",
       "title": "Adithya Rajendran — Arcadia Station",
       "loading": "ENTERING THE ATRIUM",
       "close": "THE OCULUS",

@@ -65,10 +65,12 @@ test('without scripts the station links every room, print sheet and drawing to a
     }
     const sheets = await loadJson<Sheet[]>(request, '/station/drawings.json');
     expect(sheets).toHaveLength(19);
-    await expect(page.locator('.drawing-list a')).toHaveCount(sheets.length);
-    for (const { sheet, code } of sheets) {
+    const crew = await loadJson<{ drawings: Sheet[] }>(request, '/station/habitat.json');
+    expect(crew.drawings).toHaveLength(11);
+    await expect(page.locator('.drawing-list a')).toHaveCount(sheets.length + crew.drawings.length);
+    for (const { sheet, code } of [...sheets, ...crew.drawings]) {
       const link = page.locator(`.drawing-list a[data-code="${code}"]`);
-      const path = `/station/drawings/ar-${code}.svg`;
+      const path = `/station/${code.startsWith('4') ? 'habitat' : 'drawings'}/ar-${code}.svg`;
       await expect(link).toHaveAttribute('href', path);
       await expect(link).toHaveAttribute('data-sheet', String(sheet));
       const drawing = await request.get(path);
@@ -146,6 +148,32 @@ test('the station study links a room to its drawing and recalculates gravity and
   await page.reload();
   await drawing(page, 'draft', '203');
   expect(errors).toEqual([]);
+});
+
+test('the drawing register keeps keyboard focus clear and opens the matching print set', async ({ page }) => {
+  await page.goto('/station/#ar-306');
+  const sheets = page.locator('.drawing-list a');
+  await sheets.last().focus();
+  for (let i = await sheets.count() - 1; i >= 0; i--) {
+    await expect(sheets.nth(i)).toBeFocused();
+    await expect.poll(() => sheets.nth(i).evaluate((link) => {
+      const r = link.getBoundingClientRect();
+      return [.15, .5, .85].every((y) => link.contains(document.elementFromPoint(r.left + r.width / 2, r.top + y * r.height)));
+    })).toBe(true);
+    if (i) await page.keyboard.press('Shift+Tab');
+  }
+  await page.locator('#preview').press('Enter');
+  await drawing(page, 'paper', '306');
+  await page.keyboard.press('ArrowRight');
+  await drawing(page, 'paper', '400');
+  await expect(page).toHaveURL('/station/#ar-400');
+  await expect(page.locator('#print-sheet')).toHaveAttribute('href', '/station/arcadia-habitat.pdf#page=1');
+  await expect(page.locator('#drawing-pdf')).toHaveAttribute('href', '/station/arcadia-habitat.pdf');
+  await page.keyboard.press('ArrowLeft');
+  await drawing(page, 'paper', '306');
+  await expect(page.locator('#print-sheet')).toHaveAttribute('href', '/station/arcadia-a.pdf#page=19');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#preview')).toBeFocused();
 });
 
 test('the assembly inspector connects A02 to both its 3D room and its plan', async ({ page, profile }) => {

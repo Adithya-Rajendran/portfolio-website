@@ -532,6 +532,16 @@ class Reconciliation(unittest.TestCase):
         website = [link for link in old['personal-website'] if link['url'] != SITE_URL]
         self.assertEqual(current['personal-website']['links'], website)
 
+    def test_new_field_note_and_project_share_the_scene_memory_report(self):
+        slug = 'robot-scene-memory'
+        note = next(p for p in content.load_posts() if p['slug'] == 'hidden-or-gone')
+        self.assertIn(slug, note['projects'])
+        project = next(p for p in content.load_projects() if p['slug'] == slug)
+        report = next(p for p in content.load_profile()['talks_and_papers'] if p['project'] == slug)
+        [pdf] = [link['file'] for link in report['links'] if link.get('file')]
+        self.assertIn(pdf, [link.get('file') for link in project['links'] if link['kind'] == 'paper'])
+        self.assertIn(pdf, note['body'])
+
     def test_contact_choices_name_existing_links(self):
         profile = content.load_profile()
         self.assertEqual(profile['contact_links'], ['LinkedIn', 'GitHub'])

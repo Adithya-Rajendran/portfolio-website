@@ -3,11 +3,13 @@ import { expect, test } from 'vitest';
 import { markerLabel, sign, spokenSign } from '../app/components/points.ts';
 import { previewLabels, previewPoint } from './guidance.ts';
 import { roomMargins } from './labels.ts';
-import { roomCodes } from '../content/locations.ts';
+import { doorRoutes, roomCodes } from '../content/locations.ts';
 
-test('the station entrance offers the lab, the library and the station design', () => {
-  const names = previewLabels('lobby', 1366, 768).map(({ pick }) => sign(pick));
-  expect(names).toEqual(['Writing', 'Projects', 'Station design']);
+test('the two doors offer every room once beside the station design', () => {
+  const lobby = previewLabels('lobby', 1366, 768);
+  expect(lobby.map(({ pick }) => sign(pick))).toEqual(['About', 'Projects', 'Station design']);
+  expect(lobby.flatMap(({ pick }) => doorRoutes(pick.stops)).sort()).toEqual(Object.keys(roomCodes).filter((id) => id !== 'lobby').sort());
+  expect(doorRoutes(['projects', 'writing', 'about', 'experience', 'comms'])).toEqual(['about', 'experience', 'comms']);
   expect(previewPoint('lobby', 'STATION DESIGN').path).toBe('/station/');
   expect(previewPoint('projects', 'robot-scene-memory').path).toBe('/portfolio/robot-scene-memory/');
   expect(sign(previewPoint('writing', 'CATALOGUE'))).toBe('All notes');

@@ -118,7 +118,7 @@ describe('Picks', () => {
     const group = document.querySelector('[data-slot="scene-picks"]')!;
     expect(group.getAttribute('role')).toBe('group');
     expect(group.getAttribute('aria-label')).toBe('Room things');
-    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['ATRIUM: ENTER', 'All notes · CATALOGUE: BROWSE']);
+    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Lobby · ATRIUM: ENTER', 'All notes · CATALOGUE: BROWSE']);
     frame();
     expect(proxy('door')!.style.transform).toBe('translate(100px, 200px)');
     await userEvent.tab();

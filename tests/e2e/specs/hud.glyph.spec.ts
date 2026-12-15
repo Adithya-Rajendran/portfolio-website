@@ -295,8 +295,10 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
       chk(4, rest.length > 0 && bad.length === 0, `${path}: every pick (${rest.length}) has a non-empty name and verb`, bad.slice(0, 6).map((q) => `#${q.i} ${q.type} name=${JSON.stringify(q.name)} verb=${JSON.stringify(q.verb)}`));
       const loud = rest.filter((q) => q.name && q.verb && (q.name !== q.name.toUpperCase() || q.verb !== q.verb.toUpperCase()));
       chk(4, rest.length > 0 && loud.length === 0 && rest.every((q) => q.name), `${path}: names and verbs are in capitals, as shown`, loud.slice(0, 4).map((q) => [q.name, q.verb]));
-      const odd = rest.filter((q) => q.verb && !verbs.has(q.verb) && !/^\d+ /.test(q.verb) && !(D?.stops && q.verb === D.stops));
-      chk(4, rest.length > 0 && D && odd.length === 0, `${path}: every verb is one of content.json's display verbs (or "n STOPS")`, odd.slice(0, 4).map((q) => [q.name, q.verb]));
+      const odd = rest.filter((q) => id === 'about' && q.name === 'TELESCOPE'
+        ? q.verb !== 'VIEW EARTH'
+        : q.verb && !verbs.has(q.verb) && !/^\d+ /.test(q.verb) && !(D?.stops && q.verb === D.stops));
+      chk(4, rest.length > 0 && D && odd.length === 0, `${path}: every pick uses a display verb, a stop count or the telescope's VIEW EARTH action`, odd.slice(0, 4).map((q) => [q.name, q.verb]));
       for (const q of picks.filter((x) => x.reads)) chk(4, q.name === '', `${path}: the reading pick has the name ''`, JSON.stringify(q.name));
       const hs = (await state(p))?.hint, own = content.rooms[id].hint?.pointer;
       chk(7, hs === (own ?? ''), own ? `${path}: the room's own hint stands (the map has not been turned by hand)` : `${path}: no hint (something has been inspected)`, hs);

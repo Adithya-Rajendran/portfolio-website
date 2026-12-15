@@ -5,9 +5,9 @@ type Target = Point & { slug: string; weight: number; offset?: Point; box: { hei
 
 export function roomMargins(room: string, w: number, h: number) {
   const small = w < 715, flat = h <= 500;
-  const top = flat ? 50 : small ? 66 : 79;
+  const top = flat ? (room === 'lobby' ? 64 : 50) : small ? 66 : 79;
   let foot = small ? Math.min(180, h * .28) : Math.min(162, h * .24);
-  if (room === 'lobby' && h >= 546) foot = Math.min(small ? 228 : 198, h * .36);
+  if (room === 'lobby' && h >= 546) foot = Math.min(small ? 220 : w > 950 ? 149 : 193, h * .33);
   if (room === 'projects') {
     const reserve = w <= 720 ? (h < 750 ? 186 : 236) : w <= 950 ? 207 : 226;
     foot = Math.min(reserve, h * .34);
@@ -22,6 +22,25 @@ export function roomMargins(room: string, w: number, h: number) {
 
 export function placeLabels(room: string, w: number, h: number, wide: boolean, main: Target[]) {
   const { top, pinW, pinH, usable, small, flat } = roomMargins(room, w, h);
+  if (room === 'lobby' && main.some((p) => p.weight === 6)) {
+    const doors = main.filter((p) => p.weight === 6);
+    const beside = w >= (flat ? 520 : 550) && w >= h * (small ? .85 : .7);
+    const base = Math.max(...doors.map((p) => p.y));
+    const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
+    const start = beside ? base - 1.5 * pinH : Math.min(...doors.map((p) => p.y)) - 3 * pinH - Math.max(24, h * .128);
+    const y = clamp(start, top, top + usable - 3 * pinH);
+    return main.map((p) => {
+      if (p.weight === 5) {
+        const plinth = base + Math.max(9, (base - h / 2) * .4) + pinH * .6;
+        const low = beside ? top : y + 3 * pinH + 6;
+        return { x: clamp(p.x, pinW / 2, w - pinW / 2), y: clamp(plinth, low + pinH / 2, top + usable - pinH / 2) };
+      }
+      const left = p.x < w / 2;
+      const gap = beside ? pinW / 2 + Math.min(64, w * .05) : 18;
+      const x = clamp(p.x + (left ? -gap : gap), pinW / 2 + 9, w - pinW / 2 - 9);
+      return { x, y: y + pinH / 2 + (left ? pinH * (beside ? .5 : 1) : 0) };
+    });
+  }
   const spots = layoutPins(main.map((p) => {
     const base = { x: p.x, y: p.y - top, offset: p.offset };
     if (room === 'comms') return { ...base, direction: { x: -1, y: 0 }, clearance: 24 };

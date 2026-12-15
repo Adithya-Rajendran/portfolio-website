@@ -9,6 +9,10 @@ This reference gives the controls for orbit, the rooms and the drawings.
 
 ## On the standard page
 
+The mark at the top left and the link `Lobby` open the standard home page.
+
+After `Exit 3D`, the site shows the standard page until you select a 3D view again.
+
 - `Menu` opens the links of the site on a small screen, also after a scroll down the page.
 - `Escape` in the open menu closes it and gives the focus back to `Menu`.
 - The current link has `aria-current="page"` or `aria-current="location"` for a page in its section.
@@ -36,7 +40,8 @@ This reference gives the controls for orbit, the rooms and the drawings.
 
 ## While a room loads
 
-- A marker on a door opens the next room in 3D.
+- Each name at a door opens that room in 3D.
+- The arrow and the name of the room at the top left give a link back to the Atrium.
 - A marker on an exhibit gives its name and selects it for the first frame of the room.
 - `Back` or `Escape` gives the list of markers again.
 - `Read project` opens the article in the reader before the 3D model loads.
@@ -55,7 +60,9 @@ This reference gives the controls for orbit, the rooms and the drawings.
 | `Station settings` | The camera, the labels, the sounds and [the texture quality](room-files.md#texture-quality). |
 | `Station sounds` | A switch for the music of each room and the sounds of the controls, doors and drone. The initial state is `Off`. |
 | `Object labels` | A switch to show or hide the markers. |
-| `Back to orbit` or the mark of the station | The view of the exterior of the station. |
+| The mark at the top left | The full view of the Atrium. |
+| `Lobby` | The Atrium. |
+| `Back to orbit` | The view of the exterior of the station. |
 | A drag on an exhibit in focus in Fabrication | A change of angle around the exhibit in the limits of the camera. |
 | A second click on that exhibit | The project in the reader. |
 
@@ -63,13 +70,22 @@ The sounds stop when you read an article or when the page is not active.
 
 After 9500 ms without an action in the room, the browser stops the sounds until the next action.
 
-## The first three markers in the Atrium
+## The doors and the hologram in the Atrium
 
-| Marker | Result |
-|---|---|
-| `Projects` | Fabrication, with five exhibits. |
-| `Writing` | The Library, with the field notes. |
-| `Station design` | The camera moves to [the hologram](#the-hologram-in-the-atrium). |
+The links to the Atrium have the name `Lobby`.
+
+The two doors give access to the other five rooms.
+
+| Position | Link or marker | Result |
+|---|---|---|
+| Left door | `Projects` | Fabrication, with five exhibits. |
+| Left door | `Writing` | The Library, with the field notes. |
+| Right door | `About` | The observation lounge, with the telescope. |
+| Right door | `Experience` | The list of jobs and the education history. |
+| Right door | `Contact` | The contact links. |
+| Center | `Station design` | The camera moves to [the hologram](#the-hologram-in-the-atrium). |
+
+When the markers are off, `Explore room` gives access to the same six items.
 
 ## The hologram in the Atrium
 
@@ -203,7 +219,9 @@ The room does not use the keys of the dialog or of a field for text.
 
 - `Skip to design` goes to the start of `#guide`.
 - `/station/#ar-201` opens the drawing of the Atrium.
-- Each drawing has links to the SVG file, the page in the PDF and the full PDF.
+- The list has 19 drawings in the main set and 11 in the crew set.
+- `/station/#ar-400` opens the list of crew drawings.
+- Each drawing has links to the SVG file, the page in the PDF and the full PDF of its set.
 - In the drawing viewer, `+` and `-` change the size and `0` gives the first size.
 - At the first size, the left and right arrow keys change the drawing.
 - At an increased size, the arrow keys move the view on the drawing.

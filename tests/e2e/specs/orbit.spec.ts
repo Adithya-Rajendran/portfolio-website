@@ -7,7 +7,7 @@ const software = process.env.SOFT === '1';
 test.use({ actionTimeout: software ? 120_000 : 45_000 });
 
 const docks = [
-  ['lobby', 'Atrium', '/'],
+  ['lobby', 'Lobby', '/'],
   ['projects', 'Projects', '/portfolio/'],
   ['writing', 'Writing', '/blog/'],
 ] as const;

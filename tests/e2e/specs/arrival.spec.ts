@@ -16,6 +16,35 @@ const model = (room: string) => new RegExp('/assets/' + room + '/(?:room|mobile)
 const ready = { timeout: 150_000 };
 const project = '/portfolio/driving-detection-evaluation/';
 
+test('each Lobby door sign works before the station code arrives and the room title takes you home', async ({ page, profile }) => {
+  const errors = attachErrorCollector(page);
+  const release = await pause(page, /\/app\/boot-[\w-]+\.js/);
+  const deck = page.locator('#transit');
+  const signs = deck.locator('.arrival-pins');
+  const routes = [['About', 'about'], ['Experience', 'experience'], ['Contact', 'comms'], ['Writing', 'writing'], ['Projects', 'projects']];
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    const start = await page.evaluate(() => performance.timeOrigin);
+    for (const [label, room] of routes) {
+      await expect(signs.locator('.arrival-pin')).toHaveCount(3);
+      const entry = signs.getByRole('link', { name: label, exact: true });
+      await pressMarker(await entry.evaluate((el) => el.hasAttribute('data-stop')) ? entry : entry.locator('.point-name'), profile.phone);
+      await expect(deck).toHaveAttribute('data-room', room);
+      const home = deck.getByRole('link', { name: /Back to Lobby/ });
+      if (profile.phone) await home.tap(); else await home.click();
+      await expect(page).toHaveURL('/');
+      await expect(deck).toHaveAttribute('data-room', 'lobby');
+    }
+    const focus = signs.getByRole('link', { name: 'Experience' });
+    await focus.focus();
+    release();
+    await expect(page.locator('#loader')).toHaveClass(/done/, ready);
+    await expect(page.locator('.picks [data-stop="experience"]')).toBeFocused();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(start);
+    expect(errors).toEqual([]);
+  } finally { release(); }
+});
+
 test('an early room change retains the picture, defers the new markers and keeps the reader in place', async ({ page, profile, siteData }) => {
   const errors = attachErrorCollector(page);
   const documents: string[] = [];

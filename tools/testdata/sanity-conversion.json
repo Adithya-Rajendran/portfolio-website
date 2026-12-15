@@ -58,12 +58,14 @@
       "contact_invitation",
       "contact_links",
       "contact_routes",
+      "curiosities_updated_at",
       "current_curiosities",
       "headline",
       "introduction",
       "projects_intro",
       "seo_description",
       "tagline",
+      "talks_and_papers",
       "timeline",
       "work_summary",
       "writing_description"
@@ -86,6 +88,7 @@
       "highlights",
       "outcome",
       "problem",
+      "role",
       "summary"
     ]
   },
@@ -121,6 +124,7 @@
       "next_steps",
       "outcome",
       "problem",
+      "role",
       "summary"
     ]
   },
@@ -149,6 +153,7 @@
       "cover_caption",
       "highlights",
       "problem",
+      "role",
       "status_note",
       "summary"
     ]
@@ -165,6 +170,7 @@
       "parameters",
       "problem",
       "quiet",
+      "role",
       "summary",
       "technologies",
       "title"
@@ -177,9 +183,12 @@
       "body",
       "cover_caption",
       "highlights",
+      "links",
       "problem",
+      "role",
       "status_note",
-      "summary"
+      "summary",
+      "technologies"
     ]
   }
 }

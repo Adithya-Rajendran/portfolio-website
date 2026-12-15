@@ -1,7 +1,7 @@
 // Object names, interactions and room destinations in the station.
 import type { Station, StationPick } from '../../engine/types.ts';
 
-import { doorDestination, roomCodes } from '../../content/locations.ts';
+import { doorDestination, doorLabel } from '../../content/locations.ts';
 
 const signs: Record<string, string> = {
   'driving-detection-evaluation': 'Detection',
@@ -79,7 +79,8 @@ export function finding(pick?: StationPick) {
 
 export function sign(pick: StationPick) {
   const to = destination(pick);
-  if (to) return roomCodes[to][2];
+  if (to) return doorLabel(to);
+  if (pick.kind === 'door' && pick.name === 'ATRIUM') return 'Lobby';
   if (pick.kind === 'terminal') return 'All notes';
   if (pick.kind === 'contact') return 'Get in touch';
   if (pick.kind === 'station') return pick.name.replace('NOW · ', 'Now · ').replace('CANONICAL', 'Canonical');

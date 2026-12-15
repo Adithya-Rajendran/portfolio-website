@@ -42,9 +42,9 @@ test.describe('hud: the words of the head-up display', () => {
     let n = await nav();
     expect(n.hidden).toBe(false);
     expect(n.brand).toBe(C.brand);
-    expect(n.home).toBe('/?view=orbit');
+    expect(n.home).toBe('/' + new URL(p.url()).search);
     expect(n.logo).toBe('/arcadia.svg');
-    await expect(p.locator('#hud .brand')).toHaveAccessibleName(/Back to orbit/);
+    await expect(p.locator('#hud .brand')).toHaveAccessibleName(/Lobby/);
     await expect(p.locator('#hud nav a[data-room]')).toHaveText(Object.values(C.rooms).map((r: any) => r.nav[0] + r.nav.slice(1).toLowerCase()));
     expect(n.links.map((l) => l[0])).toEqual(Object.keys(C.rooms));
     expect(n.links.map((l) => l[1])).toEqual(Object.values(C.rooms).map((r: any) => r.path));
@@ -177,7 +177,10 @@ test.describe('hud: the words of the head-up display', () => {
       expect(rest.length, path).toBeGreaterThan(0);
       expect(rest.filter((q) => typeof q.name !== 'string' || !q.name.trim() || typeof q.verb !== 'string' || !q.verb.trim()), path + ': a name and a verb on each pick').toEqual([]);
       expect(rest.filter((q) => q.name !== q.name!.toUpperCase() || q.verb !== q.verb!.toUpperCase()), path + ': capitals').toEqual([]);
-      expect(rest.filter((q) => !verbs.has(q.verb) && !/^\d+ /.test(q.verb!) && q.verb !== D.stops), path + ': display verbs').toEqual([]);
+      if (id === 'about') expect(rest.filter((q) => q.name === 'TELESCOPE').map((q) => q.verb)).toEqual(['VIEW EARTH']);
+      expect(rest.filter((q) => id === 'about' && q.name === 'TELESCOPE'
+        ? q.verb !== 'VIEW EARTH'
+        : !verbs.has(q.verb) && !/^\d+ /.test(q.verb!) && q.verb !== D.stops), path + ': display verbs').toEqual([]);
       for (const q of picks.filter((x) => x.reads)) expect(q.name, path + ': the reading pick has no name').toBe('');
       if (id === 'writing') {
         const label = p.locator('.picks [data-pin="name"] [data-kind="terminal"] .point-name');

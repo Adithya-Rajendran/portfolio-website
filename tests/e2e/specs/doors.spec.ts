@@ -4,6 +4,42 @@ import { attachErrorCollector, expect, loadJson, test } from '../fixtures/site.t
 
 type Pick = { door?: { label: string } };
 
+test('the Lobby doors cover every destination and the top left logo returns from each room', async ({ page, profile, siteData }) => {
+  test.setTimeout(420_000);
+  const errors = attachErrorCollector(page);
+  const arrive = async (id: string) => {
+    await page.waitForFunction((r) => window.__lobby?.mode().room === r && window.__lobby.ready() >= 1
+      && window.__station?.wideAtRest.get() && !!document.querySelector('#loader.done'), id, { timeout: 120_000 });
+    await expect(page).toHaveURL(viewPath(siteData.content.rooms[id].path!));
+  };
+  await page.goto(viewPath('/'));
+  await arrive('lobby');
+  const start = await page.evaluate(() => performance.timeOrigin);
+  const signs = page.locator('.picks [data-pin="name"] [data-kind="door"] .point-name, .picks .door-links a');
+  const destinations = [['About', 'about'], ['Experience', 'experience'], ['Contact', 'comms'], ['Projects', 'projects'], ['Writing', 'writing']];
+  for (const [label, room] of destinations) {
+    await expect(signs).toHaveCount(5);
+    await pressMarker(signs.filter({ hasText: label }), profile.phone);
+    await arrive(room);
+    const home = page.locator('#hud .brand');
+    await expect(home).toHaveAccessibleName(/Lobby/);
+    if (profile.phone) await home.tap(); else await home.click();
+    await arrive('lobby');
+    await expect(page.locator('#hud nav [aria-current="page"]')).toHaveText('Lobby');
+  }
+  await setLabels(page, false);
+  await expect(page.locator('.picks .door-links a:visible')).toHaveCount(0);
+  await page.locator('.open-points').click();
+  const list = page.locator('#directory .objects a');
+  await expect(list).toHaveCount(5);
+  await list.filter({ hasText: 'Experience' }).click();
+  await arrive('experience');
+  await page.goBack();
+  await arrive('lobby');
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(start);
+  expect(errors).toEqual([]);
+});
+
 test('doors and tour: Hub lift stops, a return door, a destination marker and a tour', async ({ context, profile, siteData }) => {
   test.skip(profile.name !== 'desktop', 'the pointer on the doors and the tour run on the desktop');
   test.setTimeout(600_000);
@@ -52,7 +88,7 @@ test('doors and tour: Hub lift stops, a return door, a destination marker and a 
   expect(new URL(p.url()).pathname).toBe('/');
   await setLabels(p, true);
   const marker = p.locator('.picks [data-pin="name"] [data-kind="door"] .point-name');
-  await expect(marker).toHaveText(['Writing', 'Projects']);
+  await expect(marker).toHaveText(['About', 'Projects']);
   await pressMarker(marker.filter({ hasText: 'Projects' }));
   await expect(p).toHaveURL(/\/portfolio\//);
   await arrive('projects');
@@ -153,7 +189,7 @@ test('the Atrium hologram shows the published measurements and leads to the plan
     await menu.locator(`a[href="${destination.path}"]`).tap(long);
   } else {
     await expect(modules).toHaveAccessibleName('Visit a module');
-    await expect(modules.locator('[aria-current="location"]')).toContainText('Atrium');
+    await expect(modules.locator('[aria-current="location"]')).toContainText('Lobby');
     await expect(modules.locator('b')).toHaveText(stops.map((stop) => stop.code));
     const links = await modules.locator('a').evaluateAll((nodes) => nodes.map((a) => a.getAttribute('href')));
     expect(links).toEqual(stops.filter((stop) => stop.room !== 'lobby').map((stop) => stop.path));

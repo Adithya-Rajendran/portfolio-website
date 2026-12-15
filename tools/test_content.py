@@ -127,8 +127,10 @@ class Header(unittest.TestCase):
                 self.refused(f'image: {bad}\n', '`image`', bad, words)
 
     def test_the_posts_load(self):
-        self.assertEqual(len(content.load_posts()), 4)
-        for p in content.load_posts():
+        posts = content.load_posts()
+        files = os.listdir(os.path.join(content.DATA, 'posts'))
+        self.assertCountEqual([p['slug'] for p in posts], [f[:-3] for f in files if f.endswith('.md')])
+        for p in posts:
             self.assertTrue(p['image'] and content.card_problem(content.image_file(p['image'])) is None, p['slug'])
 
 
@@ -359,7 +361,7 @@ class Profile(unittest.TestCase):
                      ('timeline', 0, 'organization'), ('timeline', 0, 'org_short'), ('timeline', 0, 'start_date'), ('credentials', 0, 'title'),
                      ('credentials', 0, 'issuer'), ('credentials', 0, 'issued_on'), ('skill_groups', 1, 'skills'), ('skill_groups', 1, 'title'),
                      ('social_links', 2, 'url'), ('social_links', 2, 'label'), ('talks_and_papers', 0, 'title'), ('talks_and_papers', 0, 'date'),
-                     ('talks_and_papers', 0, 'kind'), ('talks_and_papers', 0, 'links', 1, 'label'), ('talks_and_papers', 0, 'links', 1, 'kind'),
+                     ('talks_and_papers', 0, 'kind'), ('talks_and_papers', 0, 'links', 0, 'label'), ('talks_and_papers', 0, 'links', 0, 'kind'),
                      ('current_curiosities', 2, 'title'), ('contact_routes', 'hello', 'title'), ('contact_routes', 'hello', 'prompt')):
             def drop(d, path=path):
                 for p in path[:-1]:
@@ -377,6 +379,9 @@ class Profile(unittest.TestCase):
                     d[path[-1]] = value
                 return f
             return change
+        paper_url = next(('talks_and_papers', i, 'links', j, 'url')
+                         for i, paper in enumerate(self.good['talks_and_papers'])
+                         for j, link in enumerate(paper['links']) if 'url' in link)
         cases = [
             (put('timeline', 1, 'end_date')('2023-01-01'), '`timeline[1]`', 'earlier than'),
             (put('timeline', 1, 'end_date')('2024-02-30'), '`timeline[1].end_date`'),
@@ -421,7 +426,7 @@ class Profile(unittest.TestCase):
             (put('talks_and_papers', 0, 'project')('Homelab'), '`talks_and_papers[0].project`'),
             (put('talks_and_papers', 0, 'date')('23/10/2026'), '`talks_and_papers[0].date`'),
             (put('talks_and_papers', 0, 'links', 0, 'url')('https://example.org/x'), 'exactly one'),
-            (put('talks_and_papers', 0, 'links', 1, 'url')('file:///etc/passwd'), '`talks_and_papers[0].links[1].url`'),
+            (put(*paper_url)('file:///etc/passwd'), content._where(paper_url)),
             (put('talks_and_papers', 0, 'links', 0, 'file')('missing.pdf'), '`talks_and_papers[0].links[0].file`'),
             (put('talks_and_papers', 0, 'links', 0, 'kind')('video'), '`talks_and_papers[0].links[0].kind`'),
             (put('curiosities_updated_at')('2026-10-26T01:47:15Z'), '`curiosities_updated_at`'),

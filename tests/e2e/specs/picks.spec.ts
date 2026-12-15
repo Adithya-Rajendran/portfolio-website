@@ -28,7 +28,7 @@ for (const path of Object.keys(ROOM_OF)) {
       id: (el as HTMLElement).dataset.pick, name: el.getAttribute('aria-label') ?? '', sign: el.querySelector('.point-name span')?.textContent ?? '',
       result: el.querySelector('.point-name small')?.textContent ?? '', text: el.querySelector('.point-name')?.textContent?.trim(),
     })));
-    const doors: Record<string, string> = { 'HUB LIFT': 'Writing', 'LAB ROUTE': 'Projects' };
+    const doors: Record<string, string> = { 'HUB LIFT': 'About', 'LAB ROUTE': 'Projects' };
     expect(labels.map((b) => b.id)).toEqual(picks.map((p: any) => p.id));
     labels.forEach(({ name, sign, result, text }, i) => {
       const p = picks[i];

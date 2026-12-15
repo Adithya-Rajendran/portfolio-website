@@ -50,7 +50,7 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   const things = snap.find((c: any) => c.component === 'scene-picks');
   expect(things, 'the snapshot has the things of the room').toMatchObject({ label: 'Room things' });
   expect(things.actions).toEqual(expect.arrayContaining(['inspect', 'read']));
-  const names = picks.map((p: any) => ({ value: p.id, label: (p.kind === 'terminal' ? 'All notes · ' : '') + p.name + ': ' + p.verb }));
+  const names = picks.map((p: any) => ({ value: p.id, label: (p.kind === 'terminal' ? 'All notes · ' : p.name === 'ATRIUM' ? 'Lobby · ' : '') + p.name + ': ' + p.verb }));
   expect(things.items).toEqual(names);
   const buttons = page.locator('[data-slot="scene-picks"] button');
   expect(await buttons.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(names.map((p: any) => p.label));

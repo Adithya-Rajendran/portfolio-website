@@ -1,6 +1,6 @@
 // Room codes, signs, destinations and public paths on Arcadia.
 export const roomCodes: Record<string, [string, string, string, string]> = {
-  lobby: ['A01', 'Atrium', 'Start here', ''],
+  lobby: ['A01', 'Atrium', 'Lobby', ''],
   projects: ['A02', 'Fabrication bay', 'Projects', 'portfolio'],
   writing: ['A03', 'Library', 'Writing', 'blog'],
   about: ['B01', 'Observation lounge', 'About me', 'about'],
@@ -8,11 +8,23 @@ export const roomCodes: Record<string, [string, string, string, string]> = {
   comms: ['B03', 'Communications', 'Contact', 'contact'],
 };
 
-export function doorDestination(stops?: readonly string[]) {
-  if (!stops) return;
-  if (stops.length > 2 && stops.includes('writing')) return 'writing';
-  if (stops.includes('projects')) return 'projects';
+export const lobbyDoors = {
+  'LAB ROUTE': ['projects', 'writing'],
+  'HUB LIFT': ['about', 'experience', 'comms'],
+} as const;
+
+export function doorRoutes(stops?: readonly string[]) {
+  if (!stops) return [];
+  const routes = stops.includes('about') ? lobbyDoors['HUB LIFT'] : lobbyDoors['LAB ROUTE'];
+  return routes.filter((room) => stops.includes(room));
 }
+
+export function doorDestination(stops?: readonly string[]) {
+  return doorRoutes(stops)[0];
+}
+
+export const doorLabel = (id: string) => id === 'about' ? 'About' : roomCodes[id][2];
+export const roomLink = (id: string) => '/' + (roomCodes[id][3] ? roomCodes[id][3] + '/' : '') + '?view=3d';
 
 export const exhibits = {
   'driving-detection-evaluation': 'rover',

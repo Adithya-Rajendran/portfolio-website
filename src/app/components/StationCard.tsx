@@ -35,7 +35,7 @@ export function StationDirectory(): JSX.Element {
   return <nav class="station-stops" aria-label="Visit a module">
     <p>Room directory</p>
     <For each={rooms}>{(id) => <Show when={id !== 'lobby'} fallback={
-      <span aria-current="location"><b>{roomCodes[id][0]}</b>{roomCodes[id][1]}<em>Here</em></span>
+      <span aria-current="location"><b>{roomCodes[id][0]}</b>{roomCodes[id][2]}<em>Here</em></span>
     }>
       <a href={page.urlFor(id)} onClick={(e) => go(e, id)}>
         <b>{roomCodes[id][0]}</b>{roomCodes[id][2]}<span aria-hidden="true">→</span>

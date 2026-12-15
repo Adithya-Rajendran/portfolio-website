@@ -6,7 +6,7 @@ import type { Rec } from './data.ts';
 import { homeSelection, humanDate } from './data.ts';
 
 const routes = [
-  ['lobby', 'A01', 'Atrium', '/'],
+  ['lobby', 'A01', 'Lobby', '/'],
   ['projects', 'A02', 'Projects', '/portfolio/'],
   ['writing', 'A03', 'Writing', '/blog/'],
 ] as const;
