@@ -54,6 +54,9 @@ h3 { font-size: clamp(25px, 2.25vw, 38px); letter-spacing: -.04em; }
 .orbit-picture::after { position: absolute; content: ""; inset: 0;
   background: linear-gradient(0deg, var(--night), transparent 12%), linear-gradient(90deg, #020a1340, #020a1300 60%); }
 .mission { width: 44%; max-width: 675px; }
+@media (min-width: 820px) {
+  .mission :is(h1, .eyebrow, p) { text-shadow: 0 0 2px #020a13, 0 0 4px #020a13; }
+}
 .mission p { max-width: 38ch; font-size: clamp(17px, 1.3vw, 23px); margin-block: clamp(22px, 2.15vw, 40px); color: #d5e3ef; line-height: 1.53; }
 .figure-id { position: absolute; right: var(--pad); bottom: 5%; display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--ink); }
 .figure-id i { width: 3.1em; height: 1px; background: currentColor; }

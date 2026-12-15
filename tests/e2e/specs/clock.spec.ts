@@ -25,10 +25,15 @@ async function viewpoint(panel: Locator, at: 0 | 40 | 41 | 100) {
   }), { message: 'the frame and visibility label stay clear of all controls', timeout: 30_000 }).toBe(true);
 }
 
-test('the Object memory camera reveals the clock, resets, and opens the real experiment', async ({ page, siteData, profile }, info) => {
+test('the Object memory camera reveals the clock, resets, and opens the real experiment', async ({ page, siteData, profile, request }, info) => {
   test.setTimeout(480_000);
   const errors = attachErrorCollector(page);
   const project = siteData.projects.find((p) => p.slug === 'robot-scene-memory')!;
+  const { cover } = await (await request.get(project.url + 'article.json')).json();
+  const photoRequests: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === cover.img.src) photoRequests.push(r.url());
+  });
   const room = viewPath('/portfolio/');
   await page.goto(room);
   await page.waitForFunction(() => window.__lobby?.ready() === 1 && !!document.querySelector('#loader.done'), undefined, long);
@@ -45,6 +50,10 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   const move = panel.getByRole('button', { name: /Move camera/ });
   await expect(move).toBeFocused();
   await viewpoint(panel, 0);
+  const thumb = panel.locator('.clock-thumb');
+  await expect(thumb).toBeVisible();
+  await expect(thumb).toHaveAttribute('src', /^data:image\/webp;base64,/);
+  await thumb.evaluate((img: HTMLImageElement) => img.decode());
   await snapshot('Clock behind the barrier');
   const start: number[] = await page.evaluate(() => window.__lobby.camera.position.toArray());
   const distance = () => page.evaluate(([x, y, z]) => {
@@ -73,10 +82,19 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   }
   await snapshot('Clock in view');
   const study = page.locator('#clock-test');
+  expect(photoRequests, 'the camera demo uses the preview alone').toEqual([]);
   await activate(study.locator('.see-evidence'));
   await expect(study).toHaveAccessibleName('What did the detector miss?');
   await expect(study.locator('[data-study="photos"]')).toBeFocused();
-  await expect(study.locator('.shelf-shot img')).toBeVisible();
+  const photo = study.locator('.shelf-shot img');
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute('src', cover.img.src);
+  const size = await photo.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  });
+  expect(size).toEqual([cover.img.width, cover.img.height]);
+  expect(photoRequests).toHaveLength(1);
   await expect(study.locator('.decision-data h3')).toHaveText('Missed');
   await activate(study.locator('.revise-decision'));
   await expect(study.locator('.decision-data h3')).toHaveText('Present');

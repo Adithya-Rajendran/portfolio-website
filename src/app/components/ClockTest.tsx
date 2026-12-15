@@ -4,6 +4,7 @@ import { createSignal, flush, onCleanup, Show } from 'solid-js';
 import { TrialHeader } from './TrialHeader.tsx';
 import type { ClockEvidence } from './ClockEvidence.tsx';
 import type { ClockView } from '../../engine/types.ts';
+import shelf from '../../content/clock-shelf.webp?inline';
 import { StudyButton } from './StudyButton.tsx';
 import { useStation } from '../state/station.ts';
 
@@ -43,9 +44,6 @@ export function ClockTest(): JSX.Element {
     setPercent(null);
     setReturning(false);
     setReviewing(false);
-    void import('../reader/views.ts').then(({ viewFor }) => viewFor('/portfolio/robot-scene-memory/')).then((page) => {
-      setSource(page.kind === 'project' && page.cover?.shelf ? page.cover.img.src : null);
-    }).catch(() => setSource(null));
     station.observeClock?.(0);
     stop = station.onFrame(paint);
     panel.showModal();
@@ -62,6 +60,11 @@ export function ClockTest(): JSX.Element {
   }
   async function review() {
     setReviewing(true);
+    if (!source()) {
+      void import('../reader/views.ts').then(({ viewFor }) => viewFor('/portfolio/robot-scene-memory/')).then((page) => {
+        if (panel.open) setSource(page.kind === 'project' && page.cover?.shelf ? page.cover.img.src : null);
+      }).catch(() => { if (panel.open) setSource(null); });
+    }
     try {
       if (!evidence()) {
         const module = await import('./ClockEvidence.tsx');
@@ -101,7 +104,7 @@ export function ClockTest(): JSX.Element {
             : 'The robot saw a clock here. Move the camera to look behind the barrier.'}</p>
           <small id="clock-note">3D illustration · My 12-image pilot used one fixed view.</small>
           <button type="button" class="see-evidence" ref={(el) => { photos = el; }} onClick={() => void review()}>
-            <span class="clock-thumb" aria-hidden="true"><Show when={source()}>{(src) => <img src={src()} alt="" onError={() => setSource(null)} />}</Show></span>
+            <img class="clock-thumb" src={shelf} width="296" height="230" alt="" />
             <span><em>12 fixed-camera photos</em>Can you spot the clock?</span>
             <span aria-hidden="true">→</span>
           </button>

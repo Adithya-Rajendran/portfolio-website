@@ -68,8 +68,7 @@ body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #
   letter-spacing: .045em; text-transform: uppercase;
 }
 .see-evidence > span:last-child { color: var(--cy); font-size: 19px; margin-left: auto; }
-.clock-thumb { position: relative; overflow: hidden; border-radius: 3px; width: 76px; height: 47px; background: var(--night); flex: none; }
-.clock-thumb img { position: absolute; width: 520%; left: -34%; top: -85%; }
+.clock-thumb { object-fit: cover; object-position: center top; border-radius: 3px; width: 76px; height: 47px; background: var(--night); flex: none; }
 #clock-test .tracked {
   --tone: #ffb37a; position: absolute; left: 0; top: 0; color: var(--tone);
   filter: drop-shadow(0 1px 3px #041120); pointer-events: none;
