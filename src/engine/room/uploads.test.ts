@@ -19,11 +19,14 @@ test('the queue runs steps up to the budget in each frame and calls done after t
   q.budget = 20;
   q.add({ steps: steps(3, 10, 0), dead: () => false, done: () => done.push('a'), drop: () => done.push('a dropped') });
   q.add({ steps: steps(1, 10, 10), dead: () => false, done: () => done.push('b'), drop: () => done.push('b dropped') });
+  expect(q.waitingBytes).toBe(40);
   q.pump();
+  expect(q.waitingBytes).toBe(20);
   expect(ran).toEqual([0, 1]);
   q.pump();
   expect(ran).toEqual([0, 1, 2, 10]);
   expect(done).toEqual(['a', 'b']);
+  expect(q.waitingBytes).toBe(0);
   expect(q.size).toBe(0);
 });
 
@@ -39,6 +42,18 @@ test('a step larger than the budget runs alone in a frame', () => {
   expect(ran).toEqual([1, 2, 3]);
 });
 
+test('an upload error discards the incomplete texture and the next job can still finish', () => {
+  const q = new UploadQueue(), log: unknown[] = [], error = new Error('upload failed');
+  q.budget = 8;
+  q.add({ steps: [{ bytes: 4, run: () => { throw error; } }, { bytes: 8, run: () => log.push('partial') }],
+    dead: () => false, done: () => log.push('swapped'), drop: (reason) => log.push(reason) });
+  q.add({ steps: [{ bytes: 4, run: () => log.push('next') }], dead: () => false, done: () => log.push('done'), drop: () => log.push('dropped') });
+  q.pump();
+  expect(log).toEqual([error, 'next', 'done']);
+  expect(q.waitingBytes).toBe(0);
+  expect(q.size).toBe(0);
+});
+
 test('a dead upload is dropped without its steps, and clear drops what is left', () => {
   const q = new UploadQueue(), ran: number[] = [], log: string[] = [];
   let dead = false;
@@ -50,8 +65,10 @@ test('a dead upload is dropped without its steps, and clear drops what is left',
   q.pump();
   expect(ran).toEqual([1, 3]);
   expect(log).toEqual(['dropped', 'done 2']);
+  expect(q.waitingBytes).toBe(0);
   q.add({ steps: [{ bytes: 10, run: () => ran.push(4) }], dead: () => false, done: () => log.push('done 3'), drop: () => log.push('dropped 3') });
   q.clear();
+  expect(q.waitingBytes).toBe(0);
   expect(log).toEqual(['dropped', 'done 2', 'dropped 3']);
   expect(ran).toEqual([1, 3]);
 });

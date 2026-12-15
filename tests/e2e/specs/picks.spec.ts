@@ -1,11 +1,12 @@
-// End-to-end spec of the room's things: the keyboard walk, reading by Enter, the names a screen reader hears, the lock, the cue and the stillness
+// End-to-end spec of the room's things: the keyboard walk, reading by Enter, the names a screen reader hears, the lock, projected labels and reduced motion
+import { pressMarker, setLabels } from '../helpers/browser.ts';
 import { expect, test, ROOM_OF } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
 
 const GROUP = '[data-slot="scene-picks"]';
 
 async function openRoom(ctx: import('@playwright/test').BrowserContext, path: string, errors: string[], pin = true) {
-  const station = await StationPage.open(ctx, path, ROOM_OF[path], errors, { pin });
+  const station = await StationPage.open(ctx, path, ROOM_OF[path.split('?')[0]], errors, { pin });
   const page = station.page;
   expect(await station.until(() => (window as any).__lobby.ready() >= 1 && (window as any).__station.picks.get().length > 0, undefined, 90_000), 'the room is ready and has things').toBe(true);
   expect(await station.until((sel) => document.querySelectorAll(`${sel} button`).length === (window as any).__station.picks.get().length, GROUP, 30_000), 'a button stands for each thing of the room').toBe(true);
@@ -23,8 +24,18 @@ for (const path of Object.keys(ROOM_OF)) {
     const picks = await page.evaluate(() => (window as any).__station.picks.get().map((p: any) => ({ id: p.id, name: p.name, verb: p.verb, kind: p.kind })));
     const group = page.getByRole('group', { name: 'Room things' });
     await expect(group).toHaveCount(1);
-    const names = await group.getByRole('button').evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.pick, el.getAttribute('aria-label')]));
-    expect(names, 'a screen reader hears the name and the verb of each thing').toEqual(picks.map((p: any) => [p.id, `${p.name}: ${p.verb}`]));
+    const labels = await group.getByRole('button').evaluateAll((els) => els.map((el) => ({
+      id: (el as HTMLElement).dataset.pick, name: el.getAttribute('aria-label') ?? '', sign: el.querySelector('.point-name span')?.textContent ?? '',
+    })));
+    const doors: Record<string, string> = { 'HUB LIFT': 'Writing', 'LAB ROUTE': 'Projects' };
+    expect(labels.map((b) => b.id)).toEqual(picks.map((p: any) => p.id));
+    labels.forEach(({ name, sign }, i) => {
+      const p = picks[i];
+      expect(sign.length).toBeGreaterThan(0);
+      expect(name.toLowerCase()).toContain(sign.toLowerCase());
+      if (doors[p.name]) expect(name).toBe(doors[p.name] + ': Enter');
+      else expect(name.endsWith(`${p.name}: ${p.verb}`)).toBe(true);
+    });
     for (const p of picks) expect(p.name.length * p.verb.length, `${p.id} has a name and a verb`).toBeGreaterThan(0);
 
     let at: string | null = null;
@@ -71,6 +82,8 @@ test('the lock on the button in focus moves only with its thing, the display is 
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/blog/', errors);
+  await setLabels(page, false);
+  await expect(page.locator('.picks [data-pin]')).toHaveCount(0);
   let at: string | null = null;
   for (let i = 0; i < 40 && !at; i++) { await page.keyboard.press('Tab'); at = await activePick(page); }
   expect(at).not.toBe(null);
@@ -111,28 +124,31 @@ test('the lock on the button in focus moves only with its thing, the display is 
   expect(errors).toEqual([]);
 });
 
-test('the cue stands on the terminal of the Library at rest, alone, and its words open it', async ({ context }, testInfo) => {
+test('the All notes marker opens the catalogue, clears during inspection and returns on Escape', async ({ context, profile, siteData }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/blog/?rollat=20', errors, false);
-  expect(await station.until(() => !!(window as any).__lobby.display.state().cue, undefined, 120_000), 'the cue shows at rest').toBe(true);
-  const s = await station.dstate();
-  expect(s.lock).toBe(null);
-  await expect(page.locator('#cue')).toBeVisible();
-  await expect(page.locator('#cue .lock-name')).toHaveText(s.cue!.name);
-  await expect(page.locator('#cue')).toHaveAttribute('aria-hidden', 'true');
-  if (testInfo.project.name === 'reduced') {
-    const moving = await page.evaluate(() => [...document.querySelectorAll('#cue, #cue *')].some((e) => getComputedStyle(e).transitionDuration.split(',').some((d) => parseFloat(d) > 0)));
-    expect(moving, 'reduced motion: the cue has no transition').toBe(false);
+  const pin = page.locator('.picks [data-pin="name"] [data-kind="terminal"]');
+  const label = pin.locator('.point-name');
+  await expect(label).toBeVisible({ timeout: 60_000 });
+  await expect(label).toHaveText('All notes');
+  await expect(pin).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('#cue')).toBeHidden();
+  expect((await station.dstate()).lock).toBeNull();
+  if (profile.still) {
+    const animations = await pin.evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el.querySelector('.reticle')!, '::after').animationName]);
+    expect(animations, 'reduced motion disables both marker animations').toEqual(['none', 'none']);
   }
-  const tag = await page.locator('#cue .lock-tag').boundingBox();
-  await station.tapAt(tag!.x + tag!.width / 2, tag!.y + tag!.height / 2, testInfo.project.name === 'phone');
-  expect(await station.until((n) => (window as any).__station.focused.get()?.name === n, s.cue!.name, 30_000), 'the words of the cue open its thing').toBe(true);
-  expect(await station.until(() => (window as any).__lobby.display.state().cue === null, undefined, 15_000)).toBe(true);
+  await pressMarker(label, profile.phone);
+  await expect(page.locator('#ways.list [data-option]')).toHaveCount(siteData.posts.length, { timeout: 60_000 });
+  expect(await page.evaluate(() => window.__station?.focused.get()?.name), 'the focus stays on the catalogue terminal').toBe(siteData.content.display.catalogue);
+  expect((await station.dstate()).named).toBe('All field notes');
+  await expect(label).toBeHidden();
+  await expect(page.locator('#cue')).toBeHidden();
   await page.keyboard.press('Escape');
-  expect(await station.until(() => (window as any).__station.focused.get() === null, undefined, 15_000)).toBe(true);
-  await sleep(4000);
-  expect((await station.dstate()).cue, 'the cue does not come back in this visit').toBe(null);
+  await expect(label).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#inspectbar')).toBeHidden();
+  expect((await station.dstate()).cue).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -180,6 +196,7 @@ test('the pointer on a thing brings the lock, off it the lock goes, a press take
   const phone = testInfo.project.name === 'phone';
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/portfolio/', errors);
+  await setLabels(page, false);
   const n = await page.evaluate(() => (window as any).__lobby.picks.length);
   let c: { x: number; y: number } | null = null;
   for (let i = 0; i < n && !c; i++) { const q = await station.pickPoint(i); if (q.inside && q.reaches && q.top === 'scene') c = q; }

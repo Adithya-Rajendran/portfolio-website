@@ -165,6 +165,102 @@ test('tab switch (> 1000 ms pause) is ignored and does not burn warm rest or tri
   assert.equal(gov.scale, 1);
 });
 
+test('three consecutive stalled frames drop MSAA and scale even during warmup, then effects only if stalls persist', () => {
+  for (const dt of [200, 400, 1000, 1001, 2800]) {
+    const gov = new Governor();
+    gov.reset({ warm: 600 });
+    const { changes } = simulateTrace(gov, Array(12).fill(dt));
+    assert.deepEqual(changes, [
+      { t: dt * 3, tier: 1, scale: gov.min },
+      { t: dt * 6, tier: 1, scale: gov.min },
+    ]);
+    assert.equal(gov.fx, false);
+    assert.deepEqual(gov.savedMode(90000), { tier: 0, scale: gov.min });
+  }
+});
+
+test('stalls must be consecutive within a single active visit, with a fresh streak after every rest', () => {
+  for (const interrupt of [g => g.rest(500), g => g.reset({ warm: 600 }),
+    ...[0, 16.7, 199, -1, NaN, Infinity].map(dt => g => g.update(dt))]) {
+    const gov = new Governor();
+    assert.equal(gov.update(1500), false);
+    assert.equal(gov.update(1200), false);
+    interrupt(gov);
+    assert.equal(gov.update(2400), false);
+    assert.equal(gov.update(1400), false);
+    assert.deepEqual(gov.savedMode(90000), { tier: 0, scale: 1 });
+    assert.equal(gov.update(1800), true);
+    assert.equal(gov.fx, true);
+  }
+});
+
+test('an excluded texture upload breaks the stall streak but a continuous stream cannot mask the overload', () => {
+  const gov = new Governor();
+  assert.equal(gov.update(1800), false);
+  assert.equal(gov.update(1600), false);
+  assert.equal(gov.update(1600, null, true), false);
+  assert.equal(gov.excluded, true);
+  assert.equal(gov.update(1400), false);
+  assert.equal(gov.update(2200), false);
+  assert.equal(gov.update(1300), true);
+  gov.reset();
+  for (let i = 0; i < 4; i++) {
+    assert.equal(gov.update(1100, [], true), i === 3);
+    assert.equal(gov.excluded, i === 0);
+  }
+  assert.equal(gov.tier, 1);
+  assert.equal(gov.scale, gov.min);
+});
+
+test('timely GPU work protects quality during CPU stalls, missing or delayed GPU samples do not hide sustained stalls', () => {
+  const gov = new Governor({ hasGpuTimer: true });
+  for (const sample of [5, [4, 5], [null, 3], 2]) assert.equal(gov.update(1500, sample), false);
+  assert.equal(gov.update(1500, [75]), false);
+  assert.equal(gov.update(1200, []), false);
+  assert.equal(gov.update(2300, 2100), true);
+  assert.equal(gov.tier, 1);
+  assert.equal(gov.scale, gov.min);
+});
+
+test('the stalled-frame fallback respects each pin, custom limits and the starting tier', () => {
+  for (const [options, mode] of [
+    [{ pinned: 0.9 }, [1, 0.9, false]],
+    [{ tierPinned: true }, [0, 0.5, true]],
+    [{ tierPinned: true, tier: 1 }, [1, 0.5, false]],
+    [{ tierPinned: true, pinned: 0.8 }, [0, 0.8, true]],
+    [{ fxPinned: true }, [1, 0.5, true]],
+    [{ fxPinned: true, tier: 1, min: 0.6 }, [1, 0.6, true]],
+    [{ tier: 1, min: 0.65, max: 0.85 }, [1, 0.65, false]],
+  ]) {
+    const gov = new Governor(options);
+    simulateTrace(gov, Array(9).fill(1700));
+    assert.deepEqual([gov.tier, gov.scale, gov.fx], mode);
+  }
+});
+
+test('a stalled GPU can recover scale, effects and tier, with a hold only after a failed retry', () => {
+  const gov = new Governor({ hasGpuTimer: true });
+  const stalls = Array(6).fill(1500);
+  const smooth = Array(900).fill({ dtMs: 16.67, gpuMs: 4 });
+  simulateTrace(gov, stalls);
+  assert.deepEqual([gov.tierHeld, gov.fxHeld], [false, false]);
+  simulateTrace(gov, smooth);
+  assert.deepEqual([gov.tier, gov.scale, gov.fx], [0, 1, true]);
+  simulateTrace(gov, stalls);
+  assert.deepEqual([gov.tierHeld, gov.fxHeld], [true, true]);
+  simulateTrace(gov, smooth);
+  assert.deepEqual([gov.tier, gov.scale, gov.fx], [1, 1, false]);
+});
+
+test('without a GPU timer ordinary smooth intervals restore scale after the stall cooldown', () => {
+  const gov = new Governor();
+  simulateTrace(gov, Array(3).fill(2000));
+  simulateTrace(gov, Array(500).fill(16.67));
+  assert.equal(gov.scale, gov.min);
+  simulateTrace(gov, Array(3500).fill(16.67));
+  assert.deepEqual(gov.savedMode(90000), { tier: 0, scale: 1 });
+});
+
 test('dt fallback: upgrade backoff doubles on rapid re-downgrade up to 120000 ms', () => {
   const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: false });
   gov.rest(0);
@@ -869,6 +965,23 @@ test('a long texture stream cannot blind the governor: over half the last 3 s in
   assert.ok(changes[0].t <= 4000, `first downgrade at ${changes[0].t.toFixed(0)} ms`);
 });
 
+test('slow presentation with spare GPU time changes effects without a resolution pulse', () => {
+  const gov = new Governor({ hasGpuTimer: true });
+  gov.temporalFloor = .65;
+  gov.reset({ tier: 0, scale: 1, warm: 600 });
+  const changes = [];
+  for (let frame = 0; frame < 1600; frame++) {
+    const heavy = gov.tier === 0;
+    const dt = heavy ? 24.5 : frame % 140 < 15 ? 34 : frame % 4 === 0 ? 26 : 18.6;
+    if (gov.update(dt, heavy ? 7.2 : 5.3)) changes.push([gov.tier, gov.scale]);
+  }
+  assert.deepEqual(changes, [[1,1]]);
+  simulateTrace(gov, Array(360).fill({ dtMs: 16.7, gpuMs: 5 }));
+  assert.deepEqual([gov.tier, gov.scale], [0,1]);
+  simulateTrace(gov, Array(160).fill({ dtMs: 36, gpuMs: 32 }));
+  assert.ok(gov.scale < 1);
+});
+
 test('a CPU-bound room (GPU timer low, frames slow) is not lowered below scale 0.75', () => {
   const gov = new Governor({ min: 0.5, max: 1, hasGpuTimer: true });
   gov.reset({ tier: 0, scale: 1, warm: 600 });
@@ -1052,4 +1165,30 @@ test('at tier 1 the lighting effects go off before the scale drops below 0.75', 
   const off = changes.findIndex((c) => c.fx === false);
   assert.ok(off >= 0, 'expected the effects to go off');
   assert.ok(changes.slice(0, off + 1).every((c) => c.scale >= 0.75 - 1e-4), 'the scale stays at 0.75 or more while the effects are on');
+});
+
+test('a temporal frame keeps lighting when one combined change can meet the budget', () => {
+  for (const tier of [0, 1]) {
+    const gov = new Governor({ tier, hasGpuTimer: true });
+    gov.temporalFloor = .65;
+    gov.rest(400);
+    const changes = [];
+    for (let i = 0; i < 540; i++) {
+      const ms = gov.tier ? 5 + 19 * gov.scale ** 2 : 31;
+      if (gov.update(ms > 16.67 ? 33.33 : 16.67, ms)) changes.push([gov.tier, gov.fx, gov.scale]);
+    }
+    assert.deepEqual(changes, [[1, true, .65]]);
+  }
+});
+
+test('a temporal frame can turn effects off after trying the floor, without overriding pins', () => {
+  for (const pinned of [false, true]) {
+    const gov = new Governor({ tier: 1, hasGpuTimer: true, fxPinned: pinned });
+    gov.temporalFloor = .65;
+    const changes = [];
+    for (let i = 0; i < 240; i++) if (gov.update(50, 43)) changes.push([gov.fx, gov.scale]);
+    assert.deepEqual(changes[0], [true, .65]);
+    assert.deepEqual(changes.at(-1), [pinned, .5]);
+    assert.equal(gov.fx, pinned);
+  }
 });

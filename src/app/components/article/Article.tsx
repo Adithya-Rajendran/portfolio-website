@@ -1,14 +1,15 @@
 // The Solid components of an article, for the plain pages at build time and for the reader: posts, projects, the lists and the profile pages
 import type { El } from './parts.tsx';
 import { blocks, inline, join, nested } from './parts.tsx';
-import type { BlogView, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, View } from './types.ts';
+import type { BlogView, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, ShelfView, View } from './types.ts';
 
 function time(d: Day): El {
   return <time datetime={d.iso}>{d.text}</time>;
 }
 
 function img(i: Img): El {
-  return <img class={i.cls} src={i.src} width={i.width} height={i.height} alt={i.alt} loading={i.lazy ? 'lazy' : undefined} decoding="async" />;
+  return <img class={i.cls} sizes={i.sizes} srcset={i.srcset} src={i.src} width={i.width} height={i.height}
+    alt={i.alt} loading={i.lazy ? 'lazy' : undefined} decoding="async" />;
 }
 
 function linksList(items: LinkItem[], indent: string): El {
@@ -43,6 +44,11 @@ function post(v: PostView): El {
       <li>{time(c.date)}{' '}<b>{c.kind}</b>{' '}{inline(c.note)}</li>
     ))}</ul></section>]);
   }
+  if (v.projects?.length) {
+    foot.push(['    ', <section class="post-projects"><h2>Related projects</h2><ul class="post-links">{v.projects.map((p) => (
+      <li><a href={'/portfolio/' + p.slug + '/'}>{p.title}<span aria-hidden="true"> →</span></a></li>
+    ))}</ul></section>]);
+  }
   if (v.next) {
     const reason = v.next.reason ? [' ', inline(v.next.reason)] : null;
     foot.push(['    ', <p class="post-next"><a href={'/blog/' + v.next.slug + '/'}><span>Next</span>{' '}{v.next.title}</a>{reason}</p>]);
@@ -63,20 +69,58 @@ function projectPart(p: ProjectPart): El {
   let content: El;
   if (p.kind === 'p') content = <p>{p.text}</p>;
   else if (p.kind === 'list') content = <ul>{p.items.map((n) => <li>{inline(n)}</li>)}</ul>;
+  else if (p.kind === 'comparison') content = <div class="post-comparison">
+    <table aria-describedby={p.id + '-note'}>
+      <caption>{p.caption}</caption>
+      <thead><tr>
+        <th scope="col">{p.heading}</th>
+        {p.columns.map((c) => <th scope="col">{c.label}<span>{c.unit}</span></th>)}
+      </tr></thead>
+      <tbody>{p.rows.map((r) => <tr>
+        <th scope="row">{r.name}{r.detail ? <span>{r.detail}</span> : null}</th>
+        {r.values.map((v) => <td>{v}</td>)}
+      </tr>)}</tbody>
+    </table>
+    <p id={p.id + '-note'}>{p.note}</p>
+  </div>;
   else if (p.kind === 'facts') content = <dl class="post-facts">{p.rows.map((r) => [<dt>{r.term}</dt>, <dd>{r.value}</dd>, r.note ? <dd class="post-note">{r.note}</dd> : null])}</dl>;
   else content = linksList(p.items, '');
   return ['    ', <h2 id={p.id}>{p.title}</h2>, '\n    ', content];
 }
 
+function shelfPhotos(id: string, image: Img, views: ShelfView[], caption: string | null): El {
+  return <figure class="post-cover shelf-photos" id={id}>
+    <fieldset>
+      <legend>Compare the shelf photos</legend>
+      <div class="shelf-window">{img(image)}<i aria-hidden="true" /></div>
+      <div class="shelf-switch">
+        {views.map((view, i) => <details name="shelf-photo" open={i === 0}>
+          <summary>{view.label}</summary>
+          <p>{view.description}</p>
+        </details>)}
+        <p>Choose a change to compare it with this reference photo.</p>
+      </div>
+    </fieldset>
+    <figcaption>{caption}{' '}<a href={image.src} target="_blank" rel="noopener">All four photos <span aria-hidden="true">↗</span></a></figcaption>
+  </figure>;
+}
+
 function project(v: ProjectView): El {
   const head: El[] = [['    ', <p class="post-meta">{projectMeta(v.meta)}</p>], ['    ', <h1>{v.title}</h1>], ['    ', <p class="post-lede">{v.summary}</p>]];
+  const context = v.context;
+  if (context) head.push(['    ', <aside class="project-context">
+    <strong>{context.heading}</strong>
+    {context.detail && <p>{context.detail}</p>}
+    <a href={context.url}>{context.label} <span aria-hidden="true">→</span></a>
+  </aside>]);
+  if (v.cover?.shelf) head.push(['    ', shelfPhotos(v.cover.id, v.cover.img, v.cover.shelf, v.cover.caption)]);
   if (v.role) head.push(['    ', <p class="post-role"><b>Role</b>{' '}{v.role}</p>]);
   if (v.statusNote) head.push(['    ', <p class="post-status-note">{v.statusNote}</p>]);
   if (v.technologies.length) head.push(['    ', <ul class="post-tags">{v.technologies.map((t) => <li>{t}</li>)}</ul>]);
   const art: El[] = [['  ', nested((c) => <header>{c}</header>, '  ', head)]];
-  if (v.cover) {
+  if (v.cover && !v.cover.shelf) {
     const cap = v.cover.caption ? <figcaption>{v.cover.caption}</figcaption> : null;
-    art.push(['  ', <figure class="post-cover">{img(v.cover.img)}{cap}</figure>]);
+    art.push(['  ', <figure class="post-cover" id={v.cover.id}>{img(v.cover.img)}{cap}</figure>]);
   }
   if (v.parts.length) art.push(['  ', nested((c) => <div class="post-body">{c}</div>, '  ', v.parts.map(projectPart))]);
   if (v.next) {
@@ -89,8 +133,20 @@ function project(v: ProjectView): El {
 
 function portfolio(v: PortfolioView): El {
   const parts: El[] = [['  ', <h1>Projects</h1>], ['  ', <p class="post-lede">{v.intro}</p>]];
+  if (v.resources?.length) parts.push(['  ', <nav class="project-resources" aria-label="From the projects">
+    {v.resources.map((link) => <a href={link.url}>{link.label} <span aria-hidden="true">→</span></a>)}
+  </nav>]);
   for (const g of v.groups) {
-    const items = g.items.map((p) => ['    ', <li class={p.quiet ? 'quiet' : undefined}><a href={'/portfolio/' + p.slug + '/'}>{p.title}</a>{' '}<p>{p.summary}</p>{'\n        '}<p class="post-meta">{projectMeta(p.meta)}</p></li>]);
+    const items = g.items.map((p) => ['    ', <li class={p.quiet ? 'quiet' : undefined}>
+      <a href={'/portfolio/' + p.slug + '/'}>{p.title}</a>{' '}<p>{p.summary}</p>{'\n        '}
+      <p class="post-meta">{projectMeta(p.meta)}</p>
+      {p.demo && <span class="project-demo">
+        <a class="inspect-link" href={p.demo.url} aria-label={p.demo.action + ' in 3D'}>
+          <svg width="15" height="15" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M3 1 13 7 3 13Z" /></svg>
+          <span>{p.demo.action}</span>{' '}<small>in 3D</small>
+        </a>
+      </span>}
+    </li>]);
     parts.push(['  ', <h2 id={g.id}>{g.title}</h2>], ['  ', nested((c) => <ol>{c}</ol>, '  ', items)]);
   }
   return nested((c) => <section class="post-list">{c}</section>, '', parts);

@@ -10,7 +10,7 @@ const VIEWS: Array<[ViewName, string]> = [['wide', '0'], ['close', '1']];
 export function Nav(props: { room: RoomId | null }): JSX.Element {
   const { station, state } = useStation();
   const page = usePage();
-  const rooms = Object.entries(page.content.rooms).map(([id, text]) => ({ id, label: text.nav }));
+  const rooms = Object.entries(page.content.rooms).map(([id, text]) => ({ id, label: text.nav.replace(/^[A-Z]+$/, (s) => s[0] + s.slice(1).toLowerCase()) }));
   const go = (e: MouseEvent, id: RoomId) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();

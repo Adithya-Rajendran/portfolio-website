@@ -103,7 +103,8 @@ export class Governor {
   _sinceUpgrade: number;
   _slowDtStreak: number;
   _slowGpuStreak: number;
-  _dtWins: [number, boolean][];
+  private stalledFrames = 0;
+  _dtWins: [number, number][];
   _sinceCap: number;
   _gpuSeen: boolean;
   _sinceGpu: number;
@@ -133,7 +134,7 @@ export class Governor {
   fxHeld = false;
   fxAt: number | null = null;
   fxCost = 1.12;
-  fxFloor = 0.75;
+  temporalFloor: number | null = null;
   _fxTried = false;
   _fxProbeMs = 0;
 
@@ -237,10 +238,15 @@ export class Governor {
 
   rest(ms: number) {
     this.warm = Math.max(0, ms);
+    this.stalledFrames = 0;
+    this.excluded = false;
     this._slowDtStreak = 0;
     this._slowGpuStreak = 0;
     this._dtWins = [];
+    this._upWins = [];
+    this._upMs = this._upSpan = 0;
     this._probeMs = 0;
+    this._fxProbeMs = 0;
     this._resetFit();
     this._resetWindow();
   }
@@ -303,6 +309,7 @@ export class Governor {
   }
 
   _changed(cool: number) {
+    this.stalledFrames = 0;
     this.downgradeCool = 50;
     this.upgradeCool = cool;
     this._goodMs = 0;
@@ -313,10 +320,50 @@ export class Governor {
     return true;
   }
 
+  private dropTier(hold: boolean, gpu: number | null) {
+    this.tier = 1;
+    if (hold || this._tierByDt || this._tierTried) {
+      this.tierHeld = true;
+      this.heldAt = null;
+    } else {
+      this._tierByDt = true;
+      this._tier0Gpu = gpu;
+    }
+    this.capScale = null;
+    this.capMs = 0;
+  }
+
+  private stopEffects() {
+    this.fx = false;
+    this.fxAt = null;
+    if (this._fxTried) this.fxHeld = true;
+  }
+
+  private stalled(dtMs: number, gpuSamples: number | readonly unknown[] | null) {
+    if (this.excluded || dtMs < Math.max(200, this.frameBudget * 4)) {
+      this.stalledFrames = 0;
+      return false;
+    }
+    const samples = typeof gpuSamples === 'number' ? [gpuSamples] : gpuSamples;
+    if (Array.isArray(samples) && samples.some(ms => typeof ms === 'number' && ms > 0 && ms < this.gpuAim)) {
+      this.stalledFrames = 0;
+      return false;
+    }
+    if (++this.stalledFrames < 3) return false;
+    this.stalledFrames = 0;
+    if (this.tier === 0 && !this.tierPinned) this.dropTier(false, null);
+    else if (this.tier === 1 && this.fx && !this.fxPinned) this.stopEffects();
+    else if (this.scalePinned || this.scale <= this.min) return false;
+    if (!this.scalePinned) this.scale = this.min;
+    this.rest(0);
+    return this._changed(this.gpuTimed ? this.gpuUpCoolMs : this.backoffMs);
+  }
+
   update(dtMs: number, gpuSamples: number | readonly unknown[] | null = null, upload = false) {
-    if (!Number.isFinite(dtMs) || dtMs < 0) return false;
+    if (!Number.isFinite(dtMs) || dtMs < 0) { this.stalledFrames = 0; return false; }
     const skip = this.excluded = this._uploadSkip(dtMs, upload);
     if (this.allPinned) return false;
+    if (this.stalled(dtMs, gpuSamples)) return true;
     if (dtMs > 1000) {
       this._slowDtStreak = 0;
       this._slowGpuStreak = 0;
@@ -385,7 +432,7 @@ export class Governor {
     const dtDecayMs = settled ? 2500 : 5000;
     if (dtAvg > this.slow) this._slowDtStreak += 1;
     else this._slowDtStreak = Math.max(0, this._slowDtStreak - winMs / dtDecayMs);
-    this._dtWins.push([winMs, dtAvg > this.slow]);
+    this._dtWins.push([winMs, dtAvg]);
     let spanMs = 0;
     for (const [ms] of this._dtWins) spanMs += ms;
     while (this._dtWins.length > 1 && spanMs - this._dtWins[0][0] >= this.dtGraceMs) {
@@ -393,8 +440,11 @@ export class Governor {
       if (!first) break;
       spanMs -= first[0];
     }
-    let slowMs = 0;
-    for (const [ms, slow] of this._dtWins) if (slow) slowMs += ms;
+    let slowMs = 0, stalledMs = 0;
+    for (const [ms, avg] of this._dtWins) {
+      if (avg > this.slow) slowMs += ms;
+      if (avg > this.frameBudget * 1.65) stalledMs += ms;
+    }
 
     const sustainedDtOver = gpuTimed
       ? settled && spanMs >= this.dtGraceMs && slowMs >= spanMs * this.dtShare
@@ -412,40 +462,35 @@ export class Governor {
       const factor = clamp(Math.sqrt(Math.max(0.1, (aimMs - fixedMs) / Math.max(1, effectiveMs - fixedMs))), 0.45, 0.88);
       let nextScale = Math.max(this.min, this.scale * factor);
       if (nextScale - this.min < 0.05) nextScale = this.min;
-      if (!gpuOver && gpuTimed && this._recentGpu !== null && this._recentGpu < this.gpuAim) nextScale = Math.max(nextScale, Math.min(this.scale, this.cpuFloor));
+      const spare = !gpuOver && gpuTimed && this._recentGpu !== null && this._recentGpu < this.gpuAim;
+      const keepPixels = spare && (this.tier === 0 && !this.tierPinned || stalledMs < spanMs * this.dtShare);
+      if (spare) nextScale = Math.max(nextScale, Math.min(this.scale, this.cpuFloor));
       nextScale = Math.round(nextScale * 1000) / 1000;
 
+      const floor = clamp(this.temporalFloor ?? .75, this.min, this.max);
+      const ease = this.temporalFloor !== null && !this.scalePinned && this.fx && this.scale > floor;
+      const fit = nextScale;
+      if (ease) nextScale = Math.max(nextScale, floor);
       const overScale = this.scale;
       const recent = this._sinceUpgrade < 60000;
       let changed = false;
       let droppedTierOnly = false;
-      if (this.tier === 0 && !this.tierPinned && (nextScale < 0.85 || this.scalePinned)) {
-        this.tier = 1;
-        if ((gpuOver && settled) || this._tierByDt || this._tierTried) {
-          this.tierHeld = true;
-          this.heldAt = null;
-        }
-        else {
-          this._tierByDt = true;
-          this._tier0Gpu = gpuTimed ? this._lastGpu : null;
-        }
-        this.capScale = null;
-        this.capMs = 0;
+      if (this.tier === 0 && !this.tierPinned && (nextScale < 0.85 || this.scalePinned || keepPixels)) {
+        this.dropTier(gpuOver && settled, gpuTimed ? this._lastGpu : null);
         if (!this.scalePinned) {
           if (gpuOver) {
-            this.scale = this.max;
-            droppedTierOnly = true;
-          } else {
+            const estimate = Math.max(floor, Math.round(fit * Math.sqrt(this.tierCost) * 1000) / 1000);
+            this.scale = ease ? Math.min(overScale, estimate) : this.max;
+            droppedTierOnly = this.scale === this.max;
+          } else if (!keepPixels) {
             this.scale = Math.min(this.scale, nextScale);
           }
         }
         changed = true;
-      } else if (this.tier === 1 && this.fx && !this.fxPinned && (this.scale <= this.min + 1e-4 || this.scalePinned || nextScale < this.fxFloor - 1e-4)) {
-        this.fx = false;
-        this.fxAt = null;
-        if (this._fxTried) this.fxHeld = true;
+      } else if (this.tier === 1 && this.fx && !this.fxPinned && (this.scale <= this.min + 1e-4 || this.scalePinned || nextScale < floor - 1e-4)) {
+        this.stopEffects();
         changed = true;
-      } else if (!this.scalePinned && nextScale < this.scale - 1e-4) {
+      } else if (!keepPixels && !this.scalePinned && nextScale < this.scale - 1e-4) {
         this.scale = nextScale;
         changed = true;
       }
@@ -456,14 +501,15 @@ export class Governor {
           this.capMs = this.capScale !== null || this.backoffMs >= this.maxBackoffMs ? Infinity : this.backoffMs;
           this.capScale = this.capScale === null ? overScale : Math.min(this.capScale, overScale);
         }
-        this._changed(gpuOver || gpuTimed ? this.gpuUpCoolMs : this.backoffMs);
+        const cool = spare && this.scale < overScale ? this.tierProbeMs * 2 : this.gpuUpCoolMs;
+        this._changed(gpuOver || gpuTimed ? cool : this.backoffMs);
         this._slowDtStreak = droppedTierOnly && !gpuOver ? 1 : 0;
         return true;
       }
       return false;
     }
 
-    if (gpuTimed) return this._gpuUpgrade(winMs, gpuMed, hadHitch || dtAvg > this.slow);
+    if (gpuTimed) return this._gpuUpgrade(winMs, gpuMed, hadHitch || dtAvg > (this._tierByDt && this.scale >= this.max ? this.fast : this.slow));
 
     const hasHeadroom = gpuMed !== null
       ? (gpuMed < this.gpuFast && dtAvg < this.fast && !hadHitch)

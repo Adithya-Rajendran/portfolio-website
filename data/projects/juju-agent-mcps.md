@@ -1,10 +1,10 @@
 ---
 title: "Juju tools with server-enforced limits"
 name: "Juju agent MCP servers"
-summary: "MCP servers for Juju operations, documentation, and metrics. The operations server checks allowed targets, configuration keys, scaling limits, and dry-run policy before acting."
+summary: "In early trials, a model sometimes followed a dry run with a live request. I built three MCP servers for Juju and put the permission checks in the server that can change a deployment."
 order: 9
 status: completed
-status_note: "Implementation and fixture tests are public; earlier model runs used a previous backend."
+status_note: "The May 2026 trials used an earlier backend. The current implementation and its test fixture are public."
 types: [software, infrastructure]
 technologies: ["Python", "MCP", "python-libjuju", "Juju", "Prometheus", "pytest"]
 role: "Server implementation, policy design, and evaluation"
@@ -13,9 +13,9 @@ ended: 2026-01-01
 date_precision: year
 dates_approximate: false
 highlights:
-  - "Implemented separate operations, documentation, and metrics servers, with mutation decisions enforced in server code."
-  - "Added configuration allowlists, declared-app restrictions, unit-count bounds, forced dry-runs, and audit logging."
-  - "Built an in-process TLS Juju controller fixture for tests and documented failures from small live and fixture-based model runs."
+  - "Separated Juju operations from documentation lookup and metrics."
+  - "Limited changes to named applications, allowed configuration keys and a range of unit counts."
+  - "Built a test controller with TLS and logged requests so I could check what the server allowed."
 parameters:
   - label: "MCP servers"
     value: "3"
@@ -30,15 +30,15 @@ links:
 ---
 ## Why the checks are in the server
 
-In the May 2026 trials, models sometimes retried a dry-run operation as a live call or tried to assemble a forbidden action from allowed tools. Those observations motivated explicit checks in the operations server rather than relying on tool descriptions.
+A model could describe a dry run correctly and still ask Juju to make a change. In other trials, a model tried to combine several permitted calls into an action I had ruled out. Reading the final answer alone would have missed both behaviors.
 
-I implemented the servers and a TLS controller fixture for tests. The current operations server uses python-libjuju.
+I put the checks at the point where the server receives each request. The operations server can force a dry run, reject a target or limit a scale change. It uses python-libjuju. I also built an in-process TLS controller so I could test the policy without a live deployment.
 
 ## Evaluation limits
 
-The May trials mixed fixture and live-cluster runs, used one attempt per prompt, and predate the current backend. They explain the design but do not validate this implementation. A final model response was not a correctness score.
+In May 2026 I ran each prompt once. Some trials used a fixture and others used a live cluster. Those runs helped me decide which checks to build. The current backend came later.
 
-The policy permits some bounded scaling actions. HTTP transport needs authentication before use beyond localhost. Tests check enforcement behavior; operational decisions still need review.
+The policy still permits some changes within limits. The HTTP transport needs authentication before use beyond the local machine. An operator still has to decide whether a permitted change makes sense.
 
 ## Evidence sources
 

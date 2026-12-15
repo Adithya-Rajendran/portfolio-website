@@ -1,6 +1,7 @@
 // End-to-end spec for the plain pages on desktop and phone
 import { chromium, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/site.ts';
+import { viewPath } from '../helpers/browser.ts';
 import { plainChecks, type PlainPageKind } from '../helpers/plaincheck.ts';
 
 const SIZES: Array<[string, { width: number; height: number }]> = [
@@ -56,7 +57,8 @@ async function imageChecks(p: Page): Promise<{ found: string[]; notes: string[];
       }
       const aw = +(i.getAttribute('width') || 0);
       const ah = +(i.getAttribute('height') || 0);
-      if (aw && ah && r.width && r.height && Math.abs(r.width / r.height - aw / ah) / (aw / ah) > 0.03) {
+      const ratio = i.closest('.orbit-picture') ? i.naturalWidth / i.naturalHeight : aw / ah;
+      if (aw && ah && r.width && r.height && Math.abs(r.width / r.height - ratio) / ratio > 0.03) {
         found.push(`${name}: shown ${Math.round(r.width)}x${Math.round(r.height)}, written ${aw}x${ah} (distorted)`);
       }
       if (r.width && r.height && Math.max(r.width, r.height) > 0.6 * Math.max(innerWidth, 400) && /logo|badge/.test(i.className)) {
@@ -92,7 +94,7 @@ async function checkPlainPage(
   });
 
   try {
-    const res = await p.goto(path, { waitUntil: 'load' });
+    const res = await p.goto(item === 12 ? viewPath(path) : path, { waitUntil: 'load' });
     if (res?.status() !== 200) failures.push(`${where}: status ${res?.status()}`);
 
     if (item === 12) {
@@ -123,6 +125,7 @@ async function checkPlainPage(
       if (o.cls !== '' || !o.loader) {
         failures.push(`${where}: loader/error cover over page (html class "${o.cls}", loader hidden ${o.loader}, text "${o.what}")`);
       }
+      await expect(p.locator('#transit picture, #leave')).toHaveCount(0);
       const note = await webglNotice(p);
       if (!/WebGL/.test(note.text)) failures.push(`${where}: no visible notice #nogl that the station needs WebGL`);
       if (note.covered) failures.push(`${where}: the notice #nogl is covered by ${note.covered}`);
@@ -138,7 +141,7 @@ async function checkPlainPage(
     const imgs = await imageChecks(p);
     for (const f of imgs.found) failures.push(`${where}: ${f}`);
 
-    for (const e of [...new Set(errs)]) failures.push(`${where}: ${item === 11 ? 'JavaScript' : 'WebGL'} is off but: ${e}`);
+    for (const e of new Set(errs)) failures.push(`${where}: ${item === 11 ? 'JavaScript' : 'WebGL'} is off but: ${e}`);
 
     if (failures.length > 0) {
       await p.screenshot({
@@ -154,6 +157,7 @@ async function checkPlainPage(
 test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
   test('11: all pages pass plainChecks and imageChecks with JavaScript disabled', async ({ browser, baseURL, siteData }, testInfo) => {
     const pages: Array<[string, PlainPageKind]> = [
+      ['/', 'home'],
       ['/blog/', 'list'],
       ...siteData.posts.map((p): [string, PlainPageKind] => [`/blog/${p.slug}/`, 'post']),
       ['/about/', 'post'],
@@ -186,6 +190,7 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
 
   test('12: all pages fall back cleanly and pass plainChecks when WebGL is unavailable', async ({ baseURL, siteData }, testInfo) => {
     const pages: Array<[string, PlainPageKind]> = [
+      ['/', 'home'],
       ['/blog/', 'list'],
       ...siteData.posts.map((p): [string, PlainPageKind] => [`/blog/${p.slug}/`, 'post']),
       ['/about/', 'post'],
@@ -220,7 +225,7 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
     expect(allFailures, allFailures.join('\n')).toEqual([]);
   });
 
-  test('14: the landing page without WebGL shows the notice and throws nothing', async ({ baseURL }) => {
+  test('14: without WebGL the home page stays readable and an explicit request to enter shows the notice', async ({ baseURL }) => {
     const b = await chromium.launch({ args: NO_WEBGL });
     const failures: string[] = [];
     try {
@@ -237,6 +242,16 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
         });
         try {
           await p.goto('/', { waitUntil: 'load' });
+          await expect(p.locator('html')).toHaveClass('browse');
+          await expect(p.locator('.orbit-picture img')).toBeVisible();
+          await expect(p.locator('[data-orbit]')).not.toHaveAttribute('data-live');
+          await expect(p.locator('.orbit-preview')).toBeHidden();
+          await expect(p.locator('#scene')).toBeHidden();
+          await expect(p.locator('#leave')).toBeHidden();
+          await expect(p.locator('#nogl')).toBeHidden();
+          await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
+          await p.locator('.home-actions [data-dock="lobby"]').click();
+          await expect(p).toHaveURL('/?view=3d');
           await p.waitForFunction(() => !!document.querySelector('#loader')?.getAttribute('data-failed'), undefined, { timeout: 60_000 });
           await p.waitForTimeout(1200);
           const o = await p.evaluate(() => ({
@@ -251,7 +266,7 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
             })(),
           }));
           if (o.cls !== '') failures.push(`/ ${size}: html class "${o.cls}"`);
-          if (o.tall > o.window) failures.push(`/ ${size}: the page scrolls (${o.tall} px in a ${o.window} px window)`);
+          if (o.tall <= o.window) failures.push(`/ ${size}: the portfolio cannot scroll (${o.tall} px in a ${o.window} px window)`);
           if (o.landmark !== 'section') failures.push(`/ ${size}: the notice is a ${o.landmark}, not a named section`);
           if (o.loader !== 'none') failures.push(`/ ${size}: the loader shows (display ${o.loader})`);
           if (!o.nav) failures.push(`/ ${size}: #pagenav is not shown`);
@@ -288,7 +303,7 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
         if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`);
       });
       try {
-        await p.goto(path, { waitUntil: 'load' });
+        await p.goto(viewPath(path), { waitUntil: 'load' });
         const done = await p
           .waitForFunction(() => !!document.querySelector('#loader')?.getAttribute('data-failed'), undefined, { timeout: 60_000 })
           .then(
@@ -310,12 +325,43 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 
-  test('13: unknown post and project URLs return 404 without soft-404 article/list markup', async ({ request }) => {
+  test('13: unknown post and project URLs return the noindex 404 page instead of a post or project', async ({ request }) => {
     for (const path of ['/blog/no-such-post/', '/blog/no-such-post', '/portfolio/no-such-project/', '/portfolio/no-such-project']) {
-      const r = await request.get(path, { maxRedirects: 10 });
+      const r = await request.get(path, { maxRedirects: 10, headers: { accept: 'text/html' } });
       const body = await r.text();
       expect(r.status(), `${path} status`).toBe(404);
-      expect(/<article|class="post-list"/.test(body), `${path} must not contain article or post-list`).toBe(false);
+      expect(r.headers()['content-type']).toContain('text/html');
+      expect(body).toContain('<h1>Page not found</h1>');
+      expect(body).toContain('<meta name="robots" content="noindex">');
+      expect(body).not.toMatch(/<article\b|data-slug=|class="post-body"|application\/ld\+json/);
+    }
+  });
+
+  test('the missing-page menu and recovery links work without JavaScript on both layouts', async ({ browser, baseURL, siteData }) => {
+    for (const [size, viewport] of SIZES) {
+      const phone = size === 'phone';
+      const context = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport, isMobile: phone, hasTouch: phone });
+      try {
+        const page = await context.newPage();
+        const response = await page.goto('/portfolio/no-such-project/');
+        expect(response?.status()).toBe(404);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+        const nav = page.getByRole('navigation', { name: 'Site' });
+        const summary = nav.locator('summary');
+        if (phone) await summary.tap();
+        const paths = await nav.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')).sort());
+        expect(paths).toEqual([...Object.values(siteData.content.rooms).map((room) => room.path), '/station/'].sort());
+        if (phone) await summary.tap();
+        const links = page.locator('#page ol a');
+        expect(await links.evaluateAll((nodes) => nodes.map((el) => el.getAttribute('href')))).toEqual(['/', '/portfolio/', '/blog/']);
+        const recover = links.filter({ hasText: 'Projects' });
+        if (phone) await recover.tap(); else await recover.click();
+        await expect(page).toHaveURL('/portfolio/');
+        await expect(page.locator('#page h1')).toHaveText('Projects');
+        await expect(page.locator('#page ol > li > a')).toHaveCount(siteData.projects.length);
+      } finally {
+        await context.close();
+      }
     }
   });
 });

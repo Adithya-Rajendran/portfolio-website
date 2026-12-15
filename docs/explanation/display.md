@@ -5,7 +5,7 @@ depends: [docs/reference/content-json.md, docs/explanation/page-layer.md]
 ---
 # The display of the visitor
 
-The display of the visitor is the set of parts that the page shows on the rooms: `#hud`, `#inspectbar`, `#lock`, the cue, the READ glyph and the scan.
+The display of the visitor has the controls of the room, the markers, the cue, the display lock and the reader controls.
 `src/app/components/marks.ts` makes the display lock and the cue. See [the page layer](page-layer.md#the-rooms-things).
 
 `src/app/components/Hint.tsx` makes the hint.
@@ -18,8 +18,19 @@ The page layer makes the bar and its caption. See [the page layer](page-layer.md
 - The reader draws a scan, a receive or an unfold only when the visitor requests READ for a thing.
 - At other times, `ScanFan`, `ScanSheet`, `ScanBody`, `ReadFlow` and `ReadPrint` are not visible.
 - When the article is open, the uniforms `uK` and `uFlow` of the beam do not change.
-- The cue is the only part that appears without a request from the visitor. It appears one time, when the room shows in the full view, and then it does not move again. It follows its pick only when the view sways.
+- The markers and the cue follow the picks when the view sways.
 - With `prefers-reduced-motion: reduce`, these moves are cuts.
+
+## The markers
+
+A marker shows a visitor where to click.
+The page gives space to the names of the main objects before it draws marks on the other picks.
+If a mark must cover a name or another mark, the page can remove that mark.
+The list of picks in the dialog does not change with the view.
+
+When a pick is in focus, the markers go away so the visitor can see the object.
+A change to `Object labels` sets `data-no-labels` on `<html>` to hide the markers and the cue.
+The keys of the picks continue to work.
 
 ## The cue
 
@@ -33,6 +44,7 @@ A press on the words of the label does the same as a click on the pick.
 
 The cue does not show in these conditions:
 
+- The pick has a marker, for example `All notes` at the Library terminal.
 - The display lock is on a pick, or a pick is in focus.
 - The camera moves to a pick or from a pick, or the opening move of the room continues.
 - A room loads, or the reader is open.

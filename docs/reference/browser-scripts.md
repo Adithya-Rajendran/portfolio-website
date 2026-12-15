@@ -42,7 +42,7 @@ Each script shows `ok` or `FAIL [item] what`, and it stops with the exit code 1 
 
 | Rule | What the scripts do |
 |---|---|
-| Pin | The query of the page must pin `tier` and `scale` of the governor, for example `/?shot=hero&tier=0&scale=1`. |
+| Pin | The query of the page must pin `tier` and `scale` of the governor, for example `/?view=3d&shot=hero&tier=0&scale=1`. |
 | Page without a pin | The script stops at once with the exit code 1, and its message names `tier` and `scale`. |
 | No sample | The script stops with the exit code 1 when no GPU result comes. |
 | Deadline | The clock starts with the script. After 180 seconds and 3 seconds for each second of measure, the script stops the browser and ends with the exit code 3. |

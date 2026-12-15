@@ -1,0 +1,528 @@
+{
+  "inputs": {
+    "name": "Arcadia Station",
+    "issue": "A",
+    "issued": "2026-12-14",
+    "status": "Arcadia is an independent design study for an orbital robotics laboratory. It has no agency affiliation or flight approval.",
+    "units": "meters, kilograms, seconds, degrees, kW and kWh unless the drawing specifies other units",
+    "orbit": {
+      "altitudeKm": 717,
+      "earthRadiusKm": 6371,
+      "muKm": 398600.4418,
+      "inclination": 51.6,
+      "solarFlux": 1361
+    },
+    "spin": {
+      "radius": 224,
+      "rpm": 2,
+      "g0": 9.80665,
+      "stance": 1.8,
+      "walkSpeed": 1.4,
+      "rotors": [
+        {
+          "id": "A",
+          "sign": 1,
+          "phase": 90,
+          "locations": [
+            "lobby",
+            "projects",
+            "writing"
+          ]
+        },
+        {
+          "id": "B",
+          "sign": -1,
+          "phase": 30,
+          "locations": [
+            "about",
+            "experience",
+            "comms"
+          ]
+        }
+      ]
+    },
+    "structure": {
+      "plane": 42,
+      "barrel": 48,
+      "head": 6.5,
+      "moduleRadius": 13,
+      "deckOffset": 3,
+      "liftAxis": 21,
+      "liftRadius": 2.2,
+      "clearBore": 3.6,
+      "spokeLoadRadius": 19,
+      "hubInner": 11,
+      "hubOuter": 19,
+      "hubSpan": 52,
+      "spineRadius": 6,
+      "spineLength": 380,
+      "portLength": 20,
+      "portRadius": 3.2,
+      "rimInner": 237,
+      "rimOuter": 241,
+      "rimAxial": 14,
+      "bays": 72,
+      "carRadius": 8.5,
+      "carDepth": 4,
+      "carLength": 4.8,
+      "carWidth": 3.2,
+      "bearingWidth": 2.4
+    },
+    "habitat": {
+      "crew": 48,
+      "pressurePa": 101325,
+      "gasDensity": 1.2,
+      "wallGauge": 0.014,
+      "waterKgDay": 4.5,
+      "recovery": 0.9,
+      "waterDays": 30,
+      "minimumBufferDays": 3
+    },
+    "mass": {
+      "module": 820000,
+      "spoke": 84000,
+      "rim": 356000,
+      "rotorDrum": 315000,
+      "core": 625000,
+      "utilityWings": 224000,
+      "logistics": 320000,
+      "allowance": 0.25,
+      "deliveryLot": 100000
+    },
+    "solar": {
+      "stations": [
+        -155,
+        -115
+      ],
+      "root": 16,
+      "span": 90,
+      "chord": 22,
+      "cell": 0.32,
+      "packing": 0.85,
+      "degradation": 0.8,
+      "pointing": 0.85,
+      "distribution": 0.9,
+      "storage": 1400,
+      "depthOfDischarge": 0.65,
+      "discharge": 0.94,
+      "roundTrip": 0.9
+    },
+    "thermal": {
+      "stations": [
+        115,
+        155
+      ],
+      "root": 16,
+      "span": 82,
+      "chord": 18,
+      "faces": 2,
+      "panelK": 300,
+      "sinkK": 250,
+      "emissivity": 0.88,
+      "viewFactor": 0.8,
+      "sigma": 5.670374419e-08,
+      "crewHeat": 0.13,
+      "parasitic": 165
+    },
+    "loads": {
+      "Cabin and life support": 210,
+      "Science and compute": 235,
+      "Avionics and communications": 65,
+      "Lighting and galley": 55,
+      "Pumps and heat transport": 95,
+      "Motion and transfer": 60,
+      "Housekeeping": 40
+    },
+    "rooms": {
+      "lobby": {
+        "name": "Atrium",
+        "page": "Home",
+        "path": "/",
+        "width": 20,
+        "y": [
+          -7,
+          26
+        ],
+        "height": 12.35,
+        "shape": "vault",
+        "originY": 11.12,
+        "entry": [
+          8.2,
+          25.48
+        ],
+        "reserve": [
+          0,
+          -7
+        ],
+        "feature": [
+          0,
+          7.5,
+          2.04
+        ],
+        "featureName": "Orbital display",
+        "use": "Orientation and mission planning",
+        "visual": "Oculus",
+        "technical": "Payload integration and route selection"
+      },
+      "projects": {
+        "name": "Fabrication Bay",
+        "page": "Projects",
+        "path": "/portfolio/",
+        "width": 16,
+        "y": [
+          -7,
+          25
+        ],
+        "height": 8.6,
+        "shape": "rectangular",
+        "entry": [
+          7.5,
+          9
+        ],
+        "reserve": [
+          0,
+          -7
+        ],
+        "feature": [
+          0,
+          19,
+          3.1
+        ],
+        "featureName": "Integration stand",
+        "use": "Autonomy and compute experiments",
+        "visual": "Exhibits",
+        "technical": "Sensor calibration and payload servicing"
+      },
+      "writing": {
+        "name": "Library",
+        "page": "Writing",
+        "path": "/blog/",
+        "width": 13,
+        "y": [
+          -5,
+          14
+        ],
+        "height": 8.6,
+        "shape": "rectangular",
+        "entry": [
+          -6.18,
+          6.5
+        ],
+        "reserve": [
+          0,
+          -5
+        ],
+        "feature": [
+          0,
+          2.6,
+          1.042
+        ],
+        "featureName": "Retrieval dock",
+        "use": "Field logs and technical records",
+        "visual": "Reading table",
+        "technical": "Offline reference and anomaly review"
+      },
+      "about": {
+        "name": "Observation Lounge",
+        "page": "About",
+        "path": "/about/",
+        "width": 14,
+        "y": [
+          -6,
+          9
+        ],
+        "height": 6.6,
+        "shape": "rectangular",
+        "entry": [
+          6.68,
+          6
+        ],
+        "reserve": [
+          0,
+          -6
+        ],
+        "feature": [
+          -0.31,
+          1.33,
+          0.5
+        ],
+        "featureName": "Crew folio",
+        "use": "Crew introductions and observation",
+        "visual": "Panorama",
+        "technical": "Crew rest and remote observation"
+      },
+      "experience": {
+        "name": "Navigation",
+        "page": "Experience",
+        "path": "/experience/",
+        "width": 18,
+        "y": [
+          -9,
+          9
+        ],
+        "height": 8.4,
+        "shape": "round",
+        "entry": [
+          8.288,
+          2.221
+        ],
+        "reserve": [
+          0,
+          -9
+        ],
+        "feature": [
+          0,
+          0,
+          0.62
+        ],
+        "featureName": "Chart table",
+        "use": "Career timeline and training",
+        "visual": "Route map",
+        "technical": "Trajectory review and simulation"
+      },
+      "comms": {
+        "name": "Communications",
+        "page": "Contact",
+        "path": "/contact/",
+        "width": 16,
+        "y": [
+          -6,
+          12
+        ],
+        "height": 7.2,
+        "shape": "vault",
+        "entry": [
+          -7.68,
+          -2
+        ],
+        "reserve": [
+          0,
+          -6
+        ],
+        "feature": [
+          1.6,
+          5,
+          1.62
+        ],
+        "featureName": "Relay terminal",
+        "use": "Contact and collaboration",
+        "visual": "Relay",
+        "technical": "Ground liaison and delay emulation"
+      }
+    }
+  },
+  "geometry": {
+    "moduleAxisRadius": 221,
+    "rimDiameter": 482,
+    "rimRailRadius": 0.4,
+    "rimRailChord": 20.9896492,
+    "rimEnvelopeChord": 21.02454471,
+    "axialLength": 420,
+    "headToHead": 61.0,
+    "rotorClearance": 23.0,
+    "spokeRun": 189,
+    "rimClearance": 2.774047804,
+    "carStaticGap": 0.5,
+    "carRotatingGap": 0.3787947953,
+    "carBearingGap": 0.2,
+    "datumFrame": "+X toward forward docking. Azimuth from +Y toward +Z. Dimensions at the drawing epoch.",
+    "roomFrame": "u right, v toward the forward wall of the room, w inward from deck. Basis (-s tangent, s X, -radial).",
+    "roomIndex": {
+      "lobby": {
+        "id": "A01",
+        "rotor": "A",
+        "sign": 1,
+        "x": 42,
+        "angle": 90.0,
+        "roomOriginY": 11.12
+      },
+      "projects": {
+        "id": "A02",
+        "rotor": "A",
+        "sign": 1,
+        "x": 42,
+        "angle": 210.0,
+        "roomOriginY": 9.0
+      },
+      "writing": {
+        "id": "A03",
+        "rotor": "A",
+        "sign": 1,
+        "x": 42,
+        "angle": 330.0,
+        "roomOriginY": 4.5
+      },
+      "about": {
+        "id": "B01",
+        "rotor": "B",
+        "sign": -1,
+        "x": -42,
+        "angle": 30.0,
+        "roomOriginY": 1.5
+      },
+      "experience": {
+        "id": "B02",
+        "rotor": "B",
+        "sign": -1,
+        "x": -42,
+        "angle": 150.0,
+        "roomOriginY": 0.0
+      },
+      "comms": {
+        "id": "B03",
+        "rotor": "B",
+        "sign": -1,
+        "x": -42,
+        "angle": 270.0,
+        "roomOriginY": 3.0
+      }
+    }
+  },
+  "orbit": {
+    "semimajorKm": 7088,
+    "periodMin": 98.97950862,
+    "speedKmS": 7.49906354,
+    "eclipseMin": 35.1962412,
+    "sunMin": 63.78326741,
+    "earthHalfAngleDeg": 64.00641411,
+    "zenithLightTimeMs": 2.391654563
+  },
+  "rotation": {
+    "rpm": 2,
+    "omegaRadS": 0.2094395102,
+    "periodS": 30.0,
+    "speedMS": 46.91445029,
+    "floorMS2": 9.825739493,
+    "floorG": 1.001946587,
+    "headG": 0.99389523,
+    "rpmAtOneG": 1.998056251,
+    "wideDeckTiltDeg": 2.556150079,
+    "gradientPct": 0.8035714286,
+    "coriolisMS2": 0.5864306287,
+    "matchSpeedMS": 1.780235837,
+    "podForceMN": 7.949198709,
+    "spokeSelfMN": 0.4182080372,
+    "spokeRootMN": 4.392807392,
+    "rimTensionMN": 0.5939983763,
+    "rotorInertiaKgM2": 148552787000.0,
+    "momentumNms": 31112822950.0,
+    "rotorEnergyMWh": 0.9050353336
+  },
+  "nominalPower": {
+    "activeWings": 4,
+    "grossArrayAreaM2": 7920,
+    "powerKW": 1794.335432,
+    "averageLoadKW": 760,
+    "solarKWh": 1907.476278,
+    "requiredKWh": 1303.275893,
+    "chargeKW": 465.9728414,
+    "steadyLoadLimitKW": 1112.33698,
+    "additionalLossLimitPct": 31.67538133,
+    "balanceKWh": 604.2003847,
+    "marginPct": 46.36012896,
+    "eclipseKWh": 445.8190552,
+    "storageDeliveredKWh": 855.4,
+    "enduranceMin": 67.53157895,
+    "storageMarginKWh": 409.5809448
+  },
+  "oneSolarWingOut": {
+    "activeWings": 3,
+    "grossArrayAreaM2": 5940,
+    "powerKW": 1345.751574,
+    "averageLoadKW": 760,
+    "solarKWh": 1430.607208,
+    "requiredKWh": 1303.275893,
+    "chargeKW": 465.9728414,
+    "steadyLoadLimitKW": 834.2527351,
+    "additionalLossLimitPct": 8.900508438,
+    "balanceKWh": 127.3313153,
+    "marginPct": 9.770096721,
+    "eclipseKWh": 445.8190552,
+    "storageDeliveredKWh": 855.4,
+    "enduranceMin": 67.53157895,
+    "storageMarginKWh": 409.5809448
+  },
+  "nominalThermal": {
+    "activePanels": 4,
+    "emittingM2": 11808,
+    "netWM2": 167.4121343,
+    "capacityKW": 1976.802482,
+    "loadKW": 931.24,
+    "balanceKW": 1045.562482,
+    "marginPct": 112.2763715,
+    "maxSinkK": 279.7471924
+  },
+  "oneRadiatorOut": {
+    "activePanels": 3,
+    "emittingM2": 8856,
+    "netWM2": 167.4121343,
+    "capacityKW": 1482.601862,
+    "loadKW": 931.24,
+    "balanceKW": 551.3618618,
+    "marginPct": 59.20727866,
+    "maxSinkK": 271.9033346
+  },
+  "mass": {
+    "bySystemKg": {
+      "Pressure modules": 4920000,
+      "Radial ways": 1008000,
+      "Braced rims": 712000,
+      "Transfer drums": 630000,
+      "Fixed spine": 625000,
+      "Utility wings": 224000,
+      "Logistics and stores": 320000
+    },
+    "basicKg": 8439000,
+    "allocatedKg": 10548750.0,
+    "equivalentLots": 106
+  },
+  "habitat": {
+    "moduleOuterM3": 30085.98565,
+    "grossAirBoundKg": 36103.18278,
+    "hoopScreenMPa": 94.0875,
+    "waterProcessedKgDay": 216.0,
+    "waterTopUpKgDay": 21.6,
+    "nominalWaterKg": 648.0,
+    "unrecoveredBufferKg": 648.0
+  },
+  "studyLimits": {
+    "basis": [
+      "The model uses a circular orbit and a cylindrical shadow. The longest eclipse occurs when the Sun is in the orbital plane.",
+      "The two wheels have equal inertia. They turn at the same speed in opposite directions. Thus, their angular momenta cancel.",
+      "The rotation rate is constant. The reference position for the head is above the center of the deck.",
+      "Two radial ways connect each module to its drum. Each way carries half the module load and its own mass. The rim carries its own tension.",
+      "The inertia calculation uses point masses for the modules. It also uses slender radial ways, a thin rim and a thick cylindrical drum.",
+      "The pressure calculation uses a thin cylinder. The wall thickness is an input. The study specifies no allowable stress for the material.",
+      "The model applies the packing and pointing factors to the total array area. The battery efficiency includes discharge losses.",
+      "Each radiator has two exposed surfaces. The heat calculation uses one effective sink temperature. All electrical loads on the bus produce heat.",
+      "The water calculation includes one process stream. Other consumables and resupply need separate estimates."
+    ],
+    "speculative": [
+      "Robots form each pressure shell around a removable mandrel in orbit. They then inspect the shell.",
+      "A pressurized car moves on a track around the fixed spine. The car matches the speed of the drum before the two connect.",
+      "External cameras supply images to light-field displays inside the pressure shell."
+    ],
+    "open": [
+      "NASA reports a high concentration of debris at 750 to 800 km. How does collision risk at 717 km compare with the risk in lower orbits?",
+      "How does the altitude affect orbit maintenance and disposal?",
+      "Which launch containers and supply intervals does the orbital yard need?",
+      "What loads can the joints and seals accept during repeated starts, vibration and changes in temperature?",
+      "How can the station supply power and coolant across the rotating joints at maximum load?",
+      "How do partial shadow and battery age affect the power supply?",
+      "How does the crew adapt to rotation? How does the station control air quality and radiation exposure?",
+      "How can the crew evacuate after a fire?"
+    ],
+    "referenceIds": [
+      "NASA/SP-2016-6105 Rev 2, Systems Engineering Handbook",
+      "NASA-STD-3001 Vol 2 Rev F, §§8.3–8.4, Spaceflight Human-System Standard",
+      "KSC-GP-435 Vol I Rev H, NTRS 20205010487, Engineering Drawing Practices",
+      "NASA SP-413, NTRS 19770014162, Space Settlements, A Design Study",
+      "NASA-CR-181617 §2, NTRS 19880017013, Rotating advanced-technology space station",
+      "NASA NTRS 20150009486 and 20230013553, Artificial gravity and radiation shielding",
+      "IERS Technical Note 13, Chapter 1, Numerical Standards",
+      "NASA Goddard, Earth Fact Sheet and Solar Irradiance Science",
+      "NASA NTRS 20220006584, Rev 5.1, p. 34, Passive Thermal Control Engineering Guidebook",
+      "NASA Office of Safety and Mission Assurance, Orbital Debris, Frequently Asked Questions"
+    ]
+  }
+}

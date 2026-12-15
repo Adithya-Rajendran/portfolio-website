@@ -1,4 +1,5 @@
 // Visit with nothing pinned and the vsync of the browser, on this GPU
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 
 const origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, '');
@@ -10,7 +11,7 @@ try {
   const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr });
   p.on('pageerror', (e) => { process.exitCode = 1; console.log('[pageerror]', e.message); });
   const t0 = Date.now();
-  await p.goto(url);
+  await p.goto(roomURL(url));
   await p.waitForFunction(() => window.__lobby?.ready() > 0, null, { polling: 'raf', timeout: 300000 });
   const lifted = Date.now() - t0, trace = [];
   for (let s = 0; s < +secs; s += 2) {

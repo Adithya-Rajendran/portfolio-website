@@ -1,7 +1,7 @@
 ---
 type: index
 title: Reference
-depends: [docs/reference/rooms.md, docs/reference/urls.md, docs/reference/source-files.md, docs/reference/content-json.md, docs/reference/scene-json.md, docs/reference/test-hooks.md, docs/reference/station.md, docs/reference/engine-dom.md, docs/reference/review-pages.md, docs/reference/content-sources.md, docs/reference/post-file.md, docs/reference/project-file.md, docs/reference/profile-file.md, docs/reference/sanity-archive.md, docs/reference/sanity-conversion.md, docs/reference/generator-output.md, docs/reference/blog-pages.md, docs/reference/room-pages.md, docs/reference/page-head.md, docs/reference/site-json.md, docs/reference/endpoints.md, docs/reference/room-files.md, docs/reference/build-files.md, docs/reference/bake-runners.md, docs/reference/model-tools.md, docs/reference/lighting-checks.md, docs/reference/ci-host.md, docs/reference/ci-tiers.md, docs/reference/ci-jobs.md, docs/reference/local-runs.md, docs/reference/hd630-runner.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/python-tests.md, docs/reference/browser-scripts.md, docs/reference/e2e-files.md, docs/reference/e2e-map.md]
+depends: [docs/reference/rooms.md, docs/reference/station-model.md, docs/reference/visitor-controls.md, docs/reference/agent-tools.md, docs/reference/urls.md, docs/reference/source-files.md, docs/reference/content-json.md, docs/reference/scene-json.md, docs/reference/test-hooks.md, docs/reference/station.md, docs/reference/engine-dom.md, docs/reference/review-pages.md, docs/reference/content-sources.md, docs/reference/post-file.md, docs/reference/project-file.md, docs/reference/profile-file.md, docs/reference/sanity-archive.md, docs/reference/sanity-conversion.md, docs/reference/generator-output.md, docs/reference/blog-pages.md, docs/reference/room-pages.md, docs/reference/page-head.md, docs/reference/site-json.md, docs/reference/endpoints.md, docs/reference/room-files.md, docs/reference/build-files.md, docs/reference/bake-runners.md, docs/reference/model-tools.md, docs/reference/lighting-checks.md, docs/reference/ci-host.md, docs/reference/ci-tiers.md, docs/reference/ci-jobs.md, docs/reference/local-runs.md, docs/reference/hd630-runner.md, docs/reference/doc-checks.md, docs/reference/js-checks.md, docs/reference/python-tests.md, docs/reference/browser-scripts.md, docs/reference/e2e-files.md, docs/reference/e2e-map.md]
 ---
 # Reference
 
@@ -10,6 +10,9 @@ This index gives the reference pages of the project.
 ## The site and its rooms
 
 - [The rooms](rooms.md)
+- [The station model and drawings](station-model.md)
+- [The controls of the site](visitor-controls.md)
+- [The files and tools for agents](agent-tools.md)
 - [The addresses of the site](urls.md)
 - [The source files](source-files.md)
 - [The content file of the rooms](content-json.md)

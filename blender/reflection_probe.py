@@ -14,6 +14,7 @@ import numpy as np
 from mathutils import Vector
 
 
+exec(Path(__file__).with_name('device.py').read_text(), globals())
 SOURCE_SIZE = (1024, 512)
 WIDTH, HEIGHT = 512, 256
 SPP = 128
@@ -68,23 +69,9 @@ def clearance(scene, origin):
 
 def render_panorama(scene, origin, path):
     scene.render.engine = 'CYCLES'
-    backend = os.environ.get('LOBBY_DEVICE', 'CUDA').strip().upper()
-    if backend not in {'OPTIX', 'CUDA'}:
-        raise ValueError('LOBBY_DEVICE must be OPTIX or CUDA')
-    prefs = bpy.context.preferences.addons['cycles'].preferences
-    prefs.compute_device_type = backend
-    prefs.refresh_devices()
-    devices = []
-    for device in prefs.devices:
-        device.use = device.type == backend
-        if device.use:
-            devices.append(device.name)
-    if not devices:
-        raise RuntimeError(f'No {backend} Cycles device; check GPU drivers and LOBBY_DEVICE')
-    print(f'PROBE: {backend} {devices}, {SPP} spp, Blender origin {origin}', flush=True)
-
+    backend = cycles_device(scene)
+    print(f'PROBE: {backend}, {SPP} spp, Blender origin {origin}', flush=True)
     cycles = scene.cycles
-    cycles.device = 'GPU'
     cycles.samples = SPP
     cycles.seed = 0
     cycles.use_adaptive_sampling = False
@@ -286,7 +273,7 @@ def main():
         'alpha': 'interior',
         'hidden': ['exterior', 'sun', 'lamps', 'moving'],
     }
-    (out / 'probe.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+    (out / 'probe.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8', newline='\n')
     print(f'PROBE: wrote {out / "probe.json"}', flush=True)
 
 

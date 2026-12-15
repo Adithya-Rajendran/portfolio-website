@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { study } from '../../content/locations.ts';
 import { renderInline } from './article.tsx';
 import { RECORD, RUNTIME_IDS, loadData } from './build.ts';
 import type { Rec } from './data.ts';
@@ -87,7 +88,7 @@ const fresh = () => {
   cpSync(out, d, { recursive: true });
   return d;
 };
-const allPages = (o: string | null = null) => files(o ?? out).filter((r) => r.endsWith('/index.html') && !r.startsWith('blog'));
+const allPages = (o: string | null = null) => files(o ?? out).filter((r) => r.endsWith('/index.html') && !r.startsWith('blog') && !r.startsWith('station/'));
 const ld = (rel: string, o: string | null = null) => JSON.parse(tree(rel, o).list('script').find((n) => n.attrs.type === 'application/ld+json')!.text());
 const metasOf = (t: Node) => Object.fromEntries(t.list('meta').filter((m) => 'content' in m.attrs).map((m) => [m.attrs.property ?? m.attrs.name, m.attrs.content]));
 const tagCls = (c: Node) => c.tag + '.' + c.cls().join('.');
@@ -107,7 +108,7 @@ describe('Pages', () => {
         const m = pattern.exec(read(o, rel));
         expect(m, rel).toBeTruthy();
         expect(m![1], rel).not.toContain('<');
-        expect(m![3]!.startsWith('<main id="page">\n') && m![3]!.endsWith('\n</main>'), rel).toBe(true);
+        expect(m![3], rel).toMatch(/^<nav id="pagenav"[^>]*>[\s\S]*<\/nav>\n<header class="(?:story-entry|arrival [a-z]+)">[\s\S]*<\/header>\n<main id="page">\n[\s\S]*\n<\/main>$/);
       }
     }
   });
@@ -155,7 +156,14 @@ describe('Pages', () => {
       .toEqual(listing(Object.values(projects)).flat().map((p) => SITE + '/portfolio/' + p.slug + '/'));
     const home = ld('portfolio/homelab/index.html');
     expect([home.name, home.alternateName, home.creator.name]).toEqual([projects.homelab!.title, projects.homelab!.name, name]);
-    expect(home.sameAs).toEqual(['https://example.org/repo?x=1&y="2"']);
+    const repo = projects.homelab!.links[0];
+    expect(home).not.toHaveProperty('sameAs');
+    expect(home.citation).toEqual([
+      { '@type': 'SoftwareSourceCode', name: repo.label, url: repo.url, codeRepository: repo.url },
+      { '@type': 'CreativeWork', name: 'The write-up', url: SITE + '/blog/my-homelab/' },
+      { '@type': 'CreativeWork', name: 'A related project', url: SITE + '/portfolio/robot-scene-memory/' },
+      { '@type': 'Dataset', name: 'A file, as uploaded', url: SITE + '/blog/files/gui-lxd-profile.yaml' },
+    ]);
     expect(home.image.startsWith(SITE + '/media/') && home.image.endsWith('.webp')).toBe(true);
     const about = ld('about/index.html').mainEntity;
     expect([about['@type'], about.name, about.description]).toEqual(['Person', name, profile.seo_description]);
@@ -171,6 +179,54 @@ describe('Pages', () => {
     metas = metasOf(tree('portfolio/quiet-featured/index.html'));
     expect(metas['og:image:alt']).toBe('Quiet, though featured');
     expect(tree('portfolio/robot-scene-memory/index.html').list('meta').map((m) => m.attrs.property)).not.toContain('og:image');
+  });
+
+  test('each published room and project has a share image with dimensions and an accessible description', () => {
+    const previews = new Set<string>();
+    const pages = [...allPages(real), 'blog/index.html', 'station/index.html'];
+    for (const rel of pages) {
+      const m = metasOf(tree(rel, real));
+      const file = m['og:image']?.slice(SITE.length + 1) ?? '';
+      expect(file, rel).toMatch(/^arrival\/cards\/[a-f0-9]{16}\.jpg$/);
+      expect(m['og:image'], rel).toBe(SITE + '/' + file);
+      expect(m['twitter:card'], rel).toBe('summary_large_image');
+      expect(m['og:image:alt']?.trim().length, rel).toBeGreaterThan(15);
+      expect(imageInfo(join(ROOT, 'public', file))).toEqual([1200, 630, 1]);
+      expect([m['og:image:width'], m['og:image:height']]).toEqual(['1200', '630']);
+      expect(ld(rel, real).image, rel).toBeTruthy();
+      previews.add(file);
+    }
+    expect(previews.size).toBe(pages.length);
+  });
+
+  test('the shelf comparison uses one original photograph sheet with the same four descriptions in Markdown', () => {
+    const base = 'portfolio/robot-scene-memory/';
+    const figure = mainOf(base + 'index.html', real).one('figure', 'shelf-photos');
+    expect(figure.list('img')).toHaveLength(1);
+    expect(figure.one('a').attrs.href).toBe(figure.one('img').attrs.src);
+    expect(figure.list('summary').map((item) => item.text())).toEqual(['All visible', 'Cup hidden', 'Mug hidden', 'Clock gone']);
+    const views = figure.list('details');
+    expect(views.map((item) => 'open' in item.attrs)).toEqual([true, false, false, false]);
+    const markdown = read(real, base + 'index.md');
+    for (const item of views) {
+      expect(item.attrs.name).toBe('shelf-photo');
+      expect(markdown).toContain(item.one('p').text());
+    }
+  });
+
+  test('the project references point to public sources and preserve separate deployments', () => {
+    const home = ld('portfolio/homelab/index.html', real);
+    const links = mainOf('portfolio/homelab/index.html', real).list('a');
+    const talos = links.filter((a) => a.text().includes('Talos'));
+    expect(talos).toHaveLength(1);
+    expect(talos[0]!.attrs.href).toMatch(/\/homelab-talos$/);
+    expect(home.citation.some((ref: Rec) => ref.url === talos[0]!.attrs.href)).toBe(false);
+    expect(new Set(home.citation.map((ref: Rec) => ref.url)).size).toBe(home.citation.length);
+    const study = ld('portfolio/driving-detection-evaluation/index.html', real);
+    expect(study.citation).toContainEqual(expect.objectContaining({ url: SITE + '/blog/files/Driving-Detection-Course-Report.pdf' }));
+    const benchmark = ld('portfolio/local-coding-agent-benchmarks/index.html', real);
+    expect(benchmark.citation).toContainEqual(expect.objectContaining({ '@type': 'Dataset', url: expect.stringContaining('/10.5281/') }));
+    expect(ld('portfolio/robot-scene-memory/index.html', minimal)).not.toHaveProperty('citation');
   });
 
   test('test_escaping', () => {
@@ -202,13 +258,28 @@ describe('Pages', () => {
     }
   });
 
+  test('a post names the related project and links back to its page in both editions', () => {
+    const group = mainOf('blog/my-homelab/index.html').one('section', 'post-projects');
+    expect(group.one('h2').text()).toBe('Related projects');
+    expect(group.one('a').attrs.href).toBe('/portfolio/homelab/');
+    expect(group.one('a').text()).toContain(projects.homelab!.title);
+    expect(read(out, 'blog/my-homelab/index.md')).toContain('](' + SITE + '/portfolio/homelab/)');
+    const links = new Tree(read(real, 'portfolio/homelab/index.html')).root.one('div', 'post-body');
+    const remaining = links.kids('h2').find((h) => h.attrs.id === 'related-writing');
+    expect(remaining).toBeDefined();
+    const urls = links.kids()[links.kids().indexOf(remaining!) + 1]!.list('a').map((a) => a.attrs.href);
+    expect(urls).toContain('/blog/running-gui-apps-in-lxc-containers/');
+    expect(urls).not.toContain('/blog/my-homelab/');
+  });
+
   test('test_project_every_part', () => {
     const p = projects.homelab!;
     const art = mainOf('portfolio/homelab/index.html').one('article');
     expect([art.cls(), art.attrs['data-slug']]).toEqual([['post', 'project'], 'homelab']);
     expect(art.kids().map(tagCls)).toEqual(['header.', 'figure.post-cover', 'div.post-body', 'footer.']);
     const head = art.one('header');
-    expect(head.kids().map(tagCls)).toEqual(['p.post-meta', 'h1.', 'p.post-lede', 'p.post-role', 'p.post-status-note', 'ul.post-tags']);
+    expect(head.kids().map(tagCls)).toEqual(['p.post-meta', 'h1.', 'p.post-lede', 'aside.project-context', 'p.post-role', 'p.post-status-note', 'ul.post-tags']);
+    expect(head.one('aside', 'project-context').one('a').attrs.href).toBe('/blog/my-homelab/');
     expect(squash(head.one('p', 'post-meta').text())).toBe('Complete · c. Dec 2022 – Mar 2023 · Infrastructure, Hardware');
     expect(head.one('span', 'post-status').text()).toBe('Complete');
     expect(head.one('p', 'post-role').text()).toBe('Role ' + p.role);
@@ -219,7 +290,7 @@ describe('Pages', () => {
     expect(img.attrs.src).toMatch(/^\/media\/12840419b409b9b20e54683e668a4d2a76e26f67-1536x864\.[0-9a-f]{8}\.webp$/);
     const body = art.one('div', 'post-body');
     expect(body.list('h2').map((x) => x.attrs.id)).toEqual(['problem', 'approach', 'outcome', 'problem-2', 'links-2', 'page-2', 'highlights', 'results',
-      'parameters', 'lessons', 'next-steps', 'links', 'related-writing']);
+      'parameters', 'lessons', 'next-steps', 'links']);
     const h2 = Object.fromEntries(body.kids('h2').map((x) => [x.attrs.id, x]));
     const after = (id: string) => body.kids()[body.kids().indexOf(h2[id]!) + 1]!;
     expect(after('problem').text()).toBe(p.problem);
@@ -236,7 +307,7 @@ describe('Pages', () => {
       ['repo', 'https://example.org/repo?x=1&y="2"', 'Repository <code> & "more"'], ['article', '/blog/my-homelab/', 'The write-up'],
       ['other', '/portfolio/robot-scene-memory/', 'A related project'], ['dataset', '/blog/files/gui-lxd-profile.yaml', 'A file, as uploaded']]);
     expect([links.kids('li')[0]!.one('a').attrs.target, links.kids('li')[0]!.one('a').attrs.rel]).toEqual(['_blank', 'noopener']);
-    expect(after('related-writing').list('a').map((a) => a.attrs.href)).toEqual(['/blog/my-homelab/']);
+    expect(h2['related-writing']).toBeUndefined();
     const hl = after('highlights');
     expect(hl.kids('li').map((li) => mdText(li.text()))).toEqual(p.highlights.map(mdText));
     expect(hl.list('a').map((a) => a.attrs.href)).toEqual(['https://example.org/?a=1&b=2', '/blog/my-homelab/', '/portfolio/robot-scene-memory/',
@@ -286,7 +357,13 @@ describe('Pages', () => {
     expect([...lis].filter(([, li]) => li.cls().includes('quiet')).map(([k]) => k)).toEqual(['quiet-featured']);
     for (const [slug, li] of lis) {
       const p = projects[slug]!;
-      expect(li.kids().map((c) => c.tag)).toEqual(['a', 'p', 'p']);
+      const demo = slug === 'robot-scene-memory' || slug === 'homelab';
+      expect(li.kids().map((c) => c.tag)).toEqual(demo ? ['a', 'p', 'p', 'span'] : ['a', 'p', 'p']);
+      if (demo) {
+        const play = li.one('span', 'project-demo').one('a', 'inspect-link');
+        expect(play.attrs.href).toBe('/portfolio/?view=3d&model=' + slug + '&try=1');
+        expect(play.attrs['aria-label']).toBe(slug === 'homelab' ? 'Boot the lab in 3D' : 'Find the clock in 3D');
+      }
       expect([li.kids('a')[0]!.text(), li.kids('p')[0]!.text()]).toEqual([p.title, p.summary]);
       const per = projectPeriod(p);
       expect(squash(li.one('p', 'post-meta').text())).toBe([STATUS[p.status], ...(per ? [per] : []), p.types.map((t: string) => TYPES[t]).join(', ')].join(' · '));
@@ -419,8 +496,13 @@ describe('Pages', () => {
               continue;
             }
             expect(u.startsWith('/') && !u.startsWith('//'), rel + ' ' + u).toBe(true);
-            const [path, frag] = [u.split('#')[0]!, u.includes('#') ? u.slice(u.indexOf('#') + 1) : ''];
-            expect(path, rel + ' ' + u).not.toContain('?');
+            const { pathname: path, search, hash } = new URL(u, SITE);
+            const frag = hash.slice(1);
+            if (a.cls().includes('inspect-link')) {
+              const slug = new URLSearchParams(search).get('model')!;
+              expect([rel, attr, u]).toEqual(['portfolio/index.html', 'href', study(slug)?.url]);
+              expect(existsSync(join(o, 'portfolio', slug, 'index.html'))).toBe(true);
+            } else expect(u.split('#')[0], rel + ' ' + u).not.toContain('?');
             const target = join(o, path.replace(/^\/+/, ''), path.endsWith('/') ? 'index.html' : '');
             expect(existsSync(target.replace(/\/+$/, '')), rel + ' ' + u).toBe(true);
             if (frag) {
@@ -593,7 +675,7 @@ describe('Pages', () => {
     gen(o);
     expect(readdirSync(top)).toEqual(['out']);
     expect(new Set(files(o).map((r) => r.split('/')[0]))).toEqual(new Set(['.generated-files', 'about', 'blog', 'contact', 'experience', 'media', 'portfolio',
-      'profile.json', 'resume', 'feed.xml', 'sitemap.xml', 'llms.txt', '_redirects']));
+      'profile.json', 'pages.json', 'station', 'resume', 'feed.xml', 'sitemap.xml', 'index.md', 'llms.txt', 'llms-full.txt', '_redirects']));
   }, 120_000);
 
   test('test_a_removed_project_is_removed_and_nothing_else', () => {
@@ -601,7 +683,9 @@ describe('Pages', () => {
     for (const f of readdirSync(PROJECTS)) if (f !== 'quiet-featured.md') copyFileSync(join(PROJECTS, f), join(projs, f));
     const o = fresh();
     const cover = readdirSync(join(o, 'media')).filter((m) => m.startsWith('0f0e342e'));
-    expect(cover.length).toBe(1);
+    expect(cover).toHaveLength(3);
+    expect(cover.some((m) => m.includes('.480w.'))).toBe(true);
+    expect(cover.some((m) => m.includes('.800w.'))).toBe(true);
     const mine = ['index.html', 'js/hand-written.js', 'media/hand-placed.webp', 'portfolio/notes.txt', 'about/extra.txt'];
     for (const rel of mine) {
       mkdirSync(dirname(join(o, rel)), { recursive: true });
@@ -610,8 +694,8 @@ describe('Pages', () => {
     appendFileSync(join(o, RECORD), 'index.html\njs/hand-written.js\n../outside.txt\n/etc/passwd\n'
       + 'blog/../index.html\nmedia/../js/hand-written.js\nportfolio/../index.html\nprofile.jsonx\nabout/./../index.html\n');
     const log = gen(o, POSTS, projs);
-    expect(log.split('\n').filter((l) => l.startsWith('removed')).sort()).toEqual(['removed media/' + cover[0],
-      'removed portfolio/quiet-featured/article.json', 'removed portfolio/quiet-featured/index.html']);
+    expect(log.split('\n').filter((l) => l.startsWith('removed')).sort()).toEqual([...cover.sort().map((m) => 'removed media/' + m),
+      'removed portfolio/quiet-featured/article.json', 'removed portfolio/quiet-featured/index.html', 'removed portfolio/quiet-featured/index.md']);
     expect(existsSync(join(o, 'portfolio', 'quiet-featured'))).toBe(false);
     for (const rel of mine) expect(existsSync(join(o, rel)), rel).toBe(true);
     expect(read(o, RECORD).split('\n')).not.toContain('index.html');

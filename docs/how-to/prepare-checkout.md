@@ -33,4 +33,5 @@ Git does not keep the packed rooms or `dist/`.
 
 ## Verification
 
-- The browser shows the Atrium at `http://<bind address>:<port>/`.
+- The browser shows the home page at `/` and the design at `/station/`.
+- The address `/?view=3d` opens the Atrium in a browser with WebGL 2.

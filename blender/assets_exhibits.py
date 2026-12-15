@@ -10,7 +10,7 @@ def a_rover(M=I4):
     part('deck_frame', (1.48, .88, .035), (0, 0, .78), 'steel', .012)
     for col in range(6):
         for row in range(4):
-            part('pv_cell', (.222, .194, .009), ((col-2.5)*.235, (row-1.5)*.206, .802), 'solar', .003)
+            part('pv_cell', (.222, .194, .012), ((col-2.5)*.235, (row-1.5)*.206, .802), 'solar', .003)
     for side in (-1, 1):
         y = side*.515
         pivot = (.07, y, .60); bogie = (-.32, y, .415)
@@ -28,9 +28,67 @@ def a_rover(M=I4):
             for k in range(5):
                 A = W @ Matrix.Rotation(k*2*pi/5, 4, 'Z')
                 lathe('rv_lug', [(0,.071),(.012,.071),(.012,.063),(0,.063)], 'chrome', g, segs=6, M=A @ T((.077,0,0)))
+            for radius, z, height, key in ((.054, .093, .013, 'signal'), (.033, .103, .009, 'steel')):
+                lathe('rv_hub', [(0, z), (radius, z), (radius, z+height), (0, z+height)], key, g, segs=12, M=W)
+            torus('rv_bead', .146, .006, W @ T((0, 0, .088)), 'graphite', g, segs=18)
+            for k in range(6):
+                A = W @ Matrix.Rotation(k*math.tau/6, 4, 'Z')
+                rbox('rv_pressure', (.015, .04, .008), A @ T((.171, 0, .089)), 't_steel', g)
+        for x, z in ((.07,.6), (-.32,.415)):
+            link('bearing', (x, side*.47, z), (x, side*.59, z), .059, 'graphite')
+            link('rotor', (x, side*.571, z), (x, side*.605, z), .038, 'signal')
+            link('bolt', (x, side*.596, z), (x, side*.61, z), .018, 'chrome')
+        part('radiator', (.39, .033, .138), (-.346, side*.415, .664), 'graphite', .006)
+        for i in range(9):
+            part('heat_fin', (.014, .032, .117), (-.512 + i*.041, side*.435, .663), 'titanium')
+        for x in (-.64,.19,.38,.62):
+            part('latch', (.044, .032, .16), (x, side*.418, .659), 'titanium', .006)
+            part('toggle', (.029, .027, .087), (x, side*.441, .68), 't_light', .003)
+        link('rear_brace', (-.63, side*.416, .821), (-.63, side*.416, 1.003), .012, 'titanium')
+        link('rear_mount', (-.63, side*.418, .784), (-.63, side*.418, .866), .025, 'graphite')
+        link('rear_cap', (-.63, side*.416, .986), (-.63, side*.416, 1.03), .021, 'signal')
+        for x in (-.25,.29):
+            part('tie_bracket', (.068, .046, .022), (x, side*.443, .777), 'titanium')
+        for x in (-.29,.33):
+            link('side_rail', (x, side*.469, .774), (x, side*.421, .774), .014, 'titanium')
+        link('handhold', (-.29, side*.47, .774), (.33, side*.47, .774), .013, 'brass')
+    for row in range(4):
+        for col in range(3):
+            part('collector', (1.388, .0026, .005), (0, (row-1.5)*.206 + .057*(col-1), .808), 'titanium')
+    for x in (-.706, .706):
+        part('shield', (.068, .767, .184), (x, 0, .659), 'graphite', .013)
+    part('fiducial', (.018, .31, .119), (.741, 0, .668), 'ceramic', .006)
+    for j in (-1, 1):
+        for i in range(2):
+            h = .648 + i*.057
+            part('front_trim', (.027, .152, .043), (.743, .283*j, h), 'titanium', .005)
+            if i == 1:
+                box('rv_headlamp', .755, .763, .221*j, .344*j, h-.009, h+.01, em='ice', M=M)
+            else:
+                part('optical_port', (.018, .073, .032), (.757, .283*j, h), 'glasstop', .004)
+    for row in range(3):
+        for col in range(8):
+            if (col + row) % 2 == 0:
+                part('mark', (.004, .037, .037), (.751, (col-3.5)*.037, .668 + .037*(row-1)), 'graphite')
     B = M @ T((.49,0,.803))
     lathe('rv_mast', [(0,0),(.095,0),(.095,.055),(.044,.073),(.031,.59),(.073,.6),(.073,.65),(0,.65)], 'steel', g, segs=20, M=B)
+    for h, key in ((.086, 'graphite'), (.121, 'signal'), (.401,'titanium'), (.536,'graphite')):
+        lathe('rv_sleeve', [(.029,h),(.051,h+.002),(.051,h+.028),(.03,h+.032)], key, g, segs=14, M=B)
+    for n in (-1,1):
+        wire = [(.48, n*.05,.839), (.381,n*.067,.933), (.412,n*.054,1.104), (.418,n*.054,1.37), (.478,n*.086,1.484)]
+        for a,b in zip(wire,wire[1:]):
+            link('conduit', a,b,.009,'signal' if n < 0 else 'graphite')
     part('sensor_head', (.18,.37,.14), (.49,0,1.507), 't_light', .021)
+    part('stereo', (.035,.343,.119), (.579,0,1.507), 'graphite', .012)
+    part('crown', (.186,.32,.013), (.492,0,1.582), 'titanium', .005)
+    for k in range(8):
+        part('sensor_vent', (.094,.012,.004), (.482, (k-3.5)*.033, 1.589), 'graphite')
+    for j in (-1,1):
+        link('azimuth', (.49, j*.178, 1.507), (.49, j*.21, 1.507), .049, 'titanium')
+        link('index', (.49, j*.206, 1.507), (.49, j*.219, 1.507), .028, 'signal')
+    part('imu', (.037,.059,.042), (.595,0,1.5), 'titanium', .005)
+    for i in range(3):
+        box('rv_status', .612,.617, (i-1)*.013-.004, (i-1)*.013+.004, 1.482,1.5, M=M, em='beacon' if i==0 else 'ice')
     for y in (-.108,.108):
         L = M @ T((.58,y,1.507),(0,pi/2,0))
         lathe('rv_lens_hood', [(.032,0),(.052,0),(.052,.058),(.043,.074),(.034,.074)], 't_black', g, segs=20, M=L)
@@ -50,20 +108,49 @@ def a_manipulator(M=I4):
     for k in range(8):
         A=M @ Matrix.Rotation(k*pi/4,4,'Z') @ T((.318,0,.048))
         lathe('ar_anchor', [(0,.016),(.016,.016),(.016,0),(0,0)],'chrome',g,segs=6,M=A)
-    J=[Vector(v) for v in ((0,0,.42),(.34,0,1.33),(1.11,0,1.68),(1.46,0,1.31))]
+    J=[Vector(v) for v in INSPECTION['joints']]
     for k,(a,b) in enumerate(zip(J,J[1:])):
         axis=b-a; B=M @ Matrix.Translation(a) @ axis.to_track_quat('Z','Y').to_matrix().to_4x4(); L=axis.length
         r=(.165,.138,.093)[k]
         lathe('ar_casting', [(0,.025),(r*.78,.025),(r,.15),(r*.83,.23),(r*.65,L-.18),(r*.77,L-.11),(r*.69,L-.025),(0,L-.025)], 'yellow',g,segs=12,M=B)
-        rbox('ar_cover', (.055,.014,L*.43), B @ T((0,r*.73,L*.49)), 'steel',g,bevel=.006)
     for k,j in enumerate(J):
         r=(.174,.15,.111,.077)[k]; B=M @ T(j, (pi/2,0,0))
         lathe('ar_gearbox', [(0,-r),(.86*r,-r),(r,-.81*r),(r,.8*r),(.86*r,r),(.74*r,r),(.74*r,1.11*r),(0,1.11*r)], 't_steel',g,segs=24,M=B)
         for n in range(6):
             A=B @ Matrix.Rotation(n*pi/3,4,'Z') @ T((.61*r,0,1.11*r))
             lathe('ar_bolt', [(0,.008),(.011,.008),(.011,0),(0,0)],'chrome',g,segs=6,M=A)
+        for side in (-1,1):
+            outer = 1.108 if side > 0 else 1.0
+            scale = B @ T((0,0,side*r*outer),(0 if side > 0 else pi,0,0))
+            lathe('ar_face', [(0,-.007),(.49*r,-.007),(.49*r,.012),(.35*r,.019),(0,.019)], 'graphite',g,segs=18,M=scale)
+            torus('ar_status',.382*r,.0052,scale @ T((0,0,.019)),em='beacon',segs=16)
+            lathe('ar_axis', [(0,.014),(.25*r,.014),(.25*r,.024),(0,.024)], 'titanium',g,segs=12,M=scale)
+            if side < 0:
+                for i in range(8):
+                    face = scale @ Matrix.Rotation(i*pi/4,4,'Z')
+                    rbox('ar_fastener',(.014,.021,.009),face @ T((.675*r,0,.003)), 'graphite',g)
+    for k,(a,b) in enumerate(zip(J,J[1:])):
+        axis=b-a
+        matrix = M @ Matrix.Translation(a) @ axis.to_track_quat('Z','Y').to_matrix().to_4x4()
+        length=axis.length
+        r=(.165,.138,.093)[k]
+        for z, radius in ((.288,.81),(.325,.795),(.678,.732)):
+            tube_r = r*radius
+            h = length*z
+            lathe('ar_joint',[(tube_r*.84,h-.01),(tube_r,h-.01),(tube_r,h+.014),(tube_r*.82,h+.014)],'graphite' if z != .325 else 'signal',g,segs=12,M=matrix)
+        for n in (-1,1):
+            rbox('ar_insert',(.063,.023,length*.267),matrix @ T((0,n*r*.756,length*.5)), 'graphite',g,bevel=.007)
+            for j in (-1,0,1):
+                rbox('ar_insert_vent',(.045,.006,.009),matrix @ T((0,n*(r*.756+.011),length*.5+j*.026)), 'titanium',g)
     pts=[(0,.15,.42),(.09,.20,.70),(.26,.18,1.21),(.30,.20,1.40),(.40,.20,1.47),(.52,.16,1.45),(1.02,.13,1.64),(1.12,.14,1.70),(1.22,.12,1.62),(1.45,.08,1.33)]
     for a,b in zip(pts,pts[1:]): rod('ar_loom',a,b,.019,'t_rubber',g,M=M)
+    for n in (-1,1):
+        wire = [(x+.021*n,y+.031+.004*n,z-.012*n) for x,y,z in pts]
+        for a,b in zip(wire,wire[1:]):
+            rod('ar_bus',a,b,.009,'signal' if n<0 else 'graphite',g,M=M,n=6)
+    for i in [1,2,5,6,8]:
+        x,y,z = pts[i]
+        rbox('ar_tie', (.031,.072,.086), M @ T((x,y+.012,z)),'titanium',g,bevel=.006)
     x,_,z=J[-1]; rbox('ar_slide',(.13,.23,.08),M @ T((x,0,z-.10)),'t_steel',g,bevel=.012)
     for sign in (-1,1):
         rbox('ar_finger',(.076,.033,.122),M @ T((x,sign*.088,z-.20)),'t_light',g,bevel=.006)
@@ -75,7 +162,7 @@ def a_plinth(M=I4, i=0):
     lathe(f'plinth{i}', [(0, 0.42), (1.35, 0.42), (1.35, 0.34), (1.22, 0.34), (1.22, 0)], 'white', 'props', segs=64, closed=False, M=M)
     lathe(f'plinth_led{i}', [(1.24, 0.32), (1.33, 0.32), (1.33, 0.33), (1.24, 0.33)], em='step', segs=64, M=M)
     lathe(f'plinth_top{i}', [(0, 0.42), (1.2, 0.42), (1.2, 0.425), (0, 0.425)], 'dark', 'props', segs=48, closed=False, M=M)
-    return M @ Vector((0, 0, 0.425))
+    return M @ Vector((0, 0, INSPECTION['pedestal']))
 
 
 def a_engine(M=I4, i=0):
@@ -116,7 +203,7 @@ def a_cargo_bulkhead(M=I4):
     box('doorframe_r', DW, DW + 0.5, -0.5, 0, 0, DH + 0.5, 'steel', 'center', bevel=0.03, M=M)
     box('doorframe_t', -DW - 0.5 - PROUD, DW + 0.5 + PROUD, -0.5 - PROUD, 0, DH, DH + 0.5 + PROUD, 'steel', 'center', bevel=0.03, M=M)
     for d in (-1, 1):
-        box(f'door{d}', d * 0.06, d * DW, -0.3, -0.12, 0.02, DH, 'wall2', 'center', bevel=0.02, M=M)
+        box(f'door{d}', d * 0.06, d * DW, -0.3, -0.12, 0.02, DH, 'graphite', 'center', bevel=0.02, M=M)
         for i in range(4):
             z = 0.9 + i * 1.3
             box(f'doorrib{d}{i}', d * 0.2, d * (DW - 0.15), -0.36, -0.3, z, z + 0.14, 'steel', 'center', bevel=0.01, M=M)
@@ -125,8 +212,13 @@ def a_cargo_bulkhead(M=I4):
             prism(f'chev{d}{i}', [(d * x0, 0.04), (d * (x0 + 0.2), 0.04), (d * (x0 + 0.5), 0.62), (d * (x0 + 0.3), 0.62)], 'Y', -0.31, -0.3, 'hazard_y' if i % 2 == 0 else 'hazard_k', 'center', M=M)
         box(f'doorwin{d}', d * 1.5, d * 3.7, -0.31, -0.3, 3.0, 3.7, 'lum_cool', 'center', M=M)
     box('doorseam', -0.035, 0.035, -0.33, -0.3, 0.02, DH, em='seam', M=M)
-    text3d('baysign', 'BAY 02', 0.75, M @ T((0, -0.52, DH + 0.95), (pi / 2, 0, 0)), spacing=1.25)
-    text3d('baysign2', 'CARGO LIFT  ·  SPOKE  ·  HUB DOCK', 0.2, M @ T((0, -0.52, DH + 0.62), (pi / 2, 0, 0)), spacing=1.3)
+    for side, word in ((-1, 'FABRICATION'), (1, 'INTEGRATION')):
+        panel = M @ T((side * 3.541, -.404, DH + 1.019), (pi / 2, 0, 0))
+        box('bulkhead_sign', -1.646, 1.646, -.541, .541, -.442, .036, 'graphite', 'center', M=panel, bevel=.049)
+        if side < 0: plate(panel @ T((0, 0, .064)), 'A02', word, 2.995, 'center')
+        else:
+            text3d('baysign', word, .31, panel @ T((0, .021, .042)), 'ice', 1.17, .011)
+            text3d('scale', 'ARCADIA    /    1 : 100', .147, panel @ T((0, -.269, .042)), 'mark', 1.28, .011)
     for d in (-1, 1):
         B = M @ T((d * (DW + 0.25), -0.56, DH + 0.5))
         lathe(f'beacon{d}', [(0, 0.2), (0.07, 0.19), (0.09, 0.0), (0, 0.0)], em='beacon', segs=16, closed=False, M=B)

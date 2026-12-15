@@ -1,9 +1,9 @@
 # Shared Cycles surface recipes, with geometry coordinates in metres
 SURFACE_FAMILIES = {
-    **dict.fromkeys(('wood', 'wood_l', 'wood_d'), 'timber'),
+    **dict.fromkeys(('wood', 'wood_l', 'wood_d', 'veneer', 'reed', 'burl'), 'timber'),
     **dict.fromkeys(('leather', 'leather_g', 't_seat'), 'hide'),
     **dict.fromkeys(('linen', 'sofa', 'runner', 'runner2', 'runner3', 'rug', 'rug2', 'drape'), 'cloth'),
-    **dict.fromkeys(('t_paint', 't_orange', 't_yellow', 'yellow'), 'enamel'),
+    **dict.fromkeys(('t_paint', 't_orange', 'signal', 'ceramic', 'marine', 't_yellow', 'yellow'), 'enamel'),
     **dict.fromkeys(('rubber', 't_rubber'), 'rubber'),
 }
 
@@ -33,7 +33,7 @@ def apply_finish(g, shader, family, base, rough):
         shader.inputs['Sheen Weight'].default_value=.22
     else:
         detail=noise((1,1,1),190 if family=='rubber' else 380); body=noise((1,1,1),8,3)
-        shade=g.smooth(body,.24,.76,.66 if family=='rubber' else .84,1.15); relief=.0007 if family=='rubber' else .00028
+        shade=g.smooth(body,.24,.76,.66 if family=='rubber' else .953,1.058); relief=.0007 if family=='rubber' else .000081
     color=existing('Base Color',base); rs=existing('Roughness',rough); normal=existing('Normal',None)
     g._set(shader.inputs['Base Color'],g.vmath('SCALE',color,scale=shade))
     g._set(shader.inputs['Roughness'],g.math('ADD',rs,g.math('MULTIPLY_ADD',body,.28,-.14),clamp=True))

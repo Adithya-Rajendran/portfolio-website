@@ -1,4 +1,5 @@
 // The hashes of the shader sources of every material in each room, one line for each room and switch set
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ try {
       const p = await b.newPage({ viewport: { width: 960, height: 540 } });
       const errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
-      await p.goto(`${origin}${room.path}${set ? `?${set}` : ''}`);
+      await p.goto(roomURL(`${origin}${room.path}${set ? `?${set}` : ''}`));
       await p.waitForFunction((want) => window.__lobby?.ready() > 0 && window.__lobby.mode().room === want, id, { polling: 100, timeout: 180000 });
       const mats = await p.evaluate(() => {
         const out = [], seen = new Set();

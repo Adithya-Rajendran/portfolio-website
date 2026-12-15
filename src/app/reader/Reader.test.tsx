@@ -1,5 +1,6 @@
 // Component tests of the reader's frame: the article, the contents, the placement in each frame, the copy toast, the links and the focus.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
 import { settle } from '@ui-sdk/core/testing';
@@ -9,6 +10,7 @@ import type { PostView } from '../components/article/types.ts';
 import { StationContext, stationState } from '../state/station.ts';
 import { ContentContext } from '../state/content.ts';
 import { fakeStation } from '../test/fake-station.ts';
+import { saveReading } from '../routes/history.ts';
 import { readerPort } from './port.ts';
 import { Reader } from './Reader.tsx';
 
@@ -57,9 +59,12 @@ function show() {
   ));
   const tick = (next: ReaderFrame | null) => { frame = next; frames.forEach((fn) => fn(0)); };
   const host = () => document.querySelector('#reader') as HTMLElement;
-  const open = async (url = HERE) => {
-    fake.values.reader.set({ state: 'scanning', url, title: null, phone: false });
-    await vi.waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+  const open = async (url = HERE, phone = false) => {
+    fake.values.reader.set({ state: 'scanning', url, title: null, phone });
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledWith(true);
+      expect(ready.mock.calls.at(-1)?.[0]).toBe(true);
+    });
     flush();
     await settle();
   };
@@ -68,7 +73,7 @@ function show() {
 
 const AT_REST = { width: 800, height: 500, transform: 'translate(40px, 60px)', reveal: 1 };
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); saveReading(null); vi.restoreAllMocks(); });
 
 describe('Reader', () => {
   it('is a named region that stays hidden while no frame is there', async () => {
@@ -127,8 +132,91 @@ describe('Reader', () => {
     flush();
     await settle();
     expect(host().querySelector('.reader-rail a[aria-current="location"]')?.getAttribute('href')).toBe('#two');
+    expect(readerPort.place()?.anchor).toBe('two');
     expect(host().querySelector('.reader-progress i')?.getAttribute('style')).toContain('scaleX(1)');
     expect(host().querySelector('.reader-progress')?.getAttribute('role')).toBe('progressbar');
+  });
+
+  it('measures the article inside its own pane while the frame grows into view', async () => {
+    await page.viewport(1280, 720);
+    const { host, open, tick } = show();
+    await open();
+    tick({ ...AT_REST, reveal: 0.4, transform: 'matrix3d(.1,0,0,0,0,.1,0,0,0,0,1,0,80,20,0,1)' });
+    await settle();
+    tick(AT_REST);
+    await settle();
+    expect(host().querySelector('.reader-rail [aria-current]')).toBeNull();
+    const scroll = host().querySelector<HTMLElement>('.reader-scroll')!;
+    await userEvent.click(host().querySelector<HTMLAnchorElement>('.reader-rail a[href="#two"]')!);
+    await vi.waitFor(() => {
+      const top = host().querySelector('#two')!.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+      expect(Math.abs(top - 18)).toBeLessThan(2);
+    }, { timeout: 3000 });
+    expect(document.activeElement).toBe(scroll);
+    expect(host().querySelector('.reader-rail [aria-current="location"]')?.getAttribute('href')).toBe('#two');
+    const y = scroll.scrollTop;
+    await userEvent.keyboard('{PageDown}');
+    await vi.waitFor(() => expect(scroll.scrollTop).toBeGreaterThan(y + 100));
+  });
+
+  it('follows the last short section inside an overflowing rail without moving the page or stealing focus', async () => {
+    await page.viewport(1280, 720);
+    const body = Array.from({ length: 20 }, (_, i) => ({ kind: 'h', level: 2, id: `s${i}`, nodes: [['text', `Section ${i}`]] }));
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ...OTHER, body })));
+    const { host, open, tick } = show();
+    await open('/blog/long/');
+    tick(AT_REST);
+    const rail = host().querySelector<HTMLElement>('.reader-rail')!;
+    const scroll = host().querySelector<HTMLElement>('.reader-scroll')!;
+    const y = window.scrollY;
+    expect(rail.scrollHeight).toBeGreaterThan(rail.clientHeight);
+    await userEvent.keyboard('{End}');
+    await vi.waitFor(() => {
+      expect(scroll.scrollTop).toBeGreaterThanOrEqual(scroll.scrollHeight - scroll.clientHeight - 1);
+      const a = rail.querySelector('a[aria-current="location"]');
+      expect(a?.getAttribute('href')).toBe('#s19');
+      expect(a!.getBoundingClientRect().bottom).toBeLessThanOrEqual(rail.getBoundingClientRect().bottom + 1);
+    });
+    expect(rail.scrollTop).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(scroll);
+    expect(window.scrollY).toBe(y);
+    await userEvent.click(rail.querySelector('a[href="#s18"]')!);
+    await vi.waitFor(() => expect(rail.querySelector('[aria-current]')?.getAttribute('href')).toBe('#s18'));
+    expect(scroll.scrollTop).toBeGreaterThanOrEqual(scroll.scrollHeight - scroll.clientHeight - 1);
+    await userEvent.keyboard('{Home}');
+    await vi.waitFor(() => {
+      expect(scroll.scrollTop).toBe(0);
+      expect(rail.scrollTop).toBe(0);
+      expect(rail.querySelector('[aria-current]')).toBeNull();
+    });
+  });
+
+  it('uses the phone contents menu to reach a heading and return to the top of the pane', async () => {
+    await page.viewport(390, 844);
+    const { host, open, tick } = show();
+    await open(HERE, true);
+    tick({ ...AT_REST, width: 378, height: 720, transform: 'translate(6px, 54px)' });
+    const scroll = host().querySelector<HTMLElement>('.reader-scroll')!;
+    const menu = host().querySelector<HTMLSelectElement>('.reader-jump select')!;
+    const label = host().querySelector('.reader-jump span')!;
+    const choose = (id: string) => {
+      menu.focus();
+      menu.value = id;
+      menu.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    expect(menu.offsetWidth).toBeGreaterThan(0);
+    expect(host().querySelector<HTMLElement>('.reader-rail')!.offsetWidth).toBe(0);
+    choose('one');
+    await vi.waitFor(() => expect(label.textContent).toBe('One'));
+    expect(readerPort.place()?.anchor).toBe('one');
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(scroll);
+    choose('');
+    await vi.waitFor(() => expect(scroll.scrollTop).toBe(0));
+    expect(label.textContent).toBe('Contents');
+    expect(readerPort.place()?.anchor).toBe('');
+    expect(document.activeElement).toBe(scroll);
+    await page.viewport(1280, 720);
   });
 
   it('copies code, says COPIED on the button and in a polite note', async () => {
@@ -152,14 +240,108 @@ describe('Reader', () => {
     const link = (href: string) => host().querySelector(`a[href="${href}"]`) as HTMLAnchorElement;
     const go = (el: Element) => { const e = new MouseEvent('click', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
     expect(go(link('/blog/other/'))).toBe(true);
-    expect(follow).toHaveBeenLastCalledWith('/blog/other/');
+    expect(follow).toHaveBeenLastCalledWith('/blog/other/', link('/blog/other/'));
     expect(go(link('#two'))).toBe(true);
     const cv = link('/resume/cv.pdf');
     go(cv);
     expect(cv.target).toBe('_blank');
     expect(cv.rel).toBe('noopener');
     (host().querySelector('.reader-close') as HTMLButtonElement).click();
-    expect(follow).toHaveBeenLastCalledWith(null);
+    expect(follow).toHaveBeenLastCalledWith(null, undefined);
+  });
+
+  it('remembers the experiment link when the header is clicked during reveal', async () => {
+    await page.viewport(1280, 720);
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify(OTHER)));
+    const { host, open, tick, values } = show();
+    const url = '/portfolio/driving-detection-evaluation/';
+    const follow = vi.fn((_href: string | null, link?: HTMLAnchorElement) => {
+      saveReading(readerPort.place(link));
+      return true;
+    });
+    readerPort.setFollow(follow);
+    await open(url);
+    tick({ ...AT_REST, reveal: 0.36 });
+    const link = () => host().querySelector<HTMLAnchorElement>('.reader-study')!;
+    expect(host().classList.contains('open')).toBe(false);
+    expect(readerPort.place()).toBeNull();
+    await userEvent.click(link());
+    expect(follow).toHaveBeenCalledOnce();
+    tick(null);
+    values.reader.set({ state: 'closed', url: null, title: null, phone: false });
+    await open(url);
+    tick(AT_REST);
+    expect(document.activeElement).toBe(link());
+  });
+
+  it('keeps the experiment, contents and close controls usable on small screens', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify(OTHER)));
+    const follow = vi.fn(() => true);
+    readerPort.setFollow(follow);
+    const { host, open, tick } = show();
+    const url = '/portfolio/driving-detection-evaluation/';
+    await open(url, true);
+    for (const width of [280, 320, 360, 390]) {
+      await page.viewport(width, 640);
+      tick({ ...AT_REST, width: width - 16, transform: 'translate(8px, 6px)' });
+      await settle();
+      const row = host().querySelector<HTMLElement>('.reader-head')!;
+      expect(row.scrollWidth).toBe(row.clientWidth);
+      const targets = ['.reader-jump', '.reader-study', '.reader-close'].map((s) => row.querySelector<HTMLElement>(s)!.getBoundingClientRect());
+      for (const r of targets) {
+        expect(r.width).toBeGreaterThanOrEqual(44);
+        expect(r.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(targets[0].right).toBeLessThan(targets[1].left);
+      expect(targets[1].right).toBeLessThan(targets[2].left);
+    }
+    const button = host().querySelector<HTMLAnchorElement>('.reader-study')!;
+    expect(button.getAttribute('aria-label')).toBe('Flip the result in 3D');
+    expect(readerPort.place(button)).toMatchObject({ study: true, url });
+    await userEvent.click(button);
+    expect(follow).toHaveBeenCalledWith('/portfolio/?view=3d&model=driving-detection-evaluation&try=1', button);
+    await open(HERE);
+    expect(host().querySelector('.reader-study')).toBeNull();
+    await page.viewport(1280, 720);
+  });
+
+  it('restores the saved link and scroll position only for the returning article', async () => {
+    const { host, open, tick, values } = show();
+    const scroll = host().querySelector<HTMLElement>('.reader-scroll')!;
+    await open();
+    tick(AT_REST);
+    const link = host().querySelector<HTMLAnchorElement>('a[href="/blog/other/"]')!;
+    link.scrollIntoView({ block: 'center' });
+    const top = scroll.scrollTop;
+    expect(top).toBeGreaterThan(100);
+    await vi.waitFor(() => expect(readerPort.place()?.anchor).toBe('two'));
+    const position = readerPort.place(link);
+    expect(position).toEqual({ url: HERE, top, anchor: 'two', link: 0 });
+    const close = () => {
+      tick(null);
+      values.reader.set({ state: 'closed', url: null, title: null, phone: false });
+      expect(readerPort.place()).toBeNull();
+    };
+    close();
+    saveReading(position);
+    await open(HERE + '#one');
+    tick(AT_REST);
+    expect(scroll.scrollTop).toBeLessThan(top);
+    expect(document.activeElement).toBe(scroll);
+    close();
+    await open();
+    tick({ ...AT_REST, reveal: 0.5 });
+    expect(scroll.scrollTop).toBe(top);
+    expect(document.activeElement).not.toBe(link);
+    tick(AT_REST);
+    expect(document.activeElement).toBe(link);
+    expect(scroll.scrollTop).toBe(top);
+    close();
+    saveReading(null);
+    await open();
+    tick(AT_REST);
+    expect(document.activeElement).toBe(scroll);
+    expect(scroll.scrollTop).toBe(0);
   });
 
   it('goes to the heading that the addresses ask for', async () => {
@@ -170,7 +352,7 @@ describe('Reader', () => {
     const scroll = host().querySelector('.reader-scroll') as HTMLElement;
     expect(scroll.scrollTop).toBeGreaterThan(0);
     readerPort.jump('');
-    await vi.waitFor(() => expect(scroll.scrollTop).toBe(0));
+    await vi.waitFor(() => expect(scroll.scrollTop).toBe(0), { timeout: 3000 });
   });
 
   it('hides the frame and takes the focus out of it when the reading closes', async () => {

@@ -17,7 +17,7 @@ Use this guide to add a post to the Library.
    ```
 4. Run the page generator.
    ```sh
-   pnpm pages
+   pnpm pages --home
    ```
 
 ## Verification
@@ -25,3 +25,11 @@ Use this guide to add a post to the Library.
 - `tools/content.py` shows the new post and no error.
 - The file `public/blog/<slug>/index.html` exists.
 - The [Python tests](../reference/python-tests.md) pass.
+
+## Next steps
+
+- Make a preview image with the tool in [the post file](../reference/post-file.md#front-matter).
+- Copy the JPEG into `data/assets/images/`.
+- Set `image` in the post to the file name.
+- Give the image alt text in `image_alt`.
+- Repeat steps 3 and 4.

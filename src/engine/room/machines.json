@@ -1,0 +1,60 @@
+{
+  "lobby": [
+    {
+      "name": "gantry",
+      "foot": [
+        -6.716,
+        10.0,
+        4.51
+      ],
+      "extent": [
+        1.82,
+        1.81
+      ],
+      "datum": [
+        -6.382000000000001,
+        9.0,
+        4.822
+      ],
+      "near": "machines/gantry-near.glb?v=7501f300f725",
+      "far": "machines/gantry-far.glb?v=dc976b433155"
+    }
+  ],
+  "projects": [
+    {
+      "name": "caliper",
+      "foot": [
+        -3.68,
+        8.73,
+        0.0
+      ],
+      "extent": [
+        0.68,
+        2.17
+      ],
+      "datum": [
+        -3.740135411556189,
+        8.65010173796028,
+        1.2274726948772734
+      ],
+      "near": "machines/caliper-near.glb?v=5e4d3e299a2a",
+      "far": "machines/caliper-far.glb?v=99c3949369e1"
+    }
+  ],
+  "writing": [
+    {
+      "name": "indexer",
+      "foot": [
+        3.696,
+        3.3,
+        0
+      ],
+      "extent": [
+        1.18,
+        1.86
+      ],
+      "near": "machines/indexer-near.glb?v=7f5910853a95",
+      "far": "machines/indexer-far.glb?v=fa22327ad2a6"
+    }
+  ]
+}

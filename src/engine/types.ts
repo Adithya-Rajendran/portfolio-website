@@ -23,6 +23,30 @@ export interface Rect {
   height: number;
 }
 
+export interface WheelDrive { rpm: number; split: boolean; fold: boolean; angle: number; spread: number }
+
+export type ExhibitCamera = {
+  key: 'rover' | 'compute' | 'cloud' | 'wheel';
+  eye: readonly number[];
+  aim: readonly number[];
+  span: [number, number];
+  marks: readonly (readonly number[])[];
+  drive?: WheelDrive;
+};
+
+export type OverlayPoints = readonly { x: number; y: number }[];
+
+export interface ClockView {
+  at: number;
+  percent: number;
+  rect: Rect;
+}
+
+export interface EnterOptions {
+  want?: string;
+  selectedModel?: () => { model: string; study: boolean } | undefined;
+}
+
 export interface RoomStatus {
   id: RoomId | null;
   status: 'loading' | 'ready' | 'failed';
@@ -47,6 +71,7 @@ export interface Focused {
   verb: string;
   aside: boolean;
   steady: boolean;
+  rotatable?: boolean;
   backLabel: string;
   tour: { index: number; count: number };
   ways: Way[];
@@ -54,6 +79,8 @@ export interface Focused {
   current: number;
   list: boolean;
   canRead: boolean;
+  retrieving?: boolean;
+  offeredPath?: string;
   readLabel: string;
   typing: boolean;
   reads: boolean;
@@ -72,12 +99,17 @@ export interface StationPick {
   name: string;
   verb: string;
   kind: PickKind;
+  path?: string;
+  headline?: string;
+  surface?: 'panel' | 'projection' | 'model';
+  stops?: RoomId[];
   cta?: boolean;
   canRead: boolean;
   cue?: Cue;
 }
 
 export interface ReaderInfo {
+  source?: string;
   state: ReaderState;
   url: string | null;
   title: string | null;
@@ -137,6 +169,7 @@ export interface TurnApi {
 }
 
 export interface StationHost {
+  labels?(): boolean;
   onLink(href: string | null): boolean | void;
   onShown?(): void;
   travel?(to: RoomId): void;
@@ -162,6 +195,14 @@ export interface Source {
 export interface Pick {
   mesh: THREE.Mesh;
   pose(): Pose;
+  surface?: StationPick['surface'];
+  inspection?: {
+    readonly key: string;
+    reset(): void;
+    settled(): boolean;
+    move(dx: number, dy: number): void;
+    place(pos: THREE.Vector3, alpha: number): THREE.Vector3;
+  };
   name?: string;
   verb?: string;
   cue?: Cue;
@@ -262,6 +303,7 @@ export interface RawTurn {
 }
 
 export interface RawReader {
+  revealNow(): void;
   state(): ReaderState;
   url(): string | null;
   title(): string | null;
@@ -273,6 +315,7 @@ export interface RawReader {
 export interface RawContact {
   expanded(): boolean;
   links(): ContactLink[];
+  field(): [HTMLCanvasElement, number, number, number, number] | null;
   linkRect(index: number): [number, number, number, number] | null;
   setLinkState(index: number | null, state: ContactLinkState): void;
   area(camera: THREE.Camera, out: Float32Array): boolean;
@@ -311,13 +354,17 @@ export interface Room {
   exposure: number;
   chart: { draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void; dispose(): void } | null;
   reader: RawReader | null;
+  routeCard?(index: number): { image: HTMLCanvasElement; rect: Rect; label: string } | null;
+  projectionCover?: THREE.IUniform<number>;
+  eyepiece?: { mesh: THREE.Mesh; iris: THREE.IUniform<number> } | null;
   comms: RawContact | null;
+  drone?: THREE.Object3D;
   terminal: Pick | null;
   volumes: Volume[];
   turn: RawTurn | null;
   reads(url: string | null | undefined): boolean;
   heldVolume(): number;
-  read(url: string, fly: boolean): Promise<Pick | null>;
+  read(url: string, fly: boolean, source?: string): Promise<Pick | null>;
   prepass: ((renderer: THREE.WebGLRenderer) => void) | null;
   capture: ((renderer: THREE.WebGLRenderer) => void) | null;
   light: RoomLight | null;
@@ -357,12 +404,12 @@ export interface Station {
   start(): void;
   dispose(): void;
 
-  enter(id: RoomId, options?: { want?: string }): Promise<void>;
+  enter(id: RoomId, options?: EnterOptions): Promise<void>;
   room: Readable<RoomStatus>;
   reads(url: string | null | undefined): boolean;
   readonly volumesCount: number;
 
-  focus(pick: PickId | null, opts?: { travel?: boolean }): void;
+  focus(pick: PickId | null, opts?: { travel?: boolean; destination?: RoomId; now?: boolean }): void;
   back(): void;
   step(direction: 1 | -1): void;
   focused: Readable<Focused | null>;
@@ -373,19 +420,22 @@ export interface Station {
   picks: Readable<StationPick[]>;
   pointed: Readable<PickId | null>;
   rectOf(pick: PickId): Rect | null;
+  soundPoint?(pick: PickId | null): [number, number, number] | null;
   gliding: Readable<boolean>;
   wideAtRest: Readable<boolean>;
   hintTurnDone: Readable<boolean>;
 
   reader: Readable<ReaderInfo>;
-  readAt(url: string, options?: { fly?: boolean }): Promise<boolean>;
+  readAt(url: string, options?: { fly?: boolean; source?: string }): Promise<boolean>;
   closeReader(): void;
   jump(anchor: string): void;
   readerScrollTo(anchor: string): void;
   frameOf(what: 'reader'): ReaderFrame | null;
+  routeCard?(): { image: HTMLCanvasElement; rect: Rect; label: string } | null;
   setReaderContentReady(ready: boolean, headHeight?: number): void;
 
   contact: Readable<ContactInfo>;
+  contactField(): { image: HTMLCanvasElement; rect: Rect } | null;
   contactLinkRect(index: number): Rect | null;
   setContactLinkState(index: number | null, state: ContactLinkState): void;
 
@@ -398,6 +448,11 @@ export interface Station {
 
   pointer(x: number, y: number, type: string, how?: PointerHow): void;
   pointerGone(): void;
+  orbit?(horizontal: number, vertical: number): void;
+  observeClock?(position: number | null, animate?: boolean): void;
+  clockView?(): ClockView | null;
+  demonstrate?(model: ExhibitCamera | null, rect?: Rect): void;
+  annotations?(): OverlayPoints | null;
   tilt(gamma: number, beta: number): void;
   tap(x: number, y: number): void;
   setActive(on: boolean): void;

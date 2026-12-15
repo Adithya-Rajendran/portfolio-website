@@ -1,0 +1,79 @@
+{
+  "name": "Arcadia Station",
+  "issue": "A",
+  "issued": "2026-12-14",
+  "status": "Arcadia is an independent design study for an orbital robotics laboratory. It has no agency affiliation or flight approval.",
+  "units": "meters, kilograms, seconds, degrees, kW and kWh unless the drawing specifies other units",
+  "orbit": {
+    "altitudeKm": 717, "earthRadiusKm": 6371, "muKm": 398600.4418, "inclination": 51.6, "solarFlux": 1361
+  },
+  "spin": {
+    "radius": 224, "rpm": 2, "g0": 9.80665, "stance": 1.8, "walkSpeed": 1.4,
+    "rotors": [
+      { "id": "A", "sign": 1, "phase": 90, "locations": ["lobby", "projects", "writing"] },
+      { "id": "B", "sign": -1, "phase": 30, "locations": ["about", "experience", "comms"] }
+    ]
+  },
+  "structure": {
+    "plane": 42, "barrel": 48, "head": 6.5, "moduleRadius": 13, "deckOffset": 3,
+    "liftAxis": 21, "liftRadius": 2.2, "clearBore": 3.6, "spokeLoadRadius": 19,
+    "hubInner": 11, "hubOuter": 19, "hubSpan": 52,
+    "spineRadius": 6, "spineLength": 380, "portLength": 20, "portRadius": 3.2,
+    "rimInner": 237, "rimOuter": 241, "rimAxial": 14, "bays": 72,
+    "carRadius": 8.5, "carDepth": 4, "carLength": 4.8, "carWidth": 3.2, "bearingWidth": 2.4
+  },
+  "habitat": {
+    "crew": 48, "pressurePa": 101325, "gasDensity": 1.2, "wallGauge": 0.014,
+    "waterKgDay": 4.5, "recovery": 0.9, "waterDays": 30, "minimumBufferDays": 3
+  },
+  "mass": {
+    "module": 820000, "spoke": 84000, "rim": 356000, "rotorDrum": 315000,
+    "core": 625000, "utilityWings": 224000, "logistics": 320000, "allowance": 0.25, "deliveryLot": 100000
+  },
+  "solar": {
+    "stations": [-155, -115], "root": 16, "span": 90, "chord": 22, "cell": 0.32,
+    "packing": 0.85, "degradation": 0.8, "pointing": 0.85, "distribution": 0.9,
+    "storage": 1400, "depthOfDischarge": 0.65, "discharge": 0.94, "roundTrip": 0.9
+  },
+  "thermal": {
+    "stations": [115, 155], "root": 16, "span": 82, "chord": 18, "faces": 2,
+    "panelK": 300, "sinkK": 250, "emissivity": 0.88, "viewFactor": 0.8, "sigma": 5.670374419e-8,
+    "crewHeat": 0.13, "parasitic": 165
+  },
+  "loads": {
+    "Cabin and life support": 210, "Science and compute": 235, "Avionics and communications": 65,
+    "Lighting and galley": 55, "Pumps and heat transport": 95, "Motion and transfer": 60, "Housekeeping": 40
+  },
+  "rooms": {
+    "lobby": {
+      "name": "Atrium", "page": "Home", "path": "/", "width": 20, "y": [-7, 26], "height": 12.35, "shape": "vault", "originY": 11.12,
+      "entry": [8.2, 25.48], "reserve": [0, -7], "feature": [0, 7.5, 2.04], "featureName": "Orbital display",
+      "use": "Orientation and mission planning", "visual": "Oculus", "technical": "Payload integration and route selection"
+    },
+    "projects": {
+      "name": "Fabrication Bay", "page": "Projects", "path": "/portfolio/", "width": 16, "y": [-7, 25], "height": 8.6, "shape": "rectangular",
+      "entry": [7.5, 9], "reserve": [0, -7], "feature": [0, 19, 3.1], "featureName": "Integration stand",
+      "use": "Autonomy and compute experiments", "visual": "Exhibits", "technical": "Sensor calibration and payload servicing"
+    },
+    "writing": {
+      "name": "Library", "page": "Writing", "path": "/blog/", "width": 13, "y": [-5, 14], "height": 8.6, "shape": "rectangular",
+      "entry": [-6.18, 6.5], "reserve": [0, -5], "feature": [0, 2.6, 1.042], "featureName": "Retrieval dock",
+      "use": "Field logs and technical records", "visual": "Reading table", "technical": "Offline reference and anomaly review"
+    },
+    "about": {
+      "name": "Observation Lounge", "page": "About", "path": "/about/", "width": 14, "y": [-6, 9], "height": 6.6, "shape": "rectangular",
+      "entry": [6.68, 6], "reserve": [0, -6], "feature": [-0.31, 1.33, 0.5], "featureName": "Crew folio",
+      "use": "Crew introductions and observation", "visual": "Panorama", "technical": "Crew rest and remote observation"
+    },
+    "experience": {
+      "name": "Navigation", "page": "Experience", "path": "/experience/", "width": 18, "y": [-9, 9], "height": 8.4, "shape": "round",
+      "entry": [8.288, 2.221], "reserve": [0, -9], "feature": [0, 0, 0.62], "featureName": "Chart table",
+      "use": "Career timeline and training", "visual": "Route map", "technical": "Trajectory review and simulation"
+    },
+    "comms": {
+      "name": "Communications", "page": "Contact", "path": "/contact/", "width": 16, "y": [-6, 12], "height": 7.2, "shape": "vault",
+      "entry": [-7.68, -2], "reserve": [0, -6], "feature": [1.6, 5, 1.62], "featureName": "Relay terminal",
+      "use": "Contact and collaboration", "visual": "Relay", "technical": "Ground liaison and delay emulation"
+    }
+  }
+}

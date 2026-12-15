@@ -5,6 +5,7 @@ import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
 import { reducedMotion, smoothstep } from './kit/motion.ts';
 import { aimRay, tanHalf } from './kit/view.ts';
 import { createScan } from './opening/scan.ts';
+import { createAssembly } from './opening/assembly.ts';
 import { createReceive } from './opening/receive.ts';
 import { createUnfold } from './opening/unfold.ts';
 import type { Pick, ReaderState } from './types.ts';
@@ -26,7 +27,6 @@ function must<T>(v: T | null | undefined, what: string): T {
 const clamp = THREE.MathUtils.clamp;
 const still = reducedMotion();
 const ramp = (t: number, [a, b]: Span): number => smoothstep(a, b, t);
-const ease = (u: THREE.IUniform<number>, to: number, k: number): number => { u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * k; return u.value; };
 const VEIL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 function glyphTex(word: string): THREE.CanvasTexture {
@@ -47,6 +47,11 @@ const pathOf = (url: string) => url.split('#')[0];
 
 export function createReader({ scene, camera, text, onShown, clearance, titleOf, view, pointer: pointed }: ReaderOptions): Reader {
   const root = new THREE.Group(); root.name = 'Reader'; scene.add(root);
+  let last = 0, dt = 1 / 60;
+  function ease(u: THREE.IUniform<number>, to: number, k: number): number {
+    u.value = still || Math.abs(to - u.value) < 1e-3 ? to : u.value + (to - u.value) * (1 - (1 - k) ** (dt * 60));
+    return u.value;
+  }
 
   const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map<string, THREE.CanvasTexture>(), word = (w: string): THREE.CanvasTexture => { let t = words.get(w); if (!t) { t = glyphTex(w); words.set(w, t); } return t; }, tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
   const glyph = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), light(`uniform sampler2D tA, tB; uniform float uShow, uWord, uHover, uProgress; varying vec2 vUv;
@@ -86,7 +91,7 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
         float v = 1.0 - vUv.y, line = exp(-pow((uReveal - v)*uSize.y/2.5, 2.0))*step(0.001, uReveal)*(1.0 - step(0.999, uReveal));
         float rows = 0.5 + 0.5*sin(p.y*1.5708);
         vec3 c = ${CY}*(edge*0.30 + tick*1.1 + lead*2.2 + line*1.6 + 0.004*rows + 0.01*(1.0 - smoothstep(0.0, 90.0, q.y)));
-        gl_FragColor = vec4(vec3(0.0022, 0.006, 0.0095)*uVeil + c, 0.998*uVeil);
+        gl_FragColor = vec4(vec3(0.0022, 0.006, 0.0095)*uVeil + c*uVeil, 0.998*uVeil);
       }` }));
   panel.name = 'ReadFrame'; panel.renderOrder = 8; panel.visible = false; root.add(panel);
   const beamGeo = new THREE.BufferGeometry(); beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -98,7 +103,7 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
       gl_FragColor = vec4(${CY}*s*rise*side*pow(1.0 - vUv.y, 1.3)*0.5*uK, 1.0); }`, { uK: uBeam, uFlow }));
   beam.name = 'ReadBeam'; beam.frustumCulled = false; beam.renderOrder = 7; root.add(beam);
 
-  const ways: Record<string, Opening> = (() => { const kit = { root, anchor, camera, panel, light, ramp, ease, still, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead, uVeil, uGrown }; return { scan: createScan(kit), unfold: createUnfold(kit), receive: createReceive(kit) }; })();
+  const ways: Record<string, Opening> = (() => { const kit = { root, anchor, camera, panel, light, ramp, ease, still, text, uSize, uPhone, uOpen, uFrom, uReveal, uHead, uVeil, uGrown }; return { scan: createScan(kit), unfold: createUnfold(kit), receive: createReceive(kit), assembly: createAssembly(kit) }; })();
   const scan = must(ways.scan, 'scan way');
   let way = scan;
 
@@ -117,8 +122,12 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
   }
   function layout() {
     const s = current(); if (!s) return pose;
-    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), bottom = phone ? 132 : 130, facing = s.facing;
-    px.top = phone ? 58 : 76; px.w = Math.round(Math.min(1040, W - (phone ? 12 : 80))); px.h = Math.round(H - px.top - bottom);
+    const [W, H] = view(), phone = W <= 720, tan = tanHalf(camera.fov), short = H <= 525, facing = s.facing;
+    const compact = H < 800, inset = Math.round(H * .06);
+    const bottom = short || phone ? 12 : compact ? 52 : Math.max(56, inset);
+    px.top = short ? 56 : phone ? 61 : compact ? 56 : Math.max(64, inset);
+    px.w = Math.round(phone ? W - 12 : short ? W - 34 : W * (W <= 1100 ? .90 : .88));
+    px.h = Math.max(104, Math.round(H - px.top - bottom));
     const span = s.span ?? Math.min(0.6, s.sheet.size[0]), k = span / Math.min(clamp(H * 0.4, 220, 480), W * 0.6), d = k * H / (2 * tan);
     const foot = s.foot(), at = foot.clone().addScaledVector(facing, 0.22), eyeY = foot.y + (H / 2 - bottom * 0.45) * k;
     pose.tgt.set(at.x, eyeY, at.z); pose.pos.copy(pose.tgt).addScaledVector(facing, d);
@@ -136,9 +145,13 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     placed = rest ? `translate(${Math.round(e[12] / w)}px, ${Math.round(e[13] / w)}px)` : `matrix3d(${Array.from(e, (x) => +x.toFixed(6)).join(',')})`;
   }
 
+  let rate = 1, immediate = still;
   let state: ReaderState = 'closed', t0 = 0, folding = 0, ready = false, shown = false, shut: Placing | null = null;
   function read() {
     const s = offer?.(); if (!s || state !== 'closed') return false;
+    immediate = still;
+    const [width, height] = view();
+    rate = width <= 720 || height <= 525 ? 3 : 2.4;
     src = s; state = 'scanning'; t0 = uTime.value - (still ? 9 : 0); ready = false; shown = false; folding = 0; shut = null; lay(s); way.start?.();
     return true;
   }
@@ -150,25 +163,32 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
   function content(on: boolean, head?: number) {
     if (head) uHead.value = head;
     if (state === 'closed' || on === ready) return;
-    ready = on; if (on) onShown?.();
+    ready = on;
+    if (ready && immediate) { state = 'open'; shown = true; }
+    if (ready) onShown?.();
   }
 
-  let last = 0;
   function update(t: number) {
-    const on = state !== 'closed', s = current(), can = !!s, dt = clamp(t - last, 0, 0.1); last = t; lay(s);
+    const on = state !== 'closed', s = current(), can = !!s;
+    dt = clamp(t - last, 0, 0.1); last = t; lay(s);
     const w = way, hold = w.ACT[0] + 0.72 * (w.ACT[1] - w.ACT[0]);
-    if (state === 'scanning' && w.waits && !ready && !still && t - t0 > hold) t0 = t - hold;
-    const T = t - t0;
-    ease(uShow, can && w.asks && (!on || (T < w.ACT[1] && !w.quiet?.())) ? 1 : 0, 0.14);
+    if (state === 'scanning' && w.waits && !ready && !immediate && (t - t0) * rate > hold) t0 = t - hold / rate;
+    const T = (t - t0) * rate;
+    const prompt = on ? T < w.ACT[1] && !w.quiet?.() : offeredBy?.surface !== 'model' && offeredBy?.surface !== 'projection';
+    ease(uShow, can && w.asks && prompt ? 1 : 0, 0.14);
     glyph.visible = uShow.value > 0.01 && !!laid;
     if (glyph.visible) { ease(uWord, on && !w.quiet?.() ? 1 : 0, 0.25); uProgress.value = on ? ramp(T, w.ACT) : uWord.value > 0 ? uProgress.value : 0; }
     else { uWord.value = on && !w.quiet?.() ? 1 : 0; uProgress.value = 0; }
     if (glyph.visible) {
       const tan = tanHalf(camera.fov), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
-      anchor.localToWorld(_v.set(0, -0.5, 0)); _c.copy(_v).sub(camera.position);
-      const [W, H] = view(), depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / H, gw = clamp(W * 0.2, 104, 168) * m, h = gw / 3;
+      const [W, H] = view(), scanning = on && w === scan;
+      if (scanning) _v.copy(camera.position).addScaledVector(fwd, .6).addScaledVector(up, -.431 * tan);
+      else anchor.localToWorld(_v.set(0, -0.5, 0));
+      _c.copy(_v).sub(camera.position);
+      const depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / H;
+      const gw = (scanning ? Math.min(clamp(W * .52, 148, 244), H * .39) : clamp(W * 0.2, 104, 168)) * m, h = gw / 3;
       const x = (_v.clone().project(camera).x * 0.5 + 0.5) * W, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
-      const low = _c.dot(up) - 14 * m - h / 2, floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
+      const low = _c.dot(up) - (scanning ? 0 : 14 * m + h / 2), floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
       glyph.position.copy(_v).addScaledVector(up, Math.max(low, floor) - _c.dot(up)); glyph.quaternion.copy(camera.quaternion); glyph.scale.setScalar(gw / 3);
     }
     const pointer = pointed();
@@ -179,7 +199,7 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     }
     uHover.value = still ? +over : clamp(uHover.value + (over ? dt : -dt) / 0.18, 0, 1);
     for (const x of Object.values(ways)) x.update({ on: on && x === w, T, t, dt });
-    const open = on ? ramp(T, w.UNFOLD) : Math.max(0, uOpen.value - (still ? 1 : (t - folding) > 0 ? 0.09 : 0));
+    const open = on ? ramp(T, w.UNFOLD) : Math.max(0, uOpen.value - (immediate ? 1 : (t - folding) > 0 ? dt * 5.5 : 0));
     if (on) uFrom.value = w.from;
     uOpen.value = open; uReveal.value = on ? ramp(T, w.REVEAL) : 0; panel.visible = open > 0.002;
     if (panel.visible) {
@@ -208,9 +228,17 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     available: () => state === 'closed' && !!offer?.(),
     state: () => state,
     url: () => src?.url ?? null, title: () => (src && titleOf(pathOf(src.url))) || null,
-    settled: () => state === 'open' && uTime.value - t0 > way.REVEAL[1] + 0.8,
+    settled: () => state === 'open' && (uTime.value - t0) * rate > way.REVEAL[1] + .65,
+    revealNow() { immediate = true; t0 = uTime.value - 9; },
     content,
-    frame: () => (state === 'closed' || !shown ? null : { width: px.w, height: px.h, transform: placed, reveal: Math.max(uReveal.value, still ? 1 : 0) }),
+    frame() {
+      if (state === 'closed' || !shown) return null;
+      if (immediate) {
+        const left = Math.round((view()[0] - px.w) / 2);
+        return { width: px.w, height: px.h, transform: `translate(${left}px, ${px.top}px)`, reveal: 1 };
+      }
+      return { width: px.w, height: px.h, transform: placed, reveal: uReveal.value };
+    },
     dispose(retire: (material: THREE.Material) => void = (material) => material.dispose()) { for (const w of words.values()) w.dispose(); for (const w of Object.values(ways)) w.dispose(retire); anchor.removeFromParent(); },
   };
 }

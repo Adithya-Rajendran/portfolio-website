@@ -1,5 +1,6 @@
-// End-to-end spec of an article's address: a page at once, then read in the Library as the same article, with the place kept after a scroll
+// The transition from an article in standard view to the same place in the Library.
 // @ts-nocheck
+import { viewPath } from '../helpers/browser.ts';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '../fixtures/site.ts';
@@ -7,7 +8,7 @@ import { ORIGIN } from '../helpers/kit.ts';
 
 const slug = readdirSync(resolve(import.meta.dirname, '../../../data/posts')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort()[0];
 
-test('deeplink: an article is a page at once, and then read in the Library', async ({ browser, profile }) => {
+test('an article in standard view keeps the reading position when entering the Library', async ({ browser, profile }) => {
   test.skip(profile.name === 'reduced', 'the address of an article runs on the desktop and the phone');
   test.setTimeout(600_000);
   const W = profile.width, H = profile.height, fails = [];
@@ -17,15 +18,20 @@ test('deeplink: an article is a page at once, and then read in the Library', asy
     const p = await ctx.newPage(), asked = [];
     p.on('request', (r) => { if (/article\.json$|\/app\/views-/.test(new URL(r.url()).pathname)) asked.push(new URL(r.url()).pathname); });
     p.on('pageerror', (e) => fail(name, 'pageerror', e.message)); p.on('console', (m) => { if (m.type() === 'error') fail(name, 'console', m.text().slice(0, 200)); });
-    const t0 = Date.now(); await p.goto(`${ORIGIN}/blog/${slug}/?shot=hero&rollat=20`, { waitUntil: 'domcontentloaded' });
+    const t0 = Date.now(); await p.goto(viewPath(`${ORIGIN}/blog/${slug}/`, { pin: true, view: 'read' }), { waitUntil: 'domcontentloaded' });
     const first = await p.evaluate(() => ({ mode: document.documentElement.className, h1: document.querySelector('#page h1')?.getBoundingClientRect().top, shown: getComputedStyle(document.querySelector('#page')).display, article: document.querySelector('#page article')?.outerHTML }));
-    console.log(name, 'at', Date.now() - t0, 'ms:', JSON.stringify({ ...first, article: first.article?.length })); if (first.mode !== 'reading' || first.shown !== 'block') fail(name, 'the article is not readable at once');
+    console.log(name, 'at', Date.now() - t0, 'ms:', JSON.stringify({ ...first, article: first.article?.length })); if (first.mode !== 'browse' || first.shown !== 'block') fail(name, 'the article is not readable at once');
     if (scrollFirst) { await p.mouse.wheel(0, 2600); await p.waitForTimeout(300); }
     if (scrollFirst) {
-      await p.waitForSelector('#stepin', { timeout: 120000 });
-      if (await p.evaluate(() => document.documentElement.className) !== 'reading') fail(name, 'a reader who had scrolled was taken away from the page');
-      await p.click('#stepin');
+      await p.waitForSelector('[data-enter]', { timeout: 120000 });
+      if (await p.evaluate(() => document.documentElement.className) !== 'browse') fail(name, 'a reader who had scrolled was taken away from the page');
     }
+    const enter = p.getByRole('button', { name: 'Explore in 3D' });
+    if (scrollFirst) {
+      await enter.evaluate((button) => button.focus({ preventScroll: true }));
+      await p.keyboard.press('Enter');
+    } else if (profile.phone) await enter.tap();
+    else await enter.click();
     await p.waitForFunction(() => window.__lobby?.reader.state() === 'open', null, { timeout: 120000 }); await p.waitForTimeout(700);
     const st = await p.evaluate((html) => ({ mode: document.documentElement.className, slug: window.__lobby.reader.slug(), path: location.pathname, title: document.title, top: document.querySelector('.reader-scroll').scrollTop,
       inPage: !!document.querySelector('#page article.post'), inReader: !!document.querySelector('#reader article.post'), transform: document.querySelector('#reader').style.transform,

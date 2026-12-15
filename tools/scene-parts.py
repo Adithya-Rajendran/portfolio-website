@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Builder of the as-authored parts inspector from five blender/audit_assets.py traces
+# Builder of the as-authored parts inspector from blender/audit_assets.py traces
 from collections import Counter, defaultdict
 import csv
 import gzip
@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOMS = {'lobby':'Atrium', 'about':'Observation Lounge', 'projects':'Fabrication', 'experience':'Navigation', 'writing':'Library'}
+ROOMS = {k:v['title'] for k,v in json.loads((ROOT/'blender/production.json').read_text())['scenes'].items()}
 OUT = ROOT / 'public/asset-catalogue'
 MOTION = json.loads((ROOT / 'docs/room-motion.json').read_text())
 SAMPLES = [json.loads(line) for line in (ROOT / 'docs/motion-sample.jsonl').read_text().splitlines()]

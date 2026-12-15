@@ -49,7 +49,7 @@ A link changes as this list shows:
 
 | Field | Reason |
 |---|---|
-| `model` | Only the homelab project has it: the hotspots, the poster and the size in the world for a 3D viewer. The site has no 3D viewer for it. The poster image is in `assets/images/`, because a post uses it. |
+| `model` | Only the homelab project has this field for a 3D viewer. The room uses a different model. A post uses the poster image in `assets/images/`. |
 | `_id` | It is only a target for `_ref` references, which are slugs in the new files. |
 | `_type`, `_rev`, `_createdAt`, `_updatedAt`, `_system` | The system fields of each Sanity document. |
 | `_key` and `_type` inside records (links, parameters, results, cover) | The system fields of the records in a Sanity document. |
@@ -75,10 +75,25 @@ A link changes as this list shows:
 
 ## Tests of the conversion
 
-`python3 -m unittest tools/test_sanity_to_md.py` compares the new files with the archive, without the code of the tool.
+`python3 -m unittest tools/test_sanity_to_md.py` runs the conversion in a temporary directory.
+
+The tests compare these files with the archive.
 
 - For a post, the test compares the words, the code blocks, the images, the links, the headings and the lists. It also compares the code, the strong text and the fields of the front matter. It uses a different Markdown parser.
 - For a project, the test compares each body block by block, then each word, link, heading and list. Then it compares each highlight, lesson, next step, link, parameter, result and field.
 - For the profile, the test finds each string, number and boolean of the Sanity document in the new file. It does this field by field and record by record. It also makes sure that the new file adds no value, and that each number is a number in the two files.
 - Then the test breaks the files in many ways in memory, and makes sure that the test finds each change.
-- After you change a post on purpose, the test shows where the post is different from the archive. This result is correct.
+
+## Changes after the conversion
+
+`tools/testdata/sanity-conversion.json` gives the SHA-256 hash of each file from the conversion.
+
+The `edits` list gives the fields that changed by hand after the conversion.
+
+The tests compare the other files byte by byte with the result of the conversion.
+
+For a file with changes, the tests compare the list of different fields with `edits`.
+
+The tests also check the address of the `GX10` post, the project links and the `contact_links` of the profile.
+
+The tests run the tool with and without `--force` on copies of the current files.

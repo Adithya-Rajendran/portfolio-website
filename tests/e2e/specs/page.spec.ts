@@ -1,6 +1,6 @@
 // End-to-end spec for the generated pages
-import type { BrowserContext, TestInfo } from '@playwright/test';
-import { expect, test } from '../fixtures/site.ts';
+import type { BrowserContext, Request, TestInfo } from '@playwright/test';
+import { expect, test, type SiteData } from '../fixtures/site.ts';
 
 type PageKind = 'list' | 'post' | 'project' | 'about' | 'experience' | 'contact';
 
@@ -41,14 +41,20 @@ function kindOf(path: string): PageKind {
   return roomKind;
 }
 
-async function verifyGeneratedPage(ctx: BrowserContext, path: string, testInfo: TestInfo): Promise<void> {
+async function verifyGeneratedPage(ctx: BrowserContext, path: string, siteData: SiteData, testInfo: TestInfo): Promise<void> {
   const kind = kindOf(path);
   const p = await ctx.newPage();
-  const requests: { url: string; type: string }[] = [];
+  const scripts: Request[] = [];
+  const blocked: string[] = [];
   const errors: string[] = [];
 
-  p.on('request', (r) => requests.push({ url: r.url(), type: r.resourceType() }));
-  p.on('requestfailed', (r) => errors.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
+  p.on('request', (r) => {
+    if (r.resourceType() === 'script' || /\.m?js$/.test(new URL(r.url()).pathname)) scripts.push(r);
+  });
+  p.on('requestfailed', (r) => {
+    if (r.failure()?.errorText === 'csp' && r.resourceType() === 'script') blocked.push(r.url());
+    else errors.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`);
+  });
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`);
   });
@@ -57,10 +63,10 @@ async function verifyGeneratedPage(ctx: BrowserContext, path: string, testInfo: 
     const res = await p.goto(path, { waitUntil: 'load' });
     expect(res?.status(), `${path} status`).toBe(200);
     expect(errors, `${path} failed requests/http`).toEqual([]);
-    expect(
-      requests.filter((r) => r.type === 'script' || /\.m?js$/.test(new URL(r.url).pathname)).map((r) => r.url),
-      `${path}: no script may be requested with JS disabled`,
-    ).toEqual([]);
+    const preloads = await p.locator('link[rel="modulepreload"]').evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href));
+    for (const url of blocked) expect(preloads, `${path}: only declared module preloads may be blocked by the browser`).toContain(url);
+    const requested = () => scripts.filter((r) => r.failure()?.errorText !== 'csp' || !preloads.includes(r.url())).map((r) => r.url());
+    expect(requested(), `${path}: no script may leave the browser with JS disabled`).toEqual([]);
 
     const root =
       kind === 'list'
@@ -92,6 +98,41 @@ async function verifyGeneratedPage(ctx: BrowserContext, path: string, testInfo: 
 
     const canonical = await p.locator('link[rel="canonical"]').getAttribute('href');
     expect(canonical?.endsWith(path), `${path}: canonical link ${canonical}`).toBe(true);
+    const metadata = JSON.parse(ldText!);
+    const og = (key: string) => p.locator(`meta[property="og:${key}"]`).getAttribute('content');
+    expect(metadata.url).toBe(canonical);
+    expect(await og('url')).toBe(canonical);
+    if (kind === 'post' || kind === 'project') {
+      const item = (kind === 'post' ? siteData.posts : siteData.projects).find((entry) => entry.url === path)!;
+      expect(h1).toBe(item.title);
+      await expect(p).toHaveTitle(item.title + ' — ' + siteData.profile.name);
+      expect(await og('title')).toBe(item.title);
+      if (kind === 'project') {
+        expect(metadata).toMatchObject({ '@type': 'CreativeWork', name: item.title, creator: { name: siteData.profile.name } });
+      } else {
+        const note = siteData.posts.find((post) => post.url === path)!;
+        const card = new URL((await og('image'))!);
+        expect(card.origin).toBe(new URL(canonical!).origin);
+        expect(card.pathname).toMatch(/^\/blog\/media\/[a-f0-9]{40}-1200x630\.(?:jpg|png)$/);
+        expect(metadata).toMatchObject({
+          '@type': 'BlogPosting', headline: note.title, description: note.description, author: { name: siteData.profile.name },
+          datePublished: note.published, dateModified: note.revised ?? note.published, wordCount: note.words, image: card.href,
+        });
+        await expect(p.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+        expect(await og('image:alt')).toContain(note.title);
+        expect([await og('image:width'), await og('image:height')]).toEqual(['1200', '630']);
+        const dimensions = await p.evaluate(async (pathname) => {
+          const image = new Image();
+          image.src = pathname;
+          await image.decode();
+          return [image.naturalWidth, image.naturalHeight];
+        }, card.pathname);
+        expect(dimensions).toEqual([1200, 630]);
+      }
+    } else {
+      await expect(p).toHaveTitle(metadata.name);
+      expect(await og('title')).toBe(metadata.name);
+    }
 
     const ids = await p.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id));
     expect(new Set(ids).size, `${path}: duplicate ids: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(', ')}`).toBe(ids.length);
@@ -106,14 +147,21 @@ async function verifyGeneratedPage(ctx: BrowserContext, path: string, testInfo: 
       if (handle) {
         await p.waitForFunction((el) => (el as HTMLImageElement).complete, handle, { timeout: 15_000 }).catch(() => {});
       }
-      const [src, nw, nh] = await img.evaluate((el) => {
-        const im = el as HTMLImageElement;
-        return [im.getAttribute('src'), im.naturalWidth, im.naturalHeight] as const;
+      const { src, declared, original, aspect } = await img.evaluate(async (el: HTMLImageElement) => {
+        await el.decode();
+        const file = new Image();
+        file.src = el.src;
+        await file.decode();
+        return {
+          src: el.getAttribute('src'),
+          declared: [Number(el.getAttribute('width')), Number(el.getAttribute('height'))],
+          original: [file.naturalWidth, file.naturalHeight],
+          aspect: el.naturalWidth / el.naturalHeight,
+        };
       });
-      expect(nw, `${path}: image not loaded: ${src}`).toBeGreaterThan(0);
-      expect(`${nw}x${nh}`, `${path}: width/height attrs match file for ${src}`).toBe(
-        `${await img.getAttribute('width')}x${await img.getAttribute('height')}`,
-      );
+      expect(original[0], `${path}: image not loaded: ${src}`).toBeGreaterThan(0);
+      expect(original, `${path}: width/height attrs match the fallback file for ${src}`).toEqual(declared);
+      expect(aspect, `${path}: responsive image aspect ratio for ${src}`).toBeCloseTo(declared[0] / declared[1], 2);
     }
 
     const hrefs = await p
@@ -146,6 +194,8 @@ async function verifyGeneratedPage(ctx: BrowserContext, path: string, testInfo: 
     await p.evaluate(() => {
       document.documentElement.scrollTop = document.body.scrollTop = 0;
     });
+    expect(errors, `${path} failed requests after scrolling`).toEqual([]);
+    expect(requested(), `${path}: no lazy script may load with JS disabled`).toEqual([]);
     const slug = path.replace(/\W+/g, '_').replace(/^_+|_+$/g, '') || 'root';
     await p.screenshot({ path: testInfo.outputPath(`page-${slug}.png`) });
 
@@ -182,7 +232,7 @@ test.describe('page: generated pages without JavaScript', () => {
     try {
       for (const path of paths) {
         await test.step(path, async () => {
-          await verifyGeneratedPage(ctx, path, testInfo);
+          await verifyGeneratedPage(ctx, path, siteData, testInfo);
         });
       }
     } finally {

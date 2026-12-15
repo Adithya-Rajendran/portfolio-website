@@ -1,0 +1,34 @@
+/* Shared site navigation for the portfolio and the station guide. */
+html:not(.station) #pagenav {
+  --inset: clamp(18px, 5.75vw, 104px);
+  position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between;
+  gap: 0 12px; flex-wrap: wrap; margin: 0 auto; max-width: 1840px;
+  padding: clamp(9px, 1.05vw, 20px) var(--inset); font: 500 15px/1.35 var(--display);
+}
+#pagenav :is(a, summary) { min-height: 44px; color: var(--ink); text-decoration: none; display: flex; align-items: center; }
+#pagenav .ship { gap: 10px; font-size: clamp(17px, 1.4vw, 22px); letter-spacing: -.042em; color: var(--fg); font-weight: 650; }
+#pagenav img { display: block; }
+#pagenav .wide-menu { display: flex; gap: clamp(20px, 2.4vw, 42px); }
+#pagenav .wide-menu a { position: relative; }
+#pagenav .wide-menu a[aria-current]::after { position: absolute; content: ""; bottom: 1px; left: 0; width: 100%; height: 2px; background: var(--cy); }
+#pagenav :is(a:hover, summary:hover, a[aria-current]:not(.ship)) { color: var(--cy); }
+#pagenav details { display: none; }
+#pagenav summary { list-style: none; cursor: pointer; padding-left: 8px; gap: 10px; }
+#pagenav summary::-webkit-details-marker { display: none; }
+#pagenav summary::after { content: ""; width: 17px; height: 5px; border-block: 1.5px solid var(--cy); }
+#pagenav [open] summary::after { transform: rotate(90deg); }
+#pagenav details div { position: absolute; top: 100%; right: var(--inset); width: min(260px, 88vw); background: #0b1926; padding: 5px 20px;
+  border: var(--ring); box-shadow: 0 18px 32px #0008; border-radius: 7px; }
+#pagenav details a { min-height: 48px; font-size: 16px; }
+#pagenav details a + a { border-top: 1px solid var(--rule); }
+@media (max-width: 860px) {
+  #pagenav .wide-menu { display: none; }
+  #pagenav details { display: block; }
+  #pagenav .ship { gap: 8px; }
+  #pagenav img { width: 32px; height: 32px; }
+}
+@media (max-width: 358px) {
+  html:not(.station) #pagenav { padding-inline: 14px; gap: 8px; }
+  #pagenav .ship { font-size: 16px; }
+  #pagenav summary { font-size: 14px; }
+}

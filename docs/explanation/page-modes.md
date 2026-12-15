@@ -1,28 +1,83 @@
 ---
 type: explanation
 title: The modes of the page
-depends: [docs/explanation/reading.md]
+depends: [docs/explanation/exterior.md, docs/explanation/reading.md, docs/reference/visitor-controls.md]
 ---
 # The modes of the page
 
-Each page of the site is in one of three modes.
-A class on the `<html>` element tells the mode, and the style sheets in `src/styles/` give the styles for each mode.
-A script of one line in the head of the shell sets the class.
+The pages of the portfolio include the content in `#page`.
+A visitor can read the work without a download of the 3D rooms.
+A script in `index.html` sets a class on `<html>` before the browser shows the page.
+The page at `/station/` has a different shell.
 
-| Class | When | What the page shows |
-|---|---|---|
-| None | JavaScript is off, the browser has no WebGL2, or the code of the station does not load. A room or the reader that does not load on a page with `#page` also gives this mode. | `#page` as a standard page that scrolls, with `#pagenav`. Without WebGL2, or when the code of the station does not load, the page also shows the notice `#nogl` with the cause. |
-| `reading` | The address of an article, from the first paint. | The same page, while the Library loads under it. Then the page goes into the station, or it shows the offer `#stepin` if the visitor scrolled or the browser tells the page to save data. |
-| `station` | All other addresses, and after the page goes into the station. | The 3D site. The page removes `#page` from view. |
+The menu in `#pagenav` uses `<details>` so it can open without JavaScript.
+The site gives each main link a position on the page outside the canvas.
 
-An article page, `/blog/<slug>/` or `/portfolio/<slug>/`, starts in the `reading` mode.
-The page of a room starts in the `station` mode.
+## The first view
 
-The page at `/` has no `#page`.
-When a room or the reader does not load at `/`, the page keeps the `station` mode. The cover shows the message of the failure and the links of the notice `#nogl`, and the other parts of the page have the attribute `inert`.
+With WebGL 2, the first visit starts in the station.
+The script sets `class="station"` to hide `#page` and show the room.
+The home page opens in the Atrium.
+A direct link to a post or a project opens the article in [the reader](reading.md) in its room.
+This also applies to small screens, `Save-Data` and reduced motion.
 
-In the station, the reader shows a post on the reader panel `#reader`.
-The reader uses `article.post` from `#page`. If `#page` does not have the post, the reader loads `/blog/<slug>/` and uses `article.post` from that page.
-See [the reader](reading.md) for how a thing opens.
+The query `?view=read` opens the standard page for that address.
+The script uses `class="browse"` to show the navigation and the content.
+The site can also give this view to agents and to browsers without WebGL 2.
+The script sets `media` on `link[data-cover]` only in `browse` so entry to 3D does not load the header image.
 
-The page generator does not write the files in `src/` or the shell.
+## The return to the standard page
+
+`Exit 3D` sets `arcadia:view` to `read` in `localStorage`.
+The script checks the setting before the browser requests an image of the room.
+The standard page can then open on the next visit or in a new tab.
+If the browser prevents access to `localStorage`, the site can use `sessionStorage` for the current tab.
+Without access to both, the site can keep `?view=read` in the links between pages.
+
+The setting also applies when the browser opens an address with `?view=3d` or [the view from orbit](exterior.md) again.
+An address that names an exhibit gives the standard page of its project.
+If `Back` opens a copy of a 3D page, the script checks the setting again.
+The script removes the setting only when the visitor selects a 3D control or a link to a 3D view.
+
+## The move into a room
+
+The links from orbit go to a room with `?view=3d`.
+For a project link from the home page, the picture of the exhibit can move into the image of the room.
+The style at the start of `index.html` sets `@view-transition` before the style sheets load.
+With reduced motion, the image of the project does not move.
+The browser can keep that image for 100 ms before it shows the view of the exhibit.
+
+On a page with `Explore in 3D`, the button starts the room on the same page.
+In both cases, `src/main.js` checks for WebGL 2 before the room loads.
+
+At a room address, `<template id="arrival-set">` contains the images for entry to 3D.
+The script in the head of `index.html` shows one image in `#transit` before `src/main.js` starts.
+The browser does not request the other images in `#arrival-set`.
+The visitor can use `Exit 3D` at this time to read the page or the project.
+When `src/flight/transit.ts` starts, it keeps the same image while the engine makes the first frame.
+
+A direct link to an exhibit in Fabrication starts with an image of that exhibit.
+The page requests the view of the full room only if the visitor goes back to the markers.
+The browser selects a view with the correct width and height for the screen.
+With `Save-Data`, the browser uses the minimum resolution for each view.
+
+At a room address, `src/flight/guidance.ts` adds markers to this image if the labels are on.
+A door marker opens a different room.
+A marker on an exhibit gives its name and a link to the standard page if it has one.
+The visitor can then read a project before its 3D model loads.
+
+The room opens in full view if the visitor does not select an exhibit.
+If the visitor selects an exhibit, the camera goes to it.
+The page moves the focus from a marker to the same pick or from the controls of an exhibit to `Back`.
+
+In the station, the reader can show an article without a change of page.
+[The controls of the site](../reference/visitor-controls.md) include a way back to the standard page.
+After entry on the same page, the browser can return to the same scroll position.
+If the path changed or the room continues to load, the browser opens the current address with `view=read`.
+
+## The page without a class
+
+Without JavaScript, the browser shows the HTML of the page.
+If WebGL 2 or the room code fails on a direct link to an exhibit, `window.stationPlain` opens the standard project page.
+If the visitor selects 3D without WebGL 2, the same function removes the class and shows the notice `#nogl`.
+After a change of path, a `webglcontextlost` event opens the current page with `view=read`.

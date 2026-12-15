@@ -1,16 +1,16 @@
 // The hero of the head-up display: the kicker, the headline, the lines with live values and the button of the room.
 import type { JSX } from '@solidjs/web';
-import { For, Loading, Show, createMemo, lazy } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
+import { studyShortcuts } from '../../content/locations.ts';
 import { fill, live } from '../../content/live.js';
 import type { RoomId } from '../../engine/types.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
-
-const Button = lazy(() => import('../ui/Button.tsx'), { export: 'Button' });
+import { Button } from '../ui/Button.tsx';
 
 const pieces = (line: string): string[] => line.split(/\{(\w+)\}/);
 
-export function Hero(props: { room: RoomId | null; controls: boolean }): JSX.Element {
+export function Hero(props: { room: RoomId | null }): JSX.Element {
   const { station, state } = useStation();
   const page = usePage();
   const text = createMemo(() => (props.room ? page.content.rooms[props.room] : null));
@@ -19,6 +19,14 @@ export function Hero(props: { room: RoomId | null; controls: boolean }): JSX.Ele
     text();
     return live() as Record<string, unknown>;
   });
+  const studies = createMemo(() => props.room === 'projects'
+    ? studyShortcuts.filter(({ slug }) => state.picks().some((pick) => pick.path === '/portfolio/' + slug + '/'))
+    : []);
+  const read = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    page.readPost(event.currentTarget.pathname);
+  };
   const act = () => {
     const id = station.room.get().id;
     if (!id) return;
@@ -44,12 +52,15 @@ export function Hero(props: { room: RoomId | null; controls: boolean }): JSX.Ele
           )}
         </For>
       </p>
-      <Show when={props.controls ? text()?.cta : undefined}>
-        {(label) => (
-          <Loading fallback={null}>
-            <Button class="cta" onClick={act}>{label()}</Button>
-          </Loading>
-        )}
+      <Show when={studies().length}>
+        <div class="study-links">
+          <For each={studies()}>{(item) => (
+            <a href={'/portfolio/' + item.slug + '/'} onClick={read}>{item.label}<span aria-hidden="true">→</span></a>
+          )}</For>
+        </div>
+      </Show>
+      <Show when={text()?.cta}>
+        {(label) => <Button class="cta" onClick={act}>{label()}</Button>}
       </Show>
     </section>
   );

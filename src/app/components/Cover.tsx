@@ -14,6 +14,26 @@ export interface CoverProps {
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+function releasePreview(ready: boolean) {
+  const cover = ready && document.getElementById('transit');
+  if (!cover) return;
+  const clear = (event?: TransitionEvent) => {
+    if ((event && event.target !== cover) || getComputedStyle(cover).visibility !== 'hidden') return;
+    cover.removeEventListener('transitionend', clear);
+    for (const picture of cover.querySelectorAll('picture')) {
+      picture.querySelector('img')?.removeAttribute('src');
+      for (const source of picture.querySelectorAll('source')) source.removeAttribute('srcset');
+      picture.remove();
+    }
+  };
+  cover.addEventListener('transitionend', clear);
+  const tick = requestAnimationFrame(() => clear());
+  return () => {
+    cancelAnimationFrame(tick);
+    cover.removeEventListener('transitionend', clear);
+  };
+}
+
 export function Cover(props: CoverProps): JSX.Element {
   const { station, state } = useStation();
   const [bar, setBar] = createSignal<Component<ProgressProps> | undefined>(undefined);
@@ -33,10 +53,11 @@ export function Cover(props: CoverProps): JSX.Element {
   });
   const failed = () => props.failure !== null;
   const done = () => state.room().status === 'ready' && !failed();
+  createEffect(done, releasePreview);
   return (
     <>
       <div id="loader" class={{ done: done() }} data-failed={failed() ? 'true' : undefined} aria-hidden={done() ? 'true' : undefined}>
-        <div class="mark" aria-hidden="true">◯</div>
+        <div class="mark" aria-hidden="true" />
         <Show when={state.room().label} fallback={<div class="bar" />}>
           {(label) => {
             const plain = () => (

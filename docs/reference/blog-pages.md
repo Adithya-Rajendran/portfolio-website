@@ -59,7 +59,11 @@ The page `public/blog/<slug>/index.html` has this `<main>` element:
 
 - The generator writes each image as WebP, with a maximum of 1600 px on each side and with no metadata. It turns an image upright when the camera recorded it on its side. It uses `~/.local/opt/webp/bin/cwebp`.
 - `width` and `height` are the size of the file that it writes.
-- The name of an image is `<source name>.<8 hex of source and encoding>.webp`, so a cache can keep its URL for all time.
+- The image at full size has the name `<source name>.<8 hex of source and encoding>.webp`.
+- For an image in the body, the possible additional sizes are 480, 800 and 1120 px.
+- A size must be less than `90%` of the full width for the generator to write an additional file.
+- Each additional file has a width in its name, for example `<source name>.480w.<8 hex>.webp`.
+- With these files, the image has `srcset` and `sizes` for the browser to select the resolution.
 - The generator copies the social card without a change for `og:image`.
 - It copies the files to `/blog/files/` with their original names from `data/assets/files.json`.
 

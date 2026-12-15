@@ -1,4 +1,4 @@
-// End-to-end spec of the inspect bar: the Library list and its keys, the toolbar, the Ring Line's menu, the phone list and no layout reads in frames
+// End-to-end spec of the inspect bar: the Library list and its keys, the toolbar, the Hub lift's menu, the phone list and no layout reads in frames
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
@@ -13,7 +13,27 @@ async function terminal(station: StationPage) {
   await station.page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.options)); });
   const n = await station.page.evaluate(() => (window as any).__lobby.volumes().length);
   expect(await station.until((k) => document.querySelectorAll('#ways.list [role="listbox"] [data-option]').length === k, n, 30_000), 'the terminal lists its books in a list box').toBe(true);
+  await expect(station.page.locator('#named > span')).toHaveText('All field notes');
+  await expect(station.page.locator('#ways').getByRole('status')).toHaveText('Choose a note for the drone to bring.');
   return n;
+}
+
+async function watchDelivery(page: Page) {
+  return page.locator('#ways.list').evaluateHandle((list) => {
+    const phases: { message: string; button: string | null; tops: number[] }[] = [];
+    const observer = new MutationObserver(record);
+    function record() {
+      const message = list.querySelector('[role="status"]')?.textContent;
+      if (!message || phases.at(-1)?.message === message) return;
+      const button = list.querySelector('#enter:not([hidden])')?.getAttribute('aria-label') ?? null;
+      const tops = [...list.querySelectorAll('[data-option]')].map((row) => row.getBoundingClientRect().top);
+      phases.push({ message, button, tops });
+      if (message === 'Note delivered') observer.disconnect();
+    }
+    record();
+    observer.observe(list, { childList: true, characterData: true, subtree: true });
+    return phases;
+  });
 }
 
 const active = (page: Page) => page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el?.dataset.option !== undefined ? `option ${el.dataset.option}` : el?.id || el?.tagName || null; });
@@ -33,17 +53,32 @@ test('the Library list: Up and Down move through the books, Enter calls one, a s
   await page.keyboard.press('ArrowDown');
   expect(await page.evaluate(() => (window as any).__lobby.held()), 'moving calls no book').toBe(null);
   const slug = await page.evaluate(() => (window as any).__lobby.volumes()[1].slug);
+  const delivery = await watchDelivery(page);
   await page.keyboard.press('Enter');
   expect(await station.until((s) => (window as any).__lobby.held() === s, slug, 60_000), 'Enter calls the book').toBe(true);
   expect(await active(page), 'the focus stays on the book').toBe('option 1');
   await expect(page.locator('#ways [data-option="1"]')).toHaveAttribute('aria-current', 'true');
   expect(await station.until(() => (window as any).__station.focused.get()?.canRead === true, undefined, 60_000), 'the book can be read').toBe(true);
+  await expect(page.locator('#ways').getByRole('status')).toHaveText('Note delivered');
+  await expect(page.getByRole('button', { name: 'Read note', exact: true })).toBeVisible();
+  const phases = await delivery.jsonValue();
+  await delivery.dispose();
+  expect(phases.map(({ message, button }) => [message, button])).toEqual([
+    ['Choose a note for the drone to bring.', null],
+    ...(testInfo.project.name === 'reduced' ? [] : [['Drone en route', 'Read now']]),
+    ['Note delivered', 'Read note'],
+  ]);
+  expect(phases[0].tops).toHaveLength(n);
+  for (const phase of phases.slice(1)) expect(phase.tops, 'no title moves as the status and read button change').toEqual(phases[0].tops);
   expect(await page.evaluate(() => (window as any).__lobby.reader.state()), 'nothing reads yet').toBe('closed');
   await page.keyboard.press('Enter');
   expect(await station.until(() => (window as any).__lobby.reader.state() !== 'closed', undefined, 30_000), 'a second Enter reads the book').toBe(true);
   expect(await station.until(() => (window as any).__lobby.reader.state() === 'open', undefined, 60_000)).toBe(true);
+  await expect(page.locator('#back')).toHaveText('← All notes');
+  await expect(page.locator('#back')).toBeVisible();
   await page.keyboard.press('Escape');
   expect(await station.until(() => (window as any).__lobby.reader.state() === 'closed', undefined, 20_000), 'Escape closes the reading').toBe(true);
+  await expect(page.locator('#named > span')).toHaveText('All field notes');
   expect(await station.until(() => document.activeElement === document.querySelector('#ways [aria-current]'), undefined, 5_000), 'the focus comes back to the book it came from').toBe(true);
   expect(errors).toEqual([]);
 });
@@ -76,14 +111,14 @@ test('Left and Right move in the toolbar, and step the tour from elsewhere', asy
   expect(errors).toEqual([]);
 });
 
-test("the Ring Line's stops are a menu, and a stop takes the visitor to its room", async ({ context }, testInfo) => {
+test("the Hub lift's stops are a menu, and a stop takes the visitor to its room", async ({ context }, testInfo) => {
   test.skip(testInfo.project.name === 'reduced', 'the desktop and phone runs cover it');
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/', 'lobby', errors);
   const scripts: string[] = [];
   page.on('request', (r) => { if (r.resourceType() === 'script') scripts.push(r.url()); });
-  await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.stops)); });
+  await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.label === 'HUB LIFT')); });
   const trigger = page.locator('#ways .stops');
   await expect(trigger).toHaveCount(1, { timeout: 30_000 });
   await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
@@ -120,6 +155,14 @@ test('on a phone the Library list folds to the chosen book and opens again as a 
   const shown = () => page.evaluate(() => [...document.querySelectorAll('#ways [data-option]')].filter((el) => el.getClientRects().length > 0).map((el) => (el as HTMLElement).dataset.option));
   expect(await shown(), 'only the chosen book shows').toEqual(['0']);
   await page.screenshot({ path: testInfo.outputPath('phone-folded.png') });
+  await expect(page.locator('#ways').getByRole('status')).toHaveText('Note delivered');
+  await page.getByRole('button', { name: 'Read note', exact: true }).tap();
+  await expect(page.locator('#reader.open article h1')).toBeVisible();
+  await expect(page.locator('#back')).toBeHidden();
+  await page.locator('.reader-close').tap();
+  await expect(page.locator('#named > span')).toHaveText('All field notes');
+  await expect(page.locator('#ways.chosen [data-option][aria-current]')).toBeVisible();
+  expect(await shown(), 'closing the reader restores the same book').toEqual(['0']);
   await page.locator('#ways [data-option][aria-current]').tap();
   expect(await station.until((k) => [...document.querySelectorAll('#ways [data-option]')].filter((el) => el.getClientRects().length > 0).length === k, n, 10_000), 'a tap on it opens the list again').toBe(true);
   await sleep(600);
@@ -240,7 +283,7 @@ test("the keys of an open menu: Escape closes it and a second Escape goes back, 
   test.setTimeout(300_000);
   const errors: string[] = [];
   const { station, page } = await openRoom(context, '/', 'lobby', errors);
-  await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.stops)); });
+  await page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.door?.label === 'HUB LIFT')); });
   const trigger = page.locator('#ways .stops');
   await expect(trigger).toHaveCount(1, { timeout: 30_000 });
   const door = await page.evaluate(() => (window as any).__station.focused.get()?.pick);

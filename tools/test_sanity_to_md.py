@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# Tests that the hand-edited files say what the Sanity documents said
-import collections, copy, glob, json, os, re, shutil, sys, tempfile, unittest
+# Tests of the Sanity conversion and later changes to the content files
+import collections, copy, glob, hashlib, json, os, re, shutil, sys, tempfile, unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import content
@@ -19,6 +20,20 @@ def read(path, mode='r'):
 def jload(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
+
+
+BASELINE = jload(Path(__file__).parent / 'testdata' / 'sanity-conversion.json')
+
+
+def setUpModule():
+    global MIGRATED
+    tmp = tempfile.TemporaryDirectory(prefix='sanity-original-')
+    unittest.addModuleCleanup(tmp.cleanup)
+    MIGRATED = Path(tmp.name)
+    for rel, text in conv.convert_all()[0].items():
+        path = MIGRATED / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text.encode('utf-8'))
 
 
 def inl(s, link=None):
@@ -166,7 +181,7 @@ def link_runs(blocks):
 def posts():
     for f in sorted(glob.glob(os.path.join(DATA, 'posts', '*.json'))):
         slug = os.path.basename(f)[:-5]
-        with open(os.path.join(DATA, 'posts', slug + '.md'), encoding='utf-8') as fh:
+        with open(MIGRATED / 'posts' / (slug + '.md'), encoding='utf-8') as fh:
             head, body = content.split(fh.read(), slug + '.md')
         yield slug, jload(f), head, body
 
@@ -174,7 +189,7 @@ def posts():
 class Faithful(unittest.TestCase):
     def test_four_posts_and_the_loader_reads_them(self):
         self.assertEqual(len(list(posts())), 4)
-        self.assertEqual(len(content.load_posts()), 4)
+        self.assertEqual(len(content.load_posts(MIGRATED / 'posts')), 4)
 
     def test_blocks_in_order(self):
         for slug, doc, _, body in posts():
@@ -226,7 +241,7 @@ class Faithful(unittest.TestCase):
                     elif link and link.startswith('../assets/files/'):
                         self.assertTrue(os.path.exists(os.path.join(DATA, 'assets', 'files', link.split('/')[-1])), link)
                     elif link and link.startswith('/portfolio/'):
-                        self.assertTrue(os.path.exists(os.path.join(DATA, 'projects', link.split('/')[-2] + '.md')), link)
+                        self.assertTrue((MIGRATED / 'projects' / (link.split('/')[-2] + '.md')).is_file(), link)
                     elif link:
                         self.assertTrue(link.startswith('https://'), link)
 
@@ -264,7 +279,7 @@ class Faithful(unittest.TestCase):
         by_id = {d['_id']: os.path.basename(f)[:-5] for f in glob.glob(os.path.join(DATA, 'posts', '*.json')) for d in [jload(f)]}
         proj = {d['_id']: d['slug']['current'] for f in glob.glob(os.path.join(DATA, 'projects', '*.json')) for d in [jload(f)]}
         for slug, doc, head, _ in posts():
-            p = next(p for p in content.load_posts() if p['slug'] == slug)
+            p = next(p for p in content.load_posts(MIGRATED / 'posts') if p['slug'] == slug)
             ref = doc['socialImage']['asset']['_ref'][len('image-'):]
             self.assertEqual(
                 (p['title'], p['description'], p['published'], p['revised'], p['tags'], p['image'], p['image_alt']),
@@ -470,6 +485,59 @@ class Refuses(unittest.TestCase):
                 self.assertIn(word, str(cm.exception))
 
 
+def authored_fields(path):
+    if path.suffix == '.json':
+        return {name: json.dumps(value) for name, value in jload(path).items()}
+    front, body = path.read_bytes().split(b'\n---\n', 1)
+    fields = {'body': body}
+    for block in re.split(rb'\n(?=[a-z_]+:)', front)[1:]:
+        key = block.partition(b':')[0].decode('ascii')
+        fields[key] = block
+    return fields
+
+
+class Reconciliation(unittest.TestCase):
+    def test_original_conversion_bytes(self):
+        files = {p.relative_to(MIGRATED).as_posix() for p in MIGRATED.rglob('*') if p.is_file()}
+        self.assertEqual(files, set(BASELINE))
+        for rel, spec in BASELINE.items():
+            with self.subTest(rel):
+                self.assertEqual(hashlib.sha256((MIGRATED / rel).read_bytes()).hexdigest(), spec['sha256'])
+
+    def test_only_the_listed_fields_changed_after_conversion(self):
+        for rel, spec in BASELINE.items():
+            with self.subTest(rel):
+                old, new = MIGRATED / rel, Path(DATA) / rel
+                if 'edits' not in spec:
+                    self.assertEqual(old.read_bytes(), new.read_bytes())
+                    continue
+                a, b = authored_fields(old), authored_fields(new)
+                changes = {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+                self.assertEqual(changes, set(spec['edits']))
+
+    def test_gx10_correction_keeps_the_published_address(self):
+        current = {p['slug']: p for p in content.load_posts()}
+        slug = 'dgx-spark-unified-memory-oom-hardening'
+        self.assertIn('GX10', current[slug]['title'])
+        self.assertIn('GX10', current[slug]['image_alt'])
+        self.assertIn('gb10', current[slug]['tags'])
+        self.assertIn(slug, {p['next'] for p in current.values()})
+
+    def test_project_links_keep_the_repository_targets(self):
+        old = {slug: p['links'] for slug, _, p in projects()}
+        current = {p['slug']: p for p in content.load_projects()}
+        [talos] = [link for link in old['homelab'] if link['kind'] == 'repo']
+        self.assertEqual(current['homelab']['links'], [link for link in old['homelab'] if link != talos])
+        self.assertIn('](' + talos['url'] + ')', current['homelab']['body'])
+        website = [link for link in old['personal-website'] if link['url'] != SITE_URL]
+        self.assertEqual(current['personal-website']['links'], website)
+
+    def test_contact_choices_name_existing_links(self):
+        profile = content.load_profile()
+        self.assertEqual(profile['contact_links'], ['LinkedIn', 'GitHub'])
+        self.assertLessEqual(set(profile['contact_links']), {link['label'] for link in profile['social_links']})
+
+
 class Overwrite(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='sanity-md-')
@@ -504,10 +572,8 @@ class Overwrite(unittest.TestCase):
         self.assertEqual(len(written), 4)
         rc, out = self.run_main()
         self.assertEqual((rc, out.count('unchanged')), (0, 15))
-        self.assertEqual(read(os.path.join(self.tmp, 'data', 'projects/homelab.md'), 'rb'), read(os.path.join(DATA, 'projects/homelab.md'), 'rb'))
-        repo_profile = json.loads(read(os.path.join(DATA, 'profile.json')))
-        repo_profile.pop('contact_links', None)
-        self.assertEqual(json.loads(read(os.path.join(self.tmp, 'data', 'profile.json'))), repo_profile)
+        for rel in BASELINE:
+            self.assertEqual((Path(conv.DATA) / rel).read_bytes(), (MIGRATED / rel).read_bytes(), rel)
         edited = os.path.join(posts_dir, 'my-homelab.md')
         with open(edited, 'a', encoding='utf-8') as f:
             f.write('\nA hand edit.\n')
@@ -519,6 +585,19 @@ class Overwrite(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(read(edited, 'rb'), written['my-homelab.md'])
 
+    def test_the_converter_protects_every_edited_file(self):
+        for rel in BASELINE:
+            shutil.copyfile(Path(DATA) / rel, Path(conv.DATA) / rel)
+        rc, out = self.run_main()
+        self.assertEqual(rc, 1)
+        reports = [line.split(': ', 1)[0] for line in out.splitlines() if line.startswith('DIFFERS')]
+        edited = [os.path.join('data', rel) for rel, spec in BASELINE.items() if 'edits' in spec]
+        self.assertCountEqual(reports, ['DIFFERS    ' + rel for rel in edited])
+        for rel in BASELINE:
+            self.assertEqual((Path(conv.DATA) / rel).read_bytes(), (Path(DATA) / rel).read_bytes(), rel)
+        self.assertEqual(self.run_main('--force')[0], 0)
+        for rel in BASELINE:
+            self.assertEqual((Path(conv.DATA) / rel).read_bytes(), (MIGRATED / rel).read_bytes(), rel)
 
     def test_projects_and_profile_are_protected_too(self):
         self.run_main()
@@ -594,7 +673,7 @@ def project_diffs(doc, p):
 
 
 def projects():
-    by_slug = {p['slug']: p for p in content.load_projects()}
+    by_slug = {p['slug']: p for p in content.load_projects(MIGRATED / 'projects')}
     for f in sorted(glob.glob(os.path.join(DATA, 'projects', '*.json'))):
         slug = os.path.basename(f)[:-5]
         yield slug, jload(f), by_slug[slug]
@@ -632,7 +711,7 @@ class ProjectsFaithful(unittest.TestCase):
 
     def test_the_header_holds_only_known_fields(self):
         for slug, doc, _ in projects():
-            with open(os.path.join(DATA, 'projects', slug + '.md'), encoding='utf-8') as f:
+            with open(MIGRATED / 'projects' / (slug + '.md'), encoding='utf-8') as f:
                 head, _ = content.split(f.read(), slug)
             self.assertLessEqual(set(head), set(content.PROJECT_KNOWN), slug)
             self.assertEqual({'title', 'name', 'summary', 'order', 'status'} <= set(head), True)
@@ -779,7 +858,7 @@ def new_leaves(node, out=None):
     out = collections.Counter() if out is None else out
     if isinstance(node, dict):
         for k, v in node.items():
-            if k not in ('id', 'contact_links'):
+            if k != 'id':
                 new_leaves(v, out)
     elif isinstance(node, list):
         for v in node:
@@ -835,7 +914,7 @@ def subset(want, got, path='profile'):
 
 def profile_diffs(old, new):
     d = subset(expected_record(old), new)
-    extra = set(new) - {snake_name(k) for k in old if not k.startswith('_')} - {'contact_links'}
+    extra = set(new) - {snake_name(k) for k in old if not k.startswith('_')}
     d += [f'profile: a field the document does not have: {k}' for k in extra]
     a, b = sanity_leaves(old), new_leaves(new)
     d += [f'leaf lost: {k} x{n}' for k, n in (a - b).items()]
@@ -851,7 +930,7 @@ def bad_keys(node):
 
 class ProfileFaithful(unittest.TestCase):
     def setUp(self):
-        self.old, self.new = jload(os.path.join(DATA, 'profile', 'profile.json')), jload(os.path.join(DATA, 'profile.json'))
+        self.old, self.new = jload(os.path.join(DATA, 'profile', 'profile.json')), jload(MIGRATED / 'profile.json')
 
     def test_every_leaf_is_in_the_new_file_and_nothing_else(self):
         self.assertEqual(profile_diffs(self.old, self.new), [])
@@ -866,7 +945,7 @@ class ProfileFaithful(unittest.TestCase):
 
     def test_no_sanity_bookkeeping(self):
         self.assertEqual(bad_keys(self.new), [])
-        text = read(os.path.join(DATA, 'profile.json'))
+        text = read(MIGRATED / 'profile.json')
         for w in ('cdn.sanity.io', '_ref', '_key', '"image-', '"file-'):
             self.assertNotIn(w, text)
 
@@ -914,7 +993,7 @@ class ProfileFaithful(unittest.TestCase):
         self.assertEqual(n['curiosities_updated_at'], '2026-10-26')
 
     def test_the_loader_returns_it(self):
-        prof = content.load_profile()
+        prof = content.load_profile(MIGRATED / 'profile.json')
         self.assertEqual(prof['name'], self.old['name'])
         def bare(node):
             if isinstance(node, dict):
@@ -927,7 +1006,7 @@ class ProfileFaithful(unittest.TestCase):
 class ProfileMutations(unittest.TestCase):
 
     def setUp(self):
-        self.old, self.new = jload(os.path.join(DATA, 'profile', 'profile.json')), jload(os.path.join(DATA, 'profile.json'))
+        self.old, self.new = jload(os.path.join(DATA, 'profile', 'profile.json')), jload(MIGRATED / 'profile.json')
 
     def noticed(self, what, change):
         new = copy.deepcopy(self.new)
@@ -967,6 +1046,7 @@ class ProfileMutations(unittest.TestCase):
             'a logo': lambda n: t(n).__setitem__('logo', 'ceb88ce338a7bfc4ab9d0c9562fbc2a34c2cc6ae-340x340.png'),
             'alt text lost': lambda n: n['credentials'][0].pop('badge_alt'),
             'a contact route lost': lambda n: n['contact_routes'].pop('hello'),
+            'contact choices added after conversion': lambda n: n.update(contact_links=['LinkedIn', 'GitHub']),
             'a contact route renamed': lambda n: n['contact_routes'].__setitem__('hi', n['contact_routes'].pop('hello')),
             'an opening lost': lambda n: n['availability']['seeking'].pop(),
             'a field invented': lambda n: n.__setitem__('extra', 'x'),

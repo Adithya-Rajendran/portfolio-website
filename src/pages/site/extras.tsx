@@ -1,6 +1,8 @@
 // The files beside the pages: the RSS feed, the sitemap, llms.txt, the redirects and the résumé
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { bootLayers } from '../../content/experiments.ts';
+import { study } from '../../content/locations.ts';
 import { blocks, html, inline } from './article.tsx';
 import type { Rec } from './data.ts';
 import { humanDate, ordered } from './data.ts';
@@ -36,7 +38,9 @@ function newest(posts: Rec[]): string | null {
 }
 
 export function absolute(text: string): string {
-  return text.replace(/\b(href|src)="\/(?!\/)/g, (_m, attr: string) => attr + '="' + SITE + '/');
+  return text.replace(/<(?:a|img|source)\b[^>]*>/g, (tag) => tag
+    .replace(/\b(href|src)="\/(?!\/)/g, '$1="' + SITE + '/')
+    .replace(/\bsrcset="([^"]*)"/g, (_, value: string) => 'srcset="' + value.replace(/(^|,\s*)\/(?!\/)/g, '$1' + SITE + '/') + '"'));
 }
 
 function postUrl(post: Rec): string {
@@ -110,9 +114,9 @@ export function feedXml(posts: Rec[], profile: Rec): string {
 
 export function sitemapXml(posts: Rec[], projects: Rec[] = []): string {
   const stamp = newest(posts);
-  const pages: [string, string | null][] = [[SITE + '/', stamp], [SITE + '/blog/', stamp], ...posts.map((p): [string, string] => [postUrl(p), modified(p)])];
+  const pages: [string, string | null][] = [[SITE + '/', null], [SITE + '/blog/', stamp], ...posts.map((p): [string, string] => [postUrl(p), modified(p)])];
   pages.push([SITE + '/about/', null], [SITE + '/portfolio/', null], ...ordered(projects).map((p): [string, null] => [projectUrl(p), null]));
-  pages.push([SITE + '/experience/', null], [SITE + '/contact/', null]);
+  pages.push([SITE + '/experience/', null], [SITE + '/contact/', null], [SITE + '/station/', null]);
   const urls = pages.map(([u, d]) => '  <url>\n    <loc>' + esc(u) + '</loc>\n' + (d ? '    <lastmod>' + d + '</lastmod>\n' : '') + '  </url>\n').join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n';
 }
@@ -123,24 +127,43 @@ export function mdLinkText(s: unknown): string {
 
 export function llmsTxt(posts: Rec[], profile: Rec, resumeName: string | null, projects: Rec[] = []): string {
   const name = profile.name;
+  const models = new Set(projects.map((p) => study(p.slug)?.model));
   const out = ['# ' + oneLine(name), ''];
   if (profile.work_summary || profile.headline) out.push('> ' + oneLine(profile.work_summary || profile.headline), '');
   out.push('This is the personal site of ' + oneLine(name)
     + (profile.headline && profile.location ? ' (' + oneLine(profile.headline) + ', ' + oneLine(profile.location) + ').' : '.'),
-  'The home page is an interactive 3D scene (it needs JavaScript and WebGL). Each of its rooms is also a plain page '
-    + 'that needs neither: about, projects, experience, writing and contact. Follow the rules in robots.txt.',
-  '', '## Writing');
+  'Every page includes readable HTML. The 3D station is optional. Append index.md to any page URL ending in / for Markdown with a link to the original page.',
+  '', '## Reading options', '',
+  '- [Overview](' + SITE + '/index.md) — Profile, selected projects and recent writing',
+  '- [Full text](' + SITE + '/llms-full.txt) — All published pages, projects and posts in one file',
+  '- [Pages as JSON](' + SITE + '/pages.json) — Each record lists the title, canonical URL, page type, Markdown text and any interactive demo',
+  '- [Profile JSON](' + SITE + '/profile.json) — Focus areas, timeline, availability and contact links',
+  '- [Project index JSON](' + SITE + '/portfolio/index.json) — Status, dates, technologies and project links',
+  '- [Writing index JSON](' + SITE + '/blog/index.json) — Publication dates, revisions, tags and sections',
+  '', '## Experiments and calculations', '',
+  'The experiment field in pages.json gives the tool name, evidence, scope and results for each demo and the station design.',
+  'WebMCP browsers offer search_portfolio and read_portfolio_page. These additional read-only tools accept new inputs without opening 3D or changing the page.', '');
+  if (models.has('clock')) out.push('- inspect_clock_view — Set cameraPercent from 0 to 100 in the simulation. The pilot used one fixed view.');
+  if (models.has('rover')) out.push('- compare_detector_settings — Set nms to single or multi for measured KITTI average precision and paired intervals.');
+  if (models.has('compute')) out.push('- query_coding_benchmarks — Filter the GX10 results by model, engine or minFixes. GPU energy covers the whole run.');
+  if (models.has('cloud')) {
+    const layers = bootLayers.map((layer) => JSON.stringify(layer.label)).join(', ');
+    out.push('- simulate_homelab — Pass a sequence such as [' + layers + '] to check dependencies offline.');
+  }
+  out.push('- calculate_station — Set rpm, extraKW, sinkK, wingOut or radiatorOut for gravity, energy and heat estimates. Omit all inputs for design values.',
+    '', '## Writing');
   if (profile.writing_description) out.push(oneLine(profile.writing_description), '');
-  out.push(...posts.map((p) => '- [' + mdLinkText(p.title) + '](' + postUrl(p) + '): ' + oneLine(p.description)));
+  out.push(...posts.map((p) => '- [' + mdLinkText(p.title) + '](' + postUrl(p) + 'index.md) — ' + oneLine(p.description)));
   out.push('', '## Projects');
   if (profile.projects_intro) out.push(oneLine(profile.projects_intro), '');
-  out.push(...ordered(projects).map((p) => '- [' + mdLinkText(p.title) + '](' + projectUrl(p) + '): ' + oneLine(p.summary)));
-  out.push('', '## Site', '- [Home](' + SITE + '/): the 3D atrium', '- [About](' + SITE + '/about/): who I am, what I work on, and where',
-    '- [Projects](' + SITE + '/portfolio/): the list of projects',
-    '- [Experience](' + SITE + '/experience/): the timeline, skills, credentials, talks and papers',
-    '- [Writing](' + SITE + '/blog/): the list of posts', '- [Contact](' + SITE + '/contact/): where to reach me, and availability');
+  out.push(...ordered(projects).map((p) => '- [' + mdLinkText(p.title) + '](' + projectUrl(p) + 'index.md) — ' + oneLine(p.summary)));
+  out.push('', '## Site', '', '- [Home](' + SITE + '/)', '- [About](' + SITE + '/about/)',
+    '- [Projects](' + SITE + '/portfolio/)', '- [Experience](' + SITE + '/experience/)',
+    '- [Writing](' + SITE + '/blog/)', '- [Contact](' + SITE + '/contact/)',
+    '- [Arcadia Station](' + SITE + '/station/) — Independent orbital laboratory concept, six rooms, drawings and engineering estimates',
+    '- [Design study](' + SITE + '/station/index.md) — Model inputs, assumptions and file links');
   if (resumeName) out.push('- [Résumé (PDF)](' + SITE + '/resume/' + quote(resumeName) + ')');
-  out.push('- [RSS feed](' + SITE + '/feed.xml): every post in full', '- [Sitemap](' + SITE + '/sitemap.xml)', '- [robots.txt](' + SITE + '/robots.txt)', '');
+  out.push('- [RSS feed](' + SITE + '/feed.xml) — Every post in full', '- [Sitemap](' + SITE + '/sitemap.xml)', '- [robots.txt](' + SITE + '/robots.txt)', '');
   return out.join('\n');
 }
 

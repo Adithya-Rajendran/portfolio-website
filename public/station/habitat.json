@@ -1,0 +1,2657 @@
+{
+  "issue": "A",
+  "status": "Arcadia is an independent design study for an orbital robotics laboratory. It has no agency affiliation or flight approval.",
+  "units": "m, m², s, m/s, m/s², rad/s, Pa, kg, kg/m³, kg/day. Water durations in days.",
+  "method": "Flat decks and static rectangular allocations. Above-ceiling space extends to the next floor before structure and furnishings. Path lengths sum segments between lift faces. All route widths, turn pads, doors, lift and litter dimensions are proposals. Shell checks use an outer cylinder. These checks omit structural thickness, opening motion, mesh interference, assisted movement and failure cases.",
+  "axes": "Room routes use u, v. Lower decks use u, a where a = v − originV. Boxes use xmin, ymin, xmax, ymax.",
+  "allowances": {
+    "clearWidth": 1.5,
+    "clearHeight": 2.2,
+    "turnDiameter": 2.4,
+    "doorWidth": 1.6,
+    "doorHeight": 2.4
+  },
+  "door": {
+    "widthMarginEachSide": 0.05,
+    "headMargin": 0.2
+  },
+  "occupancy": {
+    "crew": 48,
+    "units": 6,
+    "lowerBerths": 47,
+    "mainBerths": 1,
+    "replacements": {
+      "about": "Q8"
+    },
+    "drawerGap": 0.25,
+    "interdeck": 0.7
+  },
+  "rooms": {
+    "lobby": {
+      "id": "A01",
+      "room": "Atrium",
+      "originV": 11.12,
+      "liftAxisV": [
+        -9.88,
+        32.12
+      ],
+      "feature": [
+        0,
+        7.5,
+        2.04
+      ],
+      "taskPad": [
+        -0.9,
+        11.95,
+        0.9,
+        13.45
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -7.68
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -7
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              4.8,
+              1.5
+            ],
+            [
+              4.8,
+              22
+            ],
+            [
+              8.2,
+              22
+            ],
+            [
+              8.2,
+              25.48
+            ]
+          ],
+          "gallery": [
+            [
+              8.2,
+              25.48
+            ],
+            [
+              8.2,
+              32.12
+            ],
+            [
+              2.2,
+              32.12
+            ]
+          ],
+          "toRear": 0.68,
+          "inside": 38.3205387,
+          "toLift": 12.64,
+          "lengthToFaces": 51.6405387,
+          "turnCenters": [
+            [
+              0,
+              -2
+            ],
+            [
+              4.8,
+              22
+            ],
+            [
+              8.2,
+              22
+            ]
+          ],
+          "workPadGap": 3.15,
+          "barrelBoxGap": 3.132882893
+        },
+        {
+          "entry": "05",
+          "rear": [
+            [
+              0,
+              -7.68
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -7
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              -4.8,
+              1.5
+            ],
+            [
+              -4.8,
+              22
+            ],
+            [
+              -8.2,
+              22
+            ],
+            [
+              -8.2,
+              25.48
+            ]
+          ],
+          "gallery": [
+            [
+              -8.2,
+              25.48
+            ],
+            [
+              -8.2,
+              32.12
+            ],
+            [
+              -2.2,
+              32.12
+            ]
+          ],
+          "toRear": 0.68,
+          "inside": 38.3205387,
+          "toLift": 12.64,
+          "lengthToFaces": 51.6405387,
+          "turnCenters": [
+            [
+              0,
+              -2
+            ],
+            [
+              -4.8,
+              22
+            ],
+            [
+              -8.2,
+              22
+            ]
+          ],
+          "workPadGap": 3.15,
+          "barrelBoxGap": 3.132882893
+        }
+      ],
+      "operations": [
+        {
+          "task": "Orient the crew",
+          "method": "Two passages skirt the display and join the same lift, L1. Keep the center of the arrival area level. Mark 04 as the direct route to L2. Leave both long aisles clear during a briefing."
+        },
+        {
+          "task": "Inspect the display",
+          "method": "Set a cart on the service pad behind the orbital display. Isolate the projector. Change one optical module at a time. Keep carts out of the turning areas."
+        },
+        {
+          "task": "Park the robot",
+          "method": "Hold the mobile unit beside the right bench at u +6.95, v +9.50. Connect the charger only after the wheels lock. Keep planter trays captive. Test an obstructed approach to either portal."
+        }
+      ]
+    },
+    "projects": {
+      "id": "A02",
+      "room": "Fabrication Bay",
+      "originV": 9.0,
+      "liftAxisV": [
+        -12.0,
+        30.0
+      ],
+      "feature": [
+        0,
+        19,
+        3.1
+      ],
+      "taskPad": [
+        -1.0,
+        14.0,
+        1.0,
+        15.6
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -9.8
+            ],
+            [
+              0,
+              -7
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -7
+            ],
+            [
+              0,
+              9
+            ],
+            [
+              7.5,
+              9
+            ]
+          ],
+          "gallery": [
+            [
+              7.5,
+              9
+            ],
+            [
+              9.6,
+              9
+            ],
+            [
+              9.6,
+              30.0
+            ],
+            [
+              2.2,
+              30.0
+            ]
+          ],
+          "toRear": 2.8,
+          "inside": 23.5,
+          "toLift": 30.5,
+          "lengthToFaces": 56.8,
+          "turnCenters": [
+            [
+              0,
+              9
+            ]
+          ],
+          "workPadGap": 3.8,
+          "barrelBoxGap": 1.791074985
+        }
+      ],
+      "operations": [
+        {
+          "task": "Receive a kit",
+          "method": "Bring closed carriers from L1 along the right gallery. Start at the inspection bench. Build large assemblies on the stand from smaller parts. Establish mass and lift limits before moving a load."
+        },
+        {
+          "task": "Set up the stand",
+          "method": "Use the pad at the end of the aisle to align a test fixture. Secure the tool cart and loose fasteners. Keep the overhead rail clear of suspended loads during crew transfer."
+        },
+        {
+          "task": "Run a camera trial",
+          "method": "Guard the arm’s sweep. Provide a local stop and restart by the operator. Capture debris at each bench. Verify isolation, lockout and fume control before powered work."
+        }
+      ]
+    },
+    "writing": {
+      "id": "A03",
+      "room": "Library",
+      "originV": 4.5,
+      "liftAxisV": [
+        -16.5,
+        25.5
+      ],
+      "feature": [
+        0,
+        2.6,
+        1.042
+      ],
+      "taskPad": [
+        1.85,
+        1.7,
+        3.35,
+        3.5
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -14.3
+            ],
+            [
+              0,
+              -5
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -5
+            ],
+            [
+              0,
+              -1.9
+            ],
+            [
+              -3.2,
+              -1.9
+            ],
+            [
+              -3.2,
+              6.5
+            ],
+            [
+              -6.18,
+              6.5
+            ]
+          ],
+          "gallery": [
+            [
+              -6.18,
+              6.5
+            ],
+            [
+              -8.1,
+              6.5
+            ],
+            [
+              -8.1,
+              25.5
+            ],
+            [
+              -2.2,
+              25.5
+            ]
+          ],
+          "toRear": 9.3,
+          "inside": 17.68,
+          "toLift": 26.82,
+          "lengthToFaces": 53.8,
+          "turnCenters": [
+            [
+              0,
+              -1.9
+            ],
+            [
+              -3.2,
+              -1.9
+            ],
+            [
+              -3.2,
+              6.5
+            ]
+          ],
+          "workPadGap": 2.847530111,
+          "barrelBoxGap": 3.228101515
+        }
+      ],
+      "operations": [
+        {
+          "task": "Request a record",
+          "method": "Use the left aisle to reach the reading area. Keep books latched until the retrieval unit reaches the dock. Confirm the selected record before releasing the tray."
+        },
+        {
+          "task": "Inspect the handoff",
+          "method": "Place the service cart to the right of the dock. Park the mechanism and remove drive power. Check the book restraint and replace the reader from the service side."
+        },
+        {
+          "task": "Return to service",
+          "method": "Test loss of position and an obstructed path with the aisle empty. A person must authorize restart. Keep an offline copy of flight procedures available at both ends of the module."
+        }
+      ]
+    },
+    "about": {
+      "id": "B01",
+      "room": "Observation Lounge",
+      "originV": 1.5,
+      "liftAxisV": [
+        -19.5,
+        22.5
+      ],
+      "feature": [
+        -0.31,
+        1.33,
+        0.5
+      ],
+      "taskPad": [
+        -0.75,
+        -0.6,
+        0.75,
+        0.6
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -17.3
+            ],
+            [
+              0,
+              -6
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -6
+            ],
+            [
+              0,
+              -2.5
+            ],
+            [
+              5,
+              -2.5
+            ],
+            [
+              5,
+              6
+            ],
+            [
+              6.68,
+              6
+            ]
+          ],
+          "gallery": [
+            [
+              6.68,
+              6
+            ],
+            [
+              8.6,
+              6
+            ],
+            [
+              8.6,
+              22.5
+            ],
+            [
+              2.2,
+              22.5
+            ]
+          ],
+          "toRear": 11.3,
+          "inside": 18.68,
+          "toLift": 24.82,
+          "lengthToFaces": 54.8,
+          "turnCenters": [
+            [
+              0,
+              -2.5
+            ],
+            [
+              5,
+              -2.5
+            ],
+            [
+              5,
+              6
+            ]
+          ],
+          "workPadGap": 0.7,
+          "barrelBoxGap": 2.75109762
+        }
+      ],
+      "operations": [
+        {
+          "task": "Protect the resident",
+          "method": "This is a private cabin with an observation display. Route routine traffic along the crew deck below. Maintain emergency access to both exits. Transfer the Q8 assignment here from AR-402."
+        },
+        {
+          "task": "Use the quiet period",
+          "method": "Close the shade and turn off the display for sleep. Retain a low alarm light and an independent call circuit. Secure personal objects in the bedside bins before transfer."
+        },
+        {
+          "task": "Service the display",
+          "method": "Use the pad beside the folio for local checks. Protect private records before service. Access the image panels from the outer gallery. Verify fan noise and air movement at the berth."
+        }
+      ]
+    },
+    "experience": {
+      "id": "B02",
+      "room": "Navigation",
+      "originV": 0.0,
+      "liftAxisV": [
+        -21.0,
+        21.0
+      ],
+      "feature": [
+        0,
+        0,
+        0.62
+      ],
+      "taskPad": [
+        -1.0,
+        -5.2,
+        1.0,
+        -3.6
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -18.8
+            ],
+            [
+              0,
+              -9
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -9
+            ],
+            [
+              0,
+              -7
+            ],
+            [
+              1.812,
+              -6.761
+            ],
+            [
+              3.5,
+              -6.062
+            ],
+            [
+              4.95,
+              -4.95
+            ],
+            [
+              6.062,
+              -3.5
+            ],
+            [
+              6.761,
+              -1.812
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              6.761,
+              1.812
+            ],
+            [
+              8.288,
+              2.221
+            ]
+          ],
+          "gallery": [
+            [
+              8.288,
+              2.221
+            ],
+            [
+              10.85,
+              2.907248738
+            ],
+            [
+              10.85,
+              21.0
+            ],
+            [
+              2.2,
+              21.0
+            ]
+          ],
+          "toRear": 9.8,
+          "inside": 16.37252644,
+          "toLift": 29.39506748,
+          "lengthToFaces": 55.56759392,
+          "turnCenters": [
+            [
+              0,
+              -7
+            ],
+            [
+              6.761,
+              1.812
+            ]
+          ],
+          "workPadGap": 0.6,
+          "barrelBoxGap": 0.5821700769
+        }
+      ],
+      "operations": [
+        {
+          "task": "Load a scenario",
+          "method": "Approach the chart table from 04 or the outer arc. Keep the sky projection separate from the working display. Mark simulation mode at every active console."
+        },
+        {
+          "task": "Reach the chart table",
+          "method": "Reserve the pad for a seated operator and a removable control panel. Lock the seat in use and during stowage. Provide a tactile input at the edge of the table."
+        },
+        {
+          "task": "Recover a failed display",
+          "method": "Keep an independent readout for position and time. Isolate projection power before servicing the optics. Compare the chart with an independent solution before resuming a trial."
+        }
+      ]
+    },
+    "comms": {
+      "id": "B03",
+      "room": "Communications",
+      "originV": 3.0,
+      "liftAxisV": [
+        -18.0,
+        24.0
+      ],
+      "feature": [
+        1.6,
+        5,
+        1.62
+      ],
+      "taskPad": [
+        0.8,
+        2.7,
+        2.4,
+        3.9
+      ],
+      "routes": [
+        {
+          "entry": "01",
+          "rear": [
+            [
+              0,
+              -15.8
+            ],
+            [
+              0,
+              -6
+            ]
+          ],
+          "room": [
+            [
+              0,
+              -6
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              -7.68,
+              -2
+            ]
+          ],
+          "gallery": [
+            [
+              -7.68,
+              -2
+            ],
+            [
+              -9.6,
+              -2
+            ],
+            [
+              -9.6,
+              24.0
+            ],
+            [
+              -2.2,
+              24.0
+            ]
+          ],
+          "toRear": 9.8,
+          "inside": 11.68,
+          "toLift": 35.32,
+          "lengthToFaces": 56.8,
+          "turnCenters": [
+            [
+              0,
+              -2
+            ]
+          ],
+          "workPadGap": 3.567598976,
+          "barrelBoxGap": 1.791074985
+        }
+      ],
+      "operations": [
+        {
+          "task": "Receive a call",
+          "method": "Keep the cross aisle clear between the left entry and 04. Stow headsets in individual docks. Move private conversations to the call booth at a +8 on the lower crew deck."
+        },
+        {
+          "task": "Maintain the terminal",
+          "method": "Place a diagnostic unit on the pad beside the relay. Switch to the standby path before opening the rack. Check the antenna selector and replace a single signal unit."
+        },
+        {
+          "task": "Verify the circuit",
+          "method": "Keep the delay simulator off the live path. Confirm the station clock and the selected channel. Test local alarms during a link outage. Retain a separate crew call circuit."
+        }
+      ]
+    }
+  },
+  "decks": {
+    "crew": {
+      "floor": -4.2,
+      "height": 2.6,
+      "width": 18,
+      "length": 36,
+      "doors": {
+        "Clean kits": [
+          [
+            -1.2,
+            15.2
+          ],
+          [
+            -1.2,
+            16.8
+          ]
+        ],
+        "First aid": [
+          [
+            1.2,
+            15.2
+          ],
+          [
+            1.2,
+            16.8
+          ]
+        ],
+        "Mess": [
+          [
+            -1.2,
+            9.2
+          ],
+          [
+            -1.2,
+            10.8
+          ]
+        ],
+        "Clinic": [
+          [
+            1.2,
+            11.2
+          ],
+          [
+            1.2,
+            12.8
+          ]
+        ],
+        "Private call": [
+          [
+            1.2,
+            7.2
+          ],
+          [
+            1.2,
+            8.8
+          ]
+        ],
+        "Pantry": [
+          [
+            -7.29,
+            6
+          ],
+          [
+            -6.07,
+            6
+          ]
+        ],
+        "Linen": [
+          [
+            6.07,
+            6
+          ],
+          [
+            7.29,
+            6
+          ]
+        ],
+        "Fitness kits": [
+          [
+            -7.29,
+            -6
+          ],
+          [
+            -6.07,
+            -6
+          ]
+        ],
+        "Towels": [
+          [
+            6.07,
+            -6
+          ],
+          [
+            7.29,
+            -6
+          ]
+        ],
+        "Exercise": [
+          [
+            -1.2,
+            -10.8
+          ],
+          [
+            -1.2,
+            -9.2
+          ]
+        ],
+        "Wash": [
+          [
+            1.2,
+            -8.8
+          ],
+          [
+            1.2,
+            -7.2
+          ]
+        ],
+        "WC": [
+          [
+            1.2,
+            -12.8
+          ],
+          [
+            1.2,
+            -11.2
+          ]
+        ],
+        "Repair kits": [
+          [
+            -1.2,
+            -16.8
+          ],
+          [
+            -1.2,
+            -15.2
+          ]
+        ],
+        "Returns": [
+          [
+            1.2,
+            -16.8
+          ],
+          [
+            1.2,
+            -15.2
+          ]
+        ],
+        "Q1": [
+          [
+            -1.2,
+            3.775
+          ],
+          [
+            -1.2,
+            5.025
+          ]
+        ],
+        "Q2": [
+          [
+            -1.2,
+            0.775
+          ],
+          [
+            -1.2,
+            2.025
+          ]
+        ],
+        "Q3": [
+          [
+            -1.2,
+            -2.225
+          ],
+          [
+            -1.2,
+            -0.975
+          ]
+        ],
+        "Q4": [
+          [
+            -1.2,
+            -5.225
+          ],
+          [
+            -1.2,
+            -3.975
+          ]
+        ],
+        "Q5": [
+          [
+            1.2,
+            3.775
+          ],
+          [
+            1.2,
+            5.025
+          ]
+        ],
+        "Q6": [
+          [
+            1.2,
+            0.775
+          ],
+          [
+            1.2,
+            2.025
+          ]
+        ],
+        "Q7": [
+          [
+            1.2,
+            -2.225
+          ],
+          [
+            1.2,
+            -0.975
+          ]
+        ],
+        "Q8": [
+          [
+            1.2,
+            -5.225
+          ],
+          [
+            1.2,
+            -3.975
+          ]
+        ],
+        "Smoke L1": [
+          [
+            -0.8,
+            14
+          ],
+          [
+            0.8,
+            14
+          ]
+        ],
+        "Smoke L2": [
+          [
+            -0.8,
+            -14
+          ],
+          [
+            0.8,
+            -14
+          ]
+        ]
+      },
+      "walls": [
+        [
+          [
+            -9,
+            -18
+          ],
+          [
+            -1.2,
+            -18
+          ]
+        ],
+        [
+          [
+            1.2,
+            -18
+          ],
+          [
+            9,
+            -18
+          ]
+        ],
+        [
+          [
+            -9,
+            -14
+          ],
+          [
+            -0.8,
+            -14
+          ]
+        ],
+        [
+          [
+            0.8,
+            -14
+          ],
+          [
+            9,
+            -14
+          ]
+        ],
+        [
+          [
+            1.2,
+            -10
+          ],
+          [
+            9,
+            -10
+          ]
+        ],
+        [
+          [
+            -9,
+            -6
+          ],
+          [
+            -7.29,
+            -6
+          ]
+        ],
+        [
+          [
+            -6.07,
+            -6
+          ],
+          [
+            -1.2,
+            -6
+          ]
+        ],
+        [
+          [
+            1.2,
+            -6
+          ],
+          [
+            6.07,
+            -6
+          ]
+        ],
+        [
+          [
+            7.29,
+            -6
+          ],
+          [
+            9,
+            -6
+          ]
+        ],
+        [
+          [
+            -5.2,
+            -3.0
+          ],
+          [
+            -1.2,
+            -3.0
+          ]
+        ],
+        [
+          [
+            1.2,
+            -3.0
+          ],
+          [
+            5.2,
+            -3.0
+          ]
+        ],
+        [
+          [
+            -9,
+            0
+          ],
+          [
+            -1.2,
+            0
+          ]
+        ],
+        [
+          [
+            1.2,
+            0
+          ],
+          [
+            9,
+            0
+          ]
+        ],
+        [
+          [
+            -5.2,
+            3.0
+          ],
+          [
+            -1.2,
+            3.0
+          ]
+        ],
+        [
+          [
+            1.2,
+            3.0
+          ],
+          [
+            5.2,
+            3.0
+          ]
+        ],
+        [
+          [
+            -9,
+            6
+          ],
+          [
+            -7.29,
+            6
+          ]
+        ],
+        [
+          [
+            -6.07,
+            6
+          ],
+          [
+            -1.2,
+            6
+          ]
+        ],
+        [
+          [
+            1.2,
+            6
+          ],
+          [
+            6.07,
+            6
+          ]
+        ],
+        [
+          [
+            7.29,
+            6
+          ],
+          [
+            9,
+            6
+          ]
+        ],
+        [
+          [
+            1.2,
+            10
+          ],
+          [
+            9,
+            10
+          ]
+        ],
+        [
+          [
+            -9,
+            14
+          ],
+          [
+            -0.8,
+            14
+          ]
+        ],
+        [
+          [
+            0.8,
+            14
+          ],
+          [
+            9,
+            14
+          ]
+        ],
+        [
+          [
+            -9,
+            18
+          ],
+          [
+            -1.2,
+            18
+          ]
+        ],
+        [
+          [
+            1.2,
+            18
+          ],
+          [
+            9,
+            18
+          ]
+        ],
+        [
+          [
+            -9,
+            -18
+          ],
+          [
+            -9,
+            18
+          ]
+        ],
+        [
+          [
+            -5.2,
+            -6.0
+          ],
+          [
+            -5.2,
+            6
+          ]
+        ],
+        [
+          [
+            -1.2,
+            -18
+          ],
+          [
+            -1.2,
+            -16.8
+          ]
+        ],
+        [
+          [
+            -1.2,
+            -15.2
+          ],
+          [
+            -1.2,
+            -10.8
+          ]
+        ],
+        [
+          [
+            -1.2,
+            -9.2
+          ],
+          [
+            -1.2,
+            -5.225
+          ]
+        ],
+        [
+          [
+            -1.2,
+            -3.975
+          ],
+          [
+            -1.2,
+            -2.225
+          ]
+        ],
+        [
+          [
+            -1.2,
+            -0.975
+          ],
+          [
+            -1.2,
+            0.775
+          ]
+        ],
+        [
+          [
+            -1.2,
+            2.025
+          ],
+          [
+            -1.2,
+            3.775
+          ]
+        ],
+        [
+          [
+            -1.2,
+            5.025
+          ],
+          [
+            -1.2,
+            9.2
+          ]
+        ],
+        [
+          [
+            -1.2,
+            10.8
+          ],
+          [
+            -1.2,
+            15.2
+          ]
+        ],
+        [
+          [
+            -1.2,
+            16.8
+          ],
+          [
+            -1.2,
+            18
+          ]
+        ],
+        [
+          [
+            1.2,
+            -18
+          ],
+          [
+            1.2,
+            -16.8
+          ]
+        ],
+        [
+          [
+            1.2,
+            -15.2
+          ],
+          [
+            1.2,
+            -12.8
+          ]
+        ],
+        [
+          [
+            1.2,
+            -11.2
+          ],
+          [
+            1.2,
+            -8.8
+          ]
+        ],
+        [
+          [
+            1.2,
+            -7.2
+          ],
+          [
+            1.2,
+            -5.225
+          ]
+        ],
+        [
+          [
+            1.2,
+            -3.975
+          ],
+          [
+            1.2,
+            -2.225
+          ]
+        ],
+        [
+          [
+            1.2,
+            -0.975
+          ],
+          [
+            1.2,
+            0.775
+          ]
+        ],
+        [
+          [
+            1.2,
+            2.025
+          ],
+          [
+            1.2,
+            3.775
+          ]
+        ],
+        [
+          [
+            1.2,
+            5.025
+          ],
+          [
+            1.2,
+            7.2
+          ]
+        ],
+        [
+          [
+            1.2,
+            8.8
+          ],
+          [
+            1.2,
+            11.2
+          ]
+        ],
+        [
+          [
+            1.2,
+            12.8
+          ],
+          [
+            1.2,
+            15.2
+          ]
+        ],
+        [
+          [
+            1.2,
+            16.8
+          ],
+          [
+            1.2,
+            18
+          ]
+        ],
+        [
+          [
+            5.2,
+            -6.0
+          ],
+          [
+            5.2,
+            6
+          ]
+        ],
+        [
+          [
+            9,
+            -18
+          ],
+          [
+            9,
+            18
+          ]
+        ]
+      ],
+      "radius": 228.2,
+      "bounds": [
+        -9.0,
+        -18.0,
+        9.0,
+        18.0
+      ],
+      "grossArea": 648.0,
+      "transfers": [
+        [
+          0,
+          -18.8
+        ],
+        [
+          0,
+          18.8
+        ]
+      ],
+      "turnCenters": [
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          -16
+        ]
+      ],
+      "lengthToFaces": 37.6,
+      "zones": {
+        "Passage": [
+          -1.2,
+          -18.0,
+          1.2,
+          18.0
+        ],
+        "Clean kits": [
+          -9,
+          14,
+          -1.2,
+          18
+        ],
+        "First aid": [
+          1.2,
+          14,
+          9,
+          18
+        ],
+        "Mess": [
+          -9,
+          6,
+          -1.2,
+          14
+        ],
+        "Clinic": [
+          1.2,
+          10,
+          9,
+          14
+        ],
+        "Private call": [
+          1.2,
+          6,
+          9,
+          10
+        ],
+        "Pantry": [
+          -9,
+          0,
+          -5.2,
+          6
+        ],
+        "Linen": [
+          5.2,
+          0,
+          9,
+          6
+        ],
+        "Fitness kits": [
+          -9,
+          -6,
+          -5.2,
+          0
+        ],
+        "Towels": [
+          5.2,
+          -6,
+          9,
+          0
+        ],
+        "Exercise": [
+          -9,
+          -14,
+          -1.2,
+          -6
+        ],
+        "Wash": [
+          1.2,
+          -10,
+          9,
+          -6
+        ],
+        "WC": [
+          1.2,
+          -14,
+          9,
+          -10
+        ],
+        "Repair kits": [
+          -9,
+          -18,
+          -1.2,
+          -14
+        ],
+        "Returns": [
+          1.2,
+          -18,
+          9,
+          -14
+        ],
+        "Q1": [
+          -5.2,
+          3.0,
+          -1.2,
+          6.0
+        ],
+        "Q2": [
+          -5.2,
+          0.0,
+          -1.2,
+          3.0
+        ],
+        "Q3": [
+          -5.2,
+          -3.0,
+          -1.2,
+          0.0
+        ],
+        "Q4": [
+          -5.2,
+          -6.0,
+          -1.2,
+          -3.0
+        ],
+        "Q5": [
+          1.2,
+          3.0,
+          5.2,
+          6.0
+        ],
+        "Q6": [
+          1.2,
+          0.0,
+          5.2,
+          3.0
+        ],
+        "Q7": [
+          1.2,
+          -3.0,
+          5.2,
+          0.0
+        ],
+        "Q8": [
+          1.2,
+          -6.0,
+          5.2,
+          -3.0
+        ]
+      },
+      "areas": {
+        "Passage": 86.4,
+        "Clean kits": 31.2,
+        "First aid": 31.2,
+        "Mess": 62.4,
+        "Clinic": 31.2,
+        "Private call": 31.2,
+        "Pantry": 22.8,
+        "Linen": 22.8,
+        "Fitness kits": 22.8,
+        "Towels": 22.8,
+        "Exercise": 62.4,
+        "Wash": 31.2,
+        "WC": 31.2,
+        "Repair kits": 31.2,
+        "Returns": 31.2,
+        "Q1": 12.0,
+        "Q2": 12.0,
+        "Q3": 12.0,
+        "Q4": 12.0,
+        "Q5": 12.0,
+        "Q6": 12.0,
+        "Q7": 12.0,
+        "Q8": 12.0
+      },
+      "gaps": {
+        "shell": 1.474376373,
+        "end": 6.0,
+        "shaft": 0.8
+      },
+      "straightSideGap": 0.45,
+      "minimumSideGap": 0.0,
+      "aboveCeiling": 1.6,
+      "approaches": {
+        "width": 1,
+        "depthEachSide": 1.2,
+        "doors": {
+          "Clean kits": {
+            "centerline": [
+              [
+                -2.4,
+                16.0
+              ],
+              [
+                0.0,
+                16.0
+              ]
+            ],
+            "fixtureGap": 0.33,
+            "nearestRoom": "Clean kits",
+            "nearestBounds": [
+              -3.02,
+              14.35,
+              -1.72,
+              15.17
+            ]
+          },
+          "First aid": {
+            "centerline": [
+              [
+                0.0,
+                16.0
+              ],
+              [
+                2.4,
+                16.0
+              ]
+            ],
+            "fixtureGap": 0.33,
+            "nearestRoom": "First aid",
+            "nearestBounds": [
+              1.72,
+              14.35,
+              3.02,
+              15.17
+            ]
+          },
+          "Mess": {
+            "centerline": [
+              [
+                -2.4,
+                10.0
+              ],
+              [
+                0.0,
+                10.0
+              ]
+            ],
+            "fixtureGap": 1.014760707,
+            "nearestRoom": "Mess",
+            "nearestBounds": [
+              -4.46,
+              9.33,
+              -3.91,
+              9.88
+            ]
+          },
+          "Clinic": {
+            "centerline": [
+              [
+                0.0,
+                12.0
+              ],
+              [
+                2.4,
+                12.0
+              ]
+            ],
+            "fixtureGap": 1.85,
+            "nearestRoom": "First aid",
+            "nearestBounds": [
+              1.72,
+              14.35,
+              3.02,
+              15.17
+            ]
+          },
+          "Private call": {
+            "centerline": [
+              [
+                0.0,
+                8.0
+              ],
+              [
+                2.4,
+                8.0
+              ]
+            ],
+            "fixtureGap": 0.6253888217,
+            "nearestRoom": "Private call",
+            "nearestBounds": [
+              2.68,
+              6.41,
+              4.64,
+              6.91
+            ]
+          },
+          "Pantry": {
+            "centerline": [
+              [
+                -6.68,
+                4.8
+              ],
+              [
+                -6.68,
+                7.2
+              ]
+            ],
+            "fixtureGap": 0.7,
+            "nearestRoom": "Pantry",
+            "nearestBounds": [
+              -8.81,
+              4.37,
+              -7.88,
+              5.63
+            ]
+          },
+          "Linen": {
+            "centerline": [
+              [
+                6.68,
+                4.8
+              ],
+              [
+                6.68,
+                7.2
+              ]
+            ],
+            "fixtureGap": 0.7,
+            "nearestRoom": "Linen",
+            "nearestBounds": [
+              7.88,
+              4.37,
+              8.81,
+              5.63
+            ]
+          },
+          "Fitness kits": {
+            "centerline": [
+              [
+                -6.68,
+                -7.2
+              ],
+              [
+                -6.68,
+                -4.8
+              ]
+            ],
+            "fixtureGap": 0.35,
+            "nearestRoom": "Exercise",
+            "nearestBounds": [
+              -7.4,
+              -9.48,
+              -2.77,
+              -8.05
+            ]
+          },
+          "Towels": {
+            "centerline": [
+              [
+                6.68,
+                -7.2
+              ],
+              [
+                6.68,
+                -4.8
+              ]
+            ],
+            "fixtureGap": 0.56,
+            "nearestRoom": "Wash",
+            "nearestBounds": [
+              6.01,
+              -9.78,
+              7.65,
+              -8.26
+            ]
+          },
+          "Exercise": {
+            "centerline": [
+              [
+                -2.4,
+                -10.0
+              ],
+              [
+                0.0,
+                -10.0
+              ]
+            ],
+            "fixtureGap": 0.1382005954,
+            "nearestRoom": "Exercise",
+            "nearestBounds": [
+              -7.4,
+              -9.48,
+              -2.77,
+              -8.05
+            ]
+          },
+          "Wash": {
+            "centerline": [
+              [
+                0.0,
+                -8.0
+              ],
+              [
+                2.4,
+                -8.0
+              ]
+            ],
+            "fixtureGap": 1.032220611,
+            "nearestRoom": "Wash",
+            "nearestBounds": [
+              3.91,
+              -9.78,
+              5.55,
+              -8.26
+            ]
+          },
+          "WC": {
+            "centerline": [
+              [
+                0.0,
+                -12.0
+              ],
+              [
+                2.4,
+                -12.0
+              ]
+            ],
+            "fixtureGap": 2.184864987,
+            "nearestRoom": "Wash",
+            "nearestBounds": [
+              3.91,
+              -9.78,
+              5.55,
+              -8.26
+            ]
+          },
+          "Repair kits": {
+            "centerline": [
+              [
+                -2.4,
+                -16.0
+              ],
+              [
+                0.0,
+                -16.0
+              ]
+            ],
+            "fixtureGap": 0.33,
+            "nearestRoom": "Repair kits",
+            "nearestBounds": [
+              -3.02,
+              -17.65,
+              -1.72,
+              -16.83
+            ]
+          },
+          "Returns": {
+            "centerline": [
+              [
+                0.0,
+                -16.0
+              ],
+              [
+                2.4,
+                -16.0
+              ]
+            ],
+            "fixtureGap": 0.33,
+            "nearestRoom": "Returns",
+            "nearestBounds": [
+              1.72,
+              -17.65,
+              3.02,
+              -16.83
+            ]
+          },
+          "Q1": {
+            "centerline": [
+              [
+                -2.4,
+                4.4
+              ],
+              [
+                0.0,
+                4.4
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q1",
+            "nearestBounds": [
+              -4.98,
+              4.91,
+              -2.78,
+              5.81
+            ]
+          },
+          "Q2": {
+            "centerline": [
+              [
+                -2.4,
+                1.4
+              ],
+              [
+                0.0,
+                1.4
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q2",
+            "nearestBounds": [
+              -4.98,
+              1.91,
+              -2.78,
+              2.81
+            ]
+          },
+          "Q3": {
+            "centerline": [
+              [
+                -2.4,
+                -1.6
+              ],
+              [
+                0.0,
+                -1.6
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q3",
+            "nearestBounds": [
+              -4.98,
+              -1.09,
+              -2.78,
+              -0.19
+            ]
+          },
+          "Q4": {
+            "centerline": [
+              [
+                -2.4,
+                -4.6
+              ],
+              [
+                0.0,
+                -4.6
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q4",
+            "nearestBounds": [
+              -4.98,
+              -4.09,
+              -2.78,
+              -3.19
+            ]
+          },
+          "Q5": {
+            "centerline": [
+              [
+                0.0,
+                4.4
+              ],
+              [
+                2.4,
+                4.4
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q5",
+            "nearestBounds": [
+              2.78,
+              4.91,
+              4.98,
+              5.81
+            ]
+          },
+          "Q6": {
+            "centerline": [
+              [
+                0.0,
+                1.4
+              ],
+              [
+                2.4,
+                1.4
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q6",
+            "nearestBounds": [
+              2.78,
+              1.91,
+              4.98,
+              2.81
+            ]
+          },
+          "Q7": {
+            "centerline": [
+              [
+                0.0,
+                -1.6
+              ],
+              [
+                2.4,
+                -1.6
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q7",
+            "nearestBounds": [
+              2.78,
+              -1.09,
+              4.98,
+              -0.19
+            ]
+          },
+          "Q8": {
+            "centerline": [
+              [
+                0.0,
+                -4.6
+              ],
+              [
+                2.4,
+                -4.6
+              ]
+            ],
+            "fixtureGap": 0.1360031446,
+            "nearestRoom": "Q8",
+            "nearestBounds": [
+              2.78,
+              -4.09,
+              4.98,
+              -3.19
+            ]
+          },
+          "Smoke L1": {
+            "centerline": [
+              [
+                0.0,
+                12.8
+              ],
+              [
+                0.0,
+                15.2
+              ]
+            ],
+            "fixtureGap": 1.22,
+            "nearestRoom": "Clean kits",
+            "nearestBounds": [
+              -3.02,
+              14.35,
+              -1.72,
+              15.17
+            ]
+          },
+          "Smoke L2": {
+            "centerline": [
+              [
+                0.0,
+                -15.2
+              ],
+              [
+                0.0,
+                -12.8
+              ]
+            ],
+            "fixtureGap": 1.869662423,
+            "nearestRoom": "Repair kits",
+            "nearestBounds": [
+              -3.02,
+              -17.65,
+              -1.72,
+              -16.83
+            ]
+          }
+        },
+        "scope": "Round-ended segment against rectangular bounds of drawn fittings. Excludes doors in motion, people and tools."
+      }
+    },
+    "service": {
+      "floor": -7.4,
+      "height": 2.5,
+      "width": 12,
+      "length": 36,
+      "radius": 231.4,
+      "bounds": [
+        -6.0,
+        -18.0,
+        6.0,
+        18.0
+      ],
+      "grossArea": 432.0,
+      "transfers": [
+        [
+          0,
+          -18.8
+        ],
+        [
+          0,
+          18.8
+        ]
+      ],
+      "turnCenters": [
+        [
+          0,
+          16
+        ],
+        [
+          0,
+          -16
+        ]
+      ],
+      "lengthToFaces": 37.6,
+      "zones": {
+        "Passage": [
+          -1.2,
+          -18.0,
+          1.2,
+          18.0
+        ],
+        "P1 access": [
+          -3.0,
+          12.0,
+          -1.2,
+          18.0
+        ],
+        "P1 rack": [
+          -4.2,
+          12.0,
+          -3.0,
+          18.0
+        ],
+        "P1 chase": [
+          -6.0,
+          12.0,
+          -4.2,
+          18.0
+        ],
+        "A1 access": [
+          -3.0,
+          6.0,
+          -1.2,
+          12.0
+        ],
+        "A1 rack": [
+          -4.2,
+          6.0,
+          -3.0,
+          12.0
+        ],
+        "A1 chase": [
+          -6.0,
+          6.0,
+          -4.2,
+          12.0
+        ],
+        "G1 access": [
+          -3.0,
+          0.0,
+          -1.2,
+          6.0
+        ],
+        "G1 rack": [
+          -4.2,
+          0.0,
+          -3.0,
+          6.0
+        ],
+        "G1 chase": [
+          -6.0,
+          0.0,
+          -4.2,
+          6.0
+        ],
+        "T1 access": [
+          -3.0,
+          -6.0,
+          -1.2,
+          0.0
+        ],
+        "T1 rack": [
+          -4.2,
+          -6.0,
+          -3.0,
+          0.0
+        ],
+        "T1 chase": [
+          -6.0,
+          -6.0,
+          -4.2,
+          0.0
+        ],
+        "W1 access": [
+          -3.0,
+          -12.0,
+          -1.2,
+          -6.0
+        ],
+        "W1 rack": [
+          -4.2,
+          -12.0,
+          -3.0,
+          -6.0
+        ],
+        "W1 chase": [
+          -6.0,
+          -12.0,
+          -4.2,
+          -6.0
+        ],
+        "R1 access": [
+          -3.0,
+          -18.0,
+          -1.2,
+          -12.0
+        ],
+        "R1 rack": [
+          -4.2,
+          -18.0,
+          -3.0,
+          -12.0
+        ],
+        "R1 chase": [
+          -6.0,
+          -18.0,
+          -4.2,
+          -12.0
+        ],
+        "P2 access": [
+          1.2,
+          12.0,
+          3.0,
+          18.0
+        ],
+        "P2 rack": [
+          3.0,
+          12.0,
+          4.2,
+          18.0
+        ],
+        "P2 chase": [
+          4.2,
+          12.0,
+          6.0,
+          18.0
+        ],
+        "A2 access": [
+          1.2,
+          6.0,
+          3.0,
+          12.0
+        ],
+        "A2 rack": [
+          3.0,
+          6.0,
+          4.2,
+          12.0
+        ],
+        "A2 chase": [
+          4.2,
+          6.0,
+          6.0,
+          12.0
+        ],
+        "G2 access": [
+          1.2,
+          0.0,
+          3.0,
+          6.0
+        ],
+        "G2 rack": [
+          3.0,
+          0.0,
+          4.2,
+          6.0
+        ],
+        "G2 chase": [
+          4.2,
+          0.0,
+          6.0,
+          6.0
+        ],
+        "T2 access": [
+          1.2,
+          -6.0,
+          3.0,
+          0.0
+        ],
+        "T2 rack": [
+          3.0,
+          -6.0,
+          4.2,
+          0.0
+        ],
+        "T2 chase": [
+          4.2,
+          -6.0,
+          6.0,
+          0.0
+        ],
+        "W2 access": [
+          1.2,
+          -12.0,
+          3.0,
+          -6.0
+        ],
+        "W2 rack": [
+          3.0,
+          -12.0,
+          4.2,
+          -6.0
+        ],
+        "W2 chase": [
+          4.2,
+          -12.0,
+          6.0,
+          -6.0
+        ],
+        "R2 access": [
+          1.2,
+          -18.0,
+          3.0,
+          -12.0
+        ],
+        "R2 rack": [
+          3.0,
+          -18.0,
+          4.2,
+          -12.0
+        ],
+        "R2 chase": [
+          4.2,
+          -18.0,
+          6.0,
+          -12.0
+        ]
+      },
+      "areas": {
+        "Passage": 86.4,
+        "P1 access": 10.8,
+        "P1 rack": 7.2,
+        "P1 chase": 10.8,
+        "A1 access": 10.8,
+        "A1 rack": 7.2,
+        "A1 chase": 10.8,
+        "G1 access": 10.8,
+        "G1 rack": 7.2,
+        "G1 chase": 10.8,
+        "T1 access": 10.8,
+        "T1 rack": 7.2,
+        "T1 chase": 10.8,
+        "W1 access": 10.8,
+        "W1 rack": 7.2,
+        "W1 chase": 10.8,
+        "R1 access": 10.8,
+        "R1 rack": 7.2,
+        "R1 chase": 10.8,
+        "P2 access": 10.8,
+        "P2 rack": 7.2,
+        "P2 chase": 10.8,
+        "A2 access": 10.8,
+        "A2 rack": 7.2,
+        "A2 chase": 10.8,
+        "G2 access": 10.8,
+        "G2 rack": 7.2,
+        "G2 chase": 10.8,
+        "T2 access": 10.8,
+        "T2 rack": 7.2,
+        "T2 chase": 10.8,
+        "W2 access": 10.8,
+        "W2 rack": 7.2,
+        "W2 chase": 10.8,
+        "R2 access": 10.8,
+        "R2 rack": 7.2,
+        "R2 chase": 10.8
+      },
+      "gaps": {
+        "shell": 0.9933351842,
+        "end": 6.0,
+        "shaft": 0.8
+      },
+      "straightSideGap": 0.45,
+      "minimumSideGap": 0.0,
+      "aboveCeiling": 0.7
+    }
+  },
+  "service": {
+    "access": 1.8,
+    "rack": 1.2,
+    "drawer": 0.65,
+    "operator": 0.9,
+    "cellPitch": 1.2,
+    "cellWidth": 1,
+    "cellHeight": 0.7,
+    "bays": [
+      [
+        "P",
+        "Power",
+        "Bus 1 and storage",
+        "Bus 2 and storage"
+      ],
+      [
+        "A",
+        "Air",
+        "CO₂ removal and fan 1",
+        "CO₂ removal and fan 2"
+      ],
+      [
+        "G",
+        "Gas",
+        "O₂ supply and isolation",
+        "Gas analysis and backup"
+      ],
+      [
+        "T",
+        "Thermal",
+        "Heat exchanger 1",
+        "Heat exchanger 2"
+      ],
+      [
+        "W",
+        "Water",
+        "Potable water and tests",
+        "Condensate and recovery"
+      ],
+      [
+        "R",
+        "Returns",
+        "Spares and tool crib",
+        "Waste and containment"
+      ]
+    ]
+  },
+  "transfer": {
+    "speed": 2,
+    "liftFootprint": [
+      2.4,
+      1.8
+    ],
+    "litter": [
+      2.1,
+      0.65
+    ],
+    "waterDensity": 1000,
+    "start": 19,
+    "end": 224,
+    "travel": 205,
+    "airDensity": 1.2,
+    "pressureRiseAir": 1311.078249,
+    "pressureRiseWater": 1092565.207,
+    "initialAcceleration": 0.8334332605,
+    "deckAcceleration": 9.825739493,
+    "transverseAcceleration": 0.837758041,
+    "omega": 0.2094395102,
+    "bore": 3.6,
+    "radialGap": 0.3,
+    "litterGap": 0.1008526032
+  },
+  "water": {
+    "personDaily": 4.5,
+    "days": 30,
+    "outageDays": 3,
+    "recovery": 0.9,
+    "processed": 216.0,
+    "makeup": 21.6,
+    "nominal": 648.0,
+    "buffer": 648.0,
+    "perModule": 216.0
+  },
+  "sources": [
+    [
+      "NASA-STD-3001 Vol 2 Rev F",
+      "§§6.6, 7.1–7.11",
+      "Noise, food, exercise, hygiene, care, stowage and privacy"
+    ],
+    [
+      "NASA-STD-3001 Vol 2 Rev F",
+      "§§8.1–8.5, 8.7.5",
+      "Circulation, assisted travel, doors and lighting"
+    ],
+    [
+      "NASA-STD-3001 Vol 2 Rev F",
+      "§§9.7.4, 10.6.12–10.6.14",
+      "Service access and human control of robots"
+    ],
+    [
+      "NASA-STD-6001B Change 3",
+      "Material tests",
+      "Flammability and offgassing of candidate finishes"
+    ],
+    [
+      "NASA-CR-181617",
+      "Table 5.1-1, §5.2",
+      "Pressure and acceleration in a rotating structure"
+    ],
+    [
+      "NASA NTRS 20150009486",
+      "Artificial gravity",
+      "Evidence and research questions on adaptation to spin"
+    ],
+    [
+      "NASA NTRS 20100017014",
+      "ISS quarters",
+      "Noise reduction and airflow at the crew berth"
+    ]
+  ],
+  "drawings": [
+    {
+      "code": "400",
+      "sheet": 1,
+      "title": "Crew spaces and circulation",
+      "detail": "Register, berth allocation and distance between lift faces"
+    },
+    {
+      "code": "401",
+      "sheet": 2,
+      "title": "Transfer and deck section",
+      "detail": "Lift travel, pressure head and support deck clearances"
+    },
+    {
+      "code": "402",
+      "sheet": 3,
+      "title": "Crew deck",
+      "detail": "Private cabins, meals, hygiene, exercise, medical care and storage"
+    },
+    {
+      "code": "403",
+      "sheet": 4,
+      "title": "Service deck",
+      "detail": "Life support, equipment access and replacement of rack units"
+    },
+    {
+      "code": "404",
+      "sheet": 5,
+      "title": "Movement and habitability",
+      "detail": "Design allowances, open tests, water reserves and references"
+    },
+    {
+      "code": "411",
+      "sheet": 6,
+      "title": "A01   /   Atrium",
+      "detail": "Payload integration and route selection  •  Crew routes and work areas"
+    },
+    {
+      "code": "412",
+      "sheet": 7,
+      "title": "A02   /   Fabrication Bay",
+      "detail": "Sensor calibration and payload servicing  •  Crew routes and work areas"
+    },
+    {
+      "code": "413",
+      "sheet": 8,
+      "title": "A03   /   Library",
+      "detail": "Offline reference and anomaly review  •  Crew routes and work areas"
+    },
+    {
+      "code": "414",
+      "sheet": 9,
+      "title": "B01   /   Observation Lounge",
+      "detail": "Crew rest and remote observation  •  Crew routes and work areas"
+    },
+    {
+      "code": "415",
+      "sheet": 10,
+      "title": "B02   /   Navigation",
+      "detail": "Trajectory review and simulation  •  Crew routes and work areas"
+    },
+    {
+      "code": "416",
+      "sheet": 11,
+      "title": "B03   /   Communications",
+      "detail": "Ground liaison and delay emulation  •  Crew routes and work areas"
+    }
+  ]
+}

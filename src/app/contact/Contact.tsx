@@ -8,6 +8,10 @@ import '../../styles/contact.css';
 
 export interface ContactWords {
   title: string;
+  intro?: string;
+  invitation?: string;
+  openTo?: string;
+  seeking?: string[];
   opens?: string;
   writeNote?: string;
 }
@@ -25,6 +29,7 @@ export function Contact(): JSX.Element {
   const links = createMemo((): ContactLink[] => (state.room().status === 'ready' ? station.contact.get().links : []));
 
   let section: HTMLElement | null = null, open = false, keys = false, opener: Element | null = null, timer: ReturnType<typeof setTimeout> | undefined;
+  let field: HTMLDivElement | undefined, bounds = '', restore = 0;
   const hover: boolean[] = [], ring: boolean[] = [], placed = new WeakMap<Element, string>();
   const tell = (i: number) => station.setContactLinkState(i, { hover: !!hover[i], focusVisible: !!ring[i] });
 
@@ -43,25 +48,54 @@ export function Contact(): JSX.Element {
     if (on === open) return;
     open = on;
     clearTimeout(timer);
+    cancelAnimationFrame(restore);
     hover.length = 0; ring.length = 0;
     const box = section;
     if (!box) return;
     const held = !!document.activeElement && box.contains(document.activeElement);
     box.inert = !on;
     if (!on) {
+      field?.replaceChildren();
+      bounds = '';
+      const target = opener;
+      opener = null;
       if (!held) return;
       const now = document.activeElement;
-      if ((opener instanceof HTMLElement || opener instanceof SVGElement) && opener.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
-      else if (now instanceof HTMLElement) now.blur();
+      if ((target instanceof HTMLElement || target instanceof SVGElement) && target.isConnected && target !== document.body) {
+        target.focus({ preventScroll: true });
+        if (document.activeElement !== target) restore = requestAnimationFrame(() => {
+          if (!open && target.isConnected && document.activeElement === document.body) target.focus({ preventScroll: true });
+        });
+      } else if (now instanceof HTMLElement) now.blur();
       return;
     }
-    opener = document.activeElement;
+    if (document.activeElement !== document.body || !opener?.isConnected) opener = document.activeElement;
     const first = keys ? box.querySelector('a') : null;
-    if (first) timer = setTimeout(() => { if (open) first.focus({ preventScroll: true }); }, FIRST_FOCUS_MS);
+    if (first) timer = setTimeout(() => {
+      if (open && (document.activeElement === document.body || document.activeElement === opener)) first.focus({ preventScroll: true });
+    }, FIRST_FOCUS_MS);
+  }
+  function lettering() {
+    if (!field) return;
+    const plate = open && station.contactField();
+    if (!plate) {
+      if (field.firstChild) field.replaceChildren();
+      bounds = '';
+      return;
+    }
+    if (field.firstChild !== plate.image) field.replaceChildren(plate.image);
+    const r = plate.rect;
+    const next = [r.x, r.y, r.width, r.height].map((x) => x.toFixed(1)).join();
+    if (next === bounds) return;
+    bounds = next;
+    field.style.transform = `translate(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px)`;
+    field.style.width = `${r.width.toFixed(1)}px`;
+    field.style.height = `${r.height.toFixed(1)}px`;
   }
   function place() {
     const box = section;
     if (!box) return;
+    lettering();
     let live = false;
     for (let i = 0; i < box.children.length; i++) {
       const a = box.children[i] as HTMLElement, r = open ? station.contactLinkRect(i) : null;
@@ -82,10 +116,14 @@ export function Contact(): JSX.Element {
     addEventListener('keydown', onKey, true);
     addEventListener('pointerdown', onPointer, true);
     toggle(station.contact.get().open);
+    const remember = station.focused.subscribe((focus) => {
+      if (open) return;
+      opener = focus && station.picks.get().some(p => p.id === focus.pick && p.kind === 'contact') ? document.activeElement : null;
+    });
     const stop = station.contact.subscribe((info) => toggle(info.open));
     const unframe = station.onFrame(place);
     return () => {
-      stop(); unframe(); clearTimeout(timer);
+      stop(); remember(); unframe(); clearTimeout(timer); cancelAnimationFrame(restore);
       removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onPointer, true);
       station.setContactLinkState(null, { hover: false, focusVisible: false });
@@ -94,7 +132,9 @@ export function Contact(): JSX.Element {
 
   return (
     <Show when={words() && links().length > 0}>
-      <section id="comms" data-mode="links" aria-label={words()!.title} ref={hold}>
+      <div class="comms-ink" aria-hidden="true" ref={(el) => { field = el; }} />
+      <section id="comms" data-mode="links" aria-label={words()!.title} ref={hold}
+        aria-description={[words()?.intro, words()?.invitation, words()?.seeking?.length ? words()?.openTo : '', ...(words()?.seeking ?? [])].filter(Boolean).join(' ') || undefined}>
         {links().map((link, i) => (
           <a
             href={link.url}

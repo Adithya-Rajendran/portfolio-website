@@ -40,18 +40,12 @@ export interface Drone {
   book(): THREE.Group | null;
 }
 
-export interface CommsStandby {
-  kicker?: string;
-  invite?: string;
-}
-
 export interface CommsText {
   title: string;
   name?: string;
   links?: [string, string][];
   writeNote?: string;
   opens?: string;
-  standby?: CommsStandby;
   intro?: string;
   invitation?: string;
   openTo?: string;

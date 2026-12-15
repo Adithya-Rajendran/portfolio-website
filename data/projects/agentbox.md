@@ -1,10 +1,10 @@
 ---
 title: "Agentbox: local agent work as a reviewable branch"
 name: "Agentbox"
-summary: "A local coding-agent runner that starts from a scratch checkout and returns a branch, diff, and report. The agent container has constrained access; the launcher and model gateway remain trusted."
+summary: "I give a coding agent a fresh checkout. Agentbox returns a Git branch, a diff and a report so I can review the work before it reaches my working tree."
 order: 10
 status: active
-status_note: "Implementation and automated test tooling are public. Adversarial containment validation remains open."
+status_note: "The runner and automated checks are public. The isolation design still needs independent testing."
 types: [software, infrastructure]
 technologies: ["Python", "Docker", "MCP", "gVisor", "vLLM", "Ollama", "Git"]
 role: "Runner, launcher boundaries, and result-collection workflow"
@@ -12,9 +12,9 @@ started: 2026-01-01
 date_precision: year
 dates_approximate: false
 highlights:
-  - "Accepts one owned repository per request and returns agent work on a separate branch."
-  - "Launches agent containers with no network interface, a read-only root filesystem, dropped capabilities, and a task-scoped model gateway."
-  - "Collects results through a trusted shadow Git directory and provides a check-running tool for review."
+  - "Each task starts with a copy of one repository."
+  - "The agent has a read-only root filesystem, no network interface and a model gateway for the task."
+  - "A separate Git directory holds the patch for review."
 parameters:
   - label: "Result"
     value: "Reviewable Git branch"
@@ -29,13 +29,15 @@ links:
 ---
 ## How a task comes back
 
-I built the runner, launcher boundaries, and result collection. The agent works in a container with no network interface, a read-only root filesystem, dropped capabilities, and access to a task-scoped model gateway.
+The part I wanted to get right was the handoff. When the agent finishes, I want to inspect its changes with the Git tools I already use.
 
-A trusted shadow Git directory collects the result without executing Git hooks from the agent-controlled checkout. A separate tool runs checks on the returned branch.
+I built a launcher that gives the agent a scratch checkout in a container. The launcher drops capabilities and limits model access to the task. A separate Git directory collects the changes without running hooks from the agent’s checkout. I can run checks against the resulting branch.
 
 ## The trust boundary
 
-The Docker launcher and model bridge are trusted components. gVisor is optional and changes the kernel boundary only when installed and selected. Public smoke tests do not establish resistance to every escape or replace an independent security assessment. Returned patches still require review.
+The launcher and model gateway are trusted parts of the system. The optional gVisor runtime takes effect only when it’s installed and selected.
+
+The public tests exercise the workflow. I still review each patch, and I haven’t established how well the container would hold up against a hostile workload.
 
 ## Evidence sources
 

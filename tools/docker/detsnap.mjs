@@ -1,4 +1,5 @@
 // Deterministic snapshots for tools/detsnap.sh and the pictures tier
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 
 const [origin, out, frames, ...jobs] = process.argv.slice(2);
@@ -148,7 +149,7 @@ for (const raw of jobs) {
   p.on('requestfinished', (r) => { net.open.delete(r); last = Date.now(); });
   p.on('requestfailed', (r) => { net.open.delete(r); });
 
-  await p.goto(`${origin.replace(/\/$/, '')}/${q.replace(/^\/+/, '')}`);
+  await p.goto(roomURL(`${origin.replace(/\/$/, '')}/${q.replace(/^\/+/, '')}`));
   let lobby = false;
   for (let i = 0; i < 600 && !(lobby = await p.evaluate(() => !!window.__lobby)); i++) await new Promise((r) => setTimeout(r, 100));
   if (!lobby) { console.error('[' + name + '] window.__lobby did not appear in 60 s: not pictured'); failed = true; await ctx.close(); continue; }

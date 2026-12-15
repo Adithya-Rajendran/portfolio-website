@@ -5,7 +5,16 @@ depends: []
 ---
 # The lighting checks
 
-This reference gives the browser scripts in `tools/docker/` that check the light of the packed rooms.
+## Lens texture
+
+- `python3 tools/lens.py` makes `src/engine/lens.webp` at 512 × 288 px.
+- The tool uses `cwebp` and `dwebp` from `PATH` or `~/.local/opt/webp/bin/`.
+- The tool compares each pixel with the source before it writes the image.
+- The first row of the image goes to the bottom of the texture in WebGL.
+
+## Browser scripts
+
+The scripts in `tools/docker/` check the light of the packed rooms.
 
 Each script runs in the Playwright Docker image of the repository.
 

@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "defaults": {
+    "quality": 160,
+    "width": 1344,
+    "samples": 24,
+    "master": 256,
+    "backdrop": 4096,
+    "output": "review",
+    "run": "preview"
+  },
+  "include": [
+    "blender/device.py",
+    "blender/studies.json"
+  ],
+  "scenes": {
+    "lobby": { "title": "Atrium", "source": "build_scene", "robots": ["gantry"], "daylight": true, "telescope": false, "showcase": false },
+    "projects": { "title": "Fabrication Bay", "source": "room_projects", "robots": ["caliper"], "daylight": false, "telescope": false, "showcase": true },
+    "writing": { "title": "Library", "source": "room_writing", "robots": ["indexer"], "daylight": true, "telescope": false, "showcase": false },
+    "about": { "title": "Observation Lounge", "source": "room_about", "daylight": true, "telescope": true, "showcase": false },
+    "experience": { "title": "Navigation", "source": "room_experience", "daylight": false, "telescope": false, "showcase": false },
+    "comms": { "title": "Communications", "source": "room_comms", "daylight": true, "telescope": false, "showcase": false }
+  },
+  "variants": {
+    "arrival": [
+      { "shot": "", "suffix": "", "width": 2560 },
+      { "shot": "tall", "suffix": "-tall", "width": 1600 },
+      { "shot": "scope", "suffix": "-scope", "width": 3264 }
+    ],
+    "detail": [
+      { "shot": "crane", "id": "projects-crane", "width": 1600 },
+      { "shot": "rover", "id": "rover", "width": 2048 },
+      { "shot": "clock", "id": "clock", "width": 2048 },
+      { "shot": "compute", "id": "compute", "width": 2048 },
+      { "shot": "cloud", "id": "cloud", "width": 2048 },
+      { "shot": "wheel", "id": "wheel", "width": 2048 },
+      { "shot": "rover-view-phone", "id": "rover-view-phone", "width": 1440 },
+      { "shot": "rover-view-pad", "id": "rover-view-pad", "width": 1536 },
+      { "shot": "rover-view-book", "id": "rover-view-book", "width": 2304 },
+      { "shot": "rover-view-wide", "id": "rover-view-wide", "width": 3072 },
+      { "shot": "clock-view-phone", "id": "clock-view-phone", "width": 1440 },
+      { "shot": "clock-view-pad", "id": "clock-view-pad", "width": 1536 },
+      { "shot": "clock-view-book", "id": "clock-view-book", "width": 2304 },
+      { "shot": "clock-view-wide", "id": "clock-view-wide", "width": 3072 },
+      { "shot": "compute-view-phone", "id": "compute-view-phone", "width": 1440 },
+      { "shot": "compute-view-pad", "id": "compute-view-pad", "width": 1536 },
+      { "shot": "compute-view-book", "id": "compute-view-book", "width": 2304 },
+      { "shot": "compute-view-wide", "id": "compute-view-wide", "width": 3072 },
+      { "shot": "cloud-view-phone", "id": "cloud-view-phone", "width": 1440 },
+      { "shot": "cloud-view-pad", "id": "cloud-view-pad", "width": 1536 },
+      { "shot": "cloud-view-book", "id": "cloud-view-book", "width": 2304 },
+      { "shot": "cloud-view-wide", "id": "cloud-view-wide", "width": 3072 },
+      { "shot": "wheel-view-phone", "id": "wheel-view-phone", "width": 1440 },
+      { "shot": "wheel-view-pad", "id": "wheel-view-pad", "width": 1536 },
+      { "shot": "wheel-view-book", "id": "wheel-view-book", "width": 2304 },
+      { "shot": "wheel-view-wide", "id": "wheel-view-wide", "width": 3072 }
+    ]
+  },
+  "tasks": {
+    "build": [
+      {
+        "name": "build-{scene}",
+        "script": "blender/{source}.py",
+        "outputs": [
+          "blender/{scene}.blend",
+          "blender/{scene}.camera.json"
+        ]
+      }
+    ],
+    "test": [
+      {
+        "name": "{run}-{scene}",
+        "script": "blender/arrival.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "panels",
+          "{output}/{run}-{scene}.png",
+          "{samples}",
+          "{width}"
+        ],
+        "outputs": [
+          "{output}/{run}-{scene}.png"
+        ]
+      }
+    ],
+    "bake": [
+      {
+        "name": "light-{scene}",
+        "script": "blender/bake.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "1",
+          "{quality}"
+        ],
+        "outputs": [
+          "assets-src/{scene}/room.glb",
+          "assets-src/{scene}/scene.json"
+        ]
+      },
+      {
+        "name": "probe-{scene}",
+        "script": "blender/reflection_probe.py",
+        "blend": "blender/{scene}.blend",
+        "args": [],
+        "outputs": [
+          "assets-src/{scene}/probe.json"
+        ]
+      }
+    ],
+    "sky": [
+      {
+        "name": "planet-{scene}",
+        "script": "blender/backdrop.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "{backdrop}"
+        ],
+        "outputs": [
+          "assets-src/{scene}/tex/backdrop.webp"
+        ],
+        "enabledBy": "daylight"
+      },
+      {
+        "name": "lens-{scene}",
+        "script": "blender/backdrop.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "4096",
+          "eyepiece"
+        ],
+        "outputs": [
+          "assets-src/{scene}/tex/eyepiece.webp"
+        ],
+        "enabledBy": "telescope"
+      }
+    ],
+    "stills": [
+      {
+        "name": "master-{scene}{suffix}",
+        "script": "blender/arrival.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "panels",
+          "{output}/{scene}{suffix}.png",
+          "{master}",
+          "{width}",
+          "{shot}"
+        ],
+        "outputs": [
+          "{output}/{scene}{suffix}.png"
+        ],
+        "variants": "arrival"
+      }
+    ],
+    "studies": [
+      {
+        "name": "detail-{id}",
+        "script": "blender/arrival.py",
+        "blend": "blender/{scene}.blend",
+        "args": [
+          "panels",
+          "{output}/{id}.png",
+          "{master}",
+          "{width}",
+          "{shot}"
+        ],
+        "outputs": [
+          "{output}/{id}.png"
+        ],
+        "enabledBy": "showcase",
+        "variants": "detail"
+      }
+    ]
+  }
+}

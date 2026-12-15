@@ -143,6 +143,7 @@ describe('scene-picks', () => {
     frame();
     await view.settle();
     expect(document.activeElement, 'with no thing on the screen, focus stays in the group').toBe(item('c'));
+    expect(item('c').tabIndex).toBe(0);
     rects.set('b', box(100, 100));
     frame();
     await view.settle();
@@ -157,6 +158,38 @@ describe('scene-picks', () => {
     expect(freeSpot(200, 30, [box(0, 0, 600, 600)], 800, 600)).toEqual([608, 554, 176]);
     expect(freeSpot(200, 30, [box(0, 400, 600, 600)], 800, 600), 'a higher strip where the whole name fits comes before a narrow strip').toEqual([16, 362, 200]);
     expect(freeSpot(200, 30, [box(0, 0, 700, 600)], 800, 600)).toBe(null);
+  });
+
+  it('starts at the first thing when the camera hides the group after Escape', async () => {
+    const { view, rects, item, frame } = setup();
+    await view.keys('Tab');
+    await view.keys('End');
+    await view.keys('Escape');
+    await view.settle();
+    expect(item('c').tabIndex).toBe(0);
+    const outside = document.activeElement;
+    expect(view.root.contains(outside)).toBe(false);
+    rects.clear();
+    frame();
+    await view.settle();
+    expect(document.activeElement).toBe(outside);
+    expect(THINGS.map((t) => item(t.id).tabIndex)).toEqual([0, -1, -1]);
+    await view.keys('Tab');
+    expect(document.activeElement).toBe(item('a'));
+  });
+
+  it('keeps the tab stop on an inspected thing when the keyboard leaves the group', async () => {
+    const { view, rects, item, frame } = setup();
+    await view.keys('Tab');
+    await view.keys('Enter');
+    await view.settle();
+    item('b').blur();
+    rects.clear();
+    frame();
+    await view.settle();
+    expect(view.state.value).toBe('b');
+    expect(view.root.contains(document.activeElement)).toBe(false);
+    expect(THINGS.map((t) => item(t.id).tabIndex)).toEqual([-1, 0, -1]);
   });
 
   it('gives the tab stop to the first thing while no thing shows, and moves in the order of the things', async () => {

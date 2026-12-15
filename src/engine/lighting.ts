@@ -1,7 +1,7 @@
 // The lighting effects of the post pipeline: sun shafts through the window, depth haze, anamorphic streaks, and lens dirt, halation and colour fringe.
 import * as THREE from 'three';
 import { Q, num, uTime, VERT_CLIP } from './kit/index.ts';
-import type { Format, Post, PostEffects } from './post.ts';
+import { compilePasses, type Format, type Post, type PostEffects } from './post.ts';
 import type { RoomLight, SunState } from './types.ts';
 import { programsOf } from './programs.ts';
 
@@ -33,41 +33,6 @@ function seeded(seed: number) {
   let s = seed >>> 0;
   return () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
 }
-
-export function lensDirtParams(): THREE.DataTexture {
-  const rnd = seeded(1234567), rows = 11, cols = 140, data = new Float32Array(cols * rows * 4);
-  for (let n = 0; n < 140; n++) data.set([rnd() * 512, rnd() * 288, 3 + rnd() ** 3 * 46, 0.05 + rnd() * 0.22], n * 4);
-  for (let s = 0; s < 10; s++) {
-    const lw = 6 + rnd() * 20, x0 = rnd() * 512, y0 = rnd() * 288;
-    const cx = x0 + rnd() * 160 - 80, cy = y0 + rnd() * 90 - 45, x1 = x0 + rnd() * 240 - 120, y1 = y0 + rnd() * 120 - 60;
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16, u = 1 - t;
-      data.set([u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1, lw, 0], ((s + 1) * cols + i) * 4);
-    }
-  }
-  const t = new THREE.DataTexture(data, cols, rows, THREE.RGBAFormat, THREE.FloatType);
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
-  return t;
-}
-
-const DIRT = `uniform sampler2D tP; varying vec2 vUv;
-  void main(){
-    vec2 p = gl_FragCoord.xy; vec3 c = vec3(11.0/255.0), tint = vec3(1.0, 248.0/255.0, 236.0/255.0);
-    for (int n = 0; n < 140; n++) {
-      vec4 b = texelFetch(tP, ivec2(n, 0), 0); float d = length(p - b.xy)/b.z;
-      if (d < 1.0) c += (tint - c)*(d < 0.7 ? b.w + (b.w*0.6 - b.w)*(d/0.7) : b.w*0.6*(1.0 - (d - 0.7)/0.3));
-    }
-    for (int s = 1; s <= 10; s++) {
-      float lw = texelFetch(tP, ivec2(0, s), 0).z, best = 1e9;
-      for (int i = 0; i < 16; i++) {
-        vec2 a = texelFetch(tP, ivec2(i, s), 0).xy, e = texelFetch(tP, ivec2(i + 1, s), 0).xy - a; float len = dot(e, e);
-        float t = len > 0.0 ? clamp(dot(p - a, e)/len, 0.0, 1.0) : 0.0;
-        best = min(best, length(p - a - e*t));
-      }
-      if (best < lw*0.5) c += (vec3(1.0) - c)*0.06*min(1.0, lw*0.5 - best);
-    }
-    gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
-  }`;
 
 export function dustNoise(size = 32): THREE.Data3DTexture {
   const rnd = seeded(7654321), data = new Uint8Array(size * size * size);
@@ -168,31 +133,38 @@ const COMBINE = `uniform sampler2D t, tDepth, tWide, tDirt; uniform vec2 px, uSu
     gl_FragColor = vec4(c, crease > uCrease ? -z : z);
   }`;
 
-const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask, uMaskSoft; uniform vec2 uNF;
+const PARS = `uniform sampler2D tFx, tStreak, tDepth; uniform float uStreak, uHal, uCA, uUpK, uUpFloor, uHazeMask, uMaskSoft, uRoom; uniform vec2 uNF;
   float linZ(float d){ float zn = d*2.0 - 1.0; return 2.0*uNF.x*uNF.y/(uNF.y + uNF.x - zn*(uNF.y - uNF.x)); }
   float viewZ(vec2 uv){ return linZ(texture2D(tDepth, uv).r); }
   float open(vec2 uv){
-    if (uMaskSoft <= 0.0) return smoothstep(80.0, 200.0, viewZ(uv));
-    ivec2 n = textureSize(tDepth, 0); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p)); float m = 0.0;
-    for (int k = 0; k < 4; k++) {
-      ivec2 o = ivec2(k - 2*(k/2), k/2); vec2 b = mix(1.0 - f, f, vec2(o));
-      m += b.x*b.y*smoothstep(80.0, 200.0, linZ(texelFetch(tDepth, clamp(i + o, ivec2(0), n - 1), 0).r));
+    float m = 0.0;
+    if (uMaskSoft <= 0.0) m = smoothstep(80.0, 200.0, viewZ(uv));
+    else {
+      ivec2 n = textureSize(tDepth, 0); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
+      for (int k = 0; k < 4; k++) {
+        ivec2 o = ivec2(k - 2*(k/2), k/2); vec2 b = mix(1.0 - f, f, vec2(o));
+        m += b.x*b.y*smoothstep(80.0, 200.0, linZ(texelFetch(tDepth, clamp(i + o, ivec2(0), n - 1), 0).r));
+      }
     }
     return m;
   }
   vec3 fxAt(vec2 uv){
     ivec2 n = textureSize(tFx, 0);
-    if (texelFetch(tFx, clamp(ivec2(uv*vec2(n)), ivec2(0), n - 1), 0).a >= 0.0) return texture2D(tFx, uv).rgb;
-    float z = viewZ(uv); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
-    vec3 sum = vec3(0.0); float ws = 0.0;
-    for (int k = 0; k < 4; k++) {
-      ivec2 o = ivec2(k - 2*(k/2), k/2);
-      vec4 s = texelFetch(tFx, clamp(i + o, ivec2(0), n - 1), 0);
-      vec2 b = mix(1.0 - f, f, vec2(o));
-      float w = b.x*b.y*max(exp(-uUpK*abs(abs(s.a) - z)/max(z, 1e-3)), uUpFloor);
-      sum += s.rgb*w; ws += w;
+    vec3 sum = vec3(0.0);
+    if (texelFetch(tFx, clamp(ivec2(uv*vec2(n)), ivec2(0), n - 1), 0).a >= 0.0) sum = texture2D(tFx, uv).rgb;
+    else {
+      float z = viewZ(uv); vec2 p = uv*vec2(n) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
+      float ws = 0.0;
+      for (int k = 0; k < 4; k++) {
+        ivec2 o = ivec2(k - 2*(k/2), k/2);
+        vec4 s = texelFetch(tFx, clamp(i + o, ivec2(0), n - 1), 0);
+        vec2 b = mix(1.0 - f, f, vec2(o));
+        float w = b.x*b.y*max(exp(-uUpK*abs(abs(s.a) - z)/max(z, 1e-3)), uUpFloor);
+        sum += s.rgb*w; ws += w;
+      }
+      sum /= max(ws, 1e-6);
     }
-    return sum/max(ws, 1e-6);
+    return sum;
   }`;
 
 const COMPOSE = `
@@ -207,7 +179,11 @@ const COMPOSE = `
   #endif
   c += bl*uBloom;
   #ifdef FX_BUFFER
-  c += uHazeMask > 0.0 ? fxAt(vUv)*(1.0 - open(vUv)) : fxAt(vUv);
+  if (uRoom > 0.0) {
+    vec3 fx = fxAt(vUv);
+    if (uHazeMask > 0.0) fx *= 1.0 - open(vUv);
+    c += fx * uRoom;
+  }
   #endif
   #ifdef FX_STREAKS
   c += texture2D(tStreak, vUv).rgb*vec3(0.92, 0.96, 1.06)*uStreak;
@@ -229,7 +205,6 @@ export class Lighting implements PostEffects {
   private readonly fogA: THREE.WebGLRenderTarget;
   private readonly fogB: THREE.WebGLRenderTarget;
   private readonly depthRT: THREE.WebGLRenderTarget;
-  private readonly dirtRT: THREE.WebGLRenderTarget;
   private readonly streak: THREE.WebGLRenderTarget[];
   private readonly depthMats = new Map<THREE.Side, THREE.MeshBasicMaterial>();
   private cutMats = new WeakMap<THREE.Material, THREE.MeshBasicMaterial>();
@@ -238,13 +213,13 @@ export class Lighting implements PostEffects {
   private tagged: THREE.Scene | null = null;
   private sinceTag = 0;
   private lit: boolean | null = null;
-  private dirtReady = false;
+  private lens: HTMLImageElement | null = null;
+  private readonly prepared = new WeakMap<THREE.WebGLRenderer, Set<string>>();
   private noise: THREE.Data3DTexture | null = null;
   private readonly mShaft: THREE.ShaderMaterial;
   private readonly mCombine: THREE.ShaderMaterial;
   private readonly mStrDown: THREE.ShaderMaterial;
   private readonly mStrUp: THREE.ShaderMaterial;
-  private readonly mDirt: THREE.ShaderMaterial;
   private readonly sun: SunState = { sunVP: new THREE.Matrix4(), sunE: new THREE.Vector3(), sun: new THREE.Vector3(), portal: new THREE.Vector3(), axis: new THREE.Vector3() };
   private readonly sh = {
     tDepth: uni<THREE.Texture | null>(null), tShadow: uni<THREE.Texture | null>(null), tNoise: uni<THREE.Texture | null>(null),
@@ -261,11 +236,10 @@ export class Lighting implements PostEffects {
   };
   private readonly down = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), thr: uni(0) };
   private readonly up = { t: uni<THREE.Texture | null>(null), px: uni(new THREE.Vector2()), gain: uni(0.92) };
-  private readonly dirtU = { tP: uni<THREE.Texture | null>(null) };
   private readonly fin = {
     tFx: uni<THREE.Texture | null>(null), tStreak: uni<THREE.Texture | null>(null), tDepth: uni<THREE.Texture | null>(null),
     uStreak: uni(0.016 * num('streakk', 1)), uHal: uni(0.2 * num('halk', 1)), uCA: uni(0.006 * num('cak', 1)), uNF: uni(new THREE.Vector2(0.3, 3000)),
-    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uMaskSoft: uni(num('masksoft', 1)),
+    uUpK: this.comb.uUpK, uUpFloor: this.comb.uUpFloor, uHazeMask: this.comb.uHazeMask, uRoom: uni(1), uMaskSoft: uni(num('masksoft', 1)),
   };
   private readonly sunAt = new THREE.Vector4();
   private readonly eye = new THREE.Vector3();
@@ -277,13 +251,10 @@ export class Lighting implements PostEffects {
     const rt = (opts: THREE.RenderTargetOptions) => new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: false, ...opts });
     this.fogA = rt({ type: THREE.HalfFloatType }); this.fogB = rt({ type: THREE.HalfFloatType });
     this.depthRT = rt({ format: THREE.RedFormat, depthBuffer: true, depthTexture: new THREE.DepthTexture(2, 2) });
-    this.dirtRT = rt({ type: THREE.UnsignedByteType }); this.dirtRT.setSize(512, 288);
     this.streak = Array.from({ length: QUALITY.full.streaks }, () => rt({ ...fmt }));
-    this.comb.tDirt.value = this.dirtRT.texture;
     this.uniforms = { ...this.fin };
     this.mShaft = mat(SHAFT, this.sh);
     this.mCombine = mat(COMBINE, this.comb);
-    this.mDirt = mat(DIRT, this.dirtU);
     this.mStrDown = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr; varying vec2 vUv; ${LUMA}
       void main(){ vec3 c = (texture2D(t, vUv + vec2(-1.5*px.x, 0.0)).rgb + texture2D(t, vUv + vec2(-0.5*px.x, 0.0)).rgb
         + texture2D(t, vUv + vec2(0.5*px.x, 0.0)).rgb + texture2D(t, vUv + vec2(1.5*px.x, 0.0)).rgb)*0.25;
@@ -306,20 +277,46 @@ export class Lighting implements PostEffects {
 
   defines(): Record<string, boolean> { return this.definesAt(this.level); }
 
-  variants(): Record<string, boolean>[] {
-    return [{ ...this.definesAt('full'), FXAA: false }, { ...this.definesAt('cheap'), FXAA: true }, { ...this.definesAt('off'), FXAA: true }, { ...this.definesAt('off'), FXAA: false }];
+  fallbackVariant(fxaa = true) { return { ...this.definesAt('off'), FXAA: fxaa }; }
+
+  private variants(): Record<string, boolean>[] {
+    return [{ ...this.definesAt('full'), FXAA: false }, { ...this.definesAt('cheap'), FXAA: true }, this.fallbackVariant(), { ...this.definesAt('off'), FXAA: false }];
   }
 
   targets(): Record<string, THREE.WebGLRenderTarget[]> {
-    return { 'fx-depth': [this.depthRT], 'fx-shafts': [this.fogA], 'fx-combine': [this.fogB], 'fx-streaks': this.streak, 'fx-dirt': [this.dirtRT] };
+    return { 'fx-depth': [this.depthRT], 'fx-shafts': [this.fogA], 'fx-combine': [this.fogB], 'fx-streaks': this.streak };
   }
 
   setLevel(level: FxLevel, post: Post) {
+    if (this.level === 'full' && level === 'cheap') {
+      this.depthRT.dispose();
+      for (let i = QUALITY.cheap.streaks; i < this.streak.length; i++) this.streak[i].dispose();
+    }
     this.level = level;
+    if (this.on('lens') && !this.lens) this.loadLens();
     this.fin.uMaskSoft.value = level === 'full' ? num('masksoft', 1) : 0;
     if (level !== 'off') { const q = QUALITY[level]; this.sh.uSteps.value = q.steps; this.comb.uTaps.value = q.taps; this.comb.uEdge.value = q.edge * num('edgek', 1); }
     else this.release();
     this.apply(post);
+  }
+
+  private loadLens() {
+    if (typeof Image === 'undefined') return;
+    const image = this.lens = new Image();
+    image.decoding = 'async';
+    image.fetchPriority = 'low';
+    const ready = () => {
+      if (image !== this.lens) return;
+      const texture = new THREE.Texture(image);
+      texture.flipY = false;
+      texture.generateMipmaps = false;
+      texture.minFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      this.comb.tDirt.value = texture;
+    };
+    if (typeof image.decode !== 'function') image.onload = ready;
+    image.src = new URL('./lens.webp', import.meta.url).href;
+    if (typeof image.decode === 'function') void image.decode().then(ready, () => {});
   }
 
   setRoom(room: RoomLight | null, post: Post) {
@@ -333,8 +330,7 @@ export class Lighting implements PostEffects {
   }
 
   private release() {
-    for (const t of [this.fogA, this.fogB, this.depthRT, this.dirtRT, ...this.streak]) t.dispose();
-    this.dirtReady = false;
+    for (const t of [this.fogA, this.fogB, this.depthRT, ...this.streak]) t.dispose();
     this.size = { w: 0, h: 0, level: 'off' };
   }
 
@@ -365,22 +361,25 @@ export class Lighting implements PostEffects {
   }
 
   async precompile(renderer: THREE.WebGLRenderer) {
-    const scene = new THREE.Scene(), quad = new THREE.PlaneGeometry(2, 2), cam = new THREE.Camera();
-    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp, this.mDirt]) { const q = new THREE.Mesh(quad, m); q.frustumCulled = false; scene.add(q); }
-    const was = renderer.getRenderTarget();
-    renderer.setRenderTarget(this.fogA);
-    const done = renderer.compileAsync(scene, cam);
-    renderer.setRenderTarget(was);
-    await done;
-    quad.dispose();
+    const seen = this.prepared.get(renderer) ?? new Set<string>();
+    this.prepared.set(renderer, seen);
+    const active = new Map<string, THREE.ShaderMaterial>();
+    const use = (key: string, shader: THREE.ShaderMaterial) => { if (!seen.has(key)) active.set(key, shader); };
+    if (this.shafts()) use('shaft', this.mShaft);
+    if (this.buffer()) use('combine:' + JSON.stringify(this.mCombine.defines), this.mCombine);
+    if (this.on('streaks')) { use('down', this.mStrDown); use('up', this.mStrUp); }
+    if (!active.size) return;
+    const quad = new THREE.PlaneGeometry(2, 2);
+    try { await compilePasses(renderer, this.fogA, quad, new THREE.Camera(), active.values()); } finally { quad.dispose(); }
+    for (const key of active.keys()) seen.add(key);
   }
 
   warmSet(light: boolean) {
     const was = this.level;
     this.lit = light;
     try {
-      const variants = this.variants(), defines = (['full', 'cheap'] as const).map((level) => { this.level = level; return this.combineDefines(); });
-      return { variants, combine: this.mCombine, defines };
+      this.level = 'full';
+      return { variants: this.variants(), combine: this.mCombine, defines: this.buffer() ? [this.combineDefines()] : [] };
     } finally { this.lit = null; this.level = was; }
   }
 
@@ -400,7 +399,8 @@ export class Lighting implements PostEffects {
     const list: DepthEntry[] = [];
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      if (!this.writesDepth(o.material)) { o.layers.disable(FX_LAYER); return; }
+      const copy = o.userData.depthCopy === true && o.parent instanceof THREE.Mesh && o.geometry === o.parent.geometry && this.writesDepth(o.parent.material);
+      if (copy || !this.writesDepth(o.material)) { o.layers.disable(FX_LAYER); return; }
       o.layers.enable(FX_LAYER);
       list.push({ mesh: o, material: o.material, shown: o.visible });
     });
@@ -414,9 +414,11 @@ export class Lighting implements PostEffects {
     return all.length > 0 && all.every((m) => m.depthWrite && m.depthTest && m.visible);
   }
 
-  prepass(renderer: THREE.WebGLRenderer, scene: THREE.Scene, post: Post) {
+  prepass(renderer: THREE.WebGLRenderer, scene: THREE.Scene, post: Post, cover = 0) {
+    this.fin.uRoom.value = 1 - cover;
+    if (cover === 1) return;
     const camera = this.camera;
-    if (this.level !== 'full' || !this.buffer() || !camera) return;
+    if (post.temporal || this.level !== 'full' || !this.buffer() || !camera) return;
     this.fit(post);
     if (this.tagged !== scene || ++this.sinceTag >= 60) this.tag(scene);
     const minPx = num('depthpx', 6), k = post.scene.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
@@ -451,7 +453,7 @@ export class Lighting implements PostEffects {
     const [fw, fh] = at(q.fx); this.fogA.setSize(fw, fh); this.fogB.setSize(fw, fh);
     if (q.depth) { const [dw, dh] = at(this.comb.uHazeMask.value > 0 ? num('maskdepth', 0.5) : q.depth * num('depthk', 1)); this.depthRT.setSize(dw, dh); }
     let w = b0.width; const h = Math.max(2, b0.height >> 1);
-    for (const t of this.streak) { w = Math.max(2, w >> 1); t.setSize(w, h); }
+    for (let i = 0; i < q.streaks; i++) { w = Math.max(2, w >> 1); this.streak[i].setSize(w, h); }
   }
 
   bloom(post: Post) {
@@ -467,14 +469,9 @@ export class Lighting implements PostEffects {
 
   final(post: Post) {
     const camera = this.camera;
-    if (this.level === 'off' || !this.buffer() || !camera) return;
+    if (!this.fin.uRoom.value || this.level === 'off' || !this.buffer() || !camera) return;
     this.fit(post);
-    if (this.on('lens') && !this.dirtReady) {
-      const params = lensDirtParams(); this.dirtU.tP.value = params;
-      post._pass(this.mDirt, this.dirtRT);
-      params.dispose(); this.dirtU.tP.value = null; this.dirtReady = true;
-    }
-    const f = this.fin, cb = this.comb, b = post.bloom, depth = this.level === 'full' ? this.depthRT.depthTexture : post.scene.depthTexture;
+    const f = this.fin, cb = this.comb, b = post.bloom, depth = post.scene.depthTexture ?? this.depthRT.depthTexture;
     f.tDepth.value = depth; cb.tDepth.value = depth;
     f.uNF.value.set(camera.near, camera.far); cb.uNF.value.copy(f.uNF.value);
     cb.tWide.value = b[Math.min(2, b.length - 1)].texture;
@@ -498,9 +495,12 @@ export class Lighting implements PostEffects {
 
   dispose() {
     this.release();
+    this.lens = null;
+    this.comb.tDirt.value?.dispose();
+    this.comb.tDirt.value = null;
     for (const m of this.depthMats.values()) m.dispose();
     for (const m of this.cutList) m.dispose();
     this.noise?.dispose();
-    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp, this.mDirt]) m.dispose();
+    for (const m of [this.mShaft, this.mCombine, this.mStrDown, this.mStrUp]) m.dispose();
   }
 }

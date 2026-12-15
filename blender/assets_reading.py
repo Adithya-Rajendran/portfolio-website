@@ -15,7 +15,7 @@ def a_bay(M=I4, grp='props', s=1, tier=0, shelves=True, L=3.0, rows=6, ends=(Fal
     X = lambda a: -s * a; z0 = 0.14 if tier == 0 else 0.12; top = z0 + (rows - 1) * 0.62 + 0.2
     def bx(n, a, b, y0, y1, zz0, zz1, m, **kw): box(n, X(a), X(b), y0, y1, zz0, zz1, m, grp, M=M, **kw)
     out = lambda k: (-k * PROUD * ends[0], L + k * PROUD * ends[1])
-    if tier == 0: bx('bay_plinth', 0, 0.5, *out(1), 0, 0.14, 'wood'); bx('bay_plinth_cap', 0, 0.53, *out(2), 0.12, 0.15, 'wood_l', bevel=0.006)
+    if tier == 0 and shelves: bx('bay_plinth', .012, 0.5, .007, L - .007, .003, .14, 'wood'); bx('bay_plinth_cap', 0, 0.53, *out(2), 0.12, 0.15, 'wood_l', bevel=0.006)
     if shelves:
         bx('bay_back', 0, 0.04, 0.1, L - 0.1, z0, top, 'wood_d')
         for k in range(rows):
@@ -276,17 +276,18 @@ def _reading_patch(bm, points, *, smooth=True, accent_cols=()):
             f.material_index = int(i in accent_cols)
 
 
-def _folio_paper():
-    if 'folio_paper' not in MAT:
-        m = mat('folio_paper', (.82,.76,.65), .86)
+def _folio_paper(print_file):
+    name = 'folio_paper' if print_file == 'field-folio.png' else 'observer_paper'
+    if name not in MAT:
+        m = mat(name, (.82,.76,.65), .86)
         nt = m.node_tree; coord = nt.nodes.new('ShaderNodeAttribute'); coord.attribute_name = 'folio_xy'
-        tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(os.path.join(HERE,'textures_dl','field-folio.png'),check_existing=True)
+        tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(os.path.join(HERE,'textures_dl',print_file),check_existing=True)
         tex.extension = 'EXTEND'; nt.links.new(coord.outputs['Vector'],tex.inputs['Vector'])
         nt.links.new(tex.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
-    return 'folio_paper'
+    return name
 
 
-def a_openbook(M=I4, grp='props'):
+def a_openbook(M=I4, grp='props', print_file='field-folio.png', marker=True):
     material = random.choice(BOOKS)
     random.choice(BOOKS)
     for d in (-1, 1):
@@ -323,13 +324,14 @@ def a_openbook(M=I4, grp='props'):
         for a,b in zip(grid,grid[1:]):
             for j in range(len(vs)-1):
                 corners=(a[j],b[j],b[j+1],a[j+1]); sheet.faces.new(corners if d>0 else corners[::-1]).smooth=True
-        finish('printed_leaf',sheet,_folio_paper(),'folio',M=M,keep_normals=True)
+        finish('printed_leaf',sheet,_folio_paper(print_file),'folio',M=M,keep_normals=True)
         for v in (-1, 1):
             _reading_patch(pages, [[leaf(d, u, v, f, r) for u in us] for f, r in rim], smooth=False)
         for u in (0, 1):
             _reading_patch(pages, [[leaf(d, u, v, f, r) for v in vs] for f, r in rim], smooth=False)
         finish('open_pages', pages, 'paper', grp, M=M)
 
+    if not marker: return
     ribbon = bmesh.new()
     path = []
     for i in range(12):

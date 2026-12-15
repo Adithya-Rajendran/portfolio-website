@@ -1,11 +1,12 @@
 // WebKit load check that counts lost WebGL contexts
+import { roomURL } from './roompath.mjs';
 import { webkit } from 'playwright';
 const [url, w = 1280, h = 720] = process.argv.slice(2);
 const b = await webkit.launch(); const p = await b.newPage({ viewport: { width: +w, height: +h } });
 p.on('console', (m) => console.log(`[${m.type()}]`, m.text().slice(0, 300)));
 p.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await p.addInitScript(() => { window.__lost = 0; addEventListener('webglcontextlost', () => window.__lost++, true); });
-await p.goto(url);
+await p.goto(roomURL(url));
 await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 300000 });
 await p.waitForTimeout(6000);
 console.log(JSON.stringify(await p.evaluate(() => { const L = window.__lobby, gl = L.renderer.getContext();

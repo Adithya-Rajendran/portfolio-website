@@ -54,10 +54,11 @@ export function block(b: Block): El {
     case 'h':
       return b.level === 2 ? <h2 id={b.id}>{inline(b.nodes)}</h2> : <h3 id={b.id}>{inline(b.nodes)}</h3>;
     case 'pre':
-      return <pre data-lang={b.lang}><code>{b.code}</code></pre>;
+      return <pre data-lang={b.lang} tabindex="0"><code>{b.code}</code></pre>;
     case 'figure':
       return (
-        <figure><img src={b.src} width={b.width} height={b.height} alt={b.alt} loading="lazy" decoding="async" />{b.caption ? <figcaption>{inline(b.caption)}</figcaption> : null}</figure>
+        <figure><img sizes={b.sizes} srcset={b.srcset} src={b.src} width={b.width} height={b.height} alt={b.alt}
+          loading="lazy" decoding="async" />{b.caption ? <figcaption>{inline(b.caption)}</figcaption> : null}</figure>
       );
     case 'quote':
       return <blockquote>{lines(b.paras.map((p) => <p>{inline(p)}</p>))}</blockquote>;

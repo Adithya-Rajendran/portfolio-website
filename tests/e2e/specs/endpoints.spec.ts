@@ -1,8 +1,9 @@
 // End-to-end spec for the static endpoints
 import type { APIRequestContext, APIResponse } from '@playwright/test';
+import { SITE as published } from '../../../src/pages/site/paths.ts';
 import { expect, test } from '../fixtures/site.ts';
 
-const SITE = process.env.SITE || 'https://adithya-rajendran.com';
+const SITE = process.env.SITE || published;
 
 const unxml = (s: string) =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
@@ -108,6 +109,19 @@ test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match',
   expect(sitemap.includes('<urlset'), 'sitemap.xml has <urlset>').toBe(true);
   expect(robots.includes(`Sitemap: ${SITE}/sitemap.xml`), 'robots.txt names sitemap').toBe(true);
 
+  const records: Array<{ path: string; url: string; kind: string; title: string; markdown: string }> =
+    await (await getEndpoint(request, '/pages.json', /^application\/json/)).json();
+  const fullText = await (await getEndpoint(request, '/llms-full.txt', /^text\/plain/)).text();
+  for (const page of records) {
+    expect(page.url).toBe(SITE + page.path);
+    expect(page.title.trim(), page.path).not.toBe('');
+    expect(page.markdown.startsWith('# '), page.path).toBe(true);
+    expect(page.markdown, page.path).toContain('[Original page](' + page.url + ')');
+    const markdown = await (await getEndpoint(request, page.path + 'index.md', /^text\/markdown/)).text();
+    expect(markdown.trim(), page.path).toBe(page.markdown.trim());
+    expect(fullText, page.path).toContain(markdown.trim());
+  }
+
   const cv = llms.match(/\]\((\S+\/resume\/[^)\s]+)\)/)?.[1];
   expect(cv, 'llms.txt has a résumé link').toBeTruthy();
   const cvRes = await getEndpoint(request, localPath(cv!), /^application\/pdf/, 'résumé');
@@ -134,7 +148,7 @@ test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match',
   ] as const) {
     for (const u of new Set(list)) {
       const type =
-        what === 'feed article' && /\.webp$/.test(u)
+        what === 'feed article' && u.endsWith('.webp')
           ? /^image\/webp/
           : /\/$|\?/.test(u) && !/\.\w+$/.test(u)
             ? /^text\/html/
@@ -176,12 +190,44 @@ test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match',
   }
 
   const posts = links.filter((u) => /\/blog\/[^/]+\/$/.test(u));
-  const rooms = ['/', '/blog/', '/about/', '/portfolio/', '/experience/', '/contact/'].map((p) => SITE + p);
+  const rooms = ['/', '/blog/', '/about/', '/portfolio/', '/experience/', '/contact/', '/station/'].map((p) => SITE + p);
   const projects = portfolio.projects.map((p: { url: string }) => SITE + p.url);
   for (const u of new Set([...posts, ...rooms, ...projects])) {
     expect(locs.includes(u), `sitemap includes ${u}`).toBe(true);
   }
+  expect(records.map((r) => r.url).sort(), 'each public page has a Markdown record').toEqual([...locs].sort());
   for (const u of locs) {
     expect(rooms.includes(u) || posts.includes(u) || projects.includes(u), `sitemap entry ${u} is a known page`).toBe(true);
+  }
+});
+
+async function arrivalSet(request: APIRequestContext, prefix: string, widths: number[]) {
+  for (const width of widths) {
+    const base = `/arrival/${prefix}-${width}`;
+    const avif = await getEndpoint(request, base + '.avif', /^image\/avif/);
+    const webp = await getEndpoint(request, base + '.webp', /^image\/webp/);
+    expect((await avif.body()).toString('ascii', 4, 12), base + '.avif').toBe('ftypavif');
+    expect((await webp.body()).toString('ascii', 8, 12), base + '.webp').toBe('WEBP');
+  }
+}
+
+test('the room transitions have every image format and screen size', async ({ request, siteData }) => {
+  const shots: Record<string, number[]> = { scope: [1536, 2304, 3072], tall: [720, 1080, 1536], crane: [720, 1080, 1536] };
+  for (const room of Object.keys(siteData.content.rooms)) {
+    await getEndpoint(request, `/arrival/${room}-960.webp`, /^image\/webp/);
+    for (const [kind, widths] of Object.entries(shots)) {
+      if (kind === 'crane' && room !== 'projects') continue;
+      await arrivalSet(request, room + '-' + kind, widths);
+    }
+  }
+});
+
+test('all five exhibits have every responsive arrival image and the WebP fallback', async ({ request }) => {
+  const crops = { phone: [576, 900, 1296], pad: [768, 1080, 1536], book: [960, 1440, 2048], wide: [1280, 1920, 2560] };
+  for (const model of ['rover', 'clock', 'compute', 'cloud', 'wheel']) {
+    const fallback = `/arrival/${model}-960.webp`;
+    const file = await getEndpoint(request, fallback, /^image\/webp/);
+    expect((await file.body()).toString('ascii', 8, 12), fallback).toBe('WEBP');
+    for (const [crop, widths] of Object.entries(crops)) await arrivalSet(request, model + '-view-' + crop, widths);
   }
 });

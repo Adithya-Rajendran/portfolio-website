@@ -1,4 +1,5 @@
 // Records consecutive frames of room states and measures their frame-to-frame flicker (tools/ci/run.sh script edgeflicker.mjs).
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 
@@ -149,7 +150,7 @@ const IDPASS = async ([x, y, w, h, f]) => {
       st.list.push({ o, p, name: (o.name || '?') + (o.userData.grp ? ':' + o.userData.grp : '') });
     });
   }
-  for (const e of st.list) e.p.matrix.copy(e.o.matrixWorld), e.p.matrixWorld.copy(e.o.matrixWorld);
+  for (const e of st.list) { e.p.matrix.copy(e.o.matrixWorld); e.p.matrixWorld.copy(e.o.matrixWorld); }
   const sx = W0 / innerWidth, sy = H0 / innerHeight, X = Math.floor(x * sx), Y = Math.floor(y * sy), Wd = Math.max(1, Math.round(w * sx)), Hd = Math.max(1, Math.round(h * sy));
   const prevRT = r.getRenderTarget(), prevClear = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevAuto = r.autoClear;
   r.setRenderTarget(st.rt); r.setClearColor(0x000000, 0); r.autoClear = true; r.clear(); r.render(st.scene, cam);
@@ -179,7 +180,7 @@ const IDSUM = () => {
   const byKind = {}; for (const r of rows) { const k = r.kind.replace(/~.*/, ''); byKind[k] ??= { pairs: 0, flips: 0, px: 0 }; byKind[k].pairs++; byKind[k].flips += r.flips; byKind[k].px += r.px; }
   for (const k in byKind) byKind[k].perPx = +(byKind[k].flips / Math.max(1, byKind[k].px)).toFixed(2);
   const top = rows.filter((r) => r.kind !== 'adjacent').sort((a, b) => b.flips - a.flips).slice(0, 12);
-  const topByKind = {}; for (const r of rows.sort((a, b) => b.flips - a.flips)) { const k = r.kind.replace(/~.*/, ''); if (k === 'adjacent') continue; (topByKind[k] ??= []).length < 6 && topByKind[k].push(r); }
+  const topByKind = {}; for (const r of rows.sort((a, b) => b.flips - a.flips)) { const k = r.kind.replace(/~.*/, ''); if (k === 'adjacent') continue; if ((topByKind[k] ??= []).length < 6) topByKind[k].push(r); }
   return { size: [st.Wd, st.Hd], at: [st.X, st.Y], frames: st.frames, byKind, top, topByKind };
 };
 const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -202,7 +203,7 @@ for (const raw of jobs) {
   p.on('pageerror', (e) => { console.log('[' + name + '] pageerror', e.message); failed = true; });
   let inflight = 0, last = Date.now();
   p.on('request', () => { inflight++; last = Date.now(); }); p.on('requestfinished', () => { inflight--; last = Date.now(); }); p.on('requestfailed', () => { inflight--; });
-  await p.goto(origin + '/' + q.replace(/^\/+/, ''));
+  await p.goto(roomURL(origin + '/' + q.replace(/^\/+/, '')));
   for (let i = 0; i < 600 && !(await p.evaluate(() => !!window.__lobby)); i++) await new Promise((r) => setTimeout(r, 100));
   while (inflight > 0 || Date.now() - last < 1500) await new Promise((r) => setTimeout(r, 100));
   if (real) {

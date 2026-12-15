@@ -1,6 +1,6 @@
 // Check of the packed lighting from the same physical points in each camera
 import { chromium } from 'playwright';
-import { ROOM_PATH } from './roompath.mjs';
+import { ROOM_PATH, roomURL } from './roompath.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import { streamAbort } from './reqfail.mjs';
@@ -13,7 +13,7 @@ try {
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text());}); p.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
   async function load(room,params={}){
     const u=new URL(base);u.pathname=ROOM_PATH[room];u.search=new URLSearchParams({shot:'hero',lightcheck:1,scale:1,tier:1,roll:120,chand:0,grain:0,bloom:0,vig:0,skip:'dust',...params});
-    await p.goto(u.href);await p.waitForFunction(r=>window.__lobby?.mode().room===r&&document.querySelector('#loader.done'),room,{timeout:120000});
+    await p.goto(roomURL(u.href));await p.waitForFunction(r=>window.__lobby?.mode().room===r&&document.querySelector('#loader.done'),room,{timeout:120000});
   }
   async function save(result){
     if(result.images&&out){await mkdir(out,{recursive:true});for(const [k,v] of Object.entries(result.images))await writeFile(`${out}/${k}.png`,Buffer.from(v.split(',')[1],'base64'));}

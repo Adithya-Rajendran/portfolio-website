@@ -78,6 +78,13 @@ links:
 
 Each string that is not in the three lists of sentences is plain text, and the page shows it as it is, with `*` and `_`.
 
+## Images for links
+
+- `node tools/social.mjs public/arrival/cards --portfolio` makes a JPEG for each project, each room, the home page and the station.
+- The command uses Chromium and the images in `public/arrival/`.
+- If you change a project title, the file name of the JPEG changes.
+- The page uses the cover image for links if there is no JPEG for the title.
+
 ## Links
 
 A link has `label` and `kind`, which are necessary, and one field from this table.

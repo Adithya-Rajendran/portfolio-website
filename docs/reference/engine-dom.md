@@ -17,8 +17,10 @@ document\.|querySelector|innerHTML|classList|(^|[^.\w])addEventListener\(|(windo
 
 | File | Lines | Use | Until |
 |---|---|---|---|
-| `src/engine/kit/canvas.ts` | 1 | A 2D canvas for the texture of a label, a book, a wall screen, the reader, the receive way or Comms | - |
-| `src/engine/hologram.ts` | 1 | A 2D canvas for an image of the hologram | - |
+| `src/engine/kit/canvas.ts` | 1 | A 2D canvas for the texture of a label, a book, a book cover, the reader, the receive way or Comms | - |
+| `src/engine/room/streaming.ts` | 1 | The `data-handheld` attribute for small screens | - |
+| `src/engine/room/textures.ts` | 1 | The state of the tab and the `browse` class for texture requests | - |
+| `src/engine/station.ts` | 1 | The `browse` class when the station starts a frame | - |
 
 ## Other uses of the browser
 
@@ -26,7 +28,8 @@ The regex does not find these uses of the browser in `src/engine/`:
 
 - `requestAnimationFrame` and `localStorage` in `src/engine/station.ts`.
 - `matchMedia` for reduced motion in `kit/motion.ts`.
-- `navigator` in `context.js` and `room/textures.ts`.
-- `new Image()` in `hologram.ts`.
+- `navigator` in `context.js`, `room/streaming.ts` and `room/textures.ts`.
+- `localStorage` and the `arcadia:quality` event in `room/streaming.ts`.
 - `location` in `dev.js` and `comms.ts`.
+- `Image` and `decode()` in `lighting.ts`.
 - On the canvas: the `webglcontextlost` listener and `style.cursor`.

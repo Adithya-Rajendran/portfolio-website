@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 
 export const SANS = '"Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif';
-export const SANS_LABEL = '"Helvetica Neue", "Segoe UI", Arial, sans-serif';
+export const SANS_LABEL = '"Space Grotesk", "Helvetica Neue", "Segoe UI", Arial, sans-serif';
 export const SERIF = 'Georgia, "Times New Roman", serif';
-export const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+export const MONO = '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 export function canvas2d(width = 300, height = 150): CanvasRenderingContext2D {
   const c = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');

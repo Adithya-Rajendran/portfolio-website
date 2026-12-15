@@ -1,173 +1,60 @@
 {
-  "brand": "ARK AURORA",
-  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  THE CATALOGUE", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "progress": "How far this is read", "notes": "Notes", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
+  "brand": "Arcadia Station",
+  "reader": { "read": "READ", "scanning": "SCANNING", "receiving": "RECEIVING", "label": "What is being read", "back": "CLOSE", "backToCatalogue": "←  All notes", "contents": "CONTENTS", "copy": "COPY", "copied": "COPIED", "copyCode": "Copy this code", "progress": "How far this is read", "notes": "Notes", "failed": "This could not be opened.", "readThis": "Read what this shows", "ready": "{place} IS READY", "offer": "THIS CAN BE READ IN {place}", "enter": "READ IT THERE  →" },
   "display": {
     "read": "READ", "inspect": "INSPECT", "open": "OPEN", "write": "WRITE", "enter": "ENTER", "stops": "{n} STOPS", "sealed": "SEALED",
     "catalogue": "CATALOGUE", "choose": "CHOOSE A VOLUME", "exhibit": "EXHIBIT",
-    "hint": { "pointer": "MOVE TO LOOK AROUND  ·  CLICK TO INSPECT  ·  ← → TO TOUR  ·  V TO SWITCH THE VIEW", "touch": "TAP TO INSPECT" }
+    "hint": { "pointer": "Choose a marker to explore   ·   ← → to tour", "touch": "Tap a marker to explore" }
   },
   "agent": { "enabled": true },
   "credit": "Earth imagery: NASA Blue Marble / Black Marble",
-  "depart": "03:47:12",
-  "live": {
-    "aboard": { "from": 6214, "per": 0.3333, "max": 10000 },
-    "received": { "from": 41207316, "per": 37 }
-  },
   "rooms": {
     "lobby": {
       "path": "/",
-      "nav": "HOME",
-      "title": "Ark Aurora — Embarkation Hall",
-      "loading": "DOCKING",
+      "nav": "ATRIUM",
+      "title": "Adithya Rajendran — Arcadia Station",
+      "loading": "ENTERING THE ATRIUM",
       "close": "THE OCULUS",
       "credit": true,
-      "kicker": "ARCADIA STATION · RING 04 · ATRIUM",
-      "headline": ["We go", "for all of us."],
-      "sub": ["{name}  ·  {headline}"],
-      "facts": [["DESTINATION", "PROXIMA CENTAURI b"], ["CREW", "10,000 · 193 NATIONS"], ["BELOW US", "EARTH · 717 KM"]],
-      "screens": {
-        "footer": "ARCADIA STATION  ·  EMBARKATION HALL  ·  RING 04",
-        "inspect": false,
-        "list": [
-          {
-            "layout": "board", "title": "ARK AURORA  ·  DEPARTURE", "tag": "FLIGHT 001",
-            "label": "T-MINUS", "clock": "{tminus}", "status": "NOW BOARDING  ·  GROUP C  ·  LIFTS 3 – 6",
-            "rows": [["DESTINATION", "PROXIMA CENTAURI b"], ["DISTANCE", "4.24 LIGHT-YEARS"], ["CREW", "10,000 · 193 NATIONS"]]
-          },
-          {
-            "layout": "messages", "title": "MESSAGES FROM HOME", "tag": "LIVE",
-            "label": "RECEIVED TODAY", "count": "{received}", "note": "8.2 BILLION PEOPLE  ·  ONE CREW",
-            "items": [
-              ["Come back with stories.", "LAGOS"],
-              ["Plant something green for us.", "KYOTO"],
-              ["Grandpa says: check the airlock twice.", "REYKJAVÍK"],
-              ["We will keep the lights on.", "SÃO PAULO"],
-              ["Name a mountain after her.", "KATHMANDU"],
-              ["You carry all of us. Travel well.", "NAIROBI"],
-              ["Class 4B is watching the launch!", "AUCKLAND"],
-              ["Find us a second home.", "MUMBAI"],
-              ["Proud of you. Always.", "MONTRÉAL"],
-              ["Send pictures of the new sky.", "CAIRO"],
-              ["Go gently. Come home if you can.", "WARSAW"],
-              ["Take the old songs with you.", "ULAANBAATAR"]
-            ]
-          },
-          {
-            "layout": "rows", "title": "WHAT WE CARRY", "tag": "MANIFEST",
-            "line": "So that there is always a tomorrow.",
-            "rows": [
-              ["SEED VAULT", "1,204,000 SPECIES"],
-              ["GENOME ARCHIVE", "8.9 MILLION"],
-              ["LIBRARY", "EVERY BOOK EVER SCANNED"],
-              ["LANGUAGES", "7,164 · ALL OF THEM"],
-              ["CREW", "10,000 VOLUNTEERS", "amber"]
-            ]
-          },
-          {
-            "layout": "roster", "title": "BOARDING  ·  GROUP C", "tag": "LIFT 04",
-            "head": ["NAME", "FROM", "ROLE", "STATUS"], "states": ["ABOARD", "AT LIFT", "CHECK-IN"], "count": "{aboard} OF 10,000 ABOARD",
-            "people": [
-              ["Amara Okafor", "LAGOS", "AGRONOMIST"],
-              ["Kenji Watanabe", "OSAKA", "REACTOR ENG."],
-              ["Sofía Ramírez", "BOGOTÁ", "PAEDIATRICIAN"],
-              ["Arjun Mehta", "PUNE", "TEACHER"],
-              ["Ingrid Solberg", "TROMSØ", "NAVIGATOR"],
-              ["Tāne Parata", "ROTORUA", "HYDROLOGIST"],
-              ["Leila Haddad", "BEIRUT", "ARCHIVIST"]
-            ]
-          },
-          {
-            "layout": "bars", "title": "ARK AURORA  ·  READINESS", "tag": "ALL SYSTEMS",
-            "figure": "ship", "captions": ["DRIVE", "HABITAT RINGS", "SHIELD", "1,480 m"],
-            "bars": [
-              ["FUSION DRIVE", 1, "READY"],
-              ["LIFE SUPPORT", 1, "NOMINAL"],
-              ["HYDROPONICS", 0.98, "98%"],
-              ["WATER  ·  94 YEARS", 1, "SEALED"],
-              ["CREW ABOARD", "aboard", "{aboard}"]
-            ]
-          },
-          {
-            "layout": "rows", "title": "THE CROSSING", "tag": "SOL  →  PROXIMA",
-            "figure": "crossing", "captions": ["SOL", "HOME", "PROXIMA CENTAURI b", "NEW HOME"],
-            "rows": [
-              ["DISTANCE", "4.24 LIGHT-YEARS  ·  40 TRILLION KM"],
-              ["CRUISE SPEED", "4.5% OF LIGHT"],
-              ["ARRIVAL", "IN 94 YEARS  ·  FOUR GENERATIONS", "amber"]
-            ]
-          }
-        ]
-      },
+      "kicker": "A01   /   ATRIUM",
+      "headline": ["Adithya Rajendran"],
+      "sub": ["{headline}", "Cloud infrastructure and intelligent robotics"],
+      "facts": [["ORBIT", "717 KM"], ["SPIN", "2 RPM"], ["DECK", "1.00 G"]],
+      "screens": { "footer": "", "list": [] },
       "hologram": {
-        "station": ["ARCADIA STATION", "ORBIT 717 KM  ·  YOU ARE HERE"],
-        "destination": ["PROXIMA CENTAURI b", "4.24 LIGHT-YEARS  ·  94 YEARS"],
-        "relay": ["RELAY CONSTELLATION", "24 SATELLITES  ·  LINK NOMINAL"],
-        "moon": ["LUNA", "384,400 KM  ·  WAYPOINT 01"],
-        "panel": {
-          "title": "MISSION OVERVIEW", "accent": 3,
-          "rows": [
-            ["VESSEL", "ARK AURORA"],
-            ["CREW", "10,000"],
-            ["ORIGIN", "EARTH  ·  SOL III"],
-            ["DESTINATION", "PROXIMA b"],
-            ["DISTANCE", "4.24 LY"],
-            ["CRUISE", "0.045 c"],
-            ["TRANSIT", "94 YEARS"]
-          ]
-        },
-        "cities": [
-          ["LAGOS", 6.5, 3.4], ["KYOTO", 35.0, 135.8], ["SÃO PAULO", -23.5, -46.6], ["NAIROBI", -1.3, 36.8],
-          ["MUMBAI", 19.1, 72.9], ["MONTRÉAL", 45.5, -73.6], ["CAIRO", 30.0, 31.2], ["REYKJAVÍK", 64.1, -21.9],
-          ["AUCKLAND", -36.8, 174.8], ["WARSAW", 52.2, 21.0], ["BOGOTÁ", 4.7, -74.1], ["ULAANBAATAR", 47.9, 106.9]
-        ]
+        "station": ["ARCADIA", "ORBITAL ROBOTICS LAB"],
+        "title": "STATION DESIGN"
       }
     },
     "about": {
       "path": "/about/",
       "nav": "ABOUT",
       "title": "About — Observation Lounge",
-      "loading": "DIMMING LIGHTS",
+      "loading": "ENTERING THE LOUNGE",
       "close": "THE WINDOW",
       "credit": true,
-      "kicker": "RING 04 · COMPARTMENT 6 · OBSERVATION LOUNGE",
-      "headline": ["The view", "from here."],
+      "kicker": "B01   /   OBSERVATION LOUNGE",
+      "headline": ["About me"],
       "sub": ["{headline}  ·  {location}"],
-      "cta": "ABOUT ME  →", "ctaReads": "/about/",
-      "exhibits": [{ "url": "/about/", "name": "THE BOOK ON THE TABLE", "flat": true }],
-      "facts": [["ROOM", "ABOUT"], ["BELOW US", "EARTH · 717 KM"]],
-      "screens": {
-        "inspect": false,
-        "footer": "ARCADIA STATION  ·  OBSERVATION LOUNGE",
-        "tag": "LOUNGE",
-        "list": [
-          { "layout": "placard", "title": "ABOUT", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "CURRENTLY ASKING", "name": "", "meta": "", "lines": ["", ""] }
-        ]
-      }
+      "cta": "Read my bio", "ctaReads": "/about/",
+      "exhibits": [{ "url": "/about/", "name": "Field book", "flat": true }],
+      "facts": [["DECK", "B01"], ["BELOW US", "EARTH · 717 KM"]],
+      "screens": { "footer": "", "list": [] }
     },
     "projects": {
       "path": "/portfolio/", "place": "THE FABRICATION BAY",
       "nav": "PROJECTS",
-      "title": "Projects — Fabrication Bay 02",
+      "title": "Projects — Fabrication Bay",
       "loading": "OPENING BAY",
-      "close": "THE CRANE",
-      "kicker": "RING 04 · COMPARTMENT 2 · FABRICATION BAY",
-      "headline": ["Things", "I've built."],
-      "sub": [],
-      "cta": "ALL {count} PROJECTS  →", "ctaReads": "/portfolio/",
-      "exhibits": ["driving-detection-evaluation", "robot-scene-memory", "gb10-memory-guard", "homelab", "local-coding-agent-benchmarks"],
-      "facts": [["ROOM", "PROJECTS"], ["IN THE BAY", "{shown} OF {count}"]],
-      "screens": {
-        "footer": "ARCADIA STATION  ·  FABRICATION BAY 02",
-        "tag": "BAY 02",
-        "inspect": false,
-        "list": [
-          { "layout": "placard", "title": "PROJECT", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "PROJECT", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "PROJECT", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "PROJECT", "name": "", "meta": "", "lines": ["", ""] }
-        ]
-      }
+      "hint": { "pointer": "Choose Object memory to find the clock   ·   ← → to tour", "touch": "Tap Object memory to find the clock", "until": "/portfolio/robot-scene-memory/" },
+      "close": "THE INTEGRATION STAND",
+      "kicker": "A02   /   FABRICATION BAY",
+      "headline": ["Projects"],
+      "sub": ["Perception experiments, local AI and the infrastructure behind them."],
+      "cta": "All {count} projects", "ctaReads": "/portfolio/",
+      "exhibits": ["driving-detection-evaluation", "robot-scene-memory", "local-coding-agent-benchmarks", "homelab", "personal-website"],
+      "facts": [["DECK", "A02"], ["IN THE BAY", "{shown} OF {count}"]],
+      "screens": { "footer": "", "list": [] }
     },
     "experience": {
       "path": "/experience/",
@@ -175,23 +62,14 @@
       "title": "Experience — Navigation",
       "loading": "PLOTTING ROUTE",
       "close": "THE MAP",
-      "kicker": "RING 04 · COMPARTMENT 1 · NAVIGATION",
-      "headline": ["A trajectory", "of building."],
-      "sub": [],
-      "hint": { "pointer": "DRAG TO TURN THE MAP  ·  CLICK A STATION TO INSPECT", "touch": "SWIPE TO TURN THE MAP", "until": "turn" },
+      "kicker": "B02   /   NAVIGATION",
+      "headline": ["Experience"],
+      "sub": ["From deploying private clouds at Canonical to studying perception at San José State."],
+      "cta": "View experience", "ctaReads": "/experience/",
+      "hint": { "pointer": "Drag to turn the map   ·   Choose a marker", "touch": "Swipe to turn the map", "until": "turn" },
       "now": "NOW", "models": ["elevator", "torus", "cylinders", "ramjet", "dyson", "warp"],
-      "facts": [["ROOM", "EXPERIENCE"], ["STATIONS", "{since} – NOW"]],
-      "screens": {
-        "footer": "ARCADIA STATION  ·  NAVIGATION",
-        "tag": "ROUTE LOG",
-        "inspect": false,
-        "list": [
-          { "layout": "placard", "title": "STATION", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "STATION", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "STATION", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "STATION", "name": "", "meta": "", "lines": ["", ""] }
-        ]
-      },
+      "facts": [["DECK", "B02"], ["STATIONS", "{since} – NOW"]],
+      "screens": { "footer": "", "list": [] },
       "stations": []
     },
     "writing": {
@@ -201,13 +79,14 @@
       "loading": "LIGHTING THE LAMPS",
       "close": "THE WINDOW",
       "credit": true,
-      "kicker": "RING 04 · BOW · LIBRARY",
-      "headline": ["Things", "I've written."],
-      "sub": [],
+      "kicker": "A03   /   LIBRARY",
+      "headline": ["Field notes"],
+      "sub": ["Notes from my homelab on GPU memory, Linux and infrastructure."],
+      "cta": "Choose a field note",
       "cue": { "pointer": "CLICK TO CHOOSE A BOOK", "touch": "TAP TO CHOOSE A BOOK" },
-      "facts": [["ROOM", "WRITING"], ["IN THE CATALOGUE", "{count} VOLUMES"]],
+      "facts": [["DECK", "A03"], ["IN THE CATALOGUE", "{count} VOLUMES"]],
       "screens": {
-        "footer": "ARCADIA STATION  ·  LIBRARY",
+        "footer": "ARCADIA STATION  /  A03  /  LIBRARY",
         "tag": "CATALOGUE",
         "list": [
           { "layout": "catalogue", "title": "CHOOSE A VOLUME", "called": "CALLED FOR", "empty": "The shelves are being filled." }
@@ -221,24 +100,15 @@
       "loading": "OPENING A CHANNEL",
       "close": "THE WINDOW",
       "credit": true,
-      "kicker": "RING 04 · BOW · COMMS",
-      "headline": ["Send", "word."],
-      "sub": [],
-      "cta": "GET IN TOUCH  →",
+      "kicker": "B03   /   COMMUNICATIONS",
+      "headline": ["Contact"],
+      "sub": ["I’d like to hear about research and roles in robotic perception and AI systems."],
+      "cta": "Get in touch",
       "bright": true,
-      "facts": [["ROOM", "CONTACT"], ["LIGHT-TIME TO EARTH", "2.4 MS"]],
-      "screens": {
-        "footer": "ARCADIA STATION  ·  COMMS",
-        "tag": "COMMS",
-        "inspect": false,
-        "list": [
-          { "layout": "placard", "title": "CONTACT", "name": "", "meta": "", "lines": ["", ""] },
-          { "layout": "placard", "title": "OPEN TO", "name": "", "meta": "", "lines": ["", ""] }
-        ]
-      },
+      "facts": [["DECK", "B03"], ["LIGHT TIME TO NADIR", "2.4 MS"]],
+      "screens": { "footer": "", "list": [] },
       "comms": {
         "title": "CONTACT", "name": "", "intro": "", "invitation": "", "openTo": "OPEN TO", "seeking": [],
-        "standby": { "kicker": "CONTACT", "invite": "Get in touch." },
         "links": [], "resume": "Résumé", "opens": "opens in a new tab", "writeNote": "Write to me"
       }
     }

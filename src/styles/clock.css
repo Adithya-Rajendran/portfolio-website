@@ -1,0 +1,108 @@
+/* The camera controls and tracking frame of the object memory demonstration. */
+#angles > button:is(.try-clock, .try-study) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding-inline: 14px;
+  -webkit-tap-highlight-color: transparent; color: #211105; background: #ffc18c; font-size: .92rem; font-weight: 650; margin-right: 5px;
+}
+#angles > button:is(.try-clock, .try-study):is(:hover, :active) { color: #211105; background: #ffdec1; }
+body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #leave, #lock, #cue, .picks, .arrival-caption) { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#clock-test[open], #experiment[open]):has(#loader.done) > #transit {
+    transition: opacity .08s ease-out, visibility 0s .08s;
+  }
+}
+#clock-test {
+  --pad: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed; inset: 0; padding: 0; margin: 0; border: 0; visibility: visible;
+  max-width: none; max-height: none; width: 100%; height: 100%;
+  color: var(--fg); font: 500 1rem/1.4 var(--display);
+  background: linear-gradient(180deg, #020b18db, transparent 110px),
+    linear-gradient(0deg, #020a14 2%, #020a14e3 122px, transparent min(45%, 278px));
+}
+#clock-test[open] { display: flex; flex-direction: column; justify-content: space-between; }
+#clock-test::backdrop { background: transparent; }
+#clock-test > header {
+  padding: max(env(safe-area-inset-top), 16px) var(--pad) 0;
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+}
+#clock-test > header p {
+  color: var(--cy); text-transform: uppercase; font: 500 .82rem/1.2 var(--mono); letter-spacing: .08em;
+  text-shadow: 0 2px 6px #031322;
+}
+#clock-test > header i { color: var(--am); font-style: normal; margin: 0 6px; }
+#clock-test button {
+  font: 600 .95rem/1.2 var(--display); border: 1px solid #c2e5f678; color: var(--fg); background: #061522de;
+  min-height: 44px; padding: 8px 16px; border-radius: 5px; cursor: pointer;
+}
+#clock-test button:hover { background: #12314a; color: white; }
+#clock-test :is(button, input):focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#clock-test > header button { display: flex; align-items: center; gap: 12px; }
+#clock-test b { font: 400 1.4rem/1 var(--text); }
+#clock-test section {
+  display: flex; gap: 22px; justify-content: space-between; align-items: end;
+  padding: 0 var(--pad) max(env(safe-area-inset-bottom), clamp(18px, 4vh, 42px));
+}
+#clock-test .question { flex: 0 1 620px; text-shadow: 0 1px 6px #000d19, 0 2px 15px #010411; }
+#clock-test h2 { font-size: clamp(26px, 2.6vw, 46px); line-height: 1.1; font-weight: 550; letter-spacing: -.045em; }
+#clock-test .question p { margin-top: 7px; font: 400 clamp(.975rem, 1.22vw, 1.18rem)/1.4 var(--text); }
+#clock-test small { display: block; margin-top: 8px; font: 450 .87rem/1.35 var(--text); color: #bed3e4; }
+.camera-controls { flex: 0 0 clamp(312px, 33vw, 492px); }
+.camera-controls label {
+  display: flex; align-items: center; justify-content: space-between; gap: 15px; color: var(--fg);
+  font: 500 .82rem/1.3 var(--mono); white-space: nowrap;
+}
+.camera-controls input { min-width: 0; width: 100%; height: 46px; cursor: ew-resize; accent-color: var(--cy); }
+.camera-controls > div { display: grid; grid-template-columns: 1.17fr 1fr; gap: 8px; margin-top: 9px; }
+#clock-test :is(.camera-controls:not([data-revealed]) .move-clock, [data-revealed] .read-clock) { background: var(--cy); color: #011220; border-color: var(--cy); }
+#clock-test :is(.camera-controls:not([data-revealed]) .move-clock, [data-revealed] .read-clock):is(:hover, :focus-visible) { background: #cff6ff; color: #011220; }
+#clock-test .tracked {
+  --tone: #ffb37a; position: absolute; left: 0; top: 0; color: var(--tone);
+  filter: drop-shadow(0 1px 3px #041120); pointer-events: none;
+}
+#clock-test .tracked[data-found] { --tone: var(--cy); }
+.tracked > i { display: block; position: absolute; border: 2px solid; width: min(17%, 24px); height: min(23%, 24px); }
+.tracked > i:nth-child(1) { left: 0; top: 0; border-right: none; border-bottom: none; }
+.tracked > i:nth-child(2) { right: 0; top: 0; border-left: none; border-bottom: none; }
+.tracked > i:nth-child(3) { left: 0; bottom: 0; border-right: none; border-top: none; }
+.tracked > i:nth-child(4) { right: 0; bottom: 0; border-left: none; border-top: none; }
+.tracked > div {
+  position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%);
+  font: 500 .82rem/1.3 var(--mono); white-space: nowrap; background: #051120ed;
+  border-left: 2px solid; border-radius: 3px; padding: 5px 10px;
+}
+.tracked strong { color: white; font-weight: inherit; margin-left: 6px; }
+@media (max-width: 739px) {
+  #clock-test > header { padding-top: max(env(safe-area-inset-top), 10px); }
+  #clock-test > header p { font-size: .72rem; letter-spacing: .02em; }
+  #clock-test > header i { margin: 0; }
+  #clock-test button { padding-inline: 8px; font-size: .88rem; }
+  #clock-test section { display: block; padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+  #clock-test .question p { font-size: .95rem; margin-top: 4px; }
+  #clock-test small { font-size: .8rem; margin-top: 4px; }
+  #clock-test { background: linear-gradient(180deg, #020b18e0, transparent 110px), linear-gradient(0deg, #020a14, #020a14ed 185px, transparent 320px); }
+  .camera-controls { margin-top: 3px; }
+  .camera-controls > div { margin-top: 0; }
+}
+@media (max-width: 425px) {
+  #angles > button:is(.try-clock, .try-study) { font-size: .85rem; padding-inline: 10px; gap: 6px; }
+  #angles:has(.try-clock, .try-study) > span { font-size: .74rem; padding-inline: 2px; }
+  .tracked > div { font-size: .73rem; }
+}
+@media (max-width: 368px) {
+  #angles:has(.try-clock, .try-study) > span { display: none; }
+  #clock-test > header p { max-width: 111px; line-height: 1.45; }
+  #clock-test h2 { font-size: 23px; }
+}
+@media (max-height: 540px) and (min-width: 550px) and (min-aspect-ratio: 13/10) {
+  #clock-test { background: linear-gradient(270deg, #020a14, #020a14e3 28%, transparent 56%); }
+  #clock-test[open] { justify-content: flex-start; gap: 5px; }
+  #clock-test > header { padding-top: max(7px, env(safe-area-inset-top)); }
+  #clock-test > header p { background: #061321df; padding: 6px 9px; border-radius: 3px; }
+  #clock-test section { align-self: flex-end; width: min(52%, 417px); display: block; margin-block: auto; padding-bottom: max(env(safe-area-inset-bottom), 9px); }
+  #clock-test h2 { font-size: 22px; }
+  #clock-test .question p { margin-top: 4px; font-size: .89rem; }
+  #clock-test small { margin-top: 4px; font-size: .77rem; }
+  #clock-test button { padding-inline: 5px; font-size: .83rem; }
+  .camera-controls > div { margin-top: 0; }
+  .camera-controls label { gap: 8px; }
+  .tracked > div { font-size: .72rem; }
+}

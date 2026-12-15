@@ -24,7 +24,10 @@ This reference gives the `<main>` element of the pages that the page generator w
 - A group of links, for example the links of a project or the social links, is a `<ul class="post-links">`.
 - A section that is not text from a body has an `h2` with an `id`, as a heading of a body has.
 - An id from the data, for example the `id` of a timeline entry, does not change, and the generator gives it to the entry first. A section heading with the same words has `-2` at the end. An id from the data that is an id of the shell is an error.
-- Each `img` has `width` and `height` (the size of the file that the generator writes), `alt`, `loading="lazy"` and `decoding="async"`. `alt` is `""` when the data has no alt text, because the image is then decorative. The cover of a project does not have `loading="lazy"`.
+- Each `img` in an article has `width` and `height`, `alt` and `decoding="async"`.
+- `alt` is `""` for an image without alt text.
+- Images other than the cover of a project have `loading="lazy"`.
+- The project images use the same [file names and sizes](blog-pages.md#images-and-files-of-a-post) as the images of posts.
 
 ## portfolio/<slug>/
 
@@ -60,6 +63,8 @@ This reference gives the `<main>` element of the pages that the page generator w
 - When the project has none of the parts of `div.post-body`, the page does not have `div.post-body`.
 - The fixed section ids come before the headings of the body, so a heading `## Links` in the body has the id `links-2`.
 - Related writing gives the posts that name this project in their `projects` field, with the last post first.
+- The list does not repeat a post that is in the links of the project.
+- The end of each post has links to the projects in its `projects` field.
 - `p.post-next` goes to the next project in the order of `/portfolio/`, and from the last project to the first. With only one project, the page has no `p.post-next`.
 - A link record changes to an `a` element. `url` does not change, `post` changes to `/blog/<slug>/`, `project` changes to `/portfolio/<slug>/`, and `file` changes to `/blog/files/<original name>`. The generator copies the file as it copies the files of a post. `data-kind` is the `kind` of the record.
 

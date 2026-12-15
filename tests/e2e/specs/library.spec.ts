@@ -1,5 +1,6 @@
 // End-to-end spec of the Library: the catalogue, a chosen volume, the reader, the keys, Back and Forward, and reduced motion
 // @ts-nocheck
+import { viewPath } from '../helpers/browser.ts';
 import { test } from '../fixtures/site.ts';
 import { ORIGIN, checklist, profileOf, sleep, streamAbort } from '../helpers/kit.ts';
 
@@ -9,7 +10,7 @@ async function open(ctx, path, P) {
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
   p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()}: ${r.url()}`); });
-  await p.goto(`${ORIGIN}${path}${path.includes('?') ? '&' : '?'}shot=hero&rollat=20`);
+  await p.goto(viewPath(`${ORIGIN}${path}${path.includes('?') ? '&' : '?'}shot=hero&rollat=20`, { animation: !P.reducedMotion }));
   await p.waitForFunction(() => window.__lobby?.mode().room === 'writing' && document.querySelector('#loader.done'), null, { timeout: 150000, polling: 250 });
   await p.waitForTimeout(1200);
   await p.evaluate(() => { const l = window.__lobby, log = (window.__log = []); let last = '';
@@ -157,14 +158,26 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
           for (const [label, i] of [['first', 0], ['middle', rail.links.length >> 1], ['last', rail.links.length - 1]]) {
             if (i < 0) break;
             const hid = rail.h2[i], res = await poke(p, `.reader-rail li:nth-child(${i + 1}) a`);
-            const seen = res === true && await until(p, (id) => { const h = document.getElementById(id), r = h.getBoundingClientRect(), s = document.querySelector('.reader-scroll').getBoundingClientRect(); return r.top >= s.top - 2 && r.bottom <= s.bottom + 1; }, hid, 6000);
-            await p.waitForTimeout(500);
-            const after = await p.evaluate((id) => ({ hash: location.hash, path: location.pathname, cur: document.querySelector('.reader-rail [aria-current]')?.textContent, want: document.getElementById(id).textContent,
-              railOk: (() => { const li = document.querySelector('.reader-rail [aria-current]'); if (!li) return null; const r = li.getBoundingClientRect(), q = document.querySelector('.reader-rail').getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1; })() }), hid);
-            chk(5, seen, `clicking the ${label} rail link brings "${hid}" into view`, res === true ? '' : res);
+            const seen = res === true && await until(p, (id) => {
+              const pane = document.querySelector('.reader-scroll'), h = pane.querySelector(`#${CSS.escape(id)}`);
+              const r = h.getBoundingClientRect(), s = pane.getBoundingClientRect();
+              const aligned = Math.abs(r.top - s.top - parseFloat(getComputedStyle(h).scrollMarginTop)) <= 2;
+              const end = pane.scrollTop >= pane.scrollHeight - pane.clientHeight - 1;
+              return (aligned || end) && r.top >= s.top - 2 && r.bottom <= s.bottom + 1
+                && document.querySelector('.reader-rail a[aria-current="location"]')?.getAttribute('href') === `#${id}`;
+            }, hid, 10000);
+            const after = await p.evaluate((id) => {
+              const rail = document.querySelector('.reader-rail'), current = rail.querySelectorAll('a[aria-current="location"]');
+              const r = current[0]?.getBoundingClientRect(), q = rail.getBoundingClientRect();
+              const pane = document.querySelector('.reader-scroll'), h = pane.querySelector(`#${CSS.escape(id)}`);
+              return { hash: location.hash, path: location.pathname, page: scrollY, focus: document.activeElement === pane,
+                offset: h.getBoundingClientRect().top - pane.getBoundingClientRect().top, cur: current[0]?.textContent, want: h.textContent,
+                railOk: current.length === 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1 };
+            }, hid);
+            chk(5, seen, `clicking the ${label} rail link brings "${hid}" into view`, res === true ? after : res);
             chk(5, after.hash === '' && after.path === `/blog/${A.slug}/`, 'and leaves the address alone', after);
-            if (label !== 'last') chk(5, after.cur === after.want, 'and the rail marks that heading as current', { current: after.cur, want: after.want });
-            if (after.railOk === false) console.log(`  note: the rail's current item is out of the rail's own view after the ${label} click (the rail does not follow)`);
+            chk(5, after.cur === after.want && after.railOk, 'and the rail marks that heading as current and keeps it in view', after);
+            chk(5, after.focus && after.page === 0, 'the text has focus and the outer page stays put', after);
           }
           await shot(p, '5-rail');
         } else chk(5, !rail.shown, 'the rail is hidden on the phone (by design: CSS)');
@@ -196,9 +209,11 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
     }
 
     if (opened) {
-      if (phone) await poke(p, '.reader-close'); else await p.keyboard.press('Escape');
-      let closed = await until(p, () => window.__lobby.reader.state() === 'closed', null, phone ? 4000 : 8000);
-      if (!closed && phone) { console.log('  note: CLOSE could not be pressed; leaving with the bar\'s button (#back) so the rest can run'); await poke(p, '#back'); await shot(p, '6-close-failed'); closed = await until(p, () => window.__lobby.reader.state() === 'closed', null, 8000); closed = closed && 'closed via #back'; }
+      if (phone) {
+        chk(6, await p.locator('#back').isHidden(), 'the phone reader has only its own close button');
+        chk(6, await poke(p, '.reader-close') === true, 'the mobile close button accepts a tap');
+      } else await p.keyboard.press('Escape');
+      const closed = await until(p, () => window.__lobby.reader.state() === 'closed', null, phone ? 4000 : 8000);
       await p.waitForTimeout(800);
       const s = await snap(p);
       chk(6, closed === true, `${phone ? 'the CLOSE button' : 'Escape'} closes the reader`, closed || s.state);
@@ -208,6 +223,16 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
       chk(6, s.listShown === vols.length && s.current === 0, 'the list is shown with the chosen volume marked aria-current', { list: s.listShown, current: s.current });
       chk(6, s.held === A.slug, 'the book is still the one held', s.held);
       await shot(p, '7-closed');
+      if (phone) {
+        await p.setViewportSize({ width: 844, height: 390 });
+        const chosen = '#ways [data-option][aria-current]';
+        chk(6, await p.locator('#ways [data-option]:visible').count() === 1, 'the chosen title stays folded after turning the phone');
+        chk(6, await poke(p, chosen) === true && await until(p, (n) => {
+          const rows = [...document.querySelectorAll('#ways [data-option]')];
+          return rows.length === n && rows.every((row) => row.offsetHeight >= 44 && row.scrollHeight <= row.clientHeight + 1);
+        }, vols.length, 5000), 'at 844 × 390 a tap opens all titles at their full height');
+        await p.setViewportSize(P.viewport);
+      }
       const second = await pickVolume(p, posts.indexOf(B));
       chk(6, second === true, `choosing a different volume ("${B.title}") makes held() change to it`, second === true ? '' : second);
       chk(6, (await snap(p)).current === posts.indexOf(B), 'and the list marks it', (await snap(p)).current);
@@ -249,6 +274,10 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
             const [s, took] = await settle(), [ok, why] = coherent(s);
             console.log(`  ${what}: now ${s.path} | state ${s.state} slug ${s.slug} | held ${s.held} | shown ${s.shownSlug} | title "${s.title}" | list ${s.listShown} | agreed after ${took} ms`);
             chk(7, ok, `after ${what}: the address, the reader's state and what is shown agree (${why})`, ok ? '' : s);
+            if (what === 'Back' || what === 'Forward') {
+              chk(7, s.slug === B.slug && await p.evaluate(() => document.activeElement?.matches('#reader.open .post-next a')),
+                `${what} restores the link that opened the next note`, s.slug);
+            }
             await shot(p, `10-${i + 1}-${what.replace(/ /g, '-')}`);
           }
         }
@@ -274,18 +303,32 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
     chk(8, op, 'with a book open at the terminal, Enter starts reading and the article opens', op ? '' : { state: ks.state, trail: kl.map((e) => `${e.state}:${e.held}`).join(' > ') });
     chk(8, !kl.some((e) => e.held !== posts[1].slug), 'and the book stays held while it does (the focused button was activated by the same Enter)', kl.map((e) => `${e.state}:${e.held}`).join(' > '));
     if (op) {
-      await k.waitForTimeout(800); await shot(k, '11-keys-open');
+      const focused = await until(k, () => document.activeElement === document.querySelector('#reader.open .reader-scroll'), null, 8000);
+      await shot(k, '11-keys-open');
       const act = await k.evaluate(() => document.activeElement?.className || document.activeElement?.tagName);
-      await k.keyboard.press('PageDown'); await k.waitForTimeout(500);
-      const top = await k.evaluate(() => document.querySelector('.reader-scroll').scrollTop);
-      if (!phone) chk(8, top > 100, 'PageDown scrolls the article (focus starts in it)', { focus: act, scrollTop: Math.round(top) });
+      const before = await k.evaluate(() => document.querySelector('.reader-scroll').scrollTop);
+      await k.keyboard.press('PageDown');
+      if (!phone) {
+        const moved = await until(k, (start) => document.querySelector('.reader-scroll').scrollTop > start + 100, before, 8000);
+        const top = await k.evaluate(() => document.querySelector('.reader-scroll').scrollTop);
+        chk(8, focused && moved, 'PageDown scrolls the article (focus starts in it)', { focus: act, before, scrollTop: Math.round(top) });
+      }
       let n = 0, hit = false; for (; n < 250; n++) { await k.keyboard.press('Tab'); if (await k.evaluate(() => document.activeElement?.classList.contains('reader-close'))) { hit = true; break; } }
       chk(8, hit, 'Tab reaches the CLOSE button', hit ? `after ${n + 1} presses from ${act}` : 'not within 250 presses');
       if (hit && n > 30) console.log(`  note: ${n + 1} Tab presses to reach CLOSE (it comes before the article in the page order)`);
       await k.keyboard.press('Escape'); const cl = await until(k, () => window.__lobby.reader.state() === 'closed', null, 8000); await k.waitForTimeout(600);
       const s = await snap(k);
       chk(8, cl && s.path === '/blog/' && s.listShown, 'Escape closes: state closed, address /blog/, the list shown', s);
-      console.log(`  after Escape the focus is on: ${await k.evaluate(() => document.activeElement?.tagName + '.' + document.activeElement?.className)}`);
+      chk(8, await k.evaluate(() => document.activeElement?.matches('#ways [aria-current]')), 'Escape returns focus to the selected title');
+      for (const [key, i] of [['PageDown', posts.length - 1], ['PageUp', 0], ['ArrowDown', 1]]) {
+        await k.keyboard.press(key);
+        const shown = await until(k, (i) => {
+          const item = document.querySelector(`#ways [data-option="${i}"]`), box = document.querySelector('#ways .choices')?.getBoundingClientRect();
+          const rect = item?.getBoundingClientRect();
+          return document.activeElement === item && rect.height >= 44 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1;
+        }, i, 5000);
+        chk(8, shown && await k.evaluate((slug) => window.__lobby.held() === slug, posts[1].slug), `${key} shows title ${i + 1} in focus without calling another book`);
+      }
       await k.keyboard.press('Enter');
       const sc = await until(k, () => window.__lobby.reader.state() === 'scanning', null, 15000); await k.keyboard.press('Escape');
       const stopped = await until(k, () => window.__lobby.reader.state() === 'closed', null, 5000); await k.waitForTimeout(4000);

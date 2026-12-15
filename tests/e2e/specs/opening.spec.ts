@@ -1,4 +1,5 @@
 // End-to-end spec for the opening sequence
+import { expectReadAction } from '../helpers/browser.ts';
 import {
   canvasSpyInitScript,
   expect,
@@ -26,6 +27,14 @@ async function installOpeningScripts(context: import('@playwright/test').Browser
   );
 }
 
+async function sampleUnfoldFrames(st: StationPage) {
+  await st.page.evaluate(() => {
+    const gate = (window as any).__gate;
+    gate.at = performance.now();
+    gate.frameLimit = 1000 / 30;
+  });
+}
+
 async function waitRest(st: StationPage) {
   await st.until(() => !(window as any).__lobby.display.state().gliding, undefined, 90_000);
 }
@@ -40,13 +49,13 @@ async function waitClosed(st: StationPage, phone: boolean) {
 test.describe('opening: ways of opening across Fabrication, Lounge, and Navigation', { tag: '@timing' }, () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('F: Fabrication exhibit flat scan and receiving list / non-exhibit project', async ({ context, baseURL, profile, siteData }) => {
-    const baseOrigin = new URL(baseURL || 'http://127.0.0.1:8080').origin;
+  test('F: Fabrication scans exhibits, assembles the list and receives non-exhibit projects', async ({ context, baseURL, profile, siteData }) => {
+    const baseOrigin = new URL(baseURL!).origin;
     const external: string[] = [];
     const errs: string[] = [];
     await installOpeningScripts(context, baseOrigin, external);
 
-    const st = await StationPage.open(context, '/portfolio/', 'projects', errs);
+    const st = await StationPage.open(context, '/portfolio/', 'projects', errs, { animation: !profile.still });
     try {
       await st.until(() => (window as any).__lobby.ready() >= 1 && (window as any).__lobby.picks.length > 0, undefined, 60_000);
       const src = await st.sources();
@@ -59,12 +68,11 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
       const ex = src[0];
       await st.focus(ex.i);
       await st.camStill();
-      await st.until(() => (window as any).__lobby.picks.find((q: any) => q.reads).live(), undefined, 30_000);
-      const l = await st.look();
-      expect(l.live && l.glyph, 'exhibit in focus offers READ glyph').toBe(true);
+      await expectReadAction(st.page, profile.phone);
+      await expect(st.page.locator('#enter')).toHaveAccessibleName('Read project');
 
       await st.markWays();
-      const r = await st.readNow(profile.phone, 'glyph');
+      const r = await st.readNow(profile.phone, 'button');
       await sleep(300);
       let rec = await st.markWays();
       expect(r.ok, 'READ on exhibit opens article').toBe(true);
@@ -96,7 +104,9 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
 
         await st.markWays();
         if (via === 'button') {
-          await st.page.evaluate(() => (document.querySelector('.hero .cta') as HTMLElement).click());
+          const action = st.page.locator('#hud .hero .cta');
+          if (profile.phone) await action.tap();
+          else await action.click();
         } else {
           await st.reader.read(url);
         }
@@ -114,11 +124,11 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
             !rec.live,
           `${tag}: no ReadGlyph/ScanFan/ScanSheet/ScanBody/ReadBeam and READ pick never live`,
         ).toBe(true);
-        if (!profile.still) {
-          expect(rec.byState.scanning?.ReadFlow || 0, `${tag}: ReadFlow shows while arriving`).toBeGreaterThanOrEqual(1);
-        } else {
-          expect(rec.max.ReadFlow || 0, `${tag}: reduced motion no ReadFlow`).toBe(0);
-        }
+        const part = via === 'button' ? 'ProjectTiles' : 'ReadFlow';
+        const unused = via === 'button' ? 'ReadFlow' : 'ProjectTiles';
+        expect(rec.max[unused] || 0, tag + ' omits ' + unused).toBe(0);
+        if (profile.still) expect(rec.max[part] || 0, tag + ' skips the animation with reduced motion').toBe(0);
+        else expect(rec.byState.scanning?.[part] || 0, tag + ' shows ' + part).toBeGreaterThanOrEqual(1);
 
         const s = await st.reader.snap();
         expect(s.shown === (via === 'button' ? 'list' : nonEx!.slug) && s.readerShown, `${tag}: reader shows expected content`).toBe(true);
@@ -147,7 +157,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
   });
 
   test('L: Lounge books scan with shape, bounds, lock tracking, and rayHits', async ({ context, baseURL, profile, request }) => {
-    const baseOrigin = new URL(baseURL || 'http://127.0.0.1:8080').origin;
+    const baseOrigin = new URL(baseURL!).origin;
     const external: string[] = [];
     const errs: string[] = [];
     await installOpeningScripts(context, baseOrigin, external);
@@ -156,7 +166,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
     const books = scene.focus[0].boxes!;
     const bookCorners = boxCorners(books);
 
-    const st = await StationPage.open(context, '/about/', 'about', errs);
+    const st = await StationPage.open(context, '/about/', 'about', errs, { animation: !profile.still });
     try {
       await st.until(() => (window as any).__lobby.ready() >= 1 && (window as any).__lobby.picks.length > 0, undefined, 60_000);
       const bk = await st.page.evaluate(() => (window as any).__lobby.picks.findIndex((q: any) => q.source?.().bodies?.length));
@@ -196,7 +206,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
               return { l: x0, t: y0, r: x1, b: y1, ok };
             };
             return {
-              lock: l.display.state().lock as { rect: [number, number, number, number] } | null,
+              lock: l.display.state().lock as { name: string; rect: [number, number, number, number] } | null,
               all: proj(all),
               each: pts.map(proj),
               eye: l.camera.position.toArray() as [number, number, number],
@@ -217,15 +227,23 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
       }
 
       if (!profile.phone) {
+        const bookName = await st.page.evaluate((i) => (window as any).__lobby.picks[i].name as string, bk);
+        const center = (s: Awaited<ReturnType<typeof rectOf>>, target: 'all' | number) => {
+          const e = target === 'all' ? s.all : s.each[target];
+          return { x: (e.l + e.r) / 2, y: (e.t + e.b) / 2 };
+        };
+        const aim = async (target: 'all' | number) => {
+          const at = center(await rectOf(), target);
+          await st.page.mouse.move(at.x, at.y, { steps: 3 });
+          return at;
+        };
         const onBooks = async (target: 'all' | number) => {
           for (let i = 0; i < 10; i++) {
-            const s = await rectOf();
-            const e = target === 'all' ? s.all : s.each[target];
-            await st.page.mouse.move((e.l + e.r) / 2, (e.t + e.b) / 2, { steps: 3 });
+            const at = await aim(target);
             await sleep(700);
-            const t = await rectOf();
-            const f = target === 'all' ? t.all : t.each[target];
-            if (t.lock && Math.abs((f.l + f.r) / 2 - (e.l + e.r) / 2) < 8) return true;
+            const s = await rectOf();
+            const next = center(s, target);
+            if (s.lock?.name === bookName && Math.hypot(next.x - at.x, next.y - at.y) < 2.5) return true;
           }
           return false;
         };
@@ -238,8 +256,10 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
           const got = await onBooks(target);
           expect(got, `pointer on ${what} brings the lock`).toBe(true);
           for (let k = 0; k < 3; k++) {
+            await aim(target);
             await sleep(900);
             const s = await rectOf();
+            expect(s.lock?.name, `${what} (look ${k + 1}): lock stays on the books`).toBe(bookName);
             const [x, y, w, h] = s.lock?.rect ?? [0, 0, 0, 0];
             const a = s.all;
             const tol = 2.5;
@@ -264,12 +284,11 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
 
       await st.focus(bk);
       await st.camStill();
-      await st.until(() => (window as any).__lobby.picks.find((q: any) => q.reads).live(), undefined, 30_000);
-      const l = await st.look();
-      expect(l.live && l.glyph, 'books in focus offer READ').toBe(true);
+      await expectReadAction(st.page, profile.phone);
+      await expect(st.page.locator('#enter')).toHaveAccessibleName('Read bio');
 
       await st.markWays();
-      const r = await st.readNow(profile.phone, 'glyph');
+      const r = await st.readNow(profile.phone, 'button');
       await sleep(300);
       const rec = await st.markWays();
       expect(r.ok, 'READ opens Lounge article').toBe(true);
@@ -298,8 +317,8 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
     }
   });
 
-  test('N: Navigation station unfolds and CLOSE folds frame in place', async ({ context, baseURL, profile }) => {
-    const baseOrigin = new URL(baseURL || 'http://127.0.0.1:8080').origin;
+  test('N: Navigation station unfolds and CLOSE folds frame in place', async ({ context, baseURL, profile, siteData }) => {
+    const baseOrigin = new URL(baseURL!).origin;
     const external: string[] = [];
     const errs: string[] = [];
     await installOpeningScripts(context, baseOrigin, external);
@@ -313,7 +332,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
         return o;
       });
 
-    const st = await StationPage.open(context, '/experience/', 'experience', errs);
+    const st = await StationPage.open(context, '/experience/', 'experience', errs, { animation: !profile.still });
     try {
       await st.until(
         () => (window as any).__lobby.ready() >= 1 && !!(window as any).__lobby.turn && (window as any).__lobby.picks.length > 0,
@@ -336,16 +355,24 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
       await st.focus(stations[1].i);
       await st.camStill();
       await st.until(() => (window as any).__lobby.turn.settled(), undefined, 60_000);
-      await st.until(() => (window as any).__lobby.picks.find((q: any) => q.reads).live(), undefined, 30_000);
-
-      const l = await st.look();
-      expect(l.live && l.glyph, 'station in focus offers READ').toBe(true);
+      await expectReadAction(st.page, profile.phone);
+      const card = st.page.locator('#route-card');
+      const entry = siteData.profile.timeline.at(-1 - stations[1].s)!;
+      await expect(card).toHaveRole('img');
+      await expect(card.locator('canvas')).toBeInViewport({ ratio: .99 });
+      const label = await card.getAttribute('aria-label');
+      expect(label).toContain(entry.organization);
+      expect(label).toContain(entry.period.toUpperCase());
+      expect(label).toContain((entry.location || entry.kind).toUpperCase());
+      await expect(st.page.locator('#named small')).toHaveText(/\S/);
+      if (!profile.still) await sampleUnfoldFrames(st);
 
       await st.markWays();
-      const r = await st.readNow(profile.phone, 'glyph', 120_000);
+      const r = await st.readNow(profile.phone, 'button', 120_000);
       await sleep(300);
       const rec = await st.markWays();
       expect(r.ok, 'READ on station opens entry').toBe(true);
+      await expect(card).toBeHidden();
 
       if (profile.still) {
         expect(rec.astray, 'reduced motion: astray < 1').toBeLessThan(1);
@@ -379,7 +406,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
         await st.focus(stations[2].i);
         await st.camStill();
         await st.until(() => (window as any).__lobby.turn.settled(), undefined, 60_000);
-        await st.until(() => (window as any).__lobby.picks.find((q: any) => q.reads).live(), undefined, 30_000);
+        await expectReadAction(st.page, false);
         await sleep(1500);
 
         const readFrame = () =>
@@ -397,6 +424,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
         });
         await st.gate.step(6);
         const mid = await readFrame();
+        expect(await st.page.evaluate(() => (window as any).__lobby.reader.state()), 'close during the unfold').toBe('scanning');
         await st.reader.close();
         await st.gate.step(2);
         const fold = await readFrame();

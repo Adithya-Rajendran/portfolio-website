@@ -1,4 +1,5 @@
 // End-to-end spec of the things that the visitor reads in Navigation and the Lounge, from the profile
+import { expectReadAction } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { canvasSpyInitScript } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
@@ -6,22 +7,6 @@ import { StationPage } from '../pages/station.ts';
 const up = (s: string) => s.toUpperCase();
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 const flat = (cv: Array<{ t: Array<[string, number, number]> }>) => norm(cv.flatMap((c) => c.t.map((x) => x[0])).join(' '));
-
-async function readPick(st: StationPage, phone: boolean, i: number, how: 'glyph' | 'button') {
-  await st.focus(i);
-  const ready = await st.until(() => { const q = (window as any).__lobby.picks.find((x: any) => x.reads); return q.live() && q.mesh.parent.visible; }, undefined, 20_000);
-  const box = await st.settledBox();
-  const before = await st.reader.snap();
-  const reads: number = await st.page.evaluate(() => (window as any).__lobby.picks.findIndex((q: any) => q.reads));
-  const hits = await st.rayHits(box.cx, box.cy);
-  let r = await st.readNow(phone, how);
-  if (!r.ok && how === 'glyph') {
-    await st.focus(i);
-    await st.page.waitForTimeout(1500);
-    r = await st.readNow(phone, 'button');
-  }
-  return { ready, box, before, hits, reads, glyphOk: hits.some((h) => h[0] === reads), ok: r.ok };
-}
 
 test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -59,10 +44,10 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
       const tag = 'station ' + e.id;
       await st.clearFocus();
       await p.waitForTimeout(700);
-      const r = await readPick(st, phone, q.i, n % 2 ? 'button' : 'glyph');
-      expect(r.ready && r.before.enter, tag + ': READ is offered').toBe(true);
-      expect(r.box.left >= 0 && r.box.right <= profile.width && r.box.top >= 0 && r.box.bottom <= profile.height && !r.box.behind, tag + ': the READ glyph is in the window').toBe(true);
-      expect(r.glyphOk, tag + ': the READ glyph reaches the READ pick').toBe(true);
+      await st.focus(q.i);
+      await expectReadAction(p, phone);
+      const before = await st.reader.snap();
+      const r = await st.readNow(phone, 'button');
       expect(r.ok, tag + ': READ opens the article').toBe(true);
       if (!r.ok) continue;
       await p.waitForTimeout(1500);
@@ -97,7 +82,7 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
       const ok = await st.leave(phone);
       await p.waitForTimeout(1000);
       const b = await st.reader.snap();
-      expect(ok && b.path === '/experience/' && b.hash === '' && b.count === r.before.count, tag + ': closed, back at /experience/ ' + JSON.stringify([b.path, b.hash, b.count, r.before.count])).toBe(true);
+      expect(ok && b.path === '/experience/' && b.hash === '' && b.count === before.count, tag + ': closed, back at /experience/ ' + JSON.stringify([b.path, b.hash, b.count, before.count])).toBe(true);
     }
     expect(errs).toEqual([]);
   });

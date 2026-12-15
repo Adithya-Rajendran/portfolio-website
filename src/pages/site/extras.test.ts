@@ -1,4 +1,4 @@
-// Tests of the feed, sitemap, llms.txt, redirects and résumé that the page generator writes, carried over one for one from tools/test_site_extras.py
+// Tests of the feed, sitemap, reading guide, cache rules, redirects and résumé.
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -6,7 +6,7 @@ import { loadData } from './build.ts';
 import type { Rec } from './data.ts';
 import { listing } from './data.ts';
 import { ContentError } from './errors.ts';
-import { buildExtras, esc } from './extras.tsx';
+import { absolute, buildExtras, esc } from './extras.tsx';
 import { fileNames } from './markdown.ts';
 import { DATA, ROOT, SHELL, SITE } from './paths.ts';
 import type { Node } from './testing.ts';
@@ -28,7 +28,10 @@ function read(out: string, rel: string): string {
 function links(html: string): { urls: string[]; text: string } {
   const urls: string[] = [], text: string[] = [];
   for (const t of tokens(html)) {
-    if (t.kind === 'start') for (const [k, v] of t.attrs) if (k === 'href' || k === 'src') urls.push(v);
+    if (t.kind === 'start') for (const [k, v] of t.attrs) {
+      if (k === 'href' || k === 'src') urls.push(v);
+      if (k === 'srcset') for (const candidate of v.split(', ')) urls.push(candidate.split(' ')[0]!);
+    }
     if (t.kind === 'text') text.push(t.text);
   }
   return { urls, text: text.join('') };
@@ -150,6 +153,12 @@ describe('Extras', () => {
     expect(fixture).toContain('<b>Correction</b>');
   });
 
+  test('the feed resolves each image candidate and keeps code examples intact', () => {
+    const code = '<pre><code>href="/sample" srcset="/a 1x, /b 2x"</code></pre>';
+    const image = '<img src="/large" srcset="/small 480w, /large 960w">';
+    expect(absolute(image + code)).toBe('<img src="' + SITE + '/large" srcset="' + SITE + '/small 480w, ' + SITE + '/large 960w">' + code);
+  });
+
   test('test_special_characters_survive', () => {
     const item = items(two)[0]!;
     expect(findText(item, 'title')).toBe(NASTY_TITLE);
@@ -169,10 +178,10 @@ describe('Extras', () => {
     const listed = listing(projects).flat().map((p) => p.slug);
     expect([...listed].sort()).toEqual(projects.map((p) => p.slug).sort());
     expect(sitemap(two)).toEqual([
-      [SITE + '/', '2026-03-01'], [SITE + '/blog/', '2026-03-01'],
+      [SITE + '/', null], [SITE + '/blog/', '2026-03-01'],
       [SITE + '/blog/other/', '2026-03-01'], [SITE + '/blog/every-construct/', '2026-02-01'],
       [SITE + '/about/', null], [SITE + '/portfolio/', null], ...listed.map((p) => [SITE + '/portfolio/' + p + '/', null]),
-      [SITE + '/experience/', null], [SITE + '/contact/', null]]);
+      [SITE + '/experience/', null], [SITE + '/contact/', null], [SITE + '/station/', null]]);
   });
 
   test('test_sitemap_lists_exactly_the_pages_that_exist', () => {
@@ -192,20 +201,21 @@ describe('Extras', () => {
     expect(lines[0]).toBe('# Adithya Rajendran');
     expect(lines[2]).toBe('> ' + profile.work_summary);
     expect(lines).toContain('## Writing');
-    const postLinks = lines.filter((l) => l.startsWith('- [') && l.includes('/blog/') && l !== '- [Writing](' + SITE + '/blog/): the list of posts');
+    const postLinks = lines.filter((l) => l.startsWith('- [') && l.includes('/blog/') && l.includes('/index.md)'));
     const ec = allPosts['every-construct']!;
     expect(postLinks).toEqual([
-      '- [Tom & Jerry: <b>"bold"</b> \\[brackets\\] \\\\ and \'quotes\'](' + SITE + '/blog/other/): Plain <angle> & "quoted" over two lines.',
-      '- [' + ec.title + '](' + SITE + '/blog/every-construct/): ' + ec.description]);
+      '- [Tom & Jerry: <b>"bold"</b> \\[brackets\\] \\\\ and \'quotes\'](' + SITE + '/blog/other/index.md) — Plain <angle> & "quoted" over two lines.',
+      '- [' + ec.title + '](' + SITE + '/blog/every-construct/index.md) — ' + ec.description]);
     const cv = readdirSync(join(two, 'resume'));
     expect(lines).toContain('- [Résumé (PDF)](' + SITE + '/resume/' + cv[0] + ')');
     const a = lines.indexOf('## Projects'), b = lines.indexOf('## Site');
     expect(lines.slice(a + 1, a + 3)).toEqual([profile.projects_intro, '']);
-    expect(lines.slice(a + 3, b - 1)).toEqual(listing(projects).flat().map((p) => '- [' + p.title + '](' + SITE + '/portfolio/' + p.slug + '/): ' + p.summary));
+    expect(lines.slice(a + 3, b - 1)).toEqual(listing(projects).flat().map((p) => '- [' + p.title + '](' + SITE + '/portfolio/' + p.slug + '/index.md) — ' + p.summary));
     for (const page of ['about/', 'portfolio/', 'experience/', 'blog/', 'contact/']) {
       expect(lines.slice(b).filter((l) => l.startsWith('- [') && (l.split('](')[1] ?? '').startsWith(SITE + '/' + page + ')')).length, page).toBe(1);
     }
-    expect(lines).toContain('- [RSS feed](' + SITE + '/feed.xml): every post in full');
+    expect(lines).toContain('- [RSS feed](' + SITE + '/feed.xml) — Every post in full');
+    for (const path of ['/index.md', '/llms-full.txt', '/profile.json', '/blog/index.json', '/portfolio/index.json']) expect(text).toContain('](' + SITE + path + ')');
     expect(text.split('\n\n\n').length - 1).toBe(0);
     expect(text.endsWith('\n') && !text.endsWith('\n\n')).toBe(true);
   });
@@ -288,7 +298,7 @@ describe('Extras', () => {
     for (const m of media) expect(cache('/blog/media/' + m), m).toEqual(m.endsWith('.webp') ? ['public, max-age=31536000, immutable'] : []);
     expect(cache('/blog/files/gui-lxd-profile.yaml')).toEqual([]);
     for (const page of ['/blog/', '/blog/every-construct/', '/blog/index.json', '/portfolio/', '/portfolio/homelab/', '/portfolio/index.json', '/about/',
-      '/experience/', '/contact/', '/profile.json', '/blog/article.json', '/blog/every-construct/article.json', '/portfolio/article.json',
+      '/experience/', '/contact/', '/station/', '/profile.json', '/blog/article.json', '/blog/every-construct/article.json', '/portfolio/article.json',
       '/portfolio/homelab/article.json', '/about/article.json', '/experience/article.json', '/contact/article.json']) {
       expect(cache(page), page).toEqual(['no-cache']);
     }
@@ -300,6 +310,8 @@ describe('Extras', () => {
     }
     for (const path of ['/about', '/portfolio', '/portfolio/homelab', '/media/', '/media/x.png', '/profile.json.bak']) expect(cache(path), path).toEqual([]);
     for (const path of ['/feed.xml', '/sitemap.xml', '/llms.txt', '/robots.txt']) expect(cache(path), path).toEqual(['public, max-age=3600']);
+    for (const path of ['/', '/index.md', '/about/index.md', '/blog/slug/index.md', '/llms-full.txt']) expect(cache(path), path).toEqual(['no-cache']);
+    expect(cache('/arrival/lobby-800.avif')).toEqual(['public, max-age=604800']);
     expect(cache('/resume/Adithya-Rajendran-Research-CV.pdf')).toEqual(['no-cache']);
     expect(cache('/assets/lobby/scene.glb')).toEqual(['public, max-age=31536000, immutable']);
     for (const path of ['/blog/media/x.1234abcd.webp', '/blog/media/']) expect(cache(path).length, path).toBeLessThanOrEqual(1);
@@ -326,7 +338,7 @@ describe('Extras', () => {
     const made = buildExtras([], profile);
     const ch = xml(made.get('feed.xml')!).one('rss').kids('channel')[0]!;
     expect([ch.kids('item'), ch.kids('lastBuildDate')]).toEqual([[], []]);
-    expect(xml(made.get('sitemap.xml')!).one('urlset').kids('url').map((u) => findText(u, 'lastmod'))).toEqual(Array(6).fill(null));
+    expect(xml(made.get('sitemap.xml')!).one('urlset').kids('url').map((u) => findText(u, 'lastmod'))).toEqual(Array(7).fill(null));
     expect(made.get('llms.txt')!.includes('## Writing')).toBe(true);
   });
 

@@ -31,14 +31,17 @@ export function createUnfold({ panel, camera, light, ramp, still, uVeil, uGrown 
       show(!(on && (taken || still))); print.visible = uK.value > 0.01 && !!tCard.value;
     },
     shape(T) {
-      const page = station?.page; if (T >= GROW[1] || !station || !page) return;
+      const page = station?.page;
+      if (T >= GROW[1] || !station || !page) { uK.value = 0; print.visible = false; return; }
       if (!taken) taken = take(); if (!taken) return;
       const x = THREE.MathUtils.clamp((T - GROW[0]) / (GROW[1] - GROW[0]), 0, 1), g = 1 - (1 - x) ** 3;
       _s.copy(panel.scale); uGrown.value = (from.s.x / _s.x) ** (1 - g);
       panel.position.lerpVectors(from.p, panel.position, g); panel.quaternion.slerpQuaternions(from.q, panel.quaternion, g);
       panel.scale.set(from.s.x * (_s.x / from.s.x) ** g, from.s.y * (_s.y / from.s.y) ** g, 1);
+      const ratio = (panel.scale.x / panel.scale.y) / (from.s.x / from.s.y);
+      print.scale.set(Math.min(1, 1 / ratio), Math.min(1, ratio), 1);
       const pane: unknown = page.userData.pane, v0 = (typeof pane === 'number' && pane) || 0.12; uVeil.value = v0 + (1 - v0) * ramp(x, [0.05, 0.7]);
-      uK.value = 1 - ramp(g, [0.2, 0.62]);
+      uK.value = 1 - ramp(g, [0.22, 0.78]);
     },
     beam(p, q, s) {
       if (!station?.holder) return false;

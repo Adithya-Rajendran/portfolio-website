@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DATA } from './paths.ts';
 import { ContentError } from './errors.ts';
 import { RESERVED_PREFIXES } from './ids.ts';
-import { displaySize, imageFile, mediaName } from './images.ts';
+import { displaySize, imageFile, mediaNames, pyRound } from './images.ts';
 import { WS, bisectLeft, bisectRight, isSpace, lstrip, quote, startsWith, strip } from './py.ts';
 
 export { ContentError };
@@ -12,7 +12,7 @@ export { ContentError };
 export const LANGS = ['bash', 'yaml', 'python', 'text'] as const;
 export const ESCAPABLE = '*_\\`[]';
 
-import type { Block, Inline, Item, ListBlock, Target } from '../../app/components/article/types.ts';
+import type { Block, ImageSource, Inline, Item, ListBlock, Target } from '../../app/components/article/types.ts';
 
 export type { Block, Inline, Item, ListBlock, Target };
 
@@ -82,13 +82,23 @@ export class Doc {
     return id;
   }
 
-  image(file: string, line: number | null): [string, [number, number]] {
+  image(file: string, line: number | null, icon?: number): ImageSource {
     const src = imageFile(file);
     if (!src) this.error(line, 'image ' + file + ' is not in data/assets/images/');
-    const size = displaySize(src)[1];
-    const url = this.mediaUrl + '/' + mediaName(src);
-    this.media.set(url.slice(1), [src, size]);
-    return [url, size];
+    const [width, height] = displaySize(src)[1];
+    const name = mediaNames(src);
+    const add = (w: number) => {
+      const filename = name(w === width ? undefined : w);
+      this.media.set(this.mediaUrl.slice(1) + '/' + filename, [src, [w, Math.max(1, pyRound(w * height / width))]]);
+      return this.mediaUrl + '/' + quote(filename);
+    };
+    const image: ImageSource = { src: add(width), width, height };
+    const smaller = (icon ? [64, 112, 160] : [480, 800, 1120]).filter((w) => w < width * 0.9);
+    if (smaller.length) {
+      image.srcset = [...smaller.map((w) => add(w) + ' ' + w + 'w'), image.src + ' ' + width + 'w'].join(', ');
+      image.sizes = icon ? icon + 'px' : '(max-width: 545px) 89vw, (max-width: 760px) calc(100vw - 60px), ' + Math.min(width, 700) + 'px';
+    }
+    return image;
   }
 
   link(url: string, line: number | null, checkOnly = false): Target {
@@ -503,10 +513,10 @@ function figure(para: string, doc: Doc, line: number): Block {
   const m = IMAGE.exec(para);
   if (!m) doc.error(line, 'an image is one line alone: ![alt](../assets/images/<file> "caption")');
   if (!m[2]!.startsWith('../assets/images/')) doc.error(line, 'an image\'s path is ../assets/images/<file>');
-  const [src, [width, height]] = doc.image(m[2]!.slice('../assets/images/'.length), line);
+  const image = doc.image(m[2]!.slice('../assets/images/'.length), line);
   const alt = m[1]!.replace(/\\([^\n])/g, '$1');
   const caption = m[3] ? new InlineParser(m[3].split('\\"').join('"'), doc, line).parse() : null;
-  return { kind: 'figure', src, width, height, alt, caption };
+  return { kind: 'figure', ...image, alt, caption };
 }
 
 function quoteBlock(lines: string[], start: number, doc: Doc, out: Block[]): number {

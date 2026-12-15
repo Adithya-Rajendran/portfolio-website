@@ -1,0 +1,52 @@
+{
+  "decks": {
+    "crew": { "floor": -4.2, "height": 2.6, "width": 18, "length": 36 },
+    "service": { "floor": -7.4, "height": 2.5, "width": 12, "length": 36 }
+  },
+  "passage": 2.4,
+  "openings": { "private": 1.25, "privateOffset": -0.1, "store": 1.22, "storeCenter": 6.68, "smokePosition": 14, "approach": 1.2, "approachWidth": 1 },
+  "cabins": {
+    "width": 4, "depth": 3, "perSide": 4,
+    "bed": [2.2, 0.9], "replacement": { "about": "Q8" }
+  },
+  "compartments": [
+    ["Clean kits", -9, 14, -1.2, 18],
+    ["First aid", 1.2, 14, 9, 18],
+    ["Mess", -9, 6, -1.2, 14],
+    ["Clinic", 1.2, 10, 9, 14],
+    ["Private call", 1.2, 6, 9, 10],
+    ["Pantry", -9, 0, -5.2, 6],
+    ["Linen", 5.2, 0, 9, 6],
+    ["Fitness kits", -9, -6, -5.2, 0],
+    ["Towels", 5.2, -6, 9, 0],
+    ["Exercise", -9, -14, -1.2, -6],
+    ["Wash", 1.2, -10, 9, -6],
+    ["WC", 1.2, -14, 9, -10],
+    ["Repair kits", -9, -18, -1.2, -14],
+    ["Returns", 1.2, -18, 9, -14]
+  ],
+  "service": {
+    "access": 1.8, "rack": 1.2, "drawer": 0.65, "operator": 0.9,
+    "cellPitch": 1.2, "cellWidth": 1, "cellHeight": 0.7,
+    "bays": [
+      ["P", "Power", "Bus 1 and storage", "Bus 2 and storage"],
+      ["A", "Air", "CO₂ removal and fan 1", "CO₂ removal and fan 2"],
+      ["G", "Gas", "O₂ supply and isolation", "Gas analysis and backup"],
+      ["T", "Thermal", "Heat exchanger 1", "Heat exchanger 2"],
+      ["W", "Water", "Potable water and tests", "Condensate and recovery"],
+      ["R", "Returns", "Spares and tool crib", "Waste and containment"]
+    ]
+  },
+  "transfer": {
+    "speed": 2, "liftFootprint": [2.4, 1.8], "litter": [2.1, 0.65], "waterDensity": 1000
+  },
+  "sources": [
+    ["NASA-STD-3001 Vol 2 Rev F", "§§6.6, 7.1–7.11", "Noise, food, exercise, hygiene, care, stowage and privacy"],
+    ["NASA-STD-3001 Vol 2 Rev F", "§§8.1–8.5, 8.7.5", "Circulation, assisted travel, doors and lighting"],
+    ["NASA-STD-3001 Vol 2 Rev F", "§§9.7.4, 10.6.12–10.6.14", "Service access and human control of robots"],
+    ["NASA-STD-6001B Change 3", "Material tests", "Flammability and offgassing of candidate finishes"],
+    ["NASA-CR-181617", "Table 5.1-1, §5.2", "Pressure and acceleration in a rotating structure"],
+    ["NASA NTRS 20150009486", "Artificial gravity", "Evidence and research questions on adaptation to spin"],
+    ["NASA NTRS 20100017014", "ISS quarters", "Noise reduction and airflow at the crew berth"]
+  ]
+}

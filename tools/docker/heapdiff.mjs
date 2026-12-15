@@ -1,4 +1,5 @@
 // Heap snapshots over rounds of the six rooms: what each constructor holds at one round against a later round
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 const base = ((process.argv[2] !== '-' && process.argv[2]) || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
 const ROUNDS = +(process.argv[3] || 6), MARK = +(process.argv[4] || 4);
@@ -27,7 +28,7 @@ async function snapshot() {
   return nodes;
 }
 const metric = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])).JSHeapUsedSize;
-await p.goto(base + '?shot=hero&rollat=20');
+await p.goto(roomURL(base + '?shot=hero&rollat=20'));
 await settled('lobby');
 let marked = null;
 for (let round = 1; round <= ROUNDS; round++) {

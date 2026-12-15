@@ -110,6 +110,26 @@ describe('ContactRegion', () => {
     expect(setContactLinkState).toHaveBeenLastCalledWith(2, { hover: false, focusVisible: false });
   });
 
+  it('places full resolution lettering over the projection and releases it when leaving', async () => {
+    const { station, values, frame } = show();
+    await until(() => links().length === 3);
+    const image = document.createElement('canvas');
+    image.width = 1000;
+    image.height = 1400;
+    station.contactField = () => ({ image, rect: rectAt(15, 90, 360, 504) });
+    values.contact.set({ open: true, links: LINKS });
+    await ready();
+    frame();
+    const field = document.querySelector<HTMLElement>('.comms-ink')!;
+    expect(field.firstElementChild).toBe(image);
+    expect(field.style.width).toBe('360px');
+    expect(image.width).toBe(1000);
+    expect(field.getAttribute('aria-hidden')).toBe('true');
+    values.contact.set({ open: false, links: LINKS });
+    await ready();
+    expect(image.isConnected).toBe(false);
+  });
+
   it('opened from the keyboard, gives the first link the focus, and gives it back to the opener when the field closes', async () => {
     const { values, opener } = show();
     await until(() => links().length === 3);
@@ -118,6 +138,39 @@ describe('ContactRegion', () => {
     values.contact.set({ open: true, links: LINKS });
     await ready();
     await vi.waitFor(() => expect(document.activeElement).toBe(links()[0]), { timeout: 3000 });
+    values.contact.set({ open: false, links: LINKS });
+    await ready();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('remembers the opener when inspection hides it before the links arrive', async () => {
+    const { values, station, opener } = show();
+    await until(() => links().length === 3);
+    values.picks.set([{ id: 'plane', kind: 'contact', name: 'Contact', verb: 'Open', canRead: false }]);
+    opener.focus();
+    station.focus('plane');
+    opener.hidden = true;
+    opener.blur();
+    values.contact.set({ open: true, links: LINKS });
+    await ready();
+    links()[1].focus();
+    station.focus(null);
+    values.contact.set({ open: false, links: LINKS });
+    opener.hidden = false;
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('leaves the focus on a link selected while the panel was opening', async () => {
+    const { values, opener } = show();
+    await until(() => links().length === 3);
+    opener.focus();
+    await userEvent.keyboard('{Shift}');
+    values.contact.set({ open: true, links: LINKS });
+    await ready();
+    links()[2].focus();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    expect(document.activeElement).toBe(links()[2]);
+    opener.focus();
     values.contact.set({ open: false, links: LINKS });
     await ready();
     expect(document.activeElement).toBe(opener);

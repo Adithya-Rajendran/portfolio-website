@@ -1,17 +1,20 @@
 // The Library's drone, its cradle and the book that it brings to the reader.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLOW, V, glow } from './kit/index.ts';
 import { SANS_LABEL as SANS, SERIF, canvas2d, canvasTexture, ellipsize, spacing, wrap } from './kit/canvas.ts';
-import { smooth01 } from './kit/motion.ts';
+import { reducedMotion, smooth01 } from './kit/motion.ts';
+import { approach, route, sample, speed } from './courier.ts';
+import { stampBinding } from './library.ts';
 import type { Book, Drone, DroneOptions } from './types-f4d.d.ts';
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 type Settle = { x: number; to: number; step(dt: number): number };
-type Leg = { p: THREE.Vector3 | undefined; done: (() => void) | null | undefined; wait: number; lower: boolean };
-type Flight = Leg & { p: THREE.Vector3; from: THREE.Vector3; T: number; rise: number; k: number; hold: number };
+type Leg = { p: THREE.Vector3; slot?: THREE.Vector3; done?: () => void; wait: number; lower: boolean };
+type Flight = Leg & { course: ReturnType<typeof route>; k: number; hold: number };
 
-const SPEED = 7, LEG = 0.45, AT_SHELF = 0.3, STOW = 0.9, TRAY = 7, LEAF = 5.5, OVER = 0.7;
-const settle = (rate: number): Settle => ({ x: 0, to: 0, step(dt) { this.x += (this.to - this.x) * (1 - Math.exp(-rate * dt)); return smooth01(this.x); } });
+const AT_SHELF = .32, TRAY = 11, LEAF = 7.5, CLOSE = 16;
+const settle = (rate: number, close = rate): Settle => ({ x: 0, to: 0, step(dt) { this.x += (this.to - this.x) * (1 - Math.exp(-(this.to ? rate : close) * dt)); return smooth01(this.x); } });
 const TAU = 6.2832, PI = Math.PI, turnTo = (a: number, b: number) => ((b - a + PI) % TAU + TAU) % TAU - PI;
 const std = (color: THREE.ColorRepresentation, metalness: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
 const LEATHER = [[0.3, 0.05, 0.04], [0.04, 0.1, 0.2], [0.07, 0.17, 0.1], [0.33, 0.15, 0.04], [0.16, 0.07, 0.13], [0.1, 0.1, 0.11]];
@@ -47,13 +50,7 @@ const rightPage = (v: Book) => canvasTex(768, 1064, (c, w, h) => {
   c.fillStyle = RULE; c.font = `600 22px ${SANS}`; spacing(c, 4); c.fillText(ellipsize(c, v.tags.join('  ·  ').toUpperCase(), w - 192), 96, h - 104); spacing(c, 0);
 });
 const edges = canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#d9cfb6'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 3) { const h_ = ((Math.sin(y * 12.9898) * 43758.5453) % 1 + 1) % 1; c.fillStyle = `rgba(90,70,40,${0.12 + 0.25 * h_})`; c.fillRect(0, y, w, 1); } });
-const gilt = (v: Book) => canvasTex(512, 720, (c, w, h) => {
-  c.strokeStyle = c.fillStyle = '#e2b866'; c.lineWidth = 5; c.strokeRect(34, 34, w - 68, h - 68); c.lineWidth = 2; c.strokeRect(50, 50, w - 100, h - 100);
-  c.textAlign = 'center'; c.font = `400 44px ${SERIF}`; const t = lines(c, v.title, w - 150, 5); let y = 300 - t.length * 27;
-  for (const l of t) { c.fillText(l, w / 2, y); y += 54; }
-  c.fillRect(w / 2 - 60, y - 16, 120, 3); c.font = `600 22px ${SANS}`; spacing(c, 10); c.fillText('ARCADIA', w / 2 + 5, y + 36); spacing(c, 0);
-  c.beginPath(); c.arc(w / 2, 580, 30, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(w / 2, 580, 48, 14, -0.4, 0, TAU); c.stroke();
-});
+const gilt = (v: Book, i: number) => canvasTex(512, 720, (c) => stampBinding(c, i + 1, v.title, v.url));
 
 const BW = 0.25, BH = 0.35, BT = 0.046;
 function makeBook(v: Book, i: number, mats: { brass: THREE.MeshStandardMaterial }) {
@@ -75,7 +72,7 @@ function makeBook(v: Book, i: number, mats: { brass: THREE.MeshStandardMaterial 
   left.position.set(0, half, 0); book.add(left);
   box(left, BW - 0.008, half - board, BH - 0.012, BW / 2 - 0.004, (half - board) / 2, 0, pagesMat); box(left, BW + 0.004, board, BH, BW / 2 + 0.002, half - board / 2, 0, leather);
   const pl = page(leftPage(v), 'right'); pl.rotation.z = PI; pl.position.set(BW / 2 - 0.004, -0.0006, 0); left.add(pl);
-  const tool = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.02, BH - 0.02).rotateX(-PI / 2), std(0xffffff, 1, 0.3, { map: gilt(v), transparent: true, alphaTest: 0.3 })); tool.position.set(BW / 2, half + 0.0006, 0); left.add(tool);
+  const tool = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.02, BH - 0.02).rotateX(-PI / 2), std(0xffffff, 1, 0.3, { map: gilt(v, i), transparent: true, alphaTest: 0.3 })); tool.position.set(BW / 2, half + 0.0006, 0); left.add(tool);
   book.add(spine); box(spine, 0.006, BT, BH, -0.003, half, 0, leather);
   for (const z of [-0.12, -0.06, 0.06, 0.12]) box(spine, 0.009, BT + 0.002, 0.007, -0.0035, half, z, leather);
   box(spine, 0.0065, BT * 0.7, 0.04, -0.0034, half, -0.005, brass);
@@ -86,12 +83,36 @@ function makeBook(v: Book, i: number, mats: { brass: THREE.MeshStandardMaterial 
   return { book, open };
 }
 
-export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptions): Drone {
-  const root = new THREE.Group(), body = new THREE.Group(), casters: THREE.Object3D[] = [], rotors: THREE.Group[] = [], discs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+function batchRigid(parent: THREE.Group, moving: THREE.Object3D[] = []) {
+  const groups = new Map<THREE.MeshStandardMaterial, THREE.Mesh[]>();
+  function collect(o: THREE.Object3D) {
+    if (moving.includes(o)) return;
+    if (o instanceof THREE.Mesh && !o.children.length && !o.morphTargetInfluences && o.material instanceof THREE.MeshStandardMaterial && !o.material.transparent) {
+      const parts = groups.get(o.material);
+      if (parts) parts.push(o); else groups.set(o.material, [o]);
+    }
+    for (const child of o.children) collect(child);
+  }
+  collect(parent);
+  parent.updateWorldMatrix(true, true);
+  const inverse = parent.matrixWorld.clone().invert(), local = new THREE.Matrix4();
+  for (const [material, parts] of groups) {
+    if (parts.length < 2) continue;
+    const geometry = mergeGeometries(parts.map((o) => new THREE.BufferGeometry().copy(o.geometry).applyMatrix4(local.multiplyMatrices(inverse, o.matrixWorld))));
+    if (!geometry) continue;
+    const joined = new THREE.Mesh(geometry, material);
+    joined.layers.mask = parts[0].layers.mask;
+    parent.add(joined);
+    for (const o of parts) { o.removeFromParent(); o.geometry.dispose(); }
+  }
+}
+
+export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptions, batch = true): Drone {
+  const root = new THREE.Group(), body = new THREE.Group(), rotors: THREE.Group[] = [], discs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   const M = { graphite: std(0x23252a, 0.7, 0.4), ceramic: std(0xd9d4c8, 0, 0.32), brass: std(new THREE.Color(0.86, 0.6, 0.3), 1, 0.26), rubber: std(0x0a0a0b, 0, 0.9),
     glass: std(0x04060a, 0.2, 0.04), blade: std(0x15161a, 0.4, 0.5, { transparent: true }) };
   const add = <M extends THREE.Material>(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: M, set?: (m: THREE.Mesh<THREE.BufferGeometry, M>) => unknown) => {
-    const m = new THREE.Mesh(geo, mat); set?.(m); parent.add(m); if (mat instanceof THREE.MeshStandardMaterial && !mat.transparent) casters.push(m); return m; };
+    const m = new THREE.Mesh(geo, mat); set?.(m); parent.add(m); if (mat instanceof THREE.MeshStandardMaterial && !mat.transparent) m.layers.enable(1); return m; };
   const lathe = (pts: [number, number][], seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
   const between = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, mat: THREE.Material, parent: THREE.Object3D = body) => add(parent, new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 10), mat, (m) => { m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); });
 
@@ -127,65 +148,112 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
     discs.push(add(pod, new THREE.CircleGeometry(0.09, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.55, 0.7), opacity: 0, side: THREE.DoubleSide, ...GLOW }), (m) => { m.position.y = 0.012; m.rotation.x = -PI / 2; }));
     add(pod, new THREE.SphereGeometry(0.004, 8, 6), glow(sx < 0 ? new THREE.Color(2.2, 0.4, 0.2) : new THREE.Color(0.3, 2.0, 0.6)), (m) => m.position.set(sx * 0.108, 0, 0));
   }
-  const tray = new THREE.Group(), TW = 0.56, TD = 0.4, HINGE = V(0, -0.105, 0.15); tray.position.copy(HINGE); body.add(tray);
+  const hinge = new THREE.Group(), tray = new THREE.Group(), TW = .56, TD = .4, HINGE = V(0, -.105, .15);
+  hinge.position.copy(HINGE); body.add(hinge); hinge.add(tray);
+  for (const sx of [-1,1]) {
+    add(hinge, new THREE.BoxGeometry(.035,.019,.388), M.graphite, m => m.position.set(sx*.07,-.016,-.186));
+    add(tray, new THREE.BoxGeometry(.018,.009,.39), M.brass, m => m.position.set(sx*.07,-.0095,-.2));
+  }
   add(tray, new THREE.BoxGeometry(TW, 0.005, TD), M.graphite, (m) => m.position.set(0, -0.0025, -TD / 2));
   for (const sx of [-1, 1]) { add(tray, new THREE.BoxGeometry(0.006, 0.016, TD), M.brass, (m) => m.position.set(sx * TW / 2, 0.004, -TD / 2));
-    add(tray, new THREE.CylinderGeometry(0.006, 0.006, 0.03, 10), M.brass, (m) => { m.rotation.z = PI / 2; m.position.set(sx * 0.07, -0.002, 0); }); }
+    add(hinge, new THREE.CylinderGeometry(0.006, 0.006, 0.03, 10), M.brass, (m) => { m.rotation.z = PI / 2; m.position.set(sx * 0.07, -0.002, 0); }); }
   add(tray, new THREE.BoxGeometry(TW, 0.022, 0.006), M.brass, (m) => m.position.set(0, 0.008, -TD)); add(tray, new THREE.BoxGeometry(TW, 0.012, 0.006), M.brass, (m) => m.position.set(0, 0.003, 0));
   for (const x of [-0.14, 0.14]) add(tray, new THREE.BoxGeometry(0.03, 0.004, TD * 0.8), M.rubber, (m) => m.position.set(x, 0.001, -TD / 2));
   const rods = [-1, 1].map((sx) => add(body, new THREE.CylinderGeometry(0.005, 0.005, 1, 8).translate(0, -0.5, 0), M.brass, (m) => m.position.set(sx * 0.07, -0.04, 0.15)));
   for (const sx of [-1, 1]) add(body, new THREE.BoxGeometry(0.02, 0.05, 0.03), M.graphite, (m) => m.position.set(sx * 0.07, -0.03, 0.13));
+  if (batch) {
+    batchRigid(body, [gimbal, hinge, ...rotors, ...rods]);
+    batchRigid(hinge, [tray]);
+    batchRigid(tray);
+  }
   const made = volumes.map((v, i) => makeBook(v, i, M)), opens = made.map((b) => b.open);
   const books = made.map(({ book: b }) => { b.rotation.y = PI; b.position.set(0, 0.004, -TD / 2); b.visible = false; tray.add(b); return b; });
-  for (const b of books) b.traverse((o) => { if (o instanceof THREE.Mesh) casters.push(o); });
-  for (const m of casters) m.layers.enable(1);
+  for (const b of books) b.traverse((o) => { if (o instanceof THREE.Mesh) o.layers.enable(1); });
   body.scale.setScalar(1.15); root.name='Catalogue drone'; root.add(body); root.position.copy(dock); scene.add(root);
 
-  const legs: Leg[] = [], present = settle(TRAY), opened = settle(LEAF); let leg: Flight | null = null, held = -1, shown = -1, last = 0, lift = 0, yaw = 0, spin = 0; const hover = V().copy(dock), vel = V();
-  const go = (p: THREE.Vector3 | null, done?: (() => void) | null, wait = 0, lower = false) => legs.push({ p: p?.clone(), done, wait, lower });
-  const front = (s: THREE.Vector3) => s.clone().setX(s.x - Math.sign(s.x) * 0.85);
+  const still = reducedMotion();
+  const legs: Leg[] = [], present = settle(TRAY), opened = settle(LEAF, CLOSE); let leg: Flight | null = null, held = -1, shown = -1, last = 0, lift = 0, yaw = 0, spin = 0; const hover = V().copy(dock), vel = V();
+  const go = (p: THREE.Vector3, done?: () => void, wait = 0, lower = false, slot?: THREE.Vector3) => legs.push({ p: p.clone(), done, wait, lower, slot });
   const take = (i: number) => () => { held = i; books.forEach((b, k) => { b.visible = k === i; }); }, put = () => { held = -1; for (const b of books) b.visible = false; };
+  let requested: number | null = null;
   function fetch(i: number | null | undefined) {
+    requested = i ?? null;
+    if (still) {
+      if (i != null) return bring(i);
+      put(); hover.copy(dock); shown = -1;
+      present.x = opened.x = lift = 0;
+      return;
+    }
     if (i === shown && !legs.length) return;
-    legs.length = 0; leg = null;
-    if (shown >= 0) { shown = -1; go(null, null, STOW); }
-    if (held >= 0 && held !== i) go(front(slots[held]), put, AT_SHELF);
-    if (i != null && held !== i) go(front(slots[i]), take(i), AT_SHELF);
+    if (leg?.slot && leg.k === 1) { legs.length = 0; return; }
+    legs.length = 0; leg = null; shown = -1;
+    if (held >= 0 && held !== i) go(approach(slots[held]), put, AT_SHELF, false, slots[held]);
+    if (i != null && held !== i) go(approach(slots[i]), take(i), AT_SHELF, false, slots[i]);
     if (i != null) go(deliver, () => { shown = i; }, 0, true); else go(dock);
   }
 
+  const before = V(), delta = V();
   function update(t: number) {
-    const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
+    const dt = Math.min(.18, Math.max(0, t - last)); last = t;
+    if (still) t = 0;
     const l = leg ? undefined : legs.shift();
-    if (l) { const from = hover.clone(), p = l.p || from, d = from.distanceTo(p);
-      leg = { ...l, p, from, T: d > 0.01 ? LEG + d / SPEED : 0, rise: Math.max(0.2, deliver.y + OVER - (from.y + p.y) / 2) * Math.min(1, Math.hypot(p.x - from.x, p.z - from.z) / 3), k: 0, hold: l.wait }; }
-    const before = hover.clone();
+    if (l) leg = { ...l, course: route(hover.clone(),l.p), k: 0, hold: l.wait };
+    before.copy(hover);
+    let stroke = 0;
     if (leg) {
-      const k = leg.k = leg.T ? Math.min(1, leg.k + dt / leg.T) : 1, across = smooth01(Math.min(1, Math.max(0, (k - 0.07) / 0.86)));
-      hover.lerpVectors(leg.from, leg.p, across); hover.y = leg.from.y + (leg.p.y - leg.from.y) * smooth01(k) + leg.rise * Math.max(0, Math.sin(PI * k)) ** 0.7;
-      if (k === 1 && (leg.hold -= dt) <= 0) { leg.done?.(); leg = null; }
+      const { duration } = leg.course;
+      const k = leg.k = duration ? Math.min(1, leg.k + dt / duration) : 1;
+      sample(leg.course,k,hover);
+      if (k === 1) {
+        leg.hold -= dt;
+        if (leg.slot && leg.hold <= leg.wait / 2) { leg.done?.(); leg.done = undefined; }
+        if (leg.hold <= 0) {
+          const redirected = leg.slot && !legs.length;
+          leg.done?.(); leg = null;
+          if (redirected) fetch(requested);
+        }
+      }
+      if (leg?.slot) {
+        const phase = (leg.hold + (1-k)*duration) / leg.wait;
+        stroke = 1-smooth01(Math.min(1,Math.abs(2*phase-1)/(phase > .5 ? 1.6 : 1)));
+      }
     }
     const flying = !!leg || legs.length > 0 || hover.distanceTo(dock) > 0.02;
     lift += ((flying ? 1 : 0) - lift) * Math.min(1, dt * 4);
-    vel.lerp(hover.clone().sub(before).divideScalar(dt || 1), 0.1);
+    vel.lerp(delta.subVectors(hover,before).divideScalar(dt || 1), 1 - Math.exp(-7*dt));
     root.position.copy(hover); root.position.y += lift * 0.012 * Math.sin(t * 2.3);
     const pace = Math.hypot(vel.x, vel.z);
-    if (leg?.lower && leg.k > 0.75 || shown >= 0) yaw += turnTo(yaw, PI) * Math.min(1, dt * 5);
-    else if (pace > 0.2) yaw += turnTo(yaw, Math.atan2(-vel.x, -vel.z)) * Math.min(1, dt * 7);
-    body.rotation.set(0, yaw, 0); body.rotateX(-Math.min(0.3, 0.05 * pace)); gimbal.rotation.x = 0.25 * Math.sin(t * 0.7) - 0.35 * present.x;
+    const target = leg?.slot && leg.k > .55 ? leg.slot : leg?.p;
+    const presentBook = leg?.lower && leg.k > .75 || shown >= 0;
+    const seek = target && target.distanceToSquared(hover) > .0001;
+    const aim = presentBook ? PI : seek ? Math.atan2(hover.x - target.x, hover.z - target.z) : yaw;
+    const tilt = presentBook ? -.35 * present.x : seek ?
+      THREE.MathUtils.clamp(Math.atan2(target.y - hover.y, Math.hypot(hover.x - target.x, hover.z - target.z)), -.58, .4) : -.14;
+    const turn = still ? 1 : 1 - Math.exp(-10*dt);
+    yaw += turnTo(yaw,aim) * turn;
+    body.rotation.set(0, yaw, 0); body.rotateX(-Math.min(.3, .05 * pace));
+    gimbal.rotation.x += (tilt - gimbal.rotation.x) * turn;
     spin += dt * lift * 95; rotors.forEach((r, i) => { r.rotation.y = spin * (i % 2 ? 1 : -1); }); M.blade.opacity = 1 - 0.85 * lift;
-    for (const [i, d] of discs.entries()) d.material.opacity = lift * (0.16 + 0.05 * Math.sin(t * 61 + i * 2.1));
+    for (const d of discs) d.material.opacity = lift * (.15 + .025 * Math.min(1, pace / speed));
     iris.material.color.setRGB(0.4, 1.5, 2.4).multiplyScalar(0.3 + 0.7 * lift); pupil.material.color.setRGB(0.8, 2.0, 2.6).multiplyScalar(0.3 + 0.7 * lift);
-    tip.material.color.setRGB(2.4, 0.5, 0.2).multiplyScalar(lift * (Math.sin(t * 5) > 0.6 ? 1 : 0.15));
-    leds.forEach((l, i) => l.material.color.setRGB(2.2, 1.2, 0.4).multiplyScalar(lift < 0.5 ? 0.2 + 0.2 * Math.sin(t * 1.5) : 0.4 + 0.6 * Number(Math.floor(t * 3) % 3 === i)));
-    present.to = +(shown >= 0 || (!!leg?.lower && leg.k > 0.75)); opened.to = +(shown >= 0 && present.x > 0.9);
+    tip.material.color.setRGB(2.4, 0.5, 0.2).multiplyScalar(lift * (held < 0 ? .35 : 1));
+    const status = shown >= 0 ? 3 : held >= 0 ? 2 : flying ? 1 : 0;
+    leds.forEach((l, i) => l.material.color.setRGB(2.2, 1.2, .4).multiplyScalar(i < status ? .9 : .12));
+    present.to = +(shown >= 0 || opened.x > .25 || (!!leg?.lower && leg.k > .8)); opened.to = +(shown >= 0 && present.x > 0.9);
     const p = present.step(dt), o = opened.step(dt), drop = 0.24 * p;
-    if (opened.x > 0.03) present.x = Math.max(present.x, 0.9);
-    tray.position.set(HINGE.x, HINGE.y - drop, HINGE.z); tray.rotation.x = -0.96 * p; for (const r of rods) r.scale.y = 0.065 + drop;
-    if (held >= 0) opens[held](o);
+    hinge.position.y = HINGE.y - drop; hinge.rotation.x = -.96 * p;
+    tray.position.z = -.35 * smooth01(Math.min(1,stroke*1.6));
+    for (const r of rods) r.scale.y = .065 + drop;
+    if (held >= 0) {
+      books[held].position.z = -TD/2 - .339*smooth01(Math.max(0,(stroke-.55)/.45));
+      opens[held](o);
+    }
   }
   function setEnv(tex: THREE.Texture) { root.traverse((o) => { if ('material' in o && o.material instanceof THREE.MeshStandardMaterial) { o.material.envMap = tex; o.material.needsUpdate = true; } }); }
-  function bring(i: number, on = true) { legs.length = 0; leg = null; take(i)(); shown = on ? i : -1; hover.copy(deliver); yaw = PI; }
+  function bring(i: number, on = true) {
+    legs.length = 0; leg = null; take(i)(); shown = on ? i : -1; hover.copy(deliver); yaw = PI;
+    present.x = opened.x = lift = +on;
+  }
   return { root, update, fetch, bring, setEnv, debug: bring,
     open: () => (shown >= 0 && opened.x > 0.97 ? shown : -1), held: () => held, book: () => books[held] ?? null, size: [2 * BW, BH] };
 }

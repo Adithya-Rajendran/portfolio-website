@@ -1,8 +1,11 @@
 // The port between the start of the page and the reader region: the first path, the links and titles of the article for the addresses, and the headings.
-export type Follow = (href: string | null) => boolean | void;
+import type { ReadingPlace } from '../routes/history.ts';
+
+export type Follow = (href: string | null, link?: HTMLAnchorElement) => boolean | void;
 
 export interface ReaderView {
   jump(anchor: string): void;
+  place(link?: HTMLAnchorElement): ReadingPlace | null;
 }
 
 export const FIRST_PATH = location.pathname;
@@ -16,7 +19,8 @@ export const readerPort = {
   setFollow(fn: Follow): void { follow = fn; },
   setTitled(fn: (path: string, title: string) => void): void { titled = fn; },
   titled: (path: string, title: string): void => titled(path, title),
-  follow: (href: string | null): boolean | void => follow(href),
+  follow: (href: string | null, link?: HTMLAnchorElement): boolean | void => follow(href, link),
+  place: (link?: HTMLAnchorElement): ReadingPlace | null => view?.place(link) ?? null,
   jump(anchor: string): void { view?.jump(anchor); },
   scrollTo(anchor: string): void { first = anchor; },
   takeFirst(): string | null { const anchor = first; first = null; return anchor; },

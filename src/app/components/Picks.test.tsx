@@ -1,4 +1,4 @@
-// Component tests of the region of the room's things: the lock, the cue, the buttons that load after the first frame of the room, and the Solid diagnostics.
+// Component tests of the region of the room's things: the lock, the cue, the buttons of the first frame, and the Solid diagnostics.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as view, userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
@@ -6,7 +6,6 @@ import { flush } from 'solid-js';
 import { settle } from '@ui-sdk/core/testing';
 import { captureArtifact, expectNoDiagnostics, expectNoSilentHolds } from '@solidjs/diagnostics';
 import type { Content, RoomStatus, StationPick } from '../../engine/types.ts';
-import CONTENT from '../../../public/content.json';
 import { PageContext, type PageCalls } from '../state/page.ts';
 import { StationContext, stationState } from '../state/station.ts';
 import { fakeStation, rectAt } from '../test/fake-station.ts';
@@ -76,14 +75,15 @@ describe('Picks', () => {
     expect(lock.classList.contains('on')).toBe(false);
   });
 
-  it('shows the cue at rest in the wide view, gives way to the lock, and does not come back after its thing was in focus', async () => {
-    const { values, frame, focus, mirror } = show();
+  it('shows a cue for a target too small for a pin, defers to the lock and retires the cue after inspection', async () => {
+    const { values, rects, frame, focus, mirror } = show();
+    rects.set('terminal', rectAt(600, 220, 10, 10));
     await ready();
     frame();
     const cue = document.getElementById('cue')!;
     expect(mirror.state().cue?.name).toBe('CATALOGUE');
     expect([CUE.pointer, CUE.touch]).toContain(mirror.state().cue?.words);
-    expect(mirror.state().cue?.rect).toEqual([600, 220, 60, 40]);
+    expect(mirror.state().cue?.rect).toEqual([600, 220, 10, 10]);
     expect(cue.classList.contains('first')).toBe(true);
     expect(mirror.state().lock).toBe(null);
     values.pointed.set('door');
@@ -102,13 +102,14 @@ describe('Picks', () => {
     expect(mirror.state().cue).toBe(null);
   });
 
-  it('loads the buttons of the things after the first frame of the ready room', async () => {
-    const { frame } = show();
+  it('places the room buttons on the first frame without a duplicate cue', async () => {
+    const { frame, mirror } = show();
     await ready();
-    await ready();
-    expect(proxy('door'), 'no buttons before a frame').toBe(null);
+    expect(proxy('door')).not.toBeNull();
     frame();
-    expect(await until(() => !!proxy('door'))).toBe(true);
+    expect(proxy('door')!.style.transform).toBe('translate(100px, 200px)');
+    expect(proxy('terminal')!.dataset.pin).toBe('name');
+    expect(mirror.state().cue).toBeNull();
   });
 
   it('gives the keyboard a button for each thing, and the lock follows the button in focus', async () => {
@@ -117,7 +118,7 @@ describe('Picks', () => {
     const group = document.querySelector('[data-slot="scene-picks"]')!;
     expect(group.getAttribute('role')).toBe('group');
     expect(group.getAttribute('aria-label')).toBe('Room things');
-    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['ATRIUM: ENTER', 'CATALOGUE: BROWSE']);
+    expect([...group.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['ATRIUM: ENTER', 'All notes · CATALOGUE: BROWSE']);
     frame();
     expect(proxy('door')!.style.transform).toBe('translate(100px, 200px)');
     await userEvent.tab();
@@ -164,7 +165,7 @@ describe('Picks', () => {
   });
 
   it('puts the mark of a thing in focus that is not on the screen clear of the brand, the nav, the hero and the footer, on a phone upright and on its side', async () => {
-    const words = CONTENT as unknown as Content;
+    const words: Content = await (await fetch('/content.json')).json();
     const sheets = ['/src/styles/tokens.css', '/src/styles/base.css'].map((href) => Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
     await Promise.all(sheets.map((link) => new Promise((done, fail) => { link.onload = done; link.onerror = fail; document.head.append(link); })));
     expect(getComputedStyle(document.documentElement).getPropertyValue('--edge')).not.toBe('');

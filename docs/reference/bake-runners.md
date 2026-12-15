@@ -7,6 +7,45 @@ depends: []
 
 This reference gives the scripts that run the Blender phases on the bake machines.
 
+## Local machine
+
+- The `arcadia-tools` repository supplies the Python package `arcadia_tools`.
+- The Blender scripts use `ARCADIA_TOOLS` for the path to that repository.
+- The default path is `../arcadia-tools` from the site directory.
+- The tools for the robots also use `numpy` and `scipy`.
+- `blender/run.sh` starts Blender 5.0.1 from `~/.local/opt/blender-official/` on Linux.
+- `tools/get-pack-tools.sh` installs `gltfpack`, the `ktx` tools and the WebP tools in `~/.local/opt/`.
+- `blender/device.py` selects the Cycles device from `LOBBY_DEVICE` for the bake, probe, backdrop and images of the rooms.
+- The values are `CPU`, `CUDA`, `OPTIX`, `METAL`, `HIP` and `ONEAPI`.
+- The render stops if the GPU type does not have a device.
+- `blender/encode.mjs` also uses `avifenc` from `PATH` for the images of the station and the rooms.
+
+## Render jobs
+
+`blender/production.json` gives the six rooms and the files for each job.
+
+`blender/production.py` reads the file with `arcadia_tools.workflow`.
+
+| Action | Result |
+|---|---|
+| `plan` | The commands and output files for the rooms in the command. |
+| `build` | A Blender file, a camera file and the checks for each room. |
+| `stage` | An archive and a record with its SHA-256 value. |
+| `submit` | The results of the jobs on the render machine. |
+| `collect` | The output files in `deliver/<tag>` after a check of the archive. |
+
+- The default work directory is `blender/out`.
+- Each run has a different value of `--tag`.
+- For the `bake` task, the tool checks the geometry results for the same Blender file.
+- The `sky` task includes one more image for the telescope in the Lounge.
+- The `stills` task makes three sizes of the first view.
+- The `studies` task makes 26 more views of Fabrication.
+- The `test` task makes a small image for review.
+- The render machine uses one directory with `inbound` and `outbound` in it.
+- `WORKER_DEST`, `WORKER_PORT` and `WORKER_DIR` give the SSH address, port and work directory.
+- `--shell` selects `powershell` or `sh` for the job file.
+- The render directory can have only one active job at a time.
+
 ## Phases
 
 | Phase | Script | Arguments in `live.sh` |

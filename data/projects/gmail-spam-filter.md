@@ -1,13 +1,13 @@
 ---
 title: "Gmail filter with an experimental spam classifier"
 name: "Gmail spam filter"
-summary: "A Gmail API tool that reports suspected spam and can apply a label, with a TF-IDF pipeline comparing classifiers across multiple public email datasets."
+summary: "A spam classifier scored 99.55% on one test and still flagged 15 legitimate messages. My Gmail tool shows a report by default and leaves labeling up to the user."
 order: 1
 status: completed
-status_note: "Training pipeline revised in October 2026; historical 2025 results are labeled separately."
+status_note: "I revised the training pipeline in October 2026. The saved accuracy result is from the August 2025 notebook."
 types: [software]
 technologies: ["Python", "Gmail API", "scikit-learn", "TF-IDF", "Logistic regression", "ComplementNB", "Docker"]
-role: "Team member (2022); classifier and evaluation (2025–26)"
+role: "Original filter with a student team in 2022, classifier and evaluation in 2025–26"
 started: 2022-12-01
 ended: 2026-10-03
 date_precision: month
@@ -16,14 +16,14 @@ cover: 6fe542e74604f9d619cf2856d74d17a377efd37b-1536x1024.webp
 cover_alt: "A wooden mail-sorting cabinet; a robotic gripper pulls one orange envelope from its slot."
 cover_caption: "Illustration"
 highlights:
-  - "Built the original Dockerized Gmail API filter with a student team in 2022."
-  - "Extended the classifier in October 2026 with six public email sources, seeded train/validation/test splits, model comparisons, and precision-based threshold selection."
-  - "The current application reports suspected spam by default; applying a Gmail label is optional."
+  - "Built a Dockerized Gmail API filter with a student team in 2022."
+  - "Added a text classifier and compared models across six public email sources."
+  - "Used a validation set to choose a threshold for the desired precision."
 lessons:
-  - "A strong random-split score can hide sensitivity to the source of the email."
-  - "False positives and the decision threshold matter more to an inbox tool than headline accuracy alone."
+  - "A random split can put mail from the same source in both training and testing. A new inbox can look quite different."
+  - "For an inbox, I want to count the legitimate messages a filter would hide."
 next_steps:
-  - "Publish a versioned evaluation artifact with saved outputs, split hashes, threshold-selection boundaries, and examples of false positives."
+  - "Publish the notebook outputs, the hashes for each split and the threshold selection method. Include examples of false positives."
 parameters:
   - label: "Current data sources"
     value: "6 public email corpora"
@@ -48,19 +48,23 @@ links:
 ---
 ## From sender rules to a classifier
 
-The original December 2022 student-team tool used the Gmail API to quarantine messages from blocklisted senders. I later extended it with a text classifier. The current application reports suspected spam by default and can optionally apply a Gmail label.
+In December 2022, my team built a filter that checked the sender against a blocklist. I later added a classifier to answer a different question. Could the text of a message tell me enough to flag spam from a sender I’d never seen?
 
 ## October 2026 evaluation pipeline
 
-The revised notebook combines six public email sources, removes exact-text duplicates, and uses seeded 60/20/20 train, validation, and test splits stratified by source and label. TF-IDF feeds logistic regression and ComplementNB comparisons; an MLP is optional. The validation split is used to select a decision threshold for a precision target.
+I combined six public email sources and removed exact duplicates. I stratified the messages by source and label and split them into training (60%), validation (20%) and test (20%) sets. I fixed the random seed so I could repeat the split.
 
-The repository README reports random-split and source-holdout results. The current notebook has no saved output cells, so I keep those reported figures separate from the historical result whose output is preserved. Source-holdout conclusions also need a clear boundary between threshold selection and the held-out source.
+I used TF-IDF to turn each message into a vector of word weights. The notebook compares logistic regression with ComplementNB and includes an optional multilayer perceptron (MLP). I choose the decision threshold on the validation set.
 
-## Historical result: August 2025
+The README reports results on a random split and on a source kept out of training. The revised notebook has no saved output cells. I also want to verify that the held-out source played no part in choosing the threshold.
 
-The [saved 2025 notebook](https://github.com/Adithya-Rajendran/Gmail-Filter/blob/2e90bf4ae9b13ec3474ce5df1015ad3256795001/train-model.ipynb) records a TF-IDF model with 5,000 terms and an MLP with hidden layers of 100 and 50 units. On one unseeded, stratified 80/20 CEAS-08 split, it correctly classified 99.55% of 7,831 held-out messages: 15 legitimate messages were flagged and 20 spam messages were missed.
+## The August 2025 result
 
-That number describes one public-corpus experiment. It does not estimate performance on a modern personal inbox or the revised October 2026 pipeline.
+The [saved 2025 notebook](https://github.com/Adithya-Rajendran/Gmail-Filter/blob/2e90bf4ae9b13ec3474ce5df1015ad3256795001/train-model.ipynb) records a TF-IDF model with 5,000 terms and an MLP with hidden layers of 100 and 50 units. I used a stratified 80/20 split of CEAS-08 without a fixed random seed.
+
+Of the 7,831 test messages, 35 went into the wrong group. The classifier flagged 15 legitimate messages and missed 20 spam messages.
+
+That works out to 99.55% accuracy for that split. It tells me very little about how many important emails I’d have to rescue from my own inbox today.
 
 ## Evidence sources
 

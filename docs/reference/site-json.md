@@ -66,5 +66,6 @@ This reference gives the JSON files that the page generator writes for the rooms
 - The file has the data of the article of the page as JSON on one line.
 - The value of `kind` is `post`, `blog`, `project`, `portfolio` or `page`.
 - `src/app/components/article/types.ts` gives the keys of each kind.
+- The `columns` and `rows` of a `comparison` give the test results from `src/content/experiments.ts`.
 - The components in `src/app/components/article/Article.tsx` draw the same article from the file as the page has.
 - The reader requests the file of a path when it opens the article of that path.

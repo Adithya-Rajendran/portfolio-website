@@ -1,4 +1,5 @@
 // The scripts that each page requests before the first draw into the canvas of the station, with their sizes in gzip
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -40,13 +41,13 @@ try {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => { failed = true; console.error('[pageerror] ' + path + ' ' + e.message); });
     await p.addInitScript(WATCH);
-    await p.goto(origin + path);
+    await p.goto(roomURL(origin + path));
     await p.waitForFunction(() => window.__drawnAt !== undefined && window.__introAt !== undefined, null, { timeout: 300_000 });
     await p.waitForTimeout(1000);
     const r = await p.evaluate(() => ({
       drawn: window.__drawnAt, intro: window.__introAt,
       js: performance.getEntriesByType('resource').filter((e) => /\.m?js$/.test(new URL(e.name).pathname)).map((e) => [new URL(e.name).pathname, e.startTime]),
-      marks: Object.fromEntries([['scripts', /\.m?js$/], ['content', /\/content\.json$/], ['scene', /\/scene\.json$/], ['glb', /\.glb$/], ['ktx2', /\.ktx2$/]].map(([k, re]) => {
+      marks: Object.fromEntries([['scripts', /\.m?js$/], ['content', /\/content\.json$/], ['scene', /\/scene\.json$/], ['glb', /\.glb(?:\.gz)?$/], ['ktx2', /\.ktx2$/]].map(([k, re]) => {
         const es = performance.getEntriesByType('resource').filter((e) => re.test(new URL(e.name).pathname) && e.startTime < window.__drawnAt);
         return [k, es.length ? [Math.round(Math.min(...es.map((e) => e.startTime))), Math.round(Math.max(...es.map((e) => e.responseEnd)))] : null];
       })),

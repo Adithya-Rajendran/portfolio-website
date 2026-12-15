@@ -131,6 +131,10 @@ export const scenePicks = definePrimitive({
       roving.check();
       const active = document.activeElement;
       const mine = elements(context, 'item').find((p) => p.el === active);
+      if (!mine && !seen && context.store.get().value === null) {
+        const first = roving.items()[0];
+        if (first) roving.remember(first.key);
+      }
       if (!mine || reachable(mine.key)) return;
       if (roving.items().length) roving.focus();
       else (active as HTMLElement).blur();

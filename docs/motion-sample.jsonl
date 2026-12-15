@@ -1,6 +1,7 @@
-{"room":"lobby","phase":"idle","frames":30,"elapsedMs":484,"nodesSeen":129,"localTransforms":14,"morphing":0}
-{"room":"about","phase":"idle","frames":30,"elapsedMs":498,"nodesSeen":51,"localTransforms":1,"morphing":0}
-{"room":"projects","phase":"idle","frames":30,"elapsedMs":486,"nodesSeen":68,"localTransforms":0,"morphing":0}
-{"room":"experience","phase":"idle","frames":30,"elapsedMs":501,"nodesSeen":205,"localTransforms":14,"morphing":0}
-{"room":"writing","phase":"idle","frames":30,"elapsedMs":513,"nodesSeen":179,"localTransforms":2,"morphing":0}
-{"room":"writing","phase":"request to page opening","frames":416,"elapsedMs":7731,"nodesSeen":196,"localTransforms":13,"morphing":2}
+{"room":"lobby","phase":"idle","frames":60,"elapsedMs":996,"nodesSeen":83,"localTransforms":10,"morphing":0}
+{"room":"about","phase":"idle","frames":60,"elapsedMs":999,"nodesSeen":57,"localTransforms":1,"morphing":0}
+{"room":"projects","phase":"idle","frames":60,"elapsedMs":999,"nodesSeen":116,"localTransforms":20,"morphing":0}
+{"room":"experience","phase":"idle","frames":60,"elapsedMs":992,"nodesSeen":70,"localTransforms":8,"morphing":0}
+{"room":"writing","phase":"idle","frames":60,"elapsedMs":993,"nodesSeen":147,"localTransforms":4,"morphing":0}
+{"room":"writing","phase":"request to page opening","frames":144,"elapsedMs":2390,"nodesSeen":164,"localTransforms":18,"morphing":2}
+{"room":"comms","phase":"idle","frames":60,"elapsedMs":988,"nodesSeen":56,"localTransforms":6,"morphing":0}

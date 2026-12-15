@@ -50,6 +50,26 @@ beforeAll(async () => { await import('../ui/Progress.tsx'); });
 afterEach(cleanup);
 
 describe('Cover', () => {
+  it('retires each responsive preview as a whole and disables its sources on rotation', async () => {
+    const cover = document.createElement('div');
+    cover.id = 'transit';
+    cover.style.visibility = 'hidden';
+    cover.innerHTML = '<picture><source media="not all" srcset="unused.avif"><img alt=""></picture>';
+    const picture = cover.querySelector('picture')!;
+    const image = picture.querySelector('img')!;
+    document.body.append(cover);
+    try {
+      const { values } = show(loading(.2));
+      await now();
+      expect(picture.isConnected).toBe(true);
+      values.room.set({ id: 'writing', status: 'ready', progress: 1, label: '' });
+      await now();
+      await vi.waitFor(() => expect(picture.isConnected).toBe(false));
+      expect(image.parentNode).toBe(picture);
+      expect(picture.querySelector('[srcset], [src]')).toBeNull();
+    } finally { cover.remove(); }
+  });
+
   it('shows the words and the progress of the room that loads, and lifts when the room is ready', async () => {
     const { values, view, frame } = show(loading(0.4));
     await now();

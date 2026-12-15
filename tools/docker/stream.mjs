@@ -1,4 +1,5 @@
 // Frames, bytes and first frame time while a room streams its textures
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 
 const origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, '');
@@ -24,7 +25,7 @@ try {
     const cdp = await ctx.newCDPSession(p);
     await cdp.send('Network.enable');
     if (+mbps) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: +rtt, downloadThroughput: +mbps * 125000, uploadThroughput: +mbps * 125000 / 4 });
-    await p.goto(url);
+    await p.goto(roomURL(url));
     await p.waitForFunction(() => window.__lift > 0, null, { polling: 100, timeout: 600000 });
     while (inflight > 0 || Date.now() - quietSince < 2000) await new Promise((r) => setTimeout(r, 100));
     const streamEnd = await p.evaluate(() => performance.now());

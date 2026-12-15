@@ -1,80 +1,116 @@
-// End-to-end spec of the cue on the Library's terminal and of the time the drone takes to bring the farthest volume
+// Browser checks of the projected catalogue marker, its hit targets and the drone's delivery time.
 // @ts-nocheck
-import { test } from '../fixtures/site.ts';
-import { camStill, checklist, dstate, inRoom, load, open, poke, profileOf, sleep, until } from '../helpers/kit.ts';
+import { expect, test } from '../fixtures/site.ts';
+import { markerCenter, pressMarker } from '../helpers/browser.ts';
+import { camStill, checklist, dstate, inRoom, open, poke, sleep, until } from '../helpers/kit.ts';
 
-const cueNow = (p) => p.evaluate(async () => {
-  const THREE = window.__modules.THREE, l = window.__lobby, s = l.display.state(), q = l.picks.find((x) => x.options), m = q.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+const terminal = '.picks [data-pin="name"] [data-kind="terminal"]';
+const marker = (p) => p.evaluate((selector) => {
+  const THREE = window.__modules.THREE, l = window.__lobby, q = l.picks.find((x) => x.options), m = q.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
   if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const { min, max } = m.geometry.boundingBox; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(m.matrixWorld).project(l.camera), x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const e = document.querySelector('#cue'), t = e?.querySelector('.lock-tag').getBoundingClientRect(), r = s.cue?.rect, rg = document.createRange(), zones = [];
-  for (const el of document.querySelectorAll('#hud .hero > *, #hud > header > *, #hud > footer > *')) { let b = el.getBoundingClientRect(); if (el.matches('p') && b.width) { rg.selectNodeContents(el); b = rg.getBoundingClientRect(); } if (b.width && b.height) zones.push(b); }
-  const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  const side = !t || !r ? null : t.top >= r[1] + r[3] - 1 ? 'under' : t.left >= r[0] + r[2] - 1 ? 'right' : t.right <= r[0] + 1 ? 'left' : 'over';
-  return { cue: s.cue, lock: s.lock, named: s.named, term: { l: x0, t: y0, r: x1, b: y1 }, shown: !!e && !e.hidden, name: e?.querySelector('.lock-name').textContent, verb: e?.querySelector('.lock-verb').textContent, side,
-    tag: t && { l: t.left, t: t.top, r: t.right, b: t.bottom }, meets: !!t && zones.some((z) => meets(t, z)), lockShown: !document.querySelector('#lock').hidden };
-});
-const onTerminal = (c, tol = 2.5, pad = 6) => { const [x, y, w, h] = c.cue.rect, a = c.term; return Math.abs(x - (a.l - pad)) <= tol && Math.abs(y - (a.t - pad)) <= tol && Math.abs(x + w - (a.r + pad)) <= tol && Math.abs(y + h - (a.b + pad)) <= tol; };
+  const element = document.querySelector(selector);
+  const pin = element?.querySelector('.reticle')?.getBoundingClientRect();
+  const tag = element?.querySelector('.point-name')?.getBoundingClientRect();
+  if (!pin || !tag) return null;
+  const meets = (b) => tag.left < b.right && tag.right > b.left && tag.top < b.bottom && tag.bottom > b.top;
+  const zones = document.querySelectorAll('#hud .hero > *, #hud > header > *, #hud > footer > *, #hud .instruments, #leave, .picks .point-name');
+  const covered = [];
+  const range = document.createRange();
+  for (const node of zones) {
+    if (element.contains(node)) continue;
+    let box = node.getBoundingClientRect();
+    if (node.matches('p') && box.width) {
+      range.selectNodeContents(node);
+      box = range.getBoundingClientRect();
+    }
+    if (box.width && box.height && meets(box)) covered.push(node.className);
+  }
+  return {
+    dx: pin.x + pin.width / 2 - (x0 + x1) / 2,
+    dy: pin.y + pin.height / 2 - (y0 + y1) / 2,
+    side: tag.top >= pin.bottom ? 'under' : tag.left >= pin.right ? 'right' : tag.right <= pin.left ? 'left' : 'over',
+    inside: tag.left >= 0 && tag.top >= 0 && tag.right <= innerWidth && tag.bottom <= innerHeight,
+    words: element.querySelector('.point-name').textContent.trim(),
+    hit: element.contains(document.elementFromPoint(tag.x + tag.width / 2, tag.y + tag.height / 2)),
+    covered,
+  };
+}, terminal);
+
 const opened = (p) => until(p, () => document.querySelectorAll('#ways.list [data-option]').length > 0 && !window.__lobby.display.state().gliding, null, 90000);
 
-test('cue: the cue on the terminal, and the errand of the drone @timing', async ({ context, profile }) => {
+test('the catalogue marker tracks the screen, accepts a press and retrieves the farthest volume @timing', async ({ context, profile, siteData }) => {
   test.setTimeout(900_000);
-  const S = checklist(profile.name), { chk, note } = S, name = profile.name;
-  const { content } = await load(), D = content.display, CUE = content.rooms.writing.cue;
-  const P = profileOf(profile), phone = P.phone, still = !!P.reducedMotion, W = P.viewport.width, H = P.viewport.height, errs = [], kind = phone ? 'touch' : 'pointer';
-  console.log(`\n=== ${name} ${W}x${H}`);
-  const ctx = context;
-  const p = await open(ctx, '/blog/?rollat=20', 'writing', errs, { pin: false }); await until(p, () => window.__lobby.ready() >= 1 && window.__lobby.picks.length > 0, null, 60000);
-  chk('C', 'cue' in (await dstate(p)), 'display.state() has a `cue` key (null or { name, words, rect })');
-  chk('C', await until(p, () => !!window.__lobby.display.state().cue, null, 240000), 'the camera has come to the wide view and the cue stands on the terminal');
-  await sleep(1500); const c0 = await cueNow(p);
-  chk('C', c0.cue?.name === D.catalogue && c0.cue?.words === CUE[kind], `its tag says ${D.catalogue} | ${CUE[kind]}`, c0.cue);
-  chk('C', c0.shown && c0.name === D.catalogue && c0.verb === CUE[kind] && !c0.lockShown, '#cue is on the page with those words, and #lock is not', { shown: c0.shown, name: c0.name, verb: c0.verb, lock: c0.lockShown });
-  chk('C', !!c0.cue && onTerminal(c0), "its marks lie on the terminal's screen: the projected corners of the screen mesh, 6 px out", { rect: c0.cue?.rect, terminal: c0.term });
-  const [, , cw, ch] = c0.cue?.rect ?? [0, 0, 0, 0]; note(`the terminal on the screen: ${Math.round(cw - 12)} x ${Math.round(ch - 12)} CSS px`);
-  chk('C', !c0.meets, "the tag does not meet the page's words", c0.tag);
-  let still_ = true; const seen = [c0];
-  for (let i = 0; i < 4; i++) { await sleep(1300); seen.push(await cueNow(p)); }
-  chk('C', seen.every((c) => c.cue && onTerminal(c)), 'over 5 looks as the view sways, the marks stay on the terminal', seen.map((c) => c.cue && [c.cue.rect.map(Math.round), Object.values(c.term).map(Math.round)]));
-  chk('C', seen.every((c) => c.cue?.words === c0.cue?.words && c.side === c0.side), 'the tag\'s words and its side do not change', seen.map((c) => [c.side, c.cue?.words]));
-  chk('C', seen.every((c) => !c.meets), "and it never meets the page's words", seen.map((c) => c.tag));
-  void still_;
-  if (still) chk('C', await p.evaluate(() => [...document.querySelectorAll('#cue, #cue *')].every((e) => { const cs = getComputedStyle(e), z = (s) => s.split(',').every((x) => parseFloat(x) === 0); return z(cs.transitionDuration) && z(cs.animationDuration); })), 'reduced motion: #cue has no transition or animation');
-
+  const S = checklist(profile.name), { chk, note } = S;
+  const { phone, still } = profile, errs = [];
+  const p = await open(context, '/blog/?rollat=20', 'writing', errs, { pin: false });
+  const label = p.locator(terminal + ' .point-name');
+  const showingCatalogue = async () => await opened(p)
+    && (await dstate(p)).named === 'All field notes'
+    && await p.evaluate(() => window.__station.focused.get()?.name) === siteData.content.display.catalogue;
+  await expect(label).toBeVisible({ timeout: 90_000 });
+  const { lock, cue } = await dstate(p);
+  chk('C', lock === null && cue === null, 'the named terminal shows no duplicate pointer lock or cue');
+  const samples = [await marker(p)];
+  for (let i = 0; i < 4; i++) { await sleep(1300); samples.push(await marker(p)); }
+  chk('C', samples.every((s) => s && Math.abs(s.dx) <= 2.5 && Math.abs(s.dy) <= 2.5),
+    'the marker stays centred on the projected terminal mesh for five samples', samples);
+  chk('C', samples.every((s) => s && s.side === samples[0].side && s.words === 'All notes'),
+    'the marker keeps its side and label as the camera sways', samples);
+  chk('C', samples.every((s) => s?.hit && s.inside && !s.covered.length),
+    'the label stays clickable inside the viewport and clear of other text', samples);
   if (!phone) {
-    let r = c0.cue.rect; for (let i = 0; i < 12; i++) { const at = [r[0] + r[2] / 2, r[1] + r[3] / 2]; await p.mouse.move(...at, { steps: 4 }); await sleep(900); const s = await dstate(p); r = (s.lock ?? s.cue)?.rect ?? r; if (s.lock && Math.hypot(r[0] + r[2] / 2 - at[0], r[1] + r[3] / 2 - at[1]) < 6) break; }
-    let s = await dstate(p); chk('C', !!s.lock && s.cue === null, 'the pointer on the terminal brings the lock, and the cue is gone (one set of marks at a time)', { lock: s.lock?.name, cue: s.cue });
-    await p.mouse.move(W - 6, H / 2, { steps: 3 }); chk('C', await until(p, () => !window.__lobby.display.state().lock && !!window.__lobby.display.state().cue, null, 30000), 'the pointer away, the lock is gone and the cue is back (nothing was in focus)');
-    let at = null; for (let i = 0; i < 10; i++) { const c = await cueNow(p); if (!c.tag) { await sleep(500); continue; } const nx = [(c.tag.l + c.tag.r) / 2, (c.tag.t + c.tag.b) / 2]; if (at && Math.hypot(nx[0] - at[0], nx[1] - at[1]) < 3) break; at = nx; await p.mouse.move(...at, { steps: 3 }); await sleep(800); }
-    const cur = await p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor + '|' + document.elementFromPoint(x, y).className, at);
-    chk('C', /lock-tag|lock-name|lock-verb/.test(cur) || /cue/.test(cur), 'the pointer on the tag\'s words is on the tag (and shows a pointer cursor)', cur);
-    await p.mouse.down(); await p.mouse.up();
-    chk('C', (await opened(p)) && (await dstate(p)).named === D.catalogue, 'a click on the tag\'s own words opens the terminal (the catalogue lists the volumes, the bar names it)', (await dstate(p)).named);
-  } else {
-    const c = await cueNow(p); await p.touchscreen.tap((c.tag.l + c.tag.r) / 2, (c.tag.t + c.tag.b) / 2);
-    chk('C', (await opened(p)) && (await dstate(p)).named === D.catalogue, 'a tap on the tag\'s words opens the terminal (the terminal itself is only about 58 x 34 CSS px)', (await dstate(p)).named);
+    const { x, y } = await markerCenter(label);
+    await p.mouse.move(x, y);
+    await expect(p.locator('#lock.pinned .lock-name')).toHaveText(String(siteData.content.display.catalogue));
+    await expect(p.locator('#lock.pinned .lock-tag')).toBeHidden();
+    await expect(label).toHaveCSS('cursor', 'pointer');
+    await p.mouse.move(profile.width - 6, profile.height / 2, { steps: 3 });
+    chk('C', await until(p, () => !window.__lobby.display.state().lock, null, 30000), 'the pointer lock clears when the pointer leaves');
   }
-  chk('C', (await dstate(p)).cue === null, 'with the terminal in focus there is no cue');
+  await pressMarker(label, phone);
+  chk('C', await showingCatalogue(), 'the label opens and names the catalogue');
+  await expect(label).toBeHidden();
+  await expect(p.locator('#cue')).toBeHidden();
 
   if (!phone && !still) {
     const far = await p.evaluate(() => window.__lobby.volumes().length - 1), slug = await p.evaluate((i) => window.__lobby.volumes()[i].slug, far);
-    const now = () => p.evaluate(async () => (window.__modules.kit).uTime.value), t0 = await now();
-    chk('D', (await poke(p, `#ways [data-option="${far}"]`, false)) === true, `the farthest title (${slug}) is pressed`);
-    const got = await until(p, (s) => window.__lobby.held() === s, slug, 150000), took = (await now()) - t0;
-    chk('D', got && took <= 5.5, `from the press to the book held: ${took.toFixed(2)} station seconds (at most 5.5; it was 7.0 to 9.6)`, took);
+    const title = `#ways [data-option="${far}"]`;
+    const timing = await p.locator(title).evaluateHandle((option, book) => {
+      const time = { pressed: null, held: null };
+      const now = () => window.__modules.kit.uTime.value;
+      const frame = () => {
+        if (window.__lobby.held() === book) time.held = now();
+        else requestAnimationFrame(frame);
+      };
+      option.addEventListener('pointerdown', (event) => {
+        if (!event.isTrusted) return;
+        time.pressed = now();
+        requestAnimationFrame(frame);
+      }, { capture: true, once: true });
+      return time;
+    }, slug);
+    chk('D', (await poke(p, title, false)) === true, `the farthest title (${slug}) is pressed`);
+    const got = await until(p, (time) => time.held !== null, timing, 150000);
+    const { pressed, held } = await timing.jsonValue();
+    await timing.dispose();
+    const took = held - pressed;
+    chk('D', got && pressed !== null && took > 0 && took <= 5.5, `from the press to the book held: ${took.toFixed(2)} station seconds (at most 5.5)`, took);
     note(`the farthest shelf: ${took.toFixed(2)} s of the station's clock`);
   }
-  await p.evaluate(() => window.__lobby.setFocus(null)); await camStill(p); await sleep(2500);
-  chk('C', (await dstate(p)).cue === null, 'the terminal has been in focus: back in the wide view the cue does not return (this visit)', (await dstate(p)).cue);
+  await p.evaluate(() => window.__lobby.setFocus(null));
+  await camStill(p);
+  await expect(label).toBeVisible({ timeout: 60_000 });
   if (!phone && !still) {
-    await p.evaluate(() => window.__lobby.enter('lobby')); await inRoom(p, 'lobby', 240000); await p.evaluate(() => window.__lobby.enter('writing')); await inRoom(p, 'writing', 240000);
-    await until(p, () => window.__lobby.ready() >= 1 && window.__lobby.picks.length > 0, null, 60000);
-    chk('C', await until(p, () => !!window.__lobby.display.state().cue, null, 240000), 'a new visit to the room (the picks are rebuilt) shows the cue again');
-    let r = (await dstate(p)).cue.rect;
-    for (let i = 0; i < 14; i++) { const at = [r[0] + r[2] / 2, r[1] + r[3] / 2]; await p.mouse.move(...at, { steps: 4 }); await sleep(900); const s = await dstate(p); r = (s.lock ?? s.cue)?.rect ?? r; if (s.lock && Math.hypot(r[0] + r[2] / 2 - at[0], r[1] + r[3] / 2 - at[1]) < 6) break; }
-    await p.mouse.down(); await p.mouse.up();
-    chk('C', (await opened(p)) && (await dstate(p)).named === D.catalogue, 'and a click on the terminal itself opens it');
+    for (const id of ['lobby', 'writing']) {
+      await p.evaluate((to) => window.__lobby.enter(to), id);
+      expect(await inRoom(p, id, 240_000)).toBe(true);
+    }
+    const reticle = p.locator(terminal + ' .reticle');
+    await expect(reticle).toBeVisible({ timeout: 90_000 });
+    await pressMarker(reticle);
+    chk('C', await showingCatalogue(), 'the reticle opens the catalogue again after a room change');
   }
-  chk('C', errs.length === 0, 'no pageerror, console error or failed request', [...new Set(errs)].slice(0, 5));
+  chk('C', errs.length === 0, 'no page errors, console errors or failed requests', [...new Set(errs)].slice(0, 5));
   S.finish();
 });

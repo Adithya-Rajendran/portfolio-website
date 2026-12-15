@@ -42,7 +42,10 @@ export function toRect(x: number, y: number, width: number, height: number): Rec
   return { left: x, top: y, right: x + width, bottom: y + height, x, y, width, height };
 }
 
-export function tourOrder(picks: Pick[], cam: THREE.Vector3): Pick[] {
+export function tourOrder(picks: Pick[], cam: THREE.Vector3, room?: string): Pick[] {
+  if (room === 'projects') picks = picks.filter((p) => !p.door);
+  const exhibits = picks.filter((p) => p.inspection && !p.aside);
+  if (exhibits.length) return [...exhibits, ...picks.filter((p) => !p.inspection && !p.aside)];
   const box = new THREE.Box3(), c = new THREE.Vector3(), azimuth = (p: Pick) => { box.setFromObject(p.mesh).getCenter(c); return Math.atan2(c.x - cam.x, cam.z - c.z); };
   return [...picks.filter((p) => p.station != null).sort((a, b) => a.station! - b.station!),
     ...picks.filter((p) => !p.aside && p.station == null).map((p): [number, Pick] => [azimuth(p), p]).sort((a, b) => a[0] - b[0]).map((a) => a[1])];

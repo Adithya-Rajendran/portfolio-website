@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIP, num, B, dispose } from '../kit/index.ts';
-import { createScreens } from '../screens.ts';
+import { coverPainter } from '../screens.ts';
 import { probeEnvironment } from '../reflections.ts';
 import { programsOf } from '../programs.ts';
 import type { RoomId, RoomText } from '../types.ts';
 import type { Mirror } from '../mirror.ts';
 import { isRoomWords, type SceneInfo } from './info.ts';
-import type { TexUniform } from './textures.ts';
+import { roomDetail, type TexUniform } from './textures.ts';
 import { createLook, glassMat } from './materials.ts';
 import { addThings, dressModel } from './graph.ts';
 import { buildSky } from './sky.ts';
@@ -17,6 +17,7 @@ import { readHead, skeleton } from './skeleton.ts';
 
 export interface WarmParts {
   renderer: THREE.WebGLRenderer;
+  software?: boolean;
   camera: THREE.PerspectiveCamera;
   mirror: Mirror;
   maxAniso: number;
@@ -71,7 +72,7 @@ export async function warmQuads(renderer: THREE.WebGLRenderer, materials: THREE.
 }
 
 export async function warmRoom(id: RoomId, text: RoomText, parts: WarmParts): Promise<Warmed> {
-  if (!isRoomWords(text)) throw new Error(`${id}: the room has no screens`);
+  if (!isRoomWords(text)) throw new Error(`${id}: missing room content`);
   const { renderer, camera, mirror, maxAniso, step, signal } = parts, keep = programsOf(renderer), t0 = performance.now(), start = renderer.info.programs?.length ?? 0;
   const base = `assets/${id}`;
   const marks: [string, number, number][] = [];
@@ -81,14 +82,16 @@ export async function warmRoom(id: RoomId, text: RoomText, parts: WarmParts): Pr
   const body = await response.text(); bytes += body.length;
   const info = JSON.parse(body) as SceneInfo;
   await step();
-  const head = await readHead(`${base}/room.glb?v=${info.v || 0}`, { signal, between: step }); bytes += head.bytes;
+  const { url, shadowSize } = roomDetail(base, info, parts.software);
+  const head = await readHead(url, { signal, between: step }); bytes += head.bytes;
   await step();
   const gltf = await timed('parse', () => new GLTFLoader().parseAsync(skeleton(head.json), ''));
   await step();
   const scene = new THREE.Scene(), LIVE = !!info.finish && !SKIP.has('live');
   const CAM = B(info.cam), SUN = B(info.sun || [0, 1, 0.2]).normalize(), sunNow = SUN.clone(), PORTAL = B(info.portal || [0, 1e4, 0]);
-  const t1 = performance.now(), k = createLook(info, blank, mirror, LIVE, sunNow), glass = glassMat(k), { volumes } = roomVolumes(info, text, undefined);
-  const screens = createScreens(text.screens, renderer, Math.min(8, maxAniso), num('screens', 0.9));
+  const t1 = performance.now(), k = createLook(info, blank, mirror, LIVE, sunNow, shadowSize), glass = glassMat(k), { volumes } = roomVolumes(info, text, undefined);
+  const bind = await coverPainter(!!info.drone);
+  const screens = bind(text.screens, Math.min(8, maxAniso), num('screens', 0.9), 0);
   screens.dispose();
   marks.push(['look', Math.round(t1), Math.round(performance.now())]);
   const lit: { dispose(): void }[] = [];
@@ -97,7 +100,7 @@ export async function warmRoom(id: RoomId, text: RoomText, parts: WarmParts): Pr
     await step();
     await timed('dress', () => { dressModel(id, k, gltf.scene, scene, screens, glass, [], []); buildSky(k, scene, [], { CAM, SUN, sunNow, PORTAL }); });
     await step();
-    things = await timed('things', () => addThings(k, scene, text, volumes, base, { SUN, view: parts.view }));
+    things = await timed('things', () => addThings(k, scene, text, volumes, { view: parts.view }));
     const { drone, comms } = things;
     await step();
     const { probe, probeU, shadow } = k;

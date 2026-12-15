@@ -1,81 +1,93 @@
 ---
 title: "A Homelab Built to Be Rebuilt"
-description: "How three Raspberry Pis, an old Dell laptop, and three mini PCs bootstrap my OpenStack lab and why I keep the NAS and GPU systems outside that chain."
+description: "If I erase all three OpenStack machines tonight, what still works in the morning? That question put three Raspberry Pis and an old Dell at the center of my lab."
 published: 2026-03-30
-revised: 2026-10-25
+revised: 2026-12-14
 tags: [homelab, infrastructure]
-image: 5eeba53d61f7407b70834e8c7526f2a7d8b960a1-1200x630.png
+image: d65e1fb3cb04d6c50f7e8a5ef364e1fda2f91e77-1200x630.jpg
 image_alt: "A Homelab Built to Be Rebuilt. An engineering note by Adithya Rajendran."
 takeaways:
-  - "The bootstrap chain runs from Raspberry Pi-hosted MAAS, through a Dell deployment node, to OpenStack on three MS-01s."
-  - "The NAS and GPU systems sit outside that chain. Management and Ceph traffic use separate networks."
-  - "The design aims to make rebuilding easier. Redundant hardware and a bootstrap plan do not by themselves demonstrate successful recovery."
+  - "Three Raspberry Pis run MAAS and Landscape Server. An old Dell hosts the tools that deploy OpenStack."
+  - "Each mini PC has separate links for management and Ceph replication. A switch port once kept a whole machine from booting over the network."
+  - "My files and GPU experiments live outside the cloud I rebuild. I still need to time a full recovery."
 changelog:
+  - date: 2026-12-14
+    kind: correction
+    note: "Clarified that Landscape Server runs on the Raspberry Pi cluster alongside MAAS."
   - date: 2026-10-25
     kind: correction
     note: "Corrected the ASUS GX10 hardware name, dated the older Jetson snapshot, scoped the 195.1 W reading, and separated rebuildability from backup and availability claims."
 next: kubernetes-on-the-nvidia-dgx-spark
-next_reason: "See how the separate GPU system becomes a shared experimentation node with MicroK8s, including the limits of GPU time-slicing."
+next_reason: "The GX10 stays up when I rebuild OpenStack. Here’s how I share its GPU between experiments."
 projects: [homelab]
 ---
-I wanted a homelab where I could experiment and break things without worrying about how long it would take to rebuild. I had three Minisforum MS-01s, a Dell Inspiron laptop gathering dust, and a couple of Raspberry Pis that I had picked up for automation and AI projects, including experiments with the AI HAT+. Three MS-01s were enough for most cluster designs, but reinstalling an OS across all three every time got old. Inspired by production private-cloud environments, I decided to make most of my compute available on demand through PXE. Today, that lab runs a Canonical OpenStack cluster.
+The most useful machine in my OpenStack lab might be the old Dell Inspiron I had gathering dust. It doesn’t run any of my OpenStack workloads. That’s exactly why I can wipe all three of my mini PCs and still have a machine to put the cloud back together.
 
-## The Bootstrap Problem
+I bought the Minisforum MS-01s to try different cluster designs. After a few rounds of installing Ubuntu on three machines, I was spending too much time at the rack. I wanted to start the next experiment from my desk.
 
-My homelab has a chicken-and-egg problem. I want MAAS (Metal as a Service) to manage the machines, but MAAS needs a place to run. I also want Landscape to monitor and update them, but its server needs a home too. If each foundational service requires another bootstrap layer, I spend more time rebuilding the platform than using it across projects.
+## The bootstrap problem
 
-My answer is a three-tier chain. The only machines I install by hand in that chain are three Raspberry Pi 5s; I started with two and added a third so I could cluster them. From there, MAAS provisions the Dell and the three MS-01s over PXE, including the machine that deploys OpenStack. If I wiped that x86 tier tomorrow, I could bring it back without plugging in a USB stick.
+MAAS (Metal as a Service) can install an operating system over the network. Where do you put MAAS if you plan to erase every machine it manages?
 
-![Server rack with three Minisforum MS-01 systems and an ASUS Ascent GX10.](../assets/images/05754647a9226f0938def18645edaef5169c8aec-3000x4000.jpg "Inside the server rack. Excuse the cables at the bottom; the dust is proof that I rarely touch this hardware when redeploying the lab.")
+I already had two Raspberry Pi 5s from some automation and AI HAT+ experiments. I added a third and made those the only machines in the chain that I install by hand.
 
-## Tier 0: The Raspberry Pis
+![Server rack with three Minisforum MS-01 systems and an ASUS Ascent GX10.](../assets/images/05754647a9226f0938def18645edaef5169c8aec-3000x4000.jpg "The three MS-01s and the GX10. I’m leaving the cables at the bottom of the photo as evidence that I rarely have to touch the rack.")
 
-The three Pi 5s run Ubuntu Core with MicroCloud. Ubuntu Core gives me a transactional, snap-based base system that is difficult to break accidentally. MicroCloud gives me a clustered LXD environment across the three nodes without the overhead of full virtual machines. On that cluster, I run MAAS, Landscape Server, Docker inside a system container (yes, nested containerization), and a few other services I want to keep stable.
+## Tier 0 · The Raspberry Pis
 
-MAAS runs on the Pis for a practical reason: it is not a high-frequency workload, and I want the provisioner on the lowest-power machines with the fewest moving parts. Three Pis draw only a handful of watts each and avoid making one x86 box the single machine that everything else needs in order to boot. The three-node MicroCloud layer can remain available if one Pi goes down, although each workload still needs its own redundancy plan.
+The Pis run Ubuntu Core and MicroCloud. MicroCloud gives me a three-node LXD cluster where I run MAAS, Landscape Server and a few other services. One system container even runs Docker.
 
-## Tier 1: The Dell Inspiron
+MAAS spends most of its time waiting for me to ask for another machine. A few watts per Pi is a good trade for keeping it available through a rebuild. Landscape can still manage the machines as they come back.
 
-Once MAAS is online, it can PXE-boot and commission an x86 node, deploy Ubuntu, and make the machine available to Juju. My first node in that tier is an old Dell Inspiron laptop. It is unremarkable hardware, but it has a specific job: hosting the Juju controller and a small governor VM. In the current OpenStack deployment, it runs the services needed to build the cloud while remaining outside the cloud itself.
+The cluster can lose one Pi and keep its quorum. I still have to plan for the loss of each service on that Pi.
 
-## Tier 2: The MS-01s
+## Tier 1 · The Dell Inspiron
 
-The three Minisforum MS-01s are the workhorse tier. Each provides 14 cores and 20 threads, 64 GB of RAM, two 1 TB NVMe drives, two 10 GbE SFP+ ports, and two 2.5 GbE ports. They run Canonical OpenStack in a hyperconverged topology, with control, compute, and storage services distributed across all three nodes.
+I start with the Dell. It boots over the network with PXE. MAAS checks the hardware and installs Ubuntu. The Dell hosts my Juju controller and a small governor VM.
 
-Three nodes give the Ceph monitor layer enough quorum to tolerate one monitor host failing, and they support a conventional three-node HA control plane. Storage durability still depends on the pool’s replica and failure-domain settings.
+That puts the tools I need for a deployment one step outside the cloud. Once they’re running, I can move on to the three MS-01s.
 
-The MS-01s fit this design because they combine two 10 GbE SFP+ ports with two 2.5 GbE ports. I use one SFP+ port on each node for a 10 GbE Ceph replication VLAN, while OAM and management traffic stay on the 2.5 GbE side, so the paths do not compete. With Intel AMT configured on these systems, I can also use remote KVM without adding a separate management card. It is not a full BMC, but it gives me a similar out-of-band management workflow at homelab scale.
+## Tier 2 · The MS-01s
 
-## Networking: Where Most of the Pain Actually Lives
+Each MS-01 has 14 cores, 20 threads, 64 GB of RAM and two 1 TB NVMe drives. I run the OpenStack control plane, compute services and Ceph storage across all three. With Intel AMT, I can get to the console remotely, even during a reinstall.
 
-Most of the failures in this lab have started at Layer 2. VLANs sound simple until a node being commissioned by MAAS sees DHCP traffic but never receives an address. In one case, the switch was dropping tagged frames on an access port because of an old configuration change. I now separate traffic into logical networks: OAM and management traffic, including PXE, uses the 2.5 GbE links; Ceph replication has its own VLAN over the SFP+ uplinks; and regular household traffic stays segmented from both. That last boundary matters because nobody wants the homelab taking down the house internet.
+The network ports sold me on these machines. Each one has two 10 GbE SFP+ ports and two 2.5 GbE ports. I use a 10 GbE link for Ceph replication and the 2.5 GbE links for management traffic, including PXE. Household traffic stays on a separate network. I’d like everyone else in the house to keep their internet connection while I’m experimenting.
 
-The L2/L3 boundary is where I have burned the most hours. When commissioning fails, the culprit is usually the switch, a forgotten trunk configuration, or another networking setting. The same applies when Ceph traffic takes the gateway instead of a direct path, turning 0.4 ms into 7 ms of latency.
+If one of the three Ceph monitors fails, the other two still have a majority. Whether my data survives a disk or node failure also depends on the number of replicas and where Ceph puts them.
 
-## What Lives Outside the Cluster: NAS and the GPU Tier
+## When a machine sees DHCP but gets no address
 
-Two parts of the rack sit outside the dynamic chain but remain essential to daily use. Together with the clustered tiers, they make up what I jokingly call my “production” homelab, safely hidden in a closet.
+One machine could see DHCP traffic during commissioning, yet it never got a lease. An old switch setting had left the port in access mode. The switch was dropping the tagged frames.
+
+Another time, Ceph traffic took a detour through the gateway. Latency went from 0.4 ms to 7 ms. Both problems looked more complicated from inside the cluster than they did from the switch.
+
+Here’s the order I use now.
+
+1. If a machine fails to boot over the network, check the VLAN on its switch port.
+2. Compare the port’s tagging mode with the frames the machine sends.
+3. Check that the machine gets a lease on the management network.
+4. If replication is slow, check the route to the other Ceph node. In my lab, that traffic stays on the replication VLAN.
+
+## What stays up during a rebuild
 
 ![Self-built NAS in a Jonsbo case.](../assets/images/a5a321dbfca127ff884382a400c39cd812aa6f0d-2992x2992.jpg "My self-built NAS, inspired by an LTT video about the case.")
 
-The first is a self-built NAS with 12 TB of storage. It holds personal files, media, and backups outside the cluster I routinely rebuild. Keeping it out of Ceph separates its lifecycle from OpenStack redeployments. That separation is useful, but it does not establish backup quality, fault tolerance, or recovery time.
+My 12 TB NAS holds personal files, media and backups. I can erase Ceph without erasing the copies on the NAS. To find out how useful those copies are, I need to restore from them and measure how long it takes.
 
-The AI/ML tier described in the original March notes included an NVIDIA Jetson Nano and an ASUS Ascent GX10, based on NVIDIA GB10. The GX10 setup uses MicroK8s with the NVIDIA GPU Operator and time-slicing, with an NFS mount from the NAS for persistent experiment storage. It is a partner GB10 system, not an NVIDIA-branded DGX Spark.
-
-The [MicroK8s setup](/blog/kubernetes-on-the-nvidia-dgx-spark/) is described separately. More recent work includes [driving-detection experiments on a Jetson Orin Nano](/portfolio/driving-detection-evaluation/) and an early [scene-memory pilot](/portfolio/robot-scene-memory/); those projects have their own hardware and evaluation records.
-
-In the original March snapshot, the older Jetson Nano was idle after a local-AI smart-home experiment. It is distinct from the Jetson Orin Nano used in the later detection study. The robot and drone ideas were future plans, not completed builds.
+My ASUS Ascent GX10 also sits outside OpenStack. It runs [MicroK8s and the NVIDIA GPU Operator](/blog/kubernetes-on-the-nvidia-dgx-spark/). I mount a share from the NAS over NFS so my experiments have somewhere to keep their data.
 
 ![NVIDIA Jetson Nano on a shelf.](../assets/images/b70060c0abca9a0239f186395795e2e8fb2538cb-3000x4000.jpg "The older Jetson Nano in the March 2026 lab snapshot.")
 
-## What “Production” Would Actually Mean
+That’s the original Jetson Nano from my March 2026 notes. I’d tried using it for a smart home project, and by March it was idle. I used a different board, a Jetson Orin Nano, for the [driving detection study](/portfolio/driving-detection-evaluation/). My [scene memory pilot](/portfolio/robot-scene-memory/) started with a much smaller question about what a camera can reliably tell me about a shelf.
 
-This OpenStack cluster is a lab, not a service with an availability target. Its VMs support experiments and lab operations, including Landscape, COS dashboards, and PostgreSQL and MySQL test instances. The next useful step is a measured rebuild and recovery exercise: capture the starting state, elapsed time, manual interventions, and which services remain available.
+## What I still need to measure
 
-That framing is why I am happy to keep the lab in its current split state. The interesting work is not making the cluster bigger; it is making the existing pieces fit together better and contributing what I learn back to the projects that power it.
+The cloud runs my experiments, COS dashboards and test instances of PostgreSQL and MySQL. I call this my “production” lab, which is a generous name for a collection of machines in a closet. I haven’t set an availability target.
 
-## Two Hundred Watts
+For the next rebuild, I want to start a timer when I erase the x86 machines. I’ll record each manual step and which services stay up. The time I care about is when I can start a new VM and use it again.
 
-The photograph below records one rack reading of 195.1 W during normal operation, without every CPU under benchmark load. It is a point observation, not a sustained average, peak-load measurement, or per-device power breakdown. The rack setup includes the OpenStack nodes, bootstrap services, networking, and GPU tier. A longer trace would be needed to estimate typical energy use.
+## Two hundred watts
 
-![Power meter reading 195.1 W.](../assets/images/adc6edf20d6de769336598518359c1a1fb9719bd-2388x2984.jpg "One observed rack reading: 195.1 W during normal operation, without full CPU benchmark load. Not a time average or peak-load result.")
+![Power meter reading 195.1 W.](../assets/images/adc6edf20d6de769336598518359c1a1fb9719bd-2388x2984.jpg "The rack drew 195.1 W when I took this photo.")
+
+That reading includes the switches, the Pis, the OpenStack machines and the GPU tier. The CPUs weren’t under a full benchmark load. To work out what the rack costs me to run, I’d need a longer trace that includes both the quiet hours and the experiments.

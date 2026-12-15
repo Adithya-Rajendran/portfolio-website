@@ -2,6 +2,22 @@
 import * as THREE from 'three';
 import { uMirror, DSCALE } from './kit/index.ts';
 
+type ShadowPass = (renderer: THREE.WebGLRenderer) => void;
+
+export function windowShadowPass(target: THREE.WebGLRenderTarget, sun: THREE.Vector3, fixedCasters: boolean, draw: ShadowPass): ShadowPass {
+  if (!fixedCasters) return draw;
+  const direction = sun.clone();
+  let owner: THREE.WebGLRenderer | null = null;
+  target.addEventListener('dispose', () => { owner = null; });
+  return renderer => {
+    if (owner === renderer && direction.equals(sun)) return;
+    owner = null;
+    draw(renderer);
+    direction.copy(sun);
+    owner = renderer;
+  };
+}
+
 export const windowShadow = (unit: number, size: number) => `float windowVisibility(vec3 W,vec3 N,float nl){
   const float unit=${unit.toFixed(8)}, halfWidth=${(unit*size*.5).toFixed(6)};
   const int resolution=${Math.max(1,Math.floor(size))};

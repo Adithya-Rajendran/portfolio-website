@@ -1,5 +1,5 @@
 // End-to-end spec of the agent bridge: reading, inspecting, choosing a volume, moving between rooms, a refused step, and the switch.
-import { expect, test, ROOM_OF } from '../fixtures/site.ts';
+import { attachErrorCollector, expect, test, ROOM_OF } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 
 const BRIDGE = /\/app\/(Agent|agent)-[^/]*\.js$/;
@@ -40,7 +40,7 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   expect(await station.until(() => !!(window as any).stationAgent, undefined, 30_000), 'the bridge loads after the room is ready').toBe(true);
   expect(requests.some((u) => BRIDGE.test(u)), 'the bridge comes in its own file').toBe(true);
 
-  const picks = await page.evaluate(() => (window as any).__station.picks.get().map((p: any) => ({ id: p.id, name: p.name, verb: p.verb })));
+  const picks = await page.evaluate(() => (window as any).__station.picks.get().map((p: any) => ({ id: p.id, name: p.name, verb: p.verb, kind: p.kind })));
   const snap = await page.evaluate(() => (window as any).stationAgent.snapshot());
   const rooms = snap.find((c: any) => c.component === 'station');
   expect(rooms, 'the snapshot has the rooms').toMatchObject({ value: ROOM_OF['/blog/'], actions: ['enter', 'close'] });
@@ -50,7 +50,10 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   const things = snap.find((c: any) => c.component === 'scene-picks');
   expect(things, 'the snapshot has the things of the room').toMatchObject({ label: 'Room things' });
   expect(things.actions).toEqual(expect.arrayContaining(['inspect', 'read']));
-  expect(things.items).toEqual(picks.map((p: any) => ({ value: p.id, label: `${p.name}: ${p.verb}` })));
+  const names = picks.map((p: any) => ({ value: p.id, label: (p.kind === 'terminal' ? 'All notes · ' : '') + p.name + ': ' + p.verb }));
+  expect(things.items).toEqual(names);
+  const buttons = page.locator('[data-slot="scene-picks"] button');
+  expect(await buttons.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(names.map((p: any) => p.label));
 
   const list = await inspectList(station);
   expect(list.count, 'the room has a list of volumes').toBeGreaterThan(1);
@@ -77,17 +80,20 @@ test('an agent reads the room, inspects the catalogue, chooses a volume, opens a
   expect(errors).toEqual([]);
 });
 
-test('an agent moves to another room', async ({ context }, info) => {
+test('an agent enters the Atrium using the same room name as the station navigation', async ({ context, siteData }, info) => {
   test.skip(info.project.name !== 'desktop', 'the bridge does not depend on the viewport');
   test.setTimeout(300_000);
   const errors: string[] = [];
   const station = await openRoom(context, '/blog/', errors);
   const page = station.page;
   expect(await station.until(() => !!(window as any).stationAgent, undefined, 30_000)).toBe(true);
-  const moved = await act(page, [{ ref: 'station', action: 'enter', args: ['HOME'] }]);
+  const rooms = await page.evaluate(() => (window as any).stationAgent.snapshot().find((c: any) => c.component === 'station')?.items);
+  expect(rooms).toEqual(Object.entries(siteData.content.rooms).map(([value, room]) => ({ value, label: room.nav })));
+  const moved = await act(page, [{ ref: 'station', action: 'enter', args: [siteData.content.rooms.lobby.nav] }]);
   expect(moved.ok, JSON.stringify(moved.error)).toBe(true);
   expect(await station.inRoom('lobby'), 'the agent moves to the lobby').toBe(true);
   expect(new URL(page.url()).pathname).toBe('/');
+  expect(new URL(page.url()).searchParams.get('view')).toBe('3d');
   expect(await station.until(() => (window as any).stationAgent.snapshot().find((c: any) => c.component === 'station')?.value === 'lobby', undefined, 30_000), 'the snapshot shows the new room').toBe(true);
   expect(errors).toEqual([]);
 });
@@ -126,5 +132,93 @@ test('with the switch off, none of the bridge loads', async ({ context }, info) 
   expect(requests.filter((u) => BRIDGE.test(u)), 'no file of the bridge is fetched').toEqual([]);
   expect(await station.page.evaluate(() => (window as any).stationAgent), 'no bridge is made').toBeUndefined();
   expect(await station.page.evaluate(() => document.querySelector('[data-agent-station]')), 'no element of the bridge').toBe(null);
+  expect(errors).toEqual([]);
+});
+
+test('read-only portfolio tools search, read and replay the published experiments without entering a room', async ({ page, request, siteData, profile }) => {
+  test.skip(profile.name !== 'desktop', 'the document registry is independent of viewport size');
+  const errors = attachErrorCollector(page);
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(new URL(r.url()).pathname));
+  await page.addInitScript(() => {
+    const tools = new Map();
+    Reflect.set(window, '__registry', tools);
+    Object.defineProperty(document, 'modelContext', { configurable: true, value: {
+      registerTool(tool: { name: string }, { signal }: { signal: AbortSignal }) {
+        tools.set(tool.name, tool);
+        signal.addEventListener('abort', () => tools.delete(tool.name));
+      },
+    } });
+  });
+  const article = siteData.posts[0];
+  const address = article.url + '?view=read';
+  await page.goto(address);
+  await page.waitForFunction(() => Reflect.get(window, '__registry').size === 7);
+  expect(requests).not.toContain('/pages.json');
+  const exhibits = siteData.content.rooms.projects.exhibits;
+  const data = await page.evaluate(async ({ author, exhibits }) => {
+    const tools = Reflect.get(window, '__registry');
+    const search = tools.get('search_portfolio'), read = tools.get('read_portfolio_page');
+    const [current, clock, detector, bench, cloud, stationResult] = await Promise.all([
+      read.execute({}),
+      tools.get('inspect_clock_view').execute({ cameraPercent: 50 }),
+      tools.get('compare_detector_settings').execute({ nms: 'multi' }),
+      tools.get('query_coding_benchmarks').execute({ minFixes: 13 }),
+      tools.get('simulate_homelab').execute({ sequence: ['3 Pis', 'Juju', 'OpenStack'] }),
+      tools.get('calculate_station').execute({ extraKW: 100, wingOut: true }),
+    ]);
+    const entries = (await search.execute({})).results;
+    const paths = entries.map(({ path }: { path: string }) => path);
+    const station = (await search.execute({ query: 'Arcadia Station' })).results[0];
+    const plans = await read.execute({ path: station.path });
+    const results = (await search.execute({ query: 'KITTI' })).results;
+    const project = await read.execute({ path: results[0].url });
+    const cv = (await search.execute({ query: author + ' CV' })).results[0];
+    const drawings = (await search.execute({ query: 'station blueprints' })).results[0];
+    const sheet = await read.execute({ path: '/station/index.html#ar-202' });
+    const models = await Promise.all(exhibits.map((slug) => read.execute({ path: '/portfolio/?view=3d&model=' + slug })));
+    const original = await read.execute({ path: current.path + 'index.md' });
+    const missing = await read.execute({ path: '/missing/' });
+    return {
+      current, paths, station, plans, project, missing, cv, drawings, sheet, models, original,
+      clock, detector, bench, cloud, stationResult, annotations: [...tools.values()].map((tool) => tool.annotations),
+    };
+  }, { author: siteData.profile.name, exhibits });
+  expect(data.current).toMatchObject({ path: article.url, title: article.title });
+  expect(data.current.markdown).toContain('[Original page](' + data.current.url + ')');
+  const expected = [...Object.keys(ROOM_OF), '/station/', ...siteData.posts.map((p) => p.url), ...siteData.projects.map((p) => p.url)];
+  expect(data.paths.sort()).toEqual(expected.sort());
+  expect(data.station).toMatchObject({ path: '/station/', title: 'Arcadia Station', kind: 'page' });
+  expect(data.station.excerpt).toContain('Arcadia Station');
+  expect(data.plans.markdown).toContain(data.plans.experiment.scope);
+  expect(data.plans.experiment.scope).toContain('independent design study');
+  expect(data.clock).toMatchObject({ evidence: 'simulation', visiblePercent: 51 });
+  expect(data.detector).toMatchObject({ evidence: 'measurement', vsNmsFreeAP: .9 });
+  expect(data.bench.results.map((row: { fixes: number }) => row.fixes)).toEqual([13, 13]);
+  expect(data.cloud).toMatchObject({ evidence: 'simulation', online: 7 });
+  expect(data.stationResult).toMatchObject(data.plans.experiment.wingLossExample);
+  expect(data.stationResult.limits.orbitEnergy.delta).toBeLessThan(0);
+  for (const file of ['arcadia-a.pdf', 'arcadia-a-cad.zip', 'model.json', 'clearances.json'])
+    expect(data.plans.markdown).toContain('/station/' + file);
+  expect(data.project).toMatchObject({ path: '/portfolio/driving-detection-evaluation/', kind: 'project' });
+  expect(data.project.markdown).toContain('KITTI');
+  expect(data.cv.path).toBe('/contact/');
+  expect(data.drawings.path).toBe('/station/');
+  expect(data.sheet).toEqual(data.plans);
+  expect(data.original).toEqual(data.current);
+  for (const [index, slug] of exhibits.entries()) {
+    const project = siteData.projects.find((p) => p.slug === slug)!;
+    const model = data.models[index];
+    expect(model).toMatchObject({ path: project.url, title: project.title, kind: 'project' });
+    const source = await request.get(project.url + 'index.md');
+    expect(source.status()).toBe(200);
+    expect(model.markdown, slug).toBe(await source.text());
+  }
+  expect(data.missing.error).toBeTruthy();
+  for (const annotation of data.annotations) expect(annotation).toMatchObject({ readOnlyHint: true, untrustedContentHint: true });
+  expect(requests.filter((path) => path === '/pages.json')).toHaveLength(1);
+  expect(requests.filter((path) => path.startsWith('/assets/') || path.endsWith('/index.md'))).toEqual([]);
+  await expect(page.locator('#page h1')).toHaveText(article.title);
+  await expect(page).toHaveURL(address);
   expect(errors).toEqual([]);
 });

@@ -6,7 +6,7 @@ import { html, inline, markdownHtml, renderInline } from './article.tsx';
 import { RESERVED_PREFIXES, RUNTIME_IDS, outPath, writeOutputs } from './build.ts';
 import { jsonLdText, humanDate } from './data.ts';
 import { ContentError } from './errors.ts';
-import { WEBP, imageInfo, mediaName, orientPpm, run } from './images.ts';
+import { WEBP, imageInfo, mediaNames, orientPpm, run } from './images.ts';
 import type { Inline } from './markdown.ts';
 import { Doc, ESCAPABLE, InlineParser, renderMarkdown } from './markdown.ts';
 import { DATA, ROOT, SHELL } from './paths.ts';
@@ -16,10 +16,13 @@ import { Tree, files, generate, generateError, parsed, snapshot, tmp } from './t
 const FIXTURE = join(ROOT, 'tools', 'testdata', 'posts');
 const RACK = '05754647a9226f0938def18645edaef5169c8aec-3000x4000.jpg';
 const CARD = '5eeba53d61f7407b70834e8c7526f2a7d8b960a1-1200x630.png';
-const EXPECTED_MAIN = "<main id=\"page\">\n<article class=\"post\" data-slug=\"every-construct\">\n  <header>\n    <p class=\"post-meta\"><time datetime=\"2026-01-15\">15 January 2026</time> · <span class=\"post-minutes\">1 min read</span> · <span class=\"post-revised\">Revised <time datetime=\"2026-02-01\">1 February 2026</time></span></p>\n    <h1>Every construct: a post that uses all of the Markdown the site accepts</h1>\n    <p class=\"post-lede\">A fixture for the renderer&#x27;s tests. It has a colon: here, &quot;quotes&quot;, an &lt;angle&gt; and an &amp; ampersand, which must all arrive intact.</p>\n    <ul class=\"post-tags\"><li>fixtures</li><li>markdown</li></ul>\n  </header>\n  <section class=\"post-takeaways\"><h2>Takeaways</h2><ul><li>The first takeaway, with <code>code</code> in it.</li><li>The second: it has a colon and a <a href=\"https://example.org/a?b=1&amp;c=2\" target=\"_blank\" rel=\"noopener\">link</a>.</li></ul></section>\n  <div class=\"post-body\">\n<p>An opening paragraph with <code>inline code</code>, <strong>strong text</strong>, <em>emphasis</em>, an <a href=\"https://example.org/path?x=1&amp;y=2#frag\" target=\"_blank\" rel=\"noopener\">external link</a> and an <a href=\"/blog/every-construct/\">internal link</a>. Characters that HTML cares about, &lt; &gt; &amp; &quot; &#x27;, must be escaped; a literal * and _ and ` stay as typed.</p>\n<p>A second paragraph\nthat is wrapped over two lines in the source and is still one paragraph.</p>\n<h2 id=\"lists\">Lists</h2>\n<ul>\n<li>A bullet.</li>\n<li>A bullet with <code>code</code> and a <a href=\"/portfolio/homelab/\">link</a>.<ul>\n<li>A nested bullet.</li>\n<li>Another nested bullet.</li>\n</ul></li>\n<li>A last bullet.</li>\n</ul>\n<ol>\n<li>First step.</li>\n<li>Second step.<ol>\n<li>A nested step.</li>\n</ol></li>\n<li>Third step.</li>\n</ol>\n<h3 id=\"a-third-level-heading-with-code-in-it\">A third-level heading with <code>code</code> in it</h3>\n<blockquote><p>A quotation, with <em>emphasis</em>.</p></blockquote>\n<h2 id=\"code\">Code</h2>\n<pre data-lang=\"bash\"><code># a comment with &lt;angle brackets&gt; &amp; an ampersand\nsudo sysctl -w vm.min_free_kbytes=1048576   # trailing spaces and tabs\tstay\necho &quot;a line with **stars** and _underscores_ that are not Markdown&quot;</code></pre>\n<pre data-lang=\"text\"><code>NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY]\n\na blank line above is part of the block</code></pre>\n<pre data-lang=\"yaml\"><code>devices:\n  x11:\n    type: proxy</code></pre>\n<h2 id=\"lists-2\">Lists</h2>\n<p>A second heading with the same text as an earlier one: its id must differ.</p>\n<figure><img src=\"RACK\" width=\"1200\" height=\"1600\" alt=\"A server rack with three small computers.\" loading=\"lazy\" decoding=\"async\"><figcaption>Inside the rack. The caption has &quot;quotes&quot; and a <a href=\"https://example.org\" target=\"_blank\" rel=\"noopener\">link</a>.</figcaption></figure>\n<figure><img src=\"CARDWEBP\" width=\"1200\" height=\"630\" alt=\"An image with no caption.\" loading=\"lazy\" decoding=\"async\"></figure>\n<p>A <a href=\"/blog/files/gui-lxd-profile.yaml\">file link</a> to something kept in data/assets/files, and a link that must be refused: bad.</p>\n  </div>\n  <footer>\n    <section class=\"post-changelog\"><h2>Changes</h2><ul><li><time datetime=\"2026-02-01\">1 February 2026</time> <b>Correction</b> Corrected a figure in the second section.</li><li><time datetime=\"2026-01-20\">20 January 2026</time> <b>Update</b> Added the section on lists.</li></ul></section>\n    <p class=\"post-next\"><a href=\"/blog/every-construct/\"><span>Next</span> Every construct: a post that uses all of the Markdown the site accepts</a> It is the only fixture, so it points at itself.</p>\n  </footer>\n</article>\n</main>";
+const EXPECTED_MAIN = "<main id=\"page\">\n<article class=\"post\" data-slug=\"every-construct\">\n  <header>\n    <p class=\"post-meta\"><time datetime=\"2026-01-15\">15 January 2026</time> · <span class=\"post-minutes\">1 min read</span> · <span class=\"post-revised\">Revised <time datetime=\"2026-02-01\">1 February 2026</time></span></p>\n    <h1>Every construct: a post that uses all of the Markdown the site accepts</h1>\n    <p class=\"post-lede\">A fixture for the renderer&#x27;s tests. It has a colon: here, &quot;quotes&quot;, an &lt;angle&gt; and an &amp; ampersand, which must all arrive intact.</p>\n    <ul class=\"post-tags\"><li>fixtures</li><li>markdown</li></ul>\n  </header>\n  <section class=\"post-takeaways\"><h2>Takeaways</h2><ul><li>The first takeaway, with <code>code</code> in it.</li><li>The second: it has a colon and a <a href=\"https://example.org/a?b=1&amp;c=2\" target=\"_blank\" rel=\"noopener\">link</a>.</li></ul></section>\n  <div class=\"post-body\">\n<p>An opening paragraph with <code>inline code</code>, <strong>strong text</strong>, <em>emphasis</em>, an <a href=\"https://example.org/path?x=1&amp;y=2#frag\" target=\"_blank\" rel=\"noopener\">external link</a> and an <a href=\"/blog/every-construct/\">internal link</a>. Characters that HTML cares about, &lt; &gt; &amp; &quot; &#x27;, must be escaped; a literal * and _ and ` stay as typed.</p>\n<p>A second paragraph\nthat is wrapped over two lines in the source and is still one paragraph.</p>\n<h2 id=\"lists\">Lists</h2>\n<ul>\n<li>A bullet.</li>\n<li>A bullet with <code>code</code> and a <a href=\"/portfolio/homelab/\">link</a>.<ul>\n<li>A nested bullet.</li>\n<li>Another nested bullet.</li>\n</ul></li>\n<li>A last bullet.</li>\n</ul>\n<ol>\n<li>First step.</li>\n<li>Second step.<ol>\n<li>A nested step.</li>\n</ol></li>\n<li>Third step.</li>\n</ol>\n<h3 id=\"a-third-level-heading-with-code-in-it\">A third-level heading with <code>code</code> in it</h3>\n<blockquote><p>A quotation, with <em>emphasis</em>.</p></blockquote>\n<h2 id=\"code\">Code</h2>\n<pre data-lang=\"bash\" tabindex=\"0\"><code># a comment with &lt;angle brackets&gt; &amp; an ampersand\nsudo sysctl -w vm.min_free_kbytes=1048576   # trailing spaces and tabs\tstay\necho &quot;a line with **stars** and _underscores_ that are not Markdown&quot;</code></pre>\n<pre data-lang=\"text\" tabindex=\"0\"><code>NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY]\n\na blank line above is part of the block</code></pre>\n<pre data-lang=\"yaml\" tabindex=\"0\"><code>devices:\n  x11:\n    type: proxy</code></pre>\n<h2 id=\"lists-2\">Lists</h2>\n<p>A second heading with the same text as an earlier one: its id must differ.</p>\n<figure><img RACK width=\"1200\" height=\"1600\" alt=\"A server rack with three small computers.\" loading=\"lazy\" decoding=\"async\"><figcaption>Inside the rack. The caption has &quot;quotes&quot; and a <a href=\"https://example.org\" target=\"_blank\" rel=\"noopener\">link</a>.</figcaption></figure>\n<figure><img CARDWEBP width=\"1200\" height=\"630\" alt=\"An image with no caption.\" loading=\"lazy\" decoding=\"async\"></figure>\n<p>A <a href=\"/blog/files/gui-lxd-profile.yaml\">file link</a> to something kept in data/assets/files, and a link that must be refused: bad.</p>\n  </div>\n  <footer>\n    <section class=\"post-changelog\"><h2>Changes</h2><ul><li><time datetime=\"2026-02-01\">1 February 2026</time> <b>Correction</b> Corrected a figure in the second section.</li><li><time datetime=\"2026-01-20\">20 January 2026</time> <b>Update</b> Added the section on lists.</li></ul></section>\n    <section class=\"post-projects\"><h2>Related projects</h2><ul class=\"post-links\"><li><a href=\"/portfolio/homelab/\">Rebuildable OpenStack homelab<span aria-hidden=\"true\"> &#8594;</span></a></li></ul></section>\n    <p class=\"post-next\"><a href=\"/blog/every-construct/\"><span>Next</span> Every construct: a post that uses all of the Markdown the site accepts</a> It is the only fixture, so it points at itself.</p>\n  </footer>\n</article>\n</main>";
 
-function mediaUrl(file: string): string {
-  return '/blog/media/' + mediaName(join(DATA, 'assets', 'images', file));
+function imageAttrs(file: string): string {
+  const name = mediaNames(join(DATA, 'assets', 'images', file));
+  const url = (w?: number) => '/blog/media/' + name(w);
+  return 'sizes="(max-width: 545px) 89vw, (max-width: 760px) calc(100vw - 60px), 700px" srcset="'
+    + url(480) + ' 480w, ' + url(800) + ' 800w, ' + url() + ' 1200w" src="' + url() + '"';
 }
 
 function same(got: string, want: string): void {
@@ -93,7 +96,7 @@ describe('Site', () => {
 
   test('test_every_construct', () => {
     const main = page.slice(page.indexOf('<main id="page">'), page.indexOf('</main>') + 7);
-    same(main, EXPECTED_MAIN.replace('RACK', mediaUrl(RACK)).replace('CARDWEBP', mediaUrl(CARD)));
+    same(main, EXPECTED_MAIN.replace('RACK', imageAttrs(RACK)).replace('CARDWEBP', imageAttrs(CARD)));
   });
 
   test('test_head', () => {
@@ -131,7 +134,7 @@ describe('Site', () => {
       const m = pattern.exec(readFileSync(join(out, 'blog', rel), 'utf8'));
       expect(m, rel).toBeTruthy();
       expect(m![1]).not.toContain('<');
-      expect(m![3]!.startsWith('<main id="page">') && m![3]!.endsWith('</main>')).toBe(true);
+      expect(m![3]).toMatch(/^<nav id="pagenav"[^>]*>[\s\S]*<\/nav>\n<header class="(?:story-entry|arrival writing)">[\s\S]*<\/header>\n<main id="page">\n[\s\S]*\n<\/main>$/);
     }
   });
 
@@ -157,11 +160,15 @@ describe('Site', () => {
 
   test('test_heading_ids_avoid_the_pages_ids', () => {
     const post = '---\ntitle: "Ids"\ndescription: "Headings named like parts of the page."\npublished: 2026-03-01\n---\n\n'
-      + '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n\n## Back\n\n## Ways\n\n## UI SDK popover reset\n';
+      + '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n\n## Back\n\n## Ways\n\n## UI SDK popover reset\n\n'
+      + '## Route card\n\n## Experiment\n\n## Study title\n';
     const o = freshOut();
     generate(['--posts', postsDir({ ids: post }), '--out', o]);
     const sections = JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts.find((p: { slug: string }) => p.slug === 'ids').sections;
-    expect(sections.map((x: { id: string }) => x.id)).toEqual(['reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2', 'back-2', 'ways-2', 'h-ui-sdk-popover-reset']);
+    expect(sections.map((x: { id: string }) => x.id)).toEqual([
+      'reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2', 'back-2', 'ways-2', 'h-ui-sdk-popover-reset',
+      'route-card-2', 'experiment-2', 'study-title-2',
+    ]);
     const t = new Tree(readFileSync(join(o, 'blog', 'ids', 'index.html'), 'utf8'));
     expect(new Set(t.ids).size).toBe(t.ids.length);
     expect(t.ids.filter((i) => RUNTIME_IDS.includes(i) || RESERVED_PREFIXES.some((p) => i.startsWith(p)))).toEqual([]);
@@ -193,6 +200,7 @@ describe('Site', () => {
     const got = tree.list('pre').map((pre) => [pre.attrs['data-lang'], pre.one('code').text()]);
     expect(got).toEqual(fences);
     expect(got.length).toBe(3);
+    for (const pre of tree.list('pre')) expect(pre.attrs.tabindex).toBe('0');
     expect(got[0]![1]).toContain('   # trailing spaces and tabs\tstay');
   });
 
@@ -204,6 +212,15 @@ describe('Site', () => {
       expect([img.attrs.width, img.attrs.height]).toEqual([String(w), String(h)]);
       expect(Math.max(w, h)).toBeLessThanOrEqual(1600);
       expect(img.attrs.src!.endsWith('.webp')).toBe(true);
+      const sources = img.attrs.srcset!.split(', ');
+      expect(sources).toHaveLength(3);
+      for (const candidate of sources) {
+        const [url, width] = candidate.split(' ');
+        const [smallW, smallH] = imageInfo(join(out, url!));
+        expect(smallW + 'w').toBe(width);
+        expect(smallW).toBeLessThanOrEqual(w);
+        expect(Math.abs(smallH - smallW * h / w)).toBeLessThanOrEqual(0.5);
+      }
     }
     expect([imgs[0]!.attrs.width, imgs[0]!.attrs.height]).toEqual(['1200', '1600']);
     const rack = join(out, 'blog', 'media', imgs[0]!.attrs.src!.split('/').pop()!);
@@ -254,7 +271,7 @@ describe('Site', () => {
       '<a href="https://x.org/?q=&quot;1&quot;&amp;r=&#x27;&lt;b&gt;&#x27;" target="_blank" rel="noopener">a</a>');
     expect(renderInline('[a](https://x.org/?q="1"&r=\'<b>\')')).toContain('href="https://x.org/?q=&quot;1&quot;&amp;r=\'&lt;b>\'"');
     same(markdownHtml('```text\n</code></pre><b>"&\'\n```')[0],
-      '<pre data-lang="text"><code>&lt;/code&gt;&lt;/pre&gt;&lt;b&gt;&quot;&amp;&#x27;</code></pre>');
+      '<pre data-lang="text" tabindex="0"><code>&lt;/code&gt;&lt;/pre&gt;&lt;b&gt;&quot;&amp;&#x27;</code></pre>');
     const fig = markdownHtml('![a "b" <c> & \'d\'](../assets/images/' + CARD + ' "x \\"<y>\\" & \'z\'")')[0];
     expect(new Tree(fig).root.one('img').attrs.alt).toBe('a "b" <c> & \'d\'');
     same(new Tree(fig).root.one('figcaption').text(), 'x "<y>" & \'z\'');
@@ -330,12 +347,12 @@ describe('Site', () => {
   test('test_no_posts', () => {
     const empty = mkdtempSync(join(base, 'empty-')), o = mkdtempSync(join(base, 'out-'));
     generate(['--posts', empty, '--out', o]);
-    expect(readdirSync(join(o, 'blog')).filter((f) => f !== 'files').sort()).toEqual(['article.json', 'index.html', 'index.json']);
+    expect(readdirSync(join(o, 'blog')).filter((f) => f !== 'files').sort()).toEqual(['article.json', 'index.html', 'index.json', 'index.md']);
     expect(JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts).toEqual([]);
   }, 120_000);
 
   test('test_second_run_writes_nothing', () => {
-    const n = [...log.matchAll(/^wrote (?!feed|sitemap|llms|_redirects|resume\/)/gm)].length;
+    const n = [...log.matchAll(/^wrote (?!feed|sitemap|llms\.txt|_redirects|resume\/)/gm)].length;
     expect(log).toContain(n + ' written, 0 unchanged, 0 removed');
     expect(n).toBeGreaterThan(7);
     const o = freshOut();
@@ -353,8 +370,10 @@ describe('Site', () => {
     generate(['--posts', posts, '--out', o]);
     const made = Object.keys(snapshot(o));
     const mine = made.filter((p) => !(p in snapshot(out)));
-    expect(mine.length, mine.join(' ')).toBe(4);
+    expect(mine.length, mine.join(' ')).toBe(7);
+    expect(mine.filter((p) => p.startsWith('blog/media/'))).toHaveLength(3);
     expect(mine).toContain('blog/other/index.html');
+    expect(mine).toContain('blog/other/index.md');
     expect(mine).toContain('blog/other/article.json');
     expect(JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts.map((p: { slug: string }) => p.slug)).toEqual(['other', 'every-construct']);
     unlinkSync(join(posts, 'other.md'));

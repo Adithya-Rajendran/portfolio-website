@@ -1,5 +1,6 @@
 // End-to-end spec of the visitor's display in the Library and Fabrication: the READ glyph at rest, the scan, the bar, the names, the verbs and the hint
 // @ts-nocheck
+import { expectReadAction, setLabels, viewPath } from '../helpers/browser.ts';
 import { test } from '../fixtures/site.ts';
 import { ORIGIN, checklist, profileOf, streamAbort } from '../helpers/kit.ts';
 
@@ -42,7 +43,7 @@ async function open(ctx, path, id, errs) {
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
   p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()}: ${r.url()}`); });
-  await p.goto(`${ORIGIN}${path}?shot=hero&rollat=20`);
+  await p.goto(viewPath(`${ORIGIN}${path}?shot=hero&rollat=20`, { animation: true }));
   await p.waitForFunction((id) => window.__lobby?.mode().room === id && document.querySelector('#loader.done'), id, { timeout: 150000, polling: 250 });
   await until(p, () => window.__lobby.ready() >= 1 && window.__lobby.picks.length > 0, null, 60000);
   return p;
@@ -62,12 +63,13 @@ async function settle(p, timeout = 90000) {
 const state = (p) => p.evaluate(() => window.__t.ds());
 const glyphLive = (p, t = 25000) => until(p, () => { const q = window.__t.reads(); return !!q && q.live() && q.mesh.parent.visible; }, null, t);
 
-const cands = (p) => p.evaluate(async () => {
+const cands = (p, projects) => p.evaluate((titles) => {
   const THREE = window.__modules.THREE, l = window.__lobby, ray = new THREE.Raycaster(), W = innerWidth, H = innerHeight, live = l.picks.filter((q) => !q.live || q.live());
   l.camera.updateMatrixWorld(true); for (const q of l.picks) q.mesh.updateWorldMatrix(true, false);
   const out = [];
   l.picks.forEach((q, i) => {
-    if (q.reads || q.aside || (q.live && !q.live())) return;
+    if (q.reads || q.aside || q.surface !== 'model' || (q.live && !q.live())) return;
+    const title = titles[q.source?.()?.url];
     const g = q.mesh.geometry; let pts;
     if (q.bounds) pts = q.bounds().map((v) => v.clone());
     else { if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; pts = []; for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) pts.push(new THREE.Vector3(x, y, z).applyMatrix4(q.mesh.matrixWorld)); }
@@ -76,11 +78,17 @@ const cands = (p) => p.evaluate(async () => {
     const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
     ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), l.camera);
     const hit = ray.intersectObjects(live.map((p) => p.mesh), false)[0], top = document.elementFromPoint(x, y);
-    out.push({ i, x, y, w, h, behind, self: hit?.object === q.mesh, canvas: top?.id === 'scene', name: q.name ?? null, verb: q.verb ?? null, type: g.type,
+    out.push({ i, title, x, y, w, h, behind, self: hit?.object === q.mesh, canvas: top?.id === 'scene', name: q.name ?? null, verb: q.verb ?? null, type: g.type,
       ok: !behind && x > 20 && x < W - 20 && y > 20 && y < H - 20 && hit?.object === q.mesh && top?.id === 'scene' && w * h < W * H * 0.4 });
   });
   return out;
-});
+}, Object.fromEntries(projects.map((q) => [q.url, q.title])));
+const namedProject = (p, c) => until(p, ({ name, title }) => {
+  const label = document.querySelector('#named');
+  return !!title && window.__station.focused.get()?.name === name && label?.title === title &&
+    label.querySelector('span')?.textContent === title && !!label.querySelector('small')?.textContent &&
+    window.__lobby.display.state().named === label.textContent;
+}, c, 30000);
 const readBox = (p) => p.evaluate(async () => {
   const THREE = window.__modules.THREE, l = window.__lobby, m = window.__t.reads().mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
   const g = m.geometry.parameters, v = new THREE.Vector3(0, 0, 0).applyMatrix4(m.matrixWorld).project(l.camera);
@@ -88,16 +96,17 @@ const readBox = (p) => p.evaluate(async () => {
 });
 const barBox = (p) => p.evaluate(() => { const o = {}, W = innerWidth, H = innerHeight;
   for (const id of ['back', 'prev', 'next', 'count', 'named', 'ways', 'enter']) { const e = document.getElementById(id); if (!e) { o[id] = null; continue; }
+    const text = id === 'named' ? e.querySelector('span') ?? e : e;
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e); o[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom, shown: !e.hidden && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none',
-      inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= W + 0.5 && r.bottom <= H + 0.5, text: e.textContent.trim(), title: e.title ?? '', over: e.scrollWidth > e.clientWidth + 1 }; }
+      inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= W + 0.5 && r.bottom <= H + 0.5, text: text.textContent.trim(), full: e.textContent.trim(), title: e.title ?? '', over: text.scrollWidth > text.clientWidth + 1 }; }
   return o; });
 const hintShown = (p) => p.evaluate(() => { const e = document.querySelector('#hud .hint'); if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e), t = (e.querySelector('.how') ?? e).textContent.trim(); return !e.hidden && !!t && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05; });
 const overlap = (a, b) => a && b && a.shown && b.shown && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
 
-test('hud: the READ glyph, the scan, the bar and the words of the display @timing', async ({ context, profile }) => {
+test('hud: the READ glyph, the scan, the bar and the words of the display @timing', async ({ context, profile, siteData }) => {
   test.setTimeout(900_000);
   const S = checklist(profile.name), { chk, note, guard } = S, name = profile.name;
-  const content = await (await fetch(`${ORIGIN}/content.json`)).json();
+  const content = siteData.content;
   const P = profileOf(profile), phone = P.phone, W = P.viewport.width, H = P.viewport.height, errs = [];
   console.log(`\n=== ${name} ${W}x${H}${phone ? ' touch' : ''}${P.reducedMotion ? ' reduced-motion' : ''}`);
   const ctx = context;
@@ -130,8 +139,9 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     await until(p, () => window.__lobby.display?.state().named, null, 15000);
     const bb = await barBox(p); await p.waitForTimeout(600);
     const st = await state(p);
-    chk(3, st?.named === lockBefore && !!lockBefore, "the terminal in focus: #named / display.state().named is its name", { named: st?.named ?? null, pickName: lockBefore, bar: bb.named?.text ?? null });
-    chk(3, bb.named?.text === lockBefore && bb.named?.shown === true, 'the bar shows #named with that name', bb.named);
+    chk(3, !!lockBefore && lockBefore === D?.catalogue, 'the terminal keeps its catalogue pick name', lockBefore);
+    chk(3, st?.named === 'All field notes', 'the display names the open catalogue All field notes', st?.named ?? null);
+    chk(3, bb.named?.text === 'All field notes' && bb.named?.shown === true, 'the bar shows All field notes', bb.named);
     const parts = ['back', 'prev', 'next', 'count', 'named'].filter((k) => bb[k]), clash = [];
     for (const k of parts) if (bb.ways && overlap(bb.ways, bb[k])) clash.push(k);
     chk(3, bb.ways?.shown && clash.length === 0 && parts.length === 5, 'with the volumes listed above the bar, nothing overlaps it', { list: bb.ways && [bb.ways.l, bb.ways.t, bb.ways.r, bb.ways.b].map(Math.round), clash, missing: ['back', 'prev', 'next', 'count', 'named'].filter((k) => !bb[k]) });
@@ -205,20 +215,23 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     const there = await goRoom(p, 'projects');
     chk(7, there, 'went on to Fabrication (no page load)');
     await p.waitForTimeout(1500); const s2 = await state(p), sh2 = await hintShown(p);
-    chk(7, !!s2 && s2.hint === '', 'in the next room the hint is still gone', s2?.hint ?? 'no display.state()');
-    chk(7, sh2 !== true, 'and not on the screen there either', sh2 === null ? 'no #hud .hint (gone)' : sh2);
+    const task = content.rooms.projects.hint[phone ? 'touch' : 'pointer'];
+    chk(7, !!task && s2?.hint === task && task.includes('Object memory'), 'Fabrication gives its own hint for the clock', s2?.hint ?? 'no display.state()');
+    chk(7, sh2 === true, 'the task hint is visible after entering Fabrication', sh2);
   });
 
   await guard(3, 'Fabrication', async () => {
     await p.evaluate(() => window.__lobby.setFocus(null)); await settle(p, 60000);
     await shot(p, '4-fab');
-    const all = await cands(p), good = all.filter((c) => c.ok);
+    await setLabels(p, false);
+    const all = await cands(p, siteData.projects), good = all.filter((c) => c.ok);
+    chk(3, all.every((c) => c.title), 'every model has a project title', all.map((c) => [c.name, c.title]));
     if (good.length < all.length) note(`Fabrication: ${all.length - good.length} of ${all.length} picks cannot be pointed at from the room's view (behind another pick, off screen or too big); they are skipped: ${all.filter((c) => !c.ok).map((c) => `#${c.i} ${c.type}${c.self ? '' : ' (covered)'}${c.behind ? ' (off view)' : ''}`).join(', ')}`);
     chk(3, good.length >= 2, 'at least two picks of Fabrication can be pointed at (the test can run)', { picks: all.length, pointable: good.length });
     if (phone) {
       const c = good[0]; if (!c) return;
       await p.evaluate(() => window.__t.mark()); await p.touchscreen.tap(c.x, c.y);
-      const named = await until(p, (n) => window.__lobby.display?.state().named === n && !!n, c.name, 25000);
+      const named = await namedProject(p, c);
       await p.waitForTimeout(1200); await p.evaluate(() => window.__t.mark()); const st = await state(p);
       chk(5, named, `the tap focused the pick and the bar names it (${c.name})`, st?.named ?? 'no display.state()');
       await settle(p, 60000); await shot(p, '5-tapped');
@@ -233,7 +246,7 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
       }
       chk(5, seen.length > 0 && seen.every((q) => q.next !== undefined && Math.abs(q.next - nextLeft) < 0.5 && Math.abs(q.prev - prevLeft) < 0.5), '#next and #prev stay at the same x while the tour is stepped', { first: [prevLeft, nextLeft], steps: seen.map((q) => [q.prev, q.next]) });
       chk(5, seen.every((q) => q.named?.shown && q.named.inside), '#named is visible and inside the window at every stop', seen.filter((q) => !q.named?.shown || !q.named.inside).map((q) => ({ k: q.k, named: q.named })));
-      chk(5, seen.every((q) => q.named?.text && q.named.text === q.st), '#named says the name of the pick in focus at every stop', seen.map((q) => [q.named?.text, q.st]));
+      chk(5, seen.every((q) => q.named?.text && q.named.title === q.named.text && q.named.full === q.st), '#named says the name of the pick in focus at every stop', seen.map((q) => [q.named?.text, q.st]));
       chk(5, seen.every((q) => !q.named?.over || (q.named.title && q.named.title.length >= q.named.text.length)), 'a name that is cut is carried whole in its title', seen.filter((q) => q.named?.over).map((q) => [q.named.text, q.named.title]));
       const lens = seen.map((q) => q.named?.text?.length ?? 0); note(`names met on the tour (${Math.max(0, ...lens)} characters at most): ${seen.map((q) => q.named?.text).join(' | ')}`);
       await shot(p, '6-bar');
@@ -241,13 +254,13 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     }
     const c = good[0]; if (!c) return;
     await p.mouse.move(c.x - 30, c.y - 30); await p.mouse.move(c.x, c.y, { steps: 6 }); await p.mouse.down(); await p.mouse.up();
-    const named = await until(p, (n) => !!n && document.getElementById('named')?.textContent.trim() === n, c.name, 30000);
+    const named = await namedProject(p, c);
     chk(3, named, `the click focuses the pick: #named is its name (${c.name})`, await p.evaluate(() => document.getElementById('named')?.textContent ?? 'no #named'));
     const cnt = await p.evaluate(() => document.getElementById('count')?.textContent.trim()), mm = /^(\d+) \/ (\d+)$/.exec(cnt ?? '');
     chk(3, !!mm && +mm[1] >= 1 && +mm[1] <= +mm[2], '#count says "i / n"', cnt);
     await settle(p, 90000); await p.waitForTimeout(600);
     const resting = await state(p);
-    chk(3, !!resting && resting.named === c.name, 'with the pointer resting on the pick in focus the display still names it', resting);
+    chk(3, !!resting && resting.named.startsWith(c.title), 'with the pointer resting on the pick in focus the display still names it', resting);
     await shot(p, '8-clicked');
   });
 
@@ -256,7 +269,8 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     chk(1, i >= 0, 'Fabrication has a pick that offers something to read', i);
     if (i < 0) return;
     await p.evaluate((i) => { const l = window.__lobby; l.setFocus(null); l.setFocus(l.picks[i]); }, i);
-    chk(1, await glyphLive(p), 'an exhibit in focus: the READ glyph is live and shown');
+    await expectReadAction(p, false);
+    chk(1, await p.locator('#enter').getAttribute('aria-label') === 'Read project', 'the active exhibit has one named read action');
     await p.mouse.move(W - 4, 4); const calm = await settle(p); chk(1, calm, 'an exhibit in focus: the display comes to rest');
     await shot(p, '9-exhibit');
     const sh = await p.evaluate(() => window.__t.shaders());
@@ -268,6 +282,8 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
   });
 
   if (!phone && !P.reducedMotion) await guard(4, 'names and verbs', async () => {
+    await p.evaluate(() => window.__lobby.setFocus(null));
+    await setLabels(p, true);
     const need = ['read', 'inspect', 'catalogue', 'choose', 'open', 'write', 'enter', 'stops', 'sealed'], missing = need.filter((k) => typeof D?.[k] !== 'string' || !D[k]);
     chk(4, !!D && missing.length === 0 && !!D.hint?.pointer && !!D.hint?.touch, 'content.json has a "display" object with the verbs, the catalogue name and the hint', D ? { missing } : 'no "display" in content.json');
     const verbs = new Set(need.filter((k) => k !== 'stops' && typeof D?.[k] === 'string').map((k) => D[k]));
@@ -284,8 +300,12 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
       for (const q of picks.filter((x) => x.reads)) chk(4, q.name === '', `${path}: the reading pick has the name ''`, JSON.stringify(q.name));
       const hs = (await state(p))?.hint, own = content.rooms[id].hint?.pointer;
       chk(7, hs === (own ?? ''), own ? `${path}: the room's own hint stands (the map has not been turned by hand)` : `${path}: no hint (something has been inspected)`, hs);
+      if (id === 'writing') {
+        const named = await until(p, () => !!document.querySelector('.picks [data-pin="name"] [data-kind="terminal"]'), null, 30000);
+        chk(4, named, 'the Library labels the catalogue');
+      }
       const cue = (await state(p))?.cue;
-      chk(4, id === 'writing' ? cue === null || cue.words === D.cue?.pointer || cue.name === D.catalogue : cue === null, `${path}: ${id === 'writing' ? 'the cue, if there, is the catalogue\'s' : 'no cue stands on anything (only the Library has one)'}`, cue);
+      chk(4, cue === null, `${path}: no duplicate cue for a named pick`, cue);
     }
     await goRoom(p, 'writing'); const term = await p.evaluate(() => { const q = window.__lobby.picks.find((x) => x.options); return q ? [q.name, q.verb] : null; });
     chk(4, !!D && term?.[0] === D.catalogue && term?.[1] === D.choose, "the Library's terminal is the catalogue: it chooses a volume", term);

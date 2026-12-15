@@ -13,10 +13,19 @@ export function Hint(props: { room: RoomId | null }): JSX.Element {
   const [kind, setKind] = createSignal<HintKind>(matchMedia('(hover: none)').matches ? 'touch' : 'pointer');
   const turned = createMemo<boolean>((prev) => !!prev || state.hintTurnDone());
   const inspected = createMemo<boolean>((prev) => !!prev || !!state.focused());
+  const visited = createMemo<string[]>((prev = []) => {
+    const now = state.focused(), room = props.room;
+    if (!now || now.reads || !room || prev.includes(room)) return prev;
+    const target = page.content.rooms[room].hint?.until;
+    if (!target || target === 'turn') return prev;
+    const path = state.picks().find(p => p.id === now.pick)?.path;
+    return path === target ? [...prev, room] : prev;
+  });
   const words = createMemo(() => {
     const done = turned(), seen = inspected(), k = kind();
     const own = props.room ? page.content.rooms[props.room].hint : undefined;
-    if (own && !(own.until === 'turn' && done)) return own[k] ?? '';
+    const complete = own?.until === 'turn' ? done : props.room && visited().includes(props.room);
+    if (own && !complete) return own[k] ?? '';
     return seen ? '' : page.content.display.hint[k] ?? '';
   });
   const credit = () => !!(props.room && page.content.rooms[props.room].credit);

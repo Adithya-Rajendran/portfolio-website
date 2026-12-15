@@ -1,4 +1,5 @@
 // End-to-end spec of a room change while the old room's picks are still called: focus, step and read during the change
+import { viewPath } from '../helpers/browser.ts';
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
@@ -16,7 +17,7 @@ test.describe('leave: calls on the old room during a room change', () => {
 
   test('a lobby pick focused, stepped and read while the station goes to About leaves no error and no stale focus', async ({ page }) => {
     const errors = attachErrorCollector(page);
-    await page.goto('/?shot=hero&rollat=20');
+    await page.goto(viewPath('/?shot=hero&rollat=20'));
     await settled(page, 'lobby');
     const old = await page.evaluate(() => (window as any).__station.picks.get()[0]?.id as string);
     expect(old).toBeTruthy();

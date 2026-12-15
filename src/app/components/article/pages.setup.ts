@@ -32,7 +32,7 @@ export default function setup(project: TestProject): void {
     run(['node_modules/vite/bin/vite.js', 'build', '--mode', 'pages', '--logLevel', 'warn']);
     run(['node_modules/.cache/pages/cli.js', '--out', out]);
     const all = readdirSync(out, { recursive: true, encoding: 'utf8' }).map((rel) => rel.split('\\').join('/')).sort();
-    project.provide('pageCount', all.filter((rel) => rel.endsWith('/index.html')).length);
+    project.provide('pageCount', all.filter((rel) => rel.endsWith('/index.html') && rel !== 'station/index.html').length);
     project.provide('pages', all.filter((rel) => rel.endsWith('/' + VIEW_FILE)).map((rel) => {
       const dir = rel.slice(0, -VIEW_FILE.length), page = readFileSync(join(out, dir, 'index.html'), 'utf8');
       const start = page.indexOf(START) + START.length;

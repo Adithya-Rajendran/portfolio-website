@@ -26,7 +26,7 @@ Use this guide to add a builder to [the shared kit of the rooms](../explanation/
 
 ## Troubleshooting
 
-- In the Library, do not move `FX_screen0`, the catalogue screen, the dock, the slot or the delivery poses without the others.
+- Keep `FX_screen0` on the catalogue at the end of the Library table. Check drone clearance above the table after a change to the dock or the delivery position.
 
 ## Next steps
 

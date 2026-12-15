@@ -46,7 +46,7 @@ export interface ProfileData {
   contact: {
     intro: string;
     invitation: string;
-    email: string | null;
+    links: Array<{ label: string; url: string }>;
     routes: Array<{ id: string; title: string; prompt: string }>;
   };
   resume: string | null;
@@ -173,15 +173,17 @@ export const canvasSpyInitScript = () => {
     return cr.call(this, x, y, w, h);
   };
   const gc = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (...a: unknown[]) {
-    const win = window as unknown as { __canvases?: Set<HTMLCanvasElement> };
-    (win.__canvases ??= new Set()).add(this);
-    return gc.apply(this, a as Parameters<typeof gc>);
-  };
+  HTMLCanvasElement.prototype.getContext = new Proxy(gc, {
+    apply(target, canvas: HTMLCanvasElement, args) {
+      const win = window as unknown as { __canvases?: Set<HTMLCanvasElement> };
+      (win.__canvases ??= new Set()).add(canvas);
+      return Reflect.apply(target, canvas, args);
+    },
+  });
 };
 
 export const waysRecorderInitScript = () => {
-  const NAMES = ['ReadGlyph', 'ReadFrame', 'ReadBeam', 'ReadAnchor', 'ScanSheet', 'ScanFan', 'ScanBody', 'ReadFlow', 'ReadPrint'];
+  const NAMES = ['ReadGlyph', 'ReadFrame', 'ReadBeam', 'ReadAnchor', 'ScanSheet', 'ScanFan', 'ScanBody', 'ReadFlow', 'ProjectTiles', 'ReadPrint'];
   const fresh = () => ({
     n: 0,
     states: [] as string[],
@@ -253,16 +255,23 @@ export const waysRecorderInitScript = () => {
 
 export const frameGateInitScript = () => {
   const raf = window.requestAnimationFrame.bind(window);
-  const g = ((window as unknown as Record<string, unknown>).__gate = { open: true, n: 0, stamp: -1 });
+  const g = ((window as unknown as Record<string, unknown>).__gate = { open: true, n: 0, stamp: -1, at: 0, frameLimit: 0 });
+  let sampled = -1;
   window.requestAnimationFrame = (cb) => {
     const go = (t: number) => {
-      if (g.open || g.stamp === t) return cb(t);
-      if (g.n > 0) {
+      if (!g.open && g.stamp !== t) {
+        if (g.n <= 0) { raf(go); return; }
         g.n--;
         g.stamp = t;
-        return cb(t);
       }
-      raf(go);
+      if (!g.frameLimit) return cb(t);
+      if (sampled !== t) {
+        sampled = t;
+        g.at += Math.max(0, Math.min(t - g.at, g.frameLimit));
+      }
+      const now = performance.now;
+      performance.now = () => g.at;
+      try { cb(g.at); } finally { performance.now = now; }
     };
     return raf(go);
   };
@@ -287,21 +296,19 @@ export const test = base.extend<{
     const data = await loadSiteData(request);
     await use(data);
   },
-  profile: async ({}, use, testInfo) => {
+  profile: async ({ viewport, isMobile, reducedMotion }, use, testInfo) => {
     const name = (testInfo.project.name === 'phone' || testInfo.project.name === 'reduced'
       ? testInfo.project.name
       : 'desktop') as ProfileMeta['name'];
-    const useOpts = testInfo.project.use;
-    const viewport = useOpts.viewport ?? { width: 1280, height: 720 };
-    const phone = name === 'phone' || !!useOpts.isMobile;
-    const still = name === 'reduced' || useOpts.reducedMotion === 'reduce';
+    const phone = name === 'phone' || !!isMobile;
+    const still = name === 'reduced' || reducedMotion === 'reduce';
     await use({
       name,
       phone,
       still,
       kind: phone ? 'touch' : 'pointer',
-      width: viewport.width,
-      height: viewport.height,
+      width: viewport?.width ?? 1280,
+      height: viewport?.height ?? 720,
     });
   },
 });

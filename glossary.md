@@ -9,24 +9,24 @@ This table gives the approved technical names and technical verbs of the project
 
 | Term | Kind | Forms | Meaning |
 |---|---|---|---|
-| 2D | name | - | Only in "2D canvas": a canvas that draws flat shapes and text. |
+| 2D | name | - | With two dimensions, for example width and height. |
 | 3D | name | - | With three dimensions: width, height and depth. |
 | accessibility | name | - | The property of a page that each person can use, also with only a keyboard. |
 | accessor | name | accessors | A function of Solid that gives the current value of a state and that Solid follows for changes. |
 | adaptive | name | - | Only in "adaptive threshold" and "adaptive quality": a value that the program changes while it runs. |
 | agency | name | - | An organization, for example NASA. |
-| agent | name | agents | A program that does a task in the repository for the owner. |
+| agent | name | agents | A program that uses tools to do a task for a person. |
 | agent bridge | name | agent bridges | The page code that gives the components of the page and their actions to a program in the browser. |
 | alt | name | - | Only in "alt text": the text that tells what an image shows, for a person who cannot see it. |
 | angle | name | angles | The difference in direction between two lines. |
 | angular | name | - | Only in "angular pass": a bake pass for one angle of the sky or one position of the orrery. |
-| antispinward | name | - | In the direction against the spin of a ring. |
+| angular momentum | name | - | For a point mass that moves in a circle, the mass times the speed times the radius. |
 | API | name | APIs | A set of functions that a program gives to other programs. |
 | approximate | name | - | Only in "approximate date": a date that is not accurate, but near to the true date. |
-| Arcadia | name | - | Only in "Arcadia Station": the name of the station and of the site. |
+| Arcadia | name | - | The first word of the name of the station and the site. |
 | archive | name | archives | The copy of the Sanity documents in `data/`, which the site does not read. |
 | argument | name | arguments | A value that a command or a function starts with. |
-| Ark Aurora | name | - | A ship at a docking port next to the station. |
+| arm | name | arms | A part of a robot that moves a tool. |
 | ARM64 | name | - | A type of processor that some GPU computers use. |
 | arrow key | name | arrow keys | One of the four keys of the keyboard that point left, right, up and down. |
 | article | name | articles | The `<article>` element of a page, which holds the text of a post, a project or an entry. |
@@ -35,9 +35,10 @@ This table gives the approved technical names and technical verbs of the project
 | assembly | name | assemblies | A group of parts that the code makes as one object. |
 | asset | name | assets | A model or a file that the site or a room uses. |
 | atlas | name | atlases | One texture that holds the light or the images of many surfaces. |
-| Atrium | name | - | The room at the path `/`, where a visitor starts. |
+| Atrium | name | - | The room with the Oculus at the path `/?view=3d`. |
 | attribute | name | attributes | A name and a value that HTML gives to a part of a page. |
 | availability | name | - | The part of the profile that tells if the owner can accept work. |
+| AVIF | name | - | An image format for the views of the station and its rooms. |
 | axis | name | axes | A line that a thing turns about. |
 | backdrop | name | backdrops | An image of the view outside a window, which Cycles renders. |
 | background | name | - | Only in "background job": a job that runs while the shell accepts other commands. |
@@ -46,21 +47,22 @@ This table gives the approved technical names and technical verbs of the project
 | baffle | name | baffles | A circle in a barrel that stops light that does not go along the barrel. |
 | bake | verb | bakes, baked, baking | To calculate the light of a room in Blender and keep it in textures. |
 | balcony | name | - | A floor along the wall of the Atrium, above the deck. |
-| ballast | name | - | Water that gives weight to a ring. |
 | band | name | bands | A thin line of gilt on the spine of a book. |
 | bar | name | bars | Only in "inspect bar": the part of the display that shows the name and the actions of the pick in focus. |
 | barrel | name | - | The tube that holds the optics of the Oculus. |
 | baseline | name | baselines | A file that lists the problems that a check found, in which a change can only remove lines. |
 | Basis | name | - | Only in "Basis transcoder": the part of three.js that changes a KTX2 texture into a format that the GPU can use. |
 | batch | name | batches | A group of meshes that the engine draws with one draw call. |
-| Bay | name | - | Only in "Fabrication Bay 02": the full name of Fabrication. |
+| battery | name | batteries | A device that keeps energy to give power when the station is in shadow. |
+| Bay | name | - | Only in "Fabrication Bay", the full name of Fabrication. |
 | beam | name | - | The light from a thing to the reader panel. |
 | behavior | name | - | What a program does in a condition. |
 | belt | name | belts | A band of material between two posts of a stanchion. |
 | bias | name | - | A small distance that the shadow calculation adds, so that a surface does not cast a shadow on the same surface. |
+| bit | name | bits | A unit of data with a value of zero or one. |
 | Blender | name | - | The program that makes the models of the rooms and bakes their light. |
 | bloom | name | - | The light that the post passes add around the parts of an image with much light. |
-| blueprint | name | - | The 3D model of the station that `/blueprint.html` shows. |
+| blueprint | name | blueprints | A drawing of a station or a part of a station that shows its design. |
 | blur | name | - | The effect that makes an image less clear. |
 | body | name | bodies | The part of a post or a project after the front matter. |
 | bold | name | - | Only in "bold text": text with a strong weight. |
@@ -78,7 +80,9 @@ This table gives the approved technical names and technical verbs of the project
 | bundle | name | bundles | One script that Vite makes from many scripts. |
 | button | name | buttons | A part of a page that a visitor clicks to do an action. |
 | byte | name | bytes | A unit of data, with 256 possible values. |
+| cabin | name | cabins | A part of the station that holds one room inside a hull. |
 | cache | name | caches | A directory that keeps a copy of data for use at a later time. |
+| CAD | name | - | The use of a computer to make a model of an assembly with dimensions. |
 | call | name | calls | Only in "draw call": one request to the GPU to draw a group of triangles. |
 | camelCase | name | - | A form of a name where each word after the first starts with a capital letter, for example `workSummary`. |
 | camera | name | cameras | The point and the direction from which the engine or Blender renders a scene. |
@@ -87,6 +91,7 @@ This table gives the approved technical names and technical verbs of the project
 | capital | name | - | Only in "capital letter": the large form of a letter, for example A. |
 | caption | name | captions | A short text under an image or in the bar of the display. |
 | capture | verb | captures, captured | To record an image or a value from a page or a scene. |
+| car | name | cars | A vehicle that moves the crew from the spine to a drum. |
 | card | name | cards | The part of the program plan that gives one task. |
 | cargo | name | - | Items that a ship or a lift moves. |
 | cast | verb | casts | To make a shadow on a surface. |
@@ -104,6 +109,7 @@ This table gives the approved technical names and technical verbs of the project
 | circle | name | circles | A shape with all points at the same distance from its center. |
 | class | name | classes | A Python type of object, with its functions. |
 | cleanup | name | - | The step that removes processes and containers at the end of a run. |
+| clearance | name | clearances | The minimum distance between two parts. |
 | click | verb | clicks, clicked | To push and release a button of a mouse on a part of a page. |
 | client | name | clients | A program that sends requests to a server or to Docker. |
 | clock | name | - | The time that a page reads. |
@@ -117,9 +123,9 @@ This table gives the approved technical names and technical verbs of the project
 | comment | name | comments | Text in a source file that a program does not read as code. |
 | commit | name | commits | A recorded change to the files of the repository. |
 | CommonMark | name | - | A standard form of Markdown. |
-| Commons | name | - | Only in "Commons deck": the part of Ring 04 that has the rooms of the site. |
 | Comms | name | - | The room at the path `/contact/`. |
-| compartment | name | compartments | A part of a ring between two bulkheads. |
+| Communications | name | - | The name of Comms in the drawings of the station. |
+| compartment | name | compartments | A part of a cabin between two bulkheads. |
 | compile | verb | compiles, compiled | To change source code into code that a device can run. |
 | component | name | components | A function of Solid or of UI SDK that makes a part of the page. |
 | console | name | - | The part of a browser that shows the messages and the errors of a page. |
@@ -130,11 +136,14 @@ This table gives the approved technical names and technical verbs of the project
 | contrast | name | - | The difference in light between a text and its background. |
 | conversion | name | - | The change of the Sanity documents into the files of the site, with `tools/sanity_to_md.py`. |
 | convert | verb | converts, converted | To change data from one format to a different format. |
+| coordinate | name | coordinates | A number that gives the position of a point along one axis. |
 | corner | name | corners | A point where two lines of a shape touch. |
 | count | verb | counts, counted | To find the number of items. |
 | credential | name | credentials | An item of the profile that shows a skill of the owner. |
+| crew | name | - | The persons who operate the station. |
 | cross | name | - | Only in "cross section": the shape that a plane cuts through a thing. |
 | CSS | name | - | The language of the styles of the pages. |
+| CSV | name | - | A file format that uses commas between the values in a row. |
 | Ctrl-C | name | - | The keys that send SIGINT to the foreground program of a terminal. |
 | cue | name | cues | The part of the display that shows a visitor which pick to select first. |
 | curiosity | name | curiosities | An item of the profile about a subject that the owner finds of value. |
@@ -143,7 +152,7 @@ This table gives the approved technical names and technical verbs of the project
 | dataset | name | datasets | One set of documents in a Sanity project. |
 | date | name | dates | A day, a month and a year. |
 | deadline | name | deadlines | The time after which a measure script stops, and the lock is free. |
-| deck | name | decks | The floor of a ring. |
+| deck | name | decks | The floor of a cabin. |
 | decorative | name | - | Only in "decorative image": an image that gives no information, with `alt=""`. |
 | definition | name | definitions | Only in "link definition": a line that gives the target of a link with a label. |
 | delivery | name | - | Only in "delivery pose": a pose of the drone when it gives a book to the visitor. |
@@ -153,11 +162,12 @@ This table gives the approved technical names and technical verbs of the project
 | deploy | verb | deploys, deployed | To publish the site to Cloudflare. |
 | deployment | name | - | The step that sends the site to Cloudflare. |
 | depth | name | depths | The distance from a camera to a surface. |
-| derotator | name | - | Optics that stop the turn of an image from a part that turns. |
 | descriptor | name | - | Only in "file descriptor": a number that a process uses for an open file. |
 | designation | name | - | The Sanity field of a project that gives its order. |
 | DEV | name | - | Only in "DEV switch": the switch that turns on the tools for developers. |
 | developer | name | developers | A person who changes the code of the site. |
+| dialog | name | dialogs | A box with controls that keeps the keys until the visitor closes it. |
+| diameter | name | - | The distance across a circle through its center. |
 | Diátaxis | name | - | The documentation system that has four types of pages: tutorial, how-to guide, reference and explanation. |
 | dict | name | dicts | The Python type of an object with keys and values. |
 | difference | name | - | Only in "pixel difference": the change between two images, pixel by pixel. |
@@ -180,10 +190,13 @@ This table gives the approved technical names and technical verbs of the project
 | door | name | doors | A model of a door that sends the visitor to a different room. |
 | download | verb | downloads, downloaded | To copy a file from a server to a computer. |
 | drag | name | drags | A move of a mouse, a pen or a finger while it pushes on the page. |
+| drawing | name | drawings | A view of a design with lines, text and dimensions. |
 | driver | name | - | The program that controls the GPU. |
-| drone | name | - | The model in the Library that flies, and that gives a book to the visitor. |
+| drone | name | - | A model that flies in a room, for example the model that gives a book to a visitor. |
 | drop | verb | drops, dropped | To not copy a field into the new file. |
+| drum | name | drums | The part at the center of a rotor that turns around the spine. |
 | dust | name | - | Small particles that show in the sunlight of a room. |
+| DXF | name | - | A CAD file format for the 2D views of the station and the rooms. |
 | dynamic | name | - | Only in "high dynamic range": a range of values that is more than the range of a screen. |
 | Earth | name | - | The planet below the station. |
 | edge | name | edges | The line at the end of a surface. |
@@ -195,6 +208,7 @@ This table gives the approved technical names and technical verbs of the project
 | employment | name | - | The type of a job, for example full time. |
 | encode | verb | encodes, encoded | To write data in a format, for example an image as WebP. |
 | endpoint | name | endpoints | A file of the site that a program reads, for example `/feed.xml`. |
+| energy | name | - | The quantity of work that a system can do. |
 | engine | name | engines | The part of the site that draws the rooms with three.js. |
 | English | name | - | The language of the documentation. |
 | entry | name | entries | One item of a list, for example of the timeline or of the changelog. |
@@ -210,9 +224,9 @@ This table gives the approved technical names and technical verbs of the project
 | expiry | name | - | The date at which a credential stops. |
 | explanation | name | explanations | A documentation page that tells how a thing works and the reasons for it, with no steps. |
 | export | name | exports | The copy of the Sanity documents that `tools/sanity-export.py` makes. |
+| exterior | name | - | The outside of the station. |
 | extinguisher | name | extinguishers | A device that stops a fire. |
 | eye | name | eyes | The point from which the engine renders a view. |
-| eyepiece | name | eyepieces | The end of a periscope where the light goes out. |
 | f | name | - | Only in "a to f": the letters of hex digits after 9. |
 | Fabrication | name | - | The room at the path `/portfolio/`. |
 | face | name | faces | One flat part of the surface of a mesh. |
@@ -234,10 +248,12 @@ This table gives the approved technical names and technical verbs of the project
 | flag | name | flags | A switch of a command, for example `--enable-gpu`. |
 | flat | name | - | With no depth. |
 | flicker | verb | flickers | To change fast between two images. |
+| flight | name | - | A move of a ship or a station in orbit. |
 | floor | name | - | The surface under the visitor in a room. |
 | fly | verb | flies, flying | To move above the floor, with no thing under it. |
 | focus | name | - | The state of a pick when the camera is on it. |
 | fold | verb | folds | To close a sheet into its route stop. |
+| font | name | fonts | A set of letters, numbers and marks with the same design. |
 | force | name | - | A push or a pull on a thing. |
 | foreground | name | - | Only in "foreground group": the process group that the keys of a terminal go to. |
 | fragment | name | fragments | The part of an address after the sign #, which names a place in a page. |
@@ -249,7 +265,7 @@ This table gives the approved technical names and technical verbs of the project
 | gate | name | - | Only in "frame gate": a test helper that holds the frames of a page. |
 | generate | verb | generated | To make a file with a tool. |
 | generator | name | - | Only in "page generator": `src/pages/site/`. |
-| geometry | name | - | The meshes of a room. |
+| geometry | name | - | The shapes and positions of the parts of a model. |
 | gilt | name | - | A color on the spine of a book that reflects light. |
 | Git | name | - | The version control program of the repository. |
 | GitHub | name | - | The service that keeps the public copy of the repository and its pull requests. |
@@ -262,6 +278,7 @@ This table gives the approved technical names and technical verbs of the project
 | governor | name | - | The part of the engine that changes the render quality to keep the frame time in its limit. |
 | GPU | name | GPUs | The device that draws the images of the rooms. |
 | graph | name | graphs | The documentation pages and the links between them. |
+| gravity | name | - | A force that moves a body to the center of a planet. |
 | gzip | name | - | A format that makes files small. |
 | hall | name | - | The large area of the Atrium. |
 | hardware | name | - | The parts on a door or on furniture that a person moves to open it. |
@@ -274,6 +291,7 @@ This table gives the approved technical names and technical verbs of the project
 | header | name | headers | The comment on the first line of a source file that tells what the file contains. |
 | heading | name | headings | A line that starts with `#` and gives the name of a section in Markdown. |
 | headline | name | - | The short text about the owner in the profile. |
+| heat | name | - | Energy that the parts of the station and the crew give off. |
 | height | name | - | The size along the vertical axis. |
 | helper | name | helpers | A small function that tests use. |
 | hero | name | - | Only in "hero view": the first view of a room. |
@@ -292,8 +310,8 @@ This table gives the approved technical names and technical verbs of the project
 | how-to guide | name | how-to guides | A documentation page that gives the steps of one task to a person who uses the project. |
 | HTML | name | - | The language of the pages of the site. |
 | HTTP | name | - | The protocol that browsers and servers use. |
-| hub | name | - | The center of the station, which does not turn. |
-| hull | name | - | The wall of a ring that points away from the spine. |
+| hub | name | - | The center part of the station at the axis of the rotors. |
+| hull | name | hulls | The wall of a cabin that holds the pressure. |
 | hyphen | name | hyphens | The mark "-" between two parts of a word. |
 | i7-7700HQ | name | - | The processor of the laptop of the owner. |
 | id | name | ids, ID, IDs | An identifier, for example the `id` attribute of an HTML element. |
@@ -322,6 +340,7 @@ This table gives the approved technical names and technical verbs of the project
 | JavaScript | name | - | The language of the scripts of the site. |
 | job | name | jobs | One run of a tier on the CI host. |
 | join | verb | joins | To put two parts together. |
+| joint | name | joints | A point where two parts of a machine turn or move together. |
 | JPEG | name | - | An image format. |
 | JSON | name | - | A text format for data. |
 | JSON-LD | name | - | JSON data in a page that tells a search service about the page. |
@@ -331,6 +350,7 @@ This table gives the approved technical names and technical verbs of the project
 | kill | verb | kills, killed | To stop a process with a signal. |
 | kit | name | - | The set of functions or builders that more than one part uses. |
 | KTX2 | name | - | The file format of the textures. |
+| laboratory | name | laboratories | A place for tests of materials, devices or software. |
 | lamp | name | lamps | A thing in a room or in a scene that gives light. |
 | laptop | name | - | The small computer of the owner, which has the HD 630 GPU. |
 | layer | name | layers | One image of a texture group, for one sky angle or one orrery position. |
@@ -345,11 +365,12 @@ This table gives the approved technical names and technical verbs of the project
 | lifetime | name | - | Only in "lifetime credential": a credential that does not stop. |
 | lift | name | lifts | A device that moves a person or cargo up and down. |
 | light | name | - | What a lamp or the sun gives. |
+| light field | name | light fields | A set of rays of light that gives a view for each position of the eye. |
 | lighting | name | - | The light of a room. |
 | lightmap | name | lightmaps | A texture that holds the baked light of surfaces. |
 | linear | name | - | Only in "linear radiance" and "linear value": values of light before the change for the screen. |
 | lining | name | - | The surface on the inside of the walls of the Atrium. |
-| link | name | links | Text in a Markdown file that goes to a different file or heading. |
+| link | name | links | Text or an image that goes to a different page, file or place in a page. |
 | LinkedIn | name | - | A social network. |
 | lint | name | - | Only in "lint check" and "lint problem": a check that finds code that is not safe or not used, with `oxlint`. |
 | Linux | name | - | An operating system. |
@@ -372,8 +393,10 @@ This table gives the approved technical names and technical verbs of the project
 | map | name | maps | Only in "route map": the model in Navigation with the route stops. |
 | mapping | name | - | Only in "tone mapping". |
 | Markdown | name | - | The text format of the documentation files. |
+| marker | name | markers | A point or a label on an image that a visitor can select. |
 | markup | name | - | The HTML elements of a page. |
 | mask | name | masks | An image that selects the parts of a different image. |
+| mass | name | - | A quantity that the station model gives in `kg` for each part. |
 | material | name | materials | The properties of a surface for the render. |
 | matrix | name | - | A table of numbers that gives a position, a direction and a size. |
 | matter | name | - | Only in "front matter": the block of keys between two `---` lines at the start of a Markdown file. |
@@ -387,13 +410,14 @@ This table gives the approved technical names and technical verbs of the project
 | millimeter | name | millimeters | A unit of length. |
 | mirror | name | mirrors | A surface that reflects light. |
 | mistake | name | mistakes | An incorrect value in a content file. |
-| mode | name | modes | A state of the page: none, `reading` or `station`. |
+| mode | name | modes | A state of the page that controls the view of the visitor. |
 | module | name | modules | A JavaScript, TypeScript or Python file that other files use. |
 | month | name | months | One of the 12 parts of a year. |
 | motion | name | - | A move of a thing on the page or in the room. |
 | mount | verb | mounts | To attach a directory into a container. |
 | mouse | name | - | The pointer device of a computer. |
 | ms | name | - | A unit of time, 0.001 second. |
+| music | name | - | A sequence of sounds for a room. |
 | n | name | - | A number. |
 | NASA | name | - | The agency that made the images of Earth. |
 | nav | name | - | The list of the links to the rooms at the top of the page. |
@@ -411,7 +435,7 @@ This table gives the approved technical names and technical verbs of the project
 | NVIDIA | name | - | A company that makes GPUs. |
 | object | name | objects | A value in code that has fields and functions. |
 | Observation | name | - | Only in "Observation Lounge", the full name of the Lounge. |
-| Oculus | name | - | The large circle in the spinward bulkhead of the Atrium that shows Earth. |
+| Oculus | name | - | The large circle on the front wall of the Atrium that shows Earth. |
 | offer | name | - | Only in "the offer `#stepin`": the button that tells the visitor to go into the station. |
 | opaque | name | - | Light does not go through it. |
 | opening | name | openings | Only in "the opening move": the first move of the camera in a room. |
@@ -450,12 +474,12 @@ This table gives the approved technical names and technical verbs of the project
 | perf | name | - | The tier of the performance checks. |
 | performance | name | - | How fast the site renders and loads. |
 | period | name | - | The text that shows the dates of a project or of an entry. |
-| periscope | name | - | Optics that send a view from one place to a different place with mirrors. |
 | person | name | persons | For example, the visitor or the owner. |
 | phase | name | phases | One step of a bake runner, for example `build`, `probe` or `bake`. |
 | Physically | name | - | Only in "Physically based rendering". |
 | pick | name | picks | A thing in a room that a visitor can select. |
 | picture | name | pictures | A screenshot of a fixed state, which the `pictures` tier compares. |
+| pigz | name | - | A program that makes files in the gzip format. |
 | pin | verb | pins, pinned, pinning | To fix a value of the governor with a query, so that the governor does not change it. |
 | pitch | name | - | The distance between two items in a line. |
 | pixel | name | pixels | One point of an image on the screen. |
@@ -480,12 +504,13 @@ This table gives the approved technical names and technical verbs of the project
 | position | name | positions | Where a thing is, in a room or in a list. |
 | post | name | posts | A text in `data/posts/` that the Library shows. |
 | poster | name | - | An image that shows before a 3D viewer loads. |
+| power | name | - | The quantity of energy that a system gives or uses each second. |
 | PowerShell | name | - | The shell language of the scripts that run on the bake machine. |
 | precision | name | - | The part of a date that the page shows: the year or the month. |
 | predict | verb | predicts | To calculate a value before you measure it. |
 | prerequisite | name | prerequisites | A condition that must be true before you start the steps of a how-to guide. |
 | press | name | - | A push on a button or on the screen. |
-| pressure | name | - | The force for each unit of area in a ring. |
+| pressure | name | - | The force for each unit of area on a surface. |
 | preview | name | previews | A copy of the site that the CI host serves for review. |
 | print | verb | printed | To put text or an image on a sheet. |
 | probe | name | probes | A panorama that a room uses for reflections. |
@@ -509,6 +534,7 @@ This table gives the approved technical names and technical verbs of the project
 | radian | name | radians | A unit of angle: a full turn is 6.283 radians. |
 | radiance | name | - | The light that goes from a surface in one direction. |
 | radiation | name | - | The particles from the sun that can cause damage. |
+| radiator | name | radiators | A part that gives off heat from the station. |
 | radius | name | - | The distance from the center of a circle to the circle. |
 | rank | name | - | A position in an order. |
 | ray | name | rays | A line from a point in one direction. |
@@ -537,12 +563,14 @@ This table gives the approved technical names and technical verbs of the project
 | résumé | name | - | The PDF of the work history of the owner. |
 | retention | name | - | The Sanity settings for the time that it keeps versions. |
 | revision | name | - | A change to a post after the date of the post. |
-| rim | name | - | The part of a ring that is at the maximum distance from the spine. |
-| ring | name | rings | One of the four parts of the station that turn. |
+| rim | name | rims | The part of a rotor at the maximum distance from the spine. |
+| ring | name | rings | A line or a part in the shape of a circle. |
+| robot | name | robots | A machine that uses software to move and operate tools. |
 | role | name | - | The work of the owner in a project. |
-| roll | name | - | The turn of the station, which moves the sun in the windows. |
+| roll | name | - | The turn of the view of the sky in a room. |
 | rolling | name | - | Only in "rolling sky": the sky that moves with the roll. |
 | room | name | rooms | One of the six areas of the station that a visitor can go to. |
+| rotor | name | rotors | The assembly of one rim, one drum, its spokes and its cabins. |
 | rough | name | - | With a reflection that is not clear. |
 | roughness | name | - | The property of a material that makes its reflections less clear. |
 | round | name | rounds | Only in the memory spec: one visit to each room, then a return to the lobby. |
@@ -555,6 +583,7 @@ This table gives the approved technical names and technical verbs of the project
 | sample | name | samples | One ray of a path trace for one texel or one pixel. |
 | Sanity | name | - | The content service that kept the posts, the projects and the profile before. |
 | save | verb | saves, saved | To write data to a file. |
+| scale | name | - | The length on a drawing that shows one unit of length in the design. |
 | scan | name | scans | The way that a thing opens for the reader, with lines of light across it. |
 | schema | name | - | The definition of the document types in Sanity. |
 | scheme | name | - | The first part of a URL, for example `https:`. |
@@ -564,7 +593,7 @@ This table gives the approved technical names and technical verbs of the project
 | screenshot | name | screenshots | An image of a page that a test records. |
 | script | name | scripts | A file of code that a program runs, for example a shell script. |
 | scroll | verb | scrolls, scrolled | To move the page up or down. |
-| search | name | - | Only in "search service": a service that finds pages on the internet. |
+| search | name | searches | A check of data to find words or values. |
 | seat | name | seats | A part of furniture for a person. |
 | second | name | seconds | A unit of time. |
 | seed | name | - | A value that makes the same numbers in each run of a calculation. |
@@ -613,16 +642,18 @@ This table gives the approved technical names and technical verbs of the project
 | sofa | name | - | A long seat for more than one person. |
 | soft | name | - | Not clear. |
 | software | name | - | Only in "in software": on the processor, not on the GPU. |
+| solar wing | name | solar wings | A part of the station that uses sunlight to give power. |
 | Solid | name | - | The JavaScript library that the new pages use. |
 | sort | verb | sorts, sorted | To put items in an order. |
+| sound | name | sounds | An effect from the `Web Audio` functions of the browser. |
 | space | name | spaces | The character between two words. |
 | spec | name | specs | A Playwright test file, `*.spec.ts`. |
 | sphere | name | spheres | A 3D shape with all points at the same distance from its center. |
-| spin | name | - | The turn of a ring about the spine. |
-| spine | name | - | The axis of the station that the rings turn on. |
-| spinward | name | - | In the direction of the spin of a ring. |
-| spoke | name | - | The tube from a ring to the hub. |
+| spin | name | - | The turn of a rotor about the spine. |
+| spine | name | - | The long part of the station that does not turn. |
+| spoke | name | spokes | A tube from a cabin to the drum of its rotor. |
 | sprite | name | - | A flat image in a 3D scene that always points to the camera. |
+| SSH | name | - | A protocol to send commands to a different machine. |
 | stair | name | - | Steps from one floor to a different floor. |
 | stale | name | - | Not correct for the current state. |
 | stanchion | name | - | A post with a belt, to make a line for persons. |
@@ -631,14 +662,15 @@ This table gives the approved technical names and technical verbs of the project
 | static | name | - | That does not change while the site runs. |
 | station | name | stations | The structure in orbit above Earth that the site shows as one place with six rooms. |
 | STE | name | - | Simplified Technical English. |
+| STEP | name | - | A file format to move 3D models between CAD programs. |
 | stillness | name | - | The state of a part that does not move. |
 | storage | name | - | Only in "Docker storage": an area of files with a name that Docker keeps for containers. |
-| story | name | - | Only in "story world": the world of the station that the site shows. |
 | streak | name | streaks | A line of light along the x axis of an image, from a lamp. |
 | strict | name | - | Only in "strict subset": a subset that does not contain all of the set. |
 | string | name | strings | A sequence of characters in code. |
 | strong | name | - | Only in "strong text": bold text. |
 | studio | name | studios | A Blender scene that shows one model alone. |
+| study | name | studies | A set of checks and drawings to examine a design. |
 | style | name | styles | A CSS rule for the color, the size or the position of a part of a page. |
 | subcommand | name | subcommands | A word after a command that selects one of its functions. |
 | success | name | - | The result of a run that passes. |
@@ -649,6 +681,7 @@ This table gives the approved technical names and technical verbs of the project
 | supply | verb | supplies | To give a value. |
 | surface | name | surfaces | The outside of a thing. |
 | surround | name | - | The part of a wall around a door. |
+| SVG | name | - | A file format that uses lines, shapes and text to show an image. |
 | sway | verb | sways | To move a small distance from side to side. |
 | switch | name | - | A setting that turns a function on or off. |
 | symbolic | name | - | Only in "symbolic link": a file that points to a different file. |
@@ -689,9 +722,9 @@ This table gives the approved technical names and technical verbs of the project
 | touch | name | - | The use of a finger on a screen. |
 | tour | name | - | The sequence of picks that `step(d)` moves along. |
 | trace | name | traces | A record of the builder calls of a room build. |
-| track | name | - | A line on which a tram goes. |
-| tram | name | - | A vehicle on a track. |
+| track | name | tracks | The part of the station that gives a car its path. |
 | transcoder | name | transcoders | A program that changes a texture from one format into a different format. |
+| transfer | name | - | A move of a person from the spine to a rotor. |
 | transform | name | transforms | The position, the direction and the size of a node. |
 | trap | name | - | A shell function that runs when a signal comes. |
 | triangle | name | triangles | A face with three corners. |
@@ -719,7 +752,7 @@ This table gives the approved technical names and technical verbs of the project
 | vertex | name | vertices | A corner of a triangle. |
 | vertical | name | - | Up and down. |
 | view | name | views | What the camera shows. |
-| viewer | name | - | A program that shows a 3D model. |
+| viewer | name | viewers | A program that shows a model or a drawing. |
 | viewport | name | - | The size of the page in a browser. |
 | virtual | name | - | Only in "virtual image": the image of a thing in a mirror. |
 | visible | name | - | That the page or the renderer can show. |
@@ -733,17 +766,17 @@ This table gives the approved technical names and technical verbs of the project
 | walkway | name | - | A path for persons. |
 | wall | name | walls | A vertical side of a room. |
 | warm | name | - | Only in "warm up": the frames before the measurement starts. |
-| water | name | - | The water in the tanks of a ring. |
+| water | name | - | The water that the crew uses in the station. |
 | way | name | ways | Only in "the way that a thing opens": scan, receive or unfold. |
 | WebGL | name | - | The browser function that the engine uses to draw with the GPU. |
 | WebGL2 | name | - | Version 2 of WebGL. |
 | WebKit | name | - | The part of Safari that draws pages. |
-| WebMCP | name | - | A browser API that gives the functions of a page to a program in the browser. |
+| WebMCP | name | - | The browser API that gives the tools of a page to agents. |
 | WebP | name | - | An image format. |
 | weight | name | - | How strong a part of a page looks. |
 | wheel | name | - | The wheel of a mouse, or a scroll on a touch surface. |
 | width | name | - | The size from left to right. |
-| window | name | windows | An opening in a wall of a room that shows the sky. |
+| window | name | windows | A part of a wall that gives a view of Earth. |
 | Windows | name | - | An operating system. |
 | wing | name | - | Only in "wing chair": a chair with a side at the height of the head. |
 | worker | name | workers | A process that runs tests at the same time as other processes. |
@@ -757,3 +790,5 @@ This table gives the approved technical names and technical verbs of the project
 | year | name | years | A period of 12 months. |
 | z | name | - | The axis that goes up. |
 | zero | name | - | The number 0. |
+| ZIP | name | - | A format that keeps many files in one file. |
+| Zopfli | name | - | A tool that tests many ways to decrease the size of a gzip file. |

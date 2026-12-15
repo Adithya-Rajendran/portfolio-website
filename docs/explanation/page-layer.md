@@ -1,12 +1,13 @@
 ---
 type: explanation
 title: The page layer
-depends: [docs/reference/station.md, docs/reference/urls.md]
+depends: [docs/reference/station.md, docs/reference/visitor-controls.md, docs/explanation/page-modes.md, docs/reference/urls.md]
 ---
 # The page layer
 
 The page layer is the Solid code in `src/app/` that draws parts of the page over the station.
-It uses only the `Station` of the engine. See [the Station of the engine](../reference/station.md).
+The page gives the actions of the visitor to [the Station of the engine](../reference/station.md).
+The quality controls also use `src/engine/room/streaming.ts`.
 
 ## Regions
 
@@ -16,7 +17,7 @@ The router in the region `addresses` keeps the address of the page.
 
 ## Start
 
-When the browser has WebGL 2, `src/main.js` loads the page layer and `boot()` of `src/app/shell/boot.ts` at the same time.
+At the start of a 3D room, `src/main.js` loads the page layer and `boot()` of `src/app/shell/boot.ts` at the same time.
 It also loads the demo when the query has `ui=demo`. On a host that is not a DEV host, the page does not use the query `ui=demo`.
 `boot()` makes the `Station`, and then it gives the `Station` and the content of the site to `mount()` of `src/app/main.tsx`.
 `boot()` starts to load the first room before it calls `mount()`, so the room does not wait for the page layer.
@@ -31,7 +32,7 @@ If the page layer does not load, `boot()` stops the `Station` and keeps the plai
 ## The router
 
 The router of `@solidjs/router` in `src/app/routes/Router.tsx` keeps the address of the page for all paths.
-`stationHistory()` in `src/app/routes/history.ts` is the only code of the site that writes the history of the browser.
+`stationHistory()` in `src/app/routes/history.ts` writes the history of the rooms.
 The page loads the router when the opening of the first room starts, so the first frame does not wait for the router.
 
 Until the router loads, `boot()` writes the history and reads Back and Forward from the browser.
@@ -57,10 +58,12 @@ The components receive the `Station` and the accessors from `StationContext`.
 
 - `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
 - `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
-- In the nav, the keys `ArrowUp` and `ArrowDown` move the focus to the next link of a room. The key `V` changes the camera view. The keys `ArrowLeft` and `ArrowRight` go to the next stop of the tour.
+- `Directory` draws the dialog `#directory` with a list of rooms, the picks of this room and controls for the view.
+- On a small screen, the button `Rooms` opens the dialog in place of the nav.
+- The dialog gives access to all picks, also when a pick is too small for a marker.
 - `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
 - `Facts` draws the facts of the room, and `Hint` draws the hint.
-- The components write the words of the data as text, and not as HTML.
+- The components write text for the words of the rooms.
 
 ## The room's things
 
@@ -69,18 +72,23 @@ The components receive the `Station` and the accessors from `StationContext`.
 - `src/app/components/marks.ts` moves the display lock and the cue to the picks in each call of `onFrame`. It reads `rectOf` and the values of the `Station`, and it does not read a Solid signal.
 - `#lock` is in `index.html`. The marks make `#cue` from a copy of `#lock`.
 - The display lock shows on the pick under the pointer, or on the pick of the button that has the keys. It does not show on the pick in focus.
-- After the first frame of the first room, the region loads `src/app/components/Things.tsx`. That component has one button for each live pick, with the name and the verb of the pick as the name of the button.
-- In each frame, each button moves to the `Rect` of its pick. The button is not visible and does not receive the pointer, so a click goes to the canvas.
-- A button of a pick that does not show moves out of the window.
+- `src/app/components/Things.tsx` adds the buttons to this region before the first frame.
+- Each button has the name and the verb of its pick.
+- The position of each button comes from the `Rect` of its pick. A button with no `Rect` moves out of the window.
+- `pinboard.ts` gives visible buttons the attribute `data-pin` with the value `name` or `dot`.
+- `points.ts` gives the short name, the order of the picks and the room of a door with many stops.
 - `src/app/ui/ScenePicks.tsx` makes `scene-picks` with UI SDK. `scene-picks` gives the keys to the buttons.
 
 ## The keys of the room's things
 
-- `Tab` goes to one button of the group. That button is on a pick that shows.
-- An arrow key moves to the next pick that shows in the direction of the key on the screen. `Home` and `End` go to the first pick and the last pick.
-- An arrow key on a button of the group does not step the tour. Other keys, for example `V`, go on to the page.
-- The first `Enter` on a button selects the pick, as a click does. The second `Enter` reads the pick, if the pick has an article. If the pick has no article, the page does not change on the second `Enter`.
-- `Escape` goes back to the room. When no pick is in focus, `Escape` removes the keys from the button. `Escape` also removes the last words of the group from the live region.
+[The controls of the site](../reference/visitor-controls.md#keys-of-a-room) give the keys of the buttons.
+The group keeps its arrow keys so the tour does not move when the focus changes.
+The dialog `#directory` keeps the keys of the room while the dialog is open.
+
+When all the picks go out of view, a button with the keys keeps them and shows its name.
+If no pick has the keys or the focus, `Tab` goes to the first pick on the next visit.
+
+- When no pick is in focus, `Escape` removes the keys from the button and the last words from the live region.
 - When the keys go to a button, a screen reader tells the name and the verb of its pick.
 - When a pick goes into focus, `#named` tells its name. The group does not tell the name again.
 - When the group reads a pick, a screen reader tells `Reading` and the name of the pick.
@@ -88,14 +96,16 @@ The components receive the `Station` and the accessors from `StationContext`.
 ## The inspect bar
 
 `src/app/components/Bar.tsx` draws the region `bar`: `#inspectbar`, and `#named` with the name of the pick in focus.
-When a pick goes into focus for the first time, the region loads the controls in `src/app/components/InspectBar.tsx`.
+The region loads the controls in `src/app/components/InspectBar.tsx` while the first room loads.
+The tour in Fabrication uses the numbers on the five exhibits, with the door to the Atrium at stop 6.
 
 - BACK, the two buttons of the tour and the count are a toolbar of UI SDK. The left and right arrow keys move between its buttons.
 - A door with one way has one button. A door with more stops has a menu of UI SDK in `src/app/components/Stops.tsx`, which loads only for that door.
 - The books of the Library terminal are a list box of UI SDK. The up and down arrow keys move between the books.
 - `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` on the current book opens it in the reader.
 - In a window of 720 px or less, the list shows only the current book. A click on that book opens the full list again, which moves up from the bar.
-- READ is a button after the list.
+- The status of [the Library](../reference/visitor-controls.md#the-library) and the button to read a note have one row after the list.
+- On large screens, the row keeps its height when the status and the button change, so the titles above it do not move.
 - The bar keeps `Enter` and the left and right arrow keys of the toolbar. `src/app/shell/keys.ts` does not receive these keys.
 - In an open menu, `Escape` and the left and right arrow keys close the menu and put the focus on its button. A second `Escape` goes back to the room. `Tab` closes the menu and moves the focus to the next button.
 - When the reader closes, the focus goes back to the bar. It goes to the current book, READ, the first book, the button of the hero or BACK, in that sequence.
@@ -104,15 +114,19 @@ When a pick goes into focus for the first time, the region loads the controls in
 
 ## The reader region
 
-`src/app/reader/region.tsx` loads the frame of the reader in `src/app/reader/Reader.tsx` after the next frame, when the reader opens for the first time.
-On the page of an article, it loads the frame after the first frame of the room.
-If the reader opens first for a different path, the region also loads the article components. It requests the data of that path at the same time.
+When a thing with an article goes into focus, `src/app/reader/region.tsx` requests the frame in `src/app/reader/Reader.tsx`.
+For a path other than the first path, it also requests the article components and data.
+With `Save-Data`, the region waits for a request to open the article.
+The page keeps the frame out of view until the reader opens.
+
 The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
 A bar under the article shows the part of the article above the view.
 
 `articleFor()` in `src/app/reader/article.ts` gives the article for a path.
 For the first path of the page, it moves the article of `#page` into the frame. The page then has one copy of the article, and it does not request the article again.
-For a different path, it loads `src/app/reader/views.ts` and requests the data of the article, the file `article.json` of the path.
+
+For a different path, `src/app/reader/views.ts` gives the data from `article.json` of the path.
+The reader uses the same request if the region started it before the reader opened.
 Then it draws the article with the components in `src/app/components/article/`.
 The page generator uses the same components for the plain page, so the two articles are the same.
 
@@ -148,14 +162,10 @@ The cover shows the label of the room that loads, and a bar with the part of the
 The cover has the class `done` when the status of the room is `'ready'`.
 The bar of UI SDK loads after the first frame of the station. Until then, the cover shows a bar with the same look.
 
-`mount()` gives two functions to `boot()`: `offer` and `fail`.
-`offer` shows the button `#stepin` of `src/app/components/Offer.tsx`, and `boot()` waits for the click on the button.
-`fail` shows the message of a failure on the cover and sets `data-failed` on `#loader`.
-When the reader or the button `#stepin` does not load, the region calls `fail` of `boot()`.
-
-`boot()` writes the cause of a failure to the console. The cover shows only the short text of the notice `#nogl`.
-At `/`, the cover also shows the links of `#nogl` under the message, and `boot()` sets the attribute `inert` on the other parts of the page.
-The text of the cover is in `#what`, which has the role `status` at all times. A screen reader reads the label of the room and the message of a failure.
+`src/main.js` gives the visitor the entry to the station, as [the modes of the page](page-modes.md) show.
+The text of the cover is in `#what` with the role `status` for screen readers.
+If the room fails to load, `boot()` writes the cause to the console and stops the engine.
+The page shows the short message and links of `#nogl`.
 
 The script in the head of `index.html` makes the page plain when the entry of the page does not start.
 The script does this check when the browser has the full document, and again after 15 seconds.

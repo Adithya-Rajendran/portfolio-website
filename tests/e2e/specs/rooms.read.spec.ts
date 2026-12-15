@@ -1,7 +1,8 @@
 // End-to-end spec of the room paths, the moves between rooms and the reading of the projects in Fabrication
 // @ts-nocheck
 import { test } from '../fixtures/site.ts';
-import { checklist, focus, frameChecks, inRoom, load, open, poke, profileOf, rayHits, readBox, readNow, settledBox, sleep, snap, sources, spy, tapAt, until } from '../helpers/kit.ts';
+import { expectReadAction, setLabels } from '../helpers/browser.ts';
+import { checklist, focus, frameChecks, inRoom, load, open, poke, profileOf, readNow, sleep, snap, sources, spy, tapAt, until } from '../helpers/kit.ts';
 
 test('rooms.read: the room paths, the exhibits of Fabrication, the list of projects and the keys', async ({ context, profile }) => {
   test.setTimeout(1_200_000);
@@ -61,31 +62,24 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
   const places = exhibits.map((q, i) => ({ ...q, what: `exhibit ${i + 1}`, project: named[i] }));
   for (const [n, pl] of places.entries()) {
     const pr = pl.project; if (!pr) continue;
-    await focus(p, pl.i); const ready = await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000); await p.waitForTimeout(1600);
+    await focus(p, pl.i);
+    await expectReadAction(p, phone);
     const s0 = await snap_(p);
-    chk(2, s0.enter && s0.bar, `${pl.what} (${pr.slug}): focusing it shows READ (#enter) in the bar`, { enter: s0.enter, bar: s0.bar });
-    chk(2, ready, `${pl.what}: the READ pick is live and its glyph shown`);
-    const r = await settledBox(p);
-    chk(2, r.cx > 0 && r.cx < W && r.cy > 0 && r.cy < H && !r.behind && r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H, `${pl.what}: the READ glyph and its whole tap area lie inside the viewport`, { box: [r.left, r.top, r.right, r.bottom].map(Math.round), W, H });
-    chk(2, r.bottom - r.top >= (phone ? 40 : 20), `${pl.what}: the tap area is at least ${phone ? 40 : 20} px tall`, `${(r.bottom - r.top).toFixed(1)} px`);
-    chk(2, r.onTop === 'canvas#scene', `${pl.what}: nothing but the canvas lies over the glyph`, r.onTop);
+    chk(2, s0.enter && s0.bar, `${pl.what} (${pr.slug}): focusing it shows Read project in the bar`, { enter: s0.enter, bar: s0.bar });
     if (n === 4) await shot(p, 'exhibit');
-    const how = n % 2 ? 'button' : 'glyph', reads = await p.evaluate(() => window.__lobby.picks.findIndex((q) => q.reads)), hits = await rayHits(p, r.cx, r.cy);
-    chk(2, hits.some((h) => h[0] === reads), `${pl.what}: a ${phone ? 'tap' : 'click'} on the READ glyph reaches the READ pick (main.js gives it the click over anything behind it)`, { at: [Math.round(r.cx), Math.round(r.cy)], hits: hits.slice(0, 3), readPickIs: reads });
-    let read = await readNow(p, phone, how);
-    chk(2, read.ok, `${pl.what}: READ (${how}) opens the article`, read.ok ? '' : read.pressed !== true ? read.pressed : { tapAt: [Math.round(r.cx), Math.round(r.cy)], nearestPickThere: hits[0], hits: hits.slice(0, 3), readPickIs: reads, focusNow: (await snap_(p)).count });
-    if (!read.ok && how === 'glyph') { await shot(p, `glyph-fail-${n}`); await focus(p, pl.i); await p.waitForTimeout(1500); read = await readNow(p, phone, 'button'); note(`${pl.what}: read through the bar's button so that the rest could be checked`); }
+    const read = await readNow(p, phone, 'button');
+    chk(2, read.ok && read.pressed === true, `${pl.what}: the Read project button opens the article`, read.pressed);
     if (!read.ok) { await shot(p, `fail-${n}`); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); continue; }
     await p.waitForTimeout(700); const s = await snap_(p);
-    if (n === 0 && how === 'glyph' && read.t) console.log(`  READ to open: ${Date.now() - read.t} ms`);
+    if (n === 0 && read.t) console.log(`  READ to open: ${Date.now() - read.t} ms`);
     chk(2, s.url === pr.url && s.path === pr.url && s.title === pr.title && s.h1 === pr.title && s.shown === pr.slug, `${pl.what}: reader.url(), address, tab title, h1 and article all say ${pr.slug}`, { url: s.url, path: s.path + s.hash, title: s.title, h1: s.h1, shown: s.shown });
     for (const [ok, what, detail] of await frameChecks(p, W, H)) chk(2, ok, `${pl.what}: ${what}`, detail);
     if (n === 0 || n === 4) await shot(p, `open-${n}`);
-    await p.keyboard.press('Escape'); if (phone) { }
+    if (phone) await p.locator('.reader-close').tap(); else await p.keyboard.press('Escape');
     const closed = await until(p, () => window.__lobby.reader.state() === 'closed', null, 8000); await p.waitForTimeout(1800); const a = await snap_(p);
-    const live = await readBox(p);
-    chk(2, closed && a.path === '/portfolio/' && a.title === content.rooms.projects.title, `${pl.what}: Escape closes it; the address is /portfolio/ and the tab title the room's`, { closed, path: a.path + a.hash, title: a.title });
-    chk(2, a.count === s0.count && a.enter && live.live && live.glyph, `${pl.what}: and the visitor is back at the pick that offered it (same position in the tour, READ offered again)`, { before: s0.count, after: a.count, enter: a.enter, glyph: live.glyph });
+    await expectReadAction(p, phone);
+    chk(2, closed && a.path === '/portfolio/' && a.title === content.rooms.projects.title, `${pl.what}: closing the reader restores /portfolio/ and the room title`, { closed, path: a.path + a.hash, title: a.title });
+    chk(2, a.count === s0.count && a.enter, `${pl.what}: closing the reader returns to the same project in the tour`, { before: s0.count, after: a.count });
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   }
 
@@ -117,24 +111,40 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
       if (pr.slug === 'homelab' || !exhibited.has(pr.slug)) for (const [fok, what, detail] of await frameChecks(p, W, H)) chk(3, fok, `${pr.slug}: ${what}`, detail);
     }
     await p.evaluate(() => { const l = window.__lobby; if (l.reader.state() !== 'closed') l.reader.close(); l.setFocus(null); }); await p.waitForTimeout(900);
-    const exh = projects.find((q) => exhibited.has(q.slug)), free = projects.find((q) => !exhibited.has(q.slug));
+    const exh = projects.find((q) => q.slug === 'homelab'), free = projects.find((q) => !exhibited.has(q.slug));
+    chk(3, exhibited.has(exh.slug), 'Homelab has a physical exhibit as well as a link in the list');
     for (const pr of [exh, free]) {
       await poke_(p, '.hero .cta'); await until(p, () => window.__lobby.reader.state() === 'open' && window.__lobby.reader.url() === '/portfolio/', null, 30000); await p.waitForTimeout(900);
-      await p.evaluate((u) => document.querySelector(`#reader .post-list li > a[href="${u}"]`).scrollIntoView({ block: 'center' }), pr.url);
-      await poke_(p, `#reader .post-list li > a[href="${pr.url}"]`); await until(p, (u) => window.__lobby.reader.url() === u && window.__lobby.reader.state() === 'open', pr.url, 30000); await p.waitForTimeout(900);
-      const n0 = await p.evaluate(() => history.length);
-      const coherent = (s) => s.path === '/portfolio/' ? (s.state === 'closed' && !s.readerShown && s.shown !== null ? [!s.readerShown, 'closed'] : s.state === 'closed' ? [!s.readerShown && !s.cls.includes('reading'), 'the room, the list closed'] : [s.state === 'open' && s.url === '/portfolio/' && s.readerShown && s.shown === 'list', 'the list open'])
-        : [s.state === 'open' && s.url === s.path && s.readerShown && s.title === byUrl.get(s.path)?.title && s.shown === byUrl.get(s.path)?.slug, `the project at ${s.path}`];
+      const sel = `#reader .post-list li > a[href="${pr.url}"]`;
+      const before = await p.evaluate((s) => {
+        const pane = document.querySelector('.reader-scroll');
+        document.querySelector(s).scrollIntoView({ block: 'center', behavior: 'instant' });
+        return { top: pane.scrollTop, length: history.length };
+      }, sel);
+      chk(3, before.top > 0, `the list scrolls to ${pr.slug} before it opens`, before);
+      await poke_(p, sel);
+      const opened = await until(p, (u) => window.__lobby.reader.url() === u && window.__lobby.reader.state() === 'open', pr.url, 30000);
+      chk(3, opened, `the link opens ${pr.slug} before Back`);
+      const length = await p.evaluate(() => history.length);
+      if (pr === exh) chk(3, length === before.length + 1, 'opening Homelab adds exactly one history entry', { before: before.length, length });
       for (const [what, go] of [['Back', () => p.goBack()], ['Forward', () => p.goForward()], ['Back again', () => p.goBack()]]) {
+        const forward = what === 'Forward';
+        const coherent = (s) => s.state === 'open' && s.readerShown && s.url === s.path && (forward
+          ? s.path === pr.url && s.title === byUrl.get(pr.url).title && s.shown === pr.slug && s.h1 === pr.title
+          : s.path === '/portfolio/' && s.shown === 'list' && s.h1 === 'Projects');
         await go(); let s; const t0 = Date.now(); let stable = 0;
-        for (; Date.now() - t0 < 20000 && stable < 4; await sleep(300)) { s = await snap_(p); stable = coherent(s)[0] ? stable + 1 : 0; }
-        const [ok, why] = coherent(s);
-        chk(3, ok, `${pr.slug} from the list, then ${what}: the address, the reader and what is shown agree (${why})`, ok ? `${s.path} | ${s.state} | ${s.shown}` : s);
-        if (what === 'Back' && s.path === '/portfolio/') note(`Back from ${pr.slug} (opened from the list) leaves the reader ${s.state}: ${s.state === 'closed' ? 'the list the visitor came from is not shown again' : 'the list is shown again'}`);
+        for (; Date.now() - t0 < 20000 && stable < 4; await sleep(300)) { s = await snap_(p); stable = coherent(s) ? stable + 1 : 0; }
+        chk(3, stable === 4, `${what} returns to the open ${forward ? pr.slug : 'project list'}`, s);
+        chk(3, await p.evaluate(() => history.length) === length, `${what} adds no history entries`);
+        if (!forward) {
+          chk(3, Math.abs(s.scrollTop - before.top) <= 2, `${what} restores the list scroll position`, { before: before.top, after: s.scrollTop });
+          chk(3, await p.evaluate((q) => document.activeElement?.matches(q), sel), `${what} restores focus to the ${pr.slug} link`);
+        }
         await shot(p, `back-${pr.slug}-${what.replace(/ /g, '-')}`);
       }
-      await p.evaluate(() => { const l = window.__lobby; if (l.reader.state() !== 'closed') l.reader.close(); l.setFocus(null); }); await p.waitForTimeout(900);
-      if (n0 === undefined) break;
+      if (phone) await p.locator('.reader-close').tap(); else await p.keyboard.press('Escape');
+      chk(3, await until(p, () => window.__lobby.reader.state() === 'closed' && !document.querySelector('#reader.open') &&
+        location.pathname === '/portfolio/' && document.activeElement?.matches('.hero .cta'), null, 8000), 'closing the restored list returns focus to the room button');
     }
   }
   chk(2, errs.length === 0, 'no pageerror, console error or failed request through the whole run', [...new Set(errs)].slice(0, 6));
@@ -147,9 +157,9 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
     let reached = -1, seen = [];
     for (let n = 0; n < 30 && reached < 0; n++) {
       await k.keyboard.press('ArrowRight'); await k.waitForTimeout(P.reducedMotion ? 250 : 500); seen.push((await snap(k)).count);
-      if (await k.evaluate(() => window.__lobby.picks.find((x) => x.reads).live())) reached = n;
+      if (await k.evaluate(() => window.__station.focused.get()?.canRead)) reached = n;
     }
-    chk(10, reached >= 0, 'the arrow keys reach a pick that offers a project (READ live)', reached >= 0 ? `after ${reached + 1} presses` : seen);
+    chk(10, reached >= 0, 'the arrow keys reach a project with a Read button', reached >= 0 ? `after ${reached + 1} presses` : seen);
     const before = await snap(k), t0 = Date.now();
     chk(10, before.enter, 'the bar offers READ (#enter) there', before.enter);
     await k.keyboard.press('Enter');
@@ -202,9 +212,9 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
   chk(2, places.length === EXPECT[profile.name], `Fabrication has ${EXPECT[profile.name]} exhibits with a project`, places.length);
   for (const pl of places) {
     await focus(p, pl.i);
-    const ready = await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible && !!document.querySelector('#count')?.textContent && !window.__station.gliding.get(); }, null, 20000);
+    await expectReadAction(p, phone);
     countOf[pl.i] = (await snap(p)).count;
-    chk(2, ready && !!countOf[pl.i], `focusing ${pl.what} sets the count and makes READ live`, { ready, count: countOf[pl.i] });
+    chk(2, !!countOf[pl.i], `focusing ${pl.what} sets the count next to the Read button`, countOf[pl.i]);
   }
   const target = (i) => p.evaluate(([i, margin]) => {
     const THREE = window.__modules.THREE, l = window.__lobby, m = l.picks[i].mesh, cam = l.camera, W = innerWidth, H = innerHeight;
@@ -245,6 +255,7 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
   for (const [W, H] of views) {
     if (W !== P.viewport.width) { await p.setViewportSize({ width: W, height: H }); await p.reload(); chk(2, await inRoom(p, 'projects'), `at ${W}x${H} the room loads again`); }
     chk(2, await wide(), `at ${W}x${H} with no focus the camera comes to rest in the wide view`);
+    await setLabels(p, false);
     let clicked = 0;
     for (const pl of places) {
       if (!countOf[pl.i]) continue;

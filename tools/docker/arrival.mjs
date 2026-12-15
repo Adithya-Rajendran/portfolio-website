@@ -1,4 +1,5 @@
 // Measurement of room arrivals: the longest frame after the cover lifts with its WebGL calls and browser tasks, the program links, and a wait in the lobby
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const base = ((process.argv[2] !== '-' && process.argv[2]) || process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/?$/, '/');
@@ -116,7 +117,7 @@ async function page(b, path) {
   p.on('pageerror', (e) => { process.exitCode = 1; console.error('[pageerror]', e.message); });
   p.on('console', (m) => { if (m.text().includes('cloneUniforms')) clones[phase] = (clones[phase] || 0) + 1; });
   await p.addInitScript(hooks);
-  await p.goto(base + path + QUERY);
+  await p.goto(roomURL(base + path + QUERY));
   await p.waitForFunction(() => window.__lobby?.ready?.() >= 1 && document.querySelector('#loader.done'), null, { timeout: 150000 });
   await p.waitForTimeout(2000);
   return { ctx, p, cdp: TRACE ? await ctx.newCDPSession(p) : null };

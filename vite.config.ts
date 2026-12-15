@@ -25,7 +25,7 @@ function publicPages(): Plugin {
       server.middlewares.use((req, _res, next) => {
         const url = req.url ?? '/';
         const path = url.split('?')[0];
-        if (path !== '/' && path.endsWith('/')) {
+        if (path.endsWith('/')) {
           const page = resolve(PUBLIC, '.' + decodeURIComponent(path), 'index.html');
           if (page.startsWith(PUBLIC + '/') && existsSync(page)) req.url = path + 'index.html' + url.slice(path.length);
         }
@@ -46,6 +46,10 @@ function notFoundStyles(): Plugin {
       const page = readFileSync(file, 'utf8');
       if (page.split(PAGE_STYLES).length !== 2) throw new Error('public/404.html must link style.css and post.css once');
       writeFileSync(file, page.replace(PAGE_STYLES, links.join('\n')));
+      for (const name of ['@fontsource-variable/space-grotesk', '@fontsource/ibm-plex-mono']) {
+        const license = readFileSync(resolve(ROOT, 'node_modules', name, 'LICENSE'));
+        writeFileSync(resolve(DIST, 'vendor', name.split('/')[1] + '-LICENSE.txt'), license);
+      }
     },
   };
 }
@@ -79,11 +83,14 @@ export default defineConfig(({ mode }) => mode === 'pages' ? pages : mode === 'r
       root: ROOT,
       appType: 'mpa',
       build: { ...common, emptyOutDir: true, assetsDir: 'app', sourcemap: 'hidden',
-        modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostType }) => (hostType === 'html' ? [] : deps) },
-        rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [
+        modulePreload: { polyfill: false, resolveDependencies: (_file, deps, { hostType }) => hostType === 'html' ? deps.filter((file) => /\/plain-/.test(file)) : deps },
+        rolldownOptions: { input: { index: resolve(ROOT, 'index.html'), station: resolve(ROOT, 'station/index.html') },
+          output: { codeSplitting: { includeDependenciesRecursively: false, groups: [
           { name: 'name-check-stub', test: /@ui-sdk\/core\/dist\/foundation\/(text\/(locale|name-check-stub)|kernel\/bound-keys)\.js$/ },
-          { name: 'input-source', test: /@ui-sdk\/core\/dist\/foundation\/kernel\/(order|trusted|modality|change|input-source)\.js$/ },
-          { name: 'engine', test: /\/node_modules\/(\.pnpm\/three@[^/]+\/node_modules\/)?three\/|\/src\/engine\/(?!dev\.js$|room\/(warm|skeleton)\.ts$|(comms|drone|hologram|routemap)\.ts$)/ },
+          { name: 'plain', test: /vite\/preload-helper\.js$|\/src\/(engine\/(context|dev)\.js|app\/(shell\/plain|routes\/history)\.ts|content\/(load|reader)\.js|(content\/locations|flight\/(transit|pictures))\.ts)$/ },
+          { name: 'three', test: /\/node_modules\/(\.pnpm\/three@[^/]+\/node_modules\/)?three\/(build\/|examples\/jsm\/(loaders\/GLTFLoader|libs\/meshopt_decoder\.module|utils\/BufferGeometryUtils)\.js$)/ },
+          { name: 'engine', test: /\/blender\/(inspection|surveyors)\.json$|\/src\/engine\/(?!(dev|context)\.js$|room\/(model|warm|skeleton|streaming)\.ts$|(frame-pacing|resolution|comms|drone|hologram|routemap)\.ts$)/ },
+          { name: 'page', test: /\/src\/app\/(state\/(content|page|station)\.ts|ui\/(Button|ScenePicks)\.tsx)$/, includeDependenciesRecursively: true },
         ] } } } },
       plugins: [solid({ diagnostics: true }), publicPages(), notFoundStyles()],
       optimizeDeps: { exclude: ['@ui-sdk/core'] },

@@ -8,7 +8,7 @@ export interface BridgeModule {
 
 export const agentOn = (content: Content): boolean => (content.agent as { enabled?: unknown } | null | undefined)?.enabled === true;
 
-const idle = (fn: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 1));
+const idle = (fn: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 1));
 
 export function agentLater(station: Station, page: PageCalls, content: Content, load: () => Promise<BridgeModule> = () => import('../ui/Agent.tsx')): () => void {
   if (!agentOn(content)) return () => {};

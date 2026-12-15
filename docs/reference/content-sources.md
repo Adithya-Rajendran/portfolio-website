@@ -8,7 +8,9 @@ depends: [docs/reference/post-file.md, docs/reference/project-file.md, docs/refe
 This reference gives the files of the content and the parser that reads them.
 
 - The posts, the projects and the profile are in `data/`.
-- The words of the 3D rooms are in [the content file of the rooms](content-json.md), `public/content.json`.
+- [The content file of the rooms](content-json.md), `public/content.json`, gives the words for the 3D rooms.
+- `src/pages/site/home.tsx` gives the text of the home page that does not come from the profile, projects or posts.
+- `station/design.json` gives the names, positions and use of the cabins in the design study.
 
 ## The files that you change
 

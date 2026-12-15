@@ -6,6 +6,7 @@ import type { HologramText } from '../hologram.ts';
 import type { RouteStop } from '../routemap.ts';
 import type { Book, CommsText } from '../types-f4d.d.ts';
 import type { Mirror } from '../mirror.ts';
+import type { TextureIndex } from './bundles.ts';
 
 export type Vec = readonly number[];
 
@@ -20,7 +21,7 @@ export type Focus = { c: Vec; r: number; dir: Vec; boxes?: { c: Vec; size: Vec; 
 export type DoorInfo = { c: Vec; n: Vec; label: string; to?: RoomId; stops?: [string, RoomId | ''][] };
 
 export type SceneInfo = {
-  v?: number; fov?: number; exposure?: number;
+  v?: number; model_v?: string; fov?: number; exposure?: number; mobile_model?: boolean; model_gzip?: boolean;
   cam: Vec; tgt: Vec; close?: Vec; close_tgt?: Vec; sun?: Vec;
   portal?: Vec; portal_r?: number; backdrop_fov?: number; y0?: number;
   shafts?: { density?: number; dust?: number; reach?: number };
@@ -30,10 +31,13 @@ export type SceneInfo = {
   floor: { ior: number; rough: [number, number]; tile: number };
   chand?: { pivot: Vec; center?: Vec; phases?: number[]; layered?: string[]; spin?: Record<string, number> };
   spin?: { axis: Vec; period?: number; sun_e?: readonly [number, number, number]; half?: number; phases: number; layered?: string[] };
+  irradiance?: string[];
   finish?: { groups: string[] };
   lights?: Lamp[];
   probe?: Probe;
   map?: { c: Vec; r: number };
+  survey?: { center: Vec; azimuth: number };
+  telescope?: { head: Vec; aim: Vec };
   earth?: { c: Vec; u: Vec; r: number };
   holo?: Vec;
   screens?: string[];
@@ -44,6 +48,8 @@ export type SceneInfo = {
   doors?: DoorInfo[];
   tex_layers?: Record<string, number>;
   tex_split?: { drop: number; cut?: Record<string, number> };
+  tex_mobile?: TextureIndex;
+  tex_stream?: TextureIndex;
 };
 
 export type Exhibit = { name?: string; url?: string; cta?: boolean; flat?: boolean };
@@ -60,6 +66,7 @@ export type RoomWords = RoomText & {
 
 export interface RoomOptions {
   renderer: THREE.WebGLRenderer;
+  software?: boolean;
   camera: THREE.PerspectiveCamera;
   mirror: Mirror;
   maxAniso: number;

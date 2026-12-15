@@ -40,6 +40,7 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
   const box = part(lock, '.lock-box'), tag = part(lock, '.lock-tag'), nameEl = part(tag, '.lock-name'), verbEl = part(tag, '.lock-verb');
   const cBox = part(cue, '.lock-box'), cTag = part(cue, '.lock-tag'), cName = part(cTag, '.lock-name'), cVerb = part(cTag, '.lock-verb');
   let kind = matchMedia('(hover: none)').matches ? 'touch' : 'pointer';
+  let hot: PickId | null = null, attached: HTMLElement | null = null;
   let on: StationPick | null = null, rect: Box | null = null, size = [0, 0], going = 0;
   let behind: [HTMLElement, DOMRect][] = [], active: PickId | null = null;
   let cued: StationPick | null = null, cRect: Box | null = null, cSize = [0, 0], cSide = 0, cGone = 0, zones: DOMRect[] = [];
@@ -61,6 +62,10 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
   }
   function show(pick: StationPick, r: Box) {
     on = pick; rect = null; clearTimeout(going);
+    attached?.removeAttribute('data-over');
+    attached = document.querySelector<HTMLElement>('.picks [data-pick="' + CSS.escape(pick.id) + '"]');
+    attached?.toggleAttribute('data-over', true);
+    lock.classList.toggle('pinned', attached?.dataset.pin === 'name');
     nameEl.textContent = pick.name; verbEl.textContent = pick.verb;
     lock.hidden = false; lock.classList.add('cut'); lock.classList.remove('on');
     measure(); place(r);
@@ -68,6 +73,7 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
   }
   function drop() {
     if (!on) return;
+    attached?.removeAttribute('data-over'); attached = null;
     on = null; rect = null; lock.classList.remove('on'); clearTimeout(going);
     for (const [el] of behind) el.classList.remove('yield');
     if (still) lock.hidden = true; else going = window.setTimeout(() => { if (!on) lock.hidden = true; }, 150);
@@ -114,12 +120,15 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
 
   const ready = () => { const s = station.room.get(); return !!s.id && s.status === 'ready' && html.classList.contains('station'); };
   function frame() {
-    const f: Focused | null = station.focused.get(), id = ready() ? active ?? station.pointed.get() : null;
+    const f: Focused | null = station.focused.get(), id = ready() ? active ?? hot ?? station.pointed.get() : null;
     const over = id ? station.picks.get().find((p) => p.id === id) : undefined;
     const pick = over && id !== f?.pick && !f?.reads && over.name ? over : null, r = pick && frameOf(pick);
-    if (!pick || !r) drop(); else if (pick.id === on?.id) place(r); else show(pick, r);
+    if (!pick || !r) drop();
+    else if (pick.id === on?.id && lock.classList.contains('pinned') === (attached?.dataset.pin === 'name')) place(r);
+    else show(pick, r);
     const wide = ready() && station.wideAtRest.get();
-    const c = wide && !on ? station.picks.get().find((q) => q.cue && !spent.has(q.id)) : undefined, cr = c && frameOf(c);
+    const c = wide && !on && !html.hasAttribute('data-no-labels') ? station.picks.get().find((q) => q.cue && !spent.has(q.id)) : undefined;
+    const cr = c && !document.querySelector('.picks [data-pin][data-pick="' + CSS.escape(c.id) + '"]') && frameOf(c);
     if (!c || !cr) cueDrop(); else if (c.id === cued?.id) cuePlace(cr); else cueShow(c, cr);
   }
   function pointing(type: string) {
@@ -137,10 +146,15 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
     }),
     station.room.subscribe((s) => {
       if (s.status !== 'ready' || !s.id || s.id === room) return;
-      room = s.id; cueDrop(); spent.clear(); met.clear();
+      room = s.id; hot = null; cueDrop(); spent.clear(); met.clear();
     }),
   ];
   const ac = new AbortController(), opts = { signal: ac.signal, passive: true };
+  addEventListener('pointerover', (e) => {
+    const pick = e.pointerType !== 'touch' && e.target instanceof Element ? e.target.closest<HTMLElement>('[data-pin]') : null;
+    hot = pick?.dataset.pick ?? null;
+  }, opts);
+  addEventListener('pointerout', (e) => { if (!e.relatedTarget) hot = null; }, opts);
   addEventListener('pointermove', (e) => pointing(e.pointerType), opts);
   addEventListener('pointerdown', (e) => pointing(e.pointerType), opts);
   addEventListener('resize', () => { if (on) { measure(); rect = null; } if (cued && cRect) cueShow(cued, cRect, true); }, opts);
@@ -162,7 +176,7 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
     dispose() {
       for (const off of offs) off();
       ac.abort(); clearTimeout(going); clearTimeout(cGone);
-      lock.hidden = true; lock.classList.remove('on', 'cut'); cue.remove();
+      lock.hidden = true; lock.classList.remove('on', 'cut', 'pinned'); attached?.removeAttribute('data-over'); cue.remove();
     },
   };
 }

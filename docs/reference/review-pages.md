@@ -1,7 +1,7 @@
 ---
 type: reference
 title: The review pages and the data files
-depends: [docs/reference/lighting-checks.md]
+depends: [docs/reference/lighting-checks.md, docs/reference/station-model.md]
 ---
 # The review pages and the data files
 
@@ -13,17 +13,25 @@ This reference gives the pages for developers and the data files that they read.
 
 | Page | Source | Contents |
 |---|---|---|
-| `/blueprint.html` | `src/pages/blueprint.html`, `src/pages/blueprint.js` | The 3D blueprint of the station, made from the models of the rooms. A hash selects a room, for example `/blueprint.html#about`. A query does not select a room. |
+| `/blueprint.html` | `src/pages/blueprint.html`, `src/pages/blueprint.js` | The original model with four rings for local review. A fragment selects a room, for example `/blueprint.html#about`. |
 | `/asset-catalogue/parts.html` | `tools/scene-parts.py` | The parts inspector: each Blender object of each room before the bake, by builder, and the parts that move in the browser. |
 | `/asset-catalogue/` | `tools/asset-catalogue.py` | The gallery of the models that the rooms share, from renders of their Blender studios. |
 | `/lighting-review/` | `tools/finish-gallery.py` | Views of the packed rooms from the browser, the poses of the inspect views and two short films. |
 | `/asset.html` | `src/pages/asset.html`, `src/pages/asset.js` | One live asset alone, for work on it, for example `asset.html?asset=drone&open=1`. |
+
+The public page `/station/` shows [the current model and drawings](station-model.md).
 
 The gallery shows renders from Blender.
 
 The gallery is not evidence of the texture resolution or the shading in the browser.
 
 ## Data files
+
+The files in this table record the rooms of a review.
+
+A change to the model or a new bake does not change these files.
+
+`docs/finish-evidence.json` gives the source version and the GPU for its measurements.
 
 | File | Contents | Tool that writes it |
 |---|---|---|

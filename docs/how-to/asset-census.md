@@ -11,6 +11,7 @@ Follow this guide in a different checkout, because the Blender scripts save `.bl
 ## Prerequisites
 
 - `blender/run.sh` starts Blender 5.0.1.
+- The `arcadia-tools` checkout is next to the site checkout.
 - The environment has no `ASSET` variable.
 
 ## Steps
@@ -19,9 +20,9 @@ Follow this guide in a different checkout, because the Blender scripts save `.bl
    ```sh
    mkdir -p /path/to/traces
    ```
-2. Record a trace for each of the five rooms that the tools count.
+2. Record a trace for each of the six rooms that the tools count.
    ```sh
-   for ROOM in lobby about projects experience writing; do
+   for ROOM in lobby about projects experience writing comms; do
      blender/run.sh -b --python-exit-code 2 -P blender/audit_assets.py -- $ROOM /path/to/traces/$ROOM.json
    done
    ```
@@ -35,7 +36,7 @@ Follow this guide in a different checkout, because the Blender scripts save `.bl
    ```
 5. Render the studio views of the families.
    ```sh
-   python3 tools/review-models.py
+   python3 tools/review-models.py --catalogue
    ```
 6. Make the gallery and its WebP thumbnails.
    ```sh
@@ -44,7 +45,7 @@ Follow this guide in a different checkout, because the Blender scripts save `.bl
 
 ## Verification
 
-- `docs/asset-placements.tsv` and `docs/scene-parts.tsv` have data for each of the five rooms.
+- `docs/asset-placements.tsv` and `docs/scene-parts.tsv` have data for each of the six rooms.
 - `/asset-catalogue/parts.html` shows the objects of each room, which include the objects outside a builder.
 
 ## Troubleshooting

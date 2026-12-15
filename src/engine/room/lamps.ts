@@ -9,7 +9,7 @@ interface GridStats { n: number[]; cells: number; lamps: number; K: number; mean
 
 const _box = new THREE.Box3();
 
-export const lampData = (lamps: Lamp[]): LampData[] => lamps.map((l) => ({ raw: l, pos: B(l.pos), dir: l.dir ? B(l.dir).normalize() : null, cos: l.dir ? l.cos : -2 }));
+export const lampData = (lamps: Lamp[]): LampData[] => lamps.map((l) => ({ raw: l, pos: B(l.pos), dir: l.dir ? B(l.dir).normalize() : null, cos: 'cos' in l ? l.cos : -2 }));
 
 function exactMaxCosAABB(lp: THREE.Vector3, ld: THREE.Vector3, lo: THREE.Vector3, hi: THREE.Vector3) {
   const sx0 = lo.x - lp.x, sx1 = hi.x - lp.x;

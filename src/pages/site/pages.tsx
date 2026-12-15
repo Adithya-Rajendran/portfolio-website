@@ -1,9 +1,17 @@
 // The plain pages: the head tags of each page, the view of its article for the shared article components, and the page around it
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { escape } from '@solidjs/web';
 import { article } from '../../app/components/article/Article.tsx';
-import type { BlogView, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, View } from '../../app/components/article/types.ts';
+import { study, projectLink } from '../../content/locations.ts';
+import { configurations, detector } from '../../content/experiments.ts';
+import type { BlogView, Comparison, Day, Img, LinkItem, PageView, Part, PortfolioView, PostView, ProjectMeta, ProjectPart, ProjectView, View } from '../../app/components/article/types.ts';
 import type { El } from './article.tsx';
 import { html, lines } from './article.tsx';
+import { readerNav } from './reader-nav.tsx';
+import { arrival, arrivalRoom, opening, preload } from './arrival.tsx';
+import { approachAlt, approachPreload } from './approach.tsx';
+import { home } from './home.tsx';
 import type { Rec } from './data.ts';
 import {
   STATUS, TYPES, contactLinks, credentialLd, employment, entryPeriod, humanDate, jsonLdText, linkAddress, listing,
@@ -12,7 +20,10 @@ import {
 import { imageFile, imageInfo } from './images.ts';
 import type { Block, Inline } from './markdown.ts';
 import { ContentError, Doc, parseInline, renderMarkdown } from './markdown.ts';
-import { SITE } from './paths.ts';
+import { ROOT, SITE } from './paths.ts';
+import { share } from './share.ts';
+import { viewPath } from './reading.ts';
+import { VIEW_FILE } from '../../app/components/article/types.ts';
 import { capitalize, quote, strip } from './py.ts';
 import { Exit } from './errors.ts';
 
@@ -57,9 +68,19 @@ export function articleHtml(view: View): string {
   return html(() => article(view));
 }
 
-function made(shell: string, title: string, head: string, view: View): Made {
-  const main = html(() => <main id="page">{'\n'}{lines([article(view)])}{'\n'}</main>);
-  return { text: page(shell, title, head, main), view };
+export function formats(path: string, json = path === '/' ? '/profile.json' : path + VIEW_FILE): string {
+  return headHtml([
+    <link rel="alternate" type="text/markdown" title="Markdown" href={path + 'index.md'} />,
+    <link rel="describedby" type="application/json" title="Page data" href={json} />,
+    <link rel="help" type="text/plain" title="Reading guide" href="/llms.txt" />,
+  ]);
+}
+
+function made(shell: string, profile: Rec, title: string, head: string, view: View): Made {
+  const room = arrivalRoom(view);
+  const main = html(() => lines([readerNav(profile, viewPath(view)), arrival(room, view.kind === 'project' ? view.slug : undefined), <main id="page">{'\n'}{article(view)}{'\n'}</main>]));
+  const picture = room ? html(() => preload(room)) + '\n' : '';
+  return { text: page(shell, title, picture + head + '\n' + formats(viewPath(view)), main), view };
 }
 
 function day(iso: string): Day {
@@ -70,7 +91,7 @@ function text(s: string): Inline[] {
   return [['text', s]];
 }
 
-export function postPage(shell: string, post: Rec, doc: Doc, body: Block[], profile: Rec, postsBySlug: Map<string, Rec>): Made {
+export function postPage(shell: string, post: Rec, doc: Doc, body: Block[], profile: Rec, site: Site): Made {
   const url = SITE + '/blog/' + post.slug + '/', name = profile.name;
   const first = post.published, last = post.revised || post.published;
   let card: Card | null = null;
@@ -108,15 +129,20 @@ export function postPage(shell: string, post: Rec, doc: Doc, body: Block[], prof
   let next: PostView['next'] = null;
   if (post.next) {
     const reason = post.next_reason ? parseInline(post.next_reason, nd) : null;
-    next = { slug: post.next, title: postsBySlug.get(post.next)!.title, reason };
+    next = { slug: post.next, title: site.posts.get(post.next)!.title, reason };
   }
   for (const [k, v] of nd.files) doc.files.set(k, v);
   doc.warnings.push(...nd.warnings);
+  const projects = (post.projects as string[]).flatMap((slug) => {
+    const project = site.projects.get(slug);
+    return project ? [{ slug, title: project.title }] : [];
+  });
   const view: PostView = {
     kind: 'post', slug: post.slug, title: post.title, description: post.description, published: day(first), minutes: post.minutes,
     revised: post.revised ? day(post.revised) : null, tags: post.tags, takeaways, body, changelog, next,
+    ...(projects.length ? { projects } : {}),
   };
-  return made(shell, post.title + ' — ' + name, headHtml(head), view);
+  return made(shell, profile, post.title + ' — ' + name, headHtml(head), view);
 }
 
 export function listPage(shell: string, entries: Rec[], profile: Rec): Made {
@@ -130,24 +156,37 @@ export function listPage(shell: string, entries: Rec[], profile: Rec): Made {
       datePublished: e.published, dateModified: e.revised || e.published,
     })),
   };
-  const head = [meta('description', about, 'name'), canonical(url), meta('og:type', 'website'), meta('og:site_name', name),
-    meta('og:title', title), meta('og:description', about), meta('og:url', url), meta('twitter:card', 'summary', 'name'), rssLink(profile), jsonLd(ld)];
   const view: BlogView = {
     kind: 'blog', about,
     entries: entries.map((e) => ({ url: e.url, title: e.title, description: e.description, published: { iso: e.published, text: e.date }, minutes: e.minutes })),
   };
-  return made(shell, title, headHtml(head), view);
+  return made(shell, profile, title, pageHead(profile, title, about, '/blog/', ld), view);
 }
 
-function pageHead(profile: Rec, title: string, description: string, path: string, ld: Rec, ogType = 'website', ogTitle: string | null = null,
+export function pageHead(profile: Rec, title: string, description: string, path: string, ld: Rec, ogType = 'website', ogTitle: string | null = null,
   image: Card | null = null): string {
   const url = SITE + path;
+  const preview = share(path, profile.name, ogTitle ?? '');
+  if (existsSync(join(ROOT, 'public', 'arrival', 'cards', preview.file))) {
+    image = [SITE + '/arrival/cards/' + preview.file, 1200, 630, preview.title + '. ' + preview.alt];
+  }
   const head = [meta('description', description, 'name'), canonical(url), meta('og:type', ogType), meta('og:site_name', profile.name),
     meta('og:title', ogTitle || title), meta('og:description', description), meta('og:url', url)];
   if (image) head.push(meta('og:image', image[0]), meta('og:image:width', image[1]), meta('og:image:height', image[2]), meta('og:image:alt', image[3]));
   head.push(meta('twitter:card', image ? 'summary_large_image' : 'summary', 'name'), rssLink(profile),
-    jsonLd({ '@context': 'https://schema.org', ...ld, url }));
+    jsonLd({ '@context': 'https://schema.org', ...(image ? { image: image[0] } : {}), ...ld, url }));
   return headHtml(head);
+}
+
+export function homePage(shell: string, profile: Rec, projects: Rec[], posts: Rec[], resume: string | null): string {
+  const title = profile.name + ' — ' + profile.headline;
+  const description = 'Explore ' + profile.name + '’s 3D robotics portfolio. Move a camera to find a hidden clock, compare local coding agents and inspect the plans for Arcadia Station.';
+  const image = SITE + '/arrival/portal-1440.webp';
+  const author = person(profile, { description: profile.tagline, sameAs: profile.social_links.map((link: Rec) => link.url) });
+  const ld = { '@type': 'WebSite', name: profile.name, description, author, about: { '@id': author['@id'] }, image };
+  const head = html(() => <>{approachPreload(true)}{opening('lobby', profile)}</>) + '\n' + pageHead(profile, title, description, '/', ld, 'website', title, [image, 1440, 810, approachAlt]);
+  const main = html(() => lines([readerNav(profile, '/'), home(profile, projects, posts, resume)]));
+  return page(shell, title, head + '\n' + formats('/'), main);
 }
 
 function anchor(doc: Doc, address: string, label: string, newTab = false): Inline {
@@ -165,8 +204,8 @@ function h2(doc: Doc, title: string, base: string): Part & { kind: 'h2' } {
   return { kind: 'h2', id: doc.uniqueId(base), title };
 }
 
-function picture(src: string, size: [number, number], alt: string | null, cls: string, lazy = true): Img {
-  return { src, width: size[0], height: size[1], alt: alt || '', cls, lazy };
+function picture(doc: Doc, file: string, alt: string | null, cls: string, icon?: number): Img {
+  return { ...doc.image(file, null, icon), alt: alt || '', cls, lazy: !!icon };
 }
 
 function projectMeta(p: Rec): ProjectMeta {
@@ -177,11 +216,64 @@ function pageDoc(name: string, site: Site): Doc {
   return new Doc(name, null, site.taken, new Set(site.posts.keys()), '/media', new Set(site.projects.keys()));
 }
 
+function comparison(slug: string): Comparison | null {
+  if (slug === 'local-coding-agent-benchmarks') {
+    return {
+      title: 'One GX10, seven setups',
+      caption: 'Two setups solved 13 of the same 18 tasks. The fastest one solved 8.',
+      heading: 'Model',
+      columns: [
+        { label: 'Fixed', unit: 'of 18' }, { label: 'Time', unit: 'min' },
+        { label: 'GPU', unit: 'Wh' }, { label: 'Free', unit: 'GiB' },
+      ],
+      rows: configurations.map((r) => ({
+        name: r.name, detail: r.engine, values: [String(r.fixes), r.minutes.toFixed(1), String(r.energy), String(r.free)],
+      })),
+      note: 'Fresh PRs, October 25, 2026. Time is median agent time per task. GPU energy covers all 18 tasks. Free memory is the lowest reading. Most tasks had one attempt per setup.',
+    };
+  }
+  if (slug === 'driving-detection-evaluation') {
+    const row = (name: string, ap: number) => {
+      const change = ap - detector.reference;
+      return { name, values: [ap.toFixed(2), change ? (change > 0 ? '+' : '') + change.toFixed(2) : '0.00'] };
+    };
+    return {
+      title: 'How the ranking changed',
+      caption: 'I evaluated all three settings on the same 3,769 KITTI validation frames at 640 px.',
+      heading: 'YOLO26m',
+      columns: [{ label: 'AP', unit: 'points' }, { label: 'Change', unit: 'points' }],
+      rows: [row('Single-label NMS', detector.single), row('NMS-free head', detector.reference), row('Multi-label NMS', detector.multi)],
+      note: 'Change in average precision relative to the NMS-free head, across four mapped classes.',
+    };
+  }
+  return null;
+}
+
+function projectContext(slug: string, site: Site, doc?: Doc): ProjectView['context'] {
+  if (slug === 'driving-detection-evaluation' && doc?.ids.has('what-ran-faster-on-the-jetson')) return {
+    heading: '+1.60 AP on 3,769 KITTI frames',
+    detail: 'I built the evaluator and held the checkpoint and image size fixed. Median latency on the Jetson was 15.6 ms per frame for the NMS-free head and 18.0 ms for single-label NMS. I haven’t timed multi-label NMS.',
+    label: 'See the latency test', url: '/portfolio/' + slug + '/#what-ran-faster-on-the-jetson',
+  };
+  if (slug === 'robot-scene-memory' && doc?.ids.has('what-the-first-pilot-changed')) return {
+    heading: '45/48 → 48/48 on the same 12 photos',
+    detail: 'I fixed two false removals and one uncertain call. The camera stayed fixed. Testing on new shelf arrangements is next.',
+    label: 'See what went wrong', url: '/portfolio/' + slug + '/#what-the-first-pilot-changed',
+  };
+  const link = projectLink(slug);
+  if (!link) return;
+  if (link.url.startsWith('/blog/') && !site.posts.has(link.url.split('/')[2])) return;
+  return { heading: link.url === '/station/' ? 'Design study' : 'Field note', label: link.label, url: link.url };
+}
+
 export function projectPage(shell: string, p: Rec, doc: Doc, profile: Rec, site: Site, nextProject: Rec | null): [Made, Doc] {
-  const related = [...site.posts.values()].filter((q) => q.projects.includes(p.slug));
+  const figureId = p.cover ? doc.uniqueId('project-figure') : '';
+  const listed = new Set(p.links.map((l: Rec) => l.post));
+  const related = [...site.posts.values()].filter((q) => q.projects.includes(p.slug) && !listed.has(q.slug));
   const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
+  const table = comparison(p.slug);
   const fixed = ([['problem', 'Problem', p.problem], ['approach', 'Approach', p.approach], ['outcome', 'Outcome', p.outcome],
-    ['highlights', 'Highlights', p.highlights], ['results', 'Results', p.results], ['parameters', 'Parameters', p.parameters],
+    ['comparison', table?.title ?? '', table], ['highlights', 'Highlights', p.highlights], ['results', 'Results', p.results], ['parameters', 'Parameters', p.parameters],
     ['lessons', 'Lessons', p.lessons], ['next-steps', 'Next steps', p.next_steps], ['links', 'Links', p.links],
     ['related-writing', 'Related writing', related]] as [string, string, unknown][]).filter(([, , v]) => has(v)).map(([k, t]) => [k, t] as [string, string]);
   const titles = new Map(fixed);
@@ -191,6 +283,7 @@ export function projectPage(shell: string, p: Rec, doc: Doc, profile: Rec, site:
   const inlineList = (key: string) => (p[key] as string[]).map((t, i) => parseInline(t, doc.part('`' + key + '[' + i + ']`')));
   const parts: ProjectPart[] = [];
   for (const k of ['problem', 'approach', 'outcome']) if (p[k]) parts.push({ kind: 'p', ...sec(k), text: p[k] });
+  if (table) parts.push({ kind: 'comparison', id: ids.get('comparison')!, ...table });
   if (body.length) parts.push({ kind: 'blocks', blocks: body });
   if (p.highlights.length) parts.push({ kind: 'list', ...sec('highlights'), items: inlineList('highlights') });
   if (p.results.length) {
@@ -210,13 +303,22 @@ export function projectPage(shell: string, p: Rec, doc: Doc, profile: Rec, site:
   const path = '/portfolio/' + p.slug + '/';
   let cover: ProjectView['cover'] = null, card: Card | null = null;
   if (p.cover) {
-    const [src, size] = doc.image(p.cover, null);
-    cover = { img: picture(src, size, p.cover_alt, 'post-cover-image', false), caption: p.cover_caption || null };
-    card = [SITE + src, size[0], size[1], p.cover_alt || p.title];
+    const img = picture(doc, p.cover, p.cover_alt, 'post-cover-image');
+    cover = { id: figureId, img, caption: p.cover_caption || null };
+    if (p.slug === 'robot-scene-memory' && p.cover === '12840419b409b9b20e54683e668a4d2a76e26f67-1536x864.jpg') {
+      img.sizes = '(max-width: 610px) 250vw, 1536px';
+      cover.shelf = [
+        { label: 'All visible', description: 'The yellow boxes mark four targets. The chess clock sits on the upper left.' },
+        { label: 'Cup hidden', description: 'The detector found the canister blocking the upper cup. The verifier correctly called the cup hidden.' },
+        { label: 'Mug hidden', description: 'A book hides the mug. The detector missed the book, so my verifier first reported a removal.' },
+        { label: 'Clock gone', description: 'I removed the clock and the canister together. That confused my sharpness check. The first answer was “unknown.”' },
+      ];
+    }
+    card = [SITE + img.src, img.width, img.height, p.cover_alt || p.title];
   }
   const view: ProjectView = {
     kind: 'project', slug: p.slug, meta: projectMeta(p), title: p.title, summary: p.summary, role: p.role || null, statusNote: p.status_note || null,
-    technologies: p.technologies, cover, parts, next: nextProject ? { slug: nextProject.slug, title: nextProject.title } : null,
+    context: projectContext(p.slug, site, doc), technologies: p.technologies, cover, parts, next: nextProject ? { slug: nextProject.slug, title: nextProject.title } : null,
   };
 
   const ld: Rec = {
@@ -226,10 +328,25 @@ export function projectPage(shell: string, p: Rec, doc: Doc, profile: Rec, site:
   };
   if (p.technologies.length) ld.keywords = p.technologies.join(', ');
   if (card) ld.image = card[0];
-  const same = p.links.filter((l: Rec) => l.url).map((l: Rec) => l.url);
-  if (same.length) ld.sameAs = same;
+  const citations = new Map<string, Rec>();
+  for (const part of parts) {
+    if (part.kind !== 'links') continue;
+    for (const { kind, link } of part.items) {
+      if (link[0] !== 'link' || !link[1]) continue;
+      const [address, external] = link[1], label = link[2][0];
+      const url = external ? address : SITE + address;
+      if (citations.has(url)) continue;
+      const repo = kind === 'repo' && external;
+      const type = repo ? 'SoftwareSourceCode' : kind === 'dataset' ? 'Dataset' : 'CreativeWork';
+      const reference: Rec = { '@type': type, url };
+      if (label?.[0] === 'text') reference.name = label[1];
+      if (repo) reference.codeRepository = url;
+      citations.set(url, reference);
+    }
+  }
+  if (citations.size) ld.citation = [...citations.values()];
   const title = p.title + ' — ' + profile.name;
-  return [made(shell, title, pageHead(profile, title, p.summary, path, ld, 'website', p.title, card), view), doc];
+  return [made(shell, profile, title, pageHead(profile, title, p.summary, path, ld, 'website', p.title, card), view), doc];
 }
 
 export function portfolioPage(shell: string, profile: Rec, site: Site): [Made, Doc] {
@@ -240,10 +357,14 @@ export function portfolioPage(shell: string, profile: Rec, site: Site): [Made, D
   for (const [group, name, base] of [[selected, 'Selected projects', 'selected'], [more, 'Experiments & systems', 'more']] as [Rec[], string, string][]) {
     if (group.length) {
       groups.push({ id: doc.uniqueId(base), title: name,
-        items: group.map((p) => ({ slug: p.slug, title: p.title, summary: p.summary, quiet: Boolean(p.quiet), meta: projectMeta(p) })) });
+        items: group.map((p) => ({ slug: p.slug, title: p.title, summary: p.summary, quiet: Boolean(p.quiet), meta: projectMeta(p), demo: study(p.slug) })) });
     }
   }
-  const view: PortfolioView = { kind: 'portfolio', intro: profile.projects_intro, groups };
+  const resources = ['gb10-memory-guard', 'personal-website'].flatMap((slug) => {
+    const link = site.projects.has(slug) && projectContext(slug, site);
+    return link ? [{ label: link.heading + ' · ' + link.label, url: link.url }] : [];
+  });
+  const view: PortfolioView = { kind: 'portfolio', intro: profile.projects_intro, groups, ...(resources.length && { resources }) };
   const ld = {
     '@type': 'CollectionPage', '@id': SITE + '/portfolio/', name: title, description: profile.projects_intro, author: person(profile),
     mainEntity: {
@@ -251,7 +372,7 @@ export function portfolioPage(shell: string, profile: Rec, site: Site): [Made, D
       itemListElement: [...selected, ...more].map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + '/portfolio/' + p.slug + '/', name: p.title })),
     },
   };
-  return [made(shell, title, pageHead(profile, title, profile.projects_intro, '/portfolio/', ld), view), doc];
+  return [made(shell, profile, title, pageHead(profile, title, profile.projects_intro, '/portfolio/', ld), view), doc];
 }
 
 function availability(doc: Doc, profile: Rec, here = false): Part[] {
@@ -321,7 +442,7 @@ export function aboutPage(shell: string, profile: Rec, site: Site): [Made, Doc] 
   for (const [k, v] of extra) if (v.length) who[k] = v;
   who.sameAs = profile.social_links.map((l: Rec) => l.url);
   const ld = { '@type': 'ProfilePage', name: title, description: profile.seo_description, mainEntity: who };
-  return [made(shell, title, pageHead(profile, title, profile.seo_description, '/about/', ld, 'profile'), view), doc];
+  return [made(shell, profile, title, pageHead(profile, title, profile.seo_description, '/about/', ld, 'profile'), view), doc];
 }
 
 function reserve(doc: Doc, ids: string[], what: string): void {
@@ -338,11 +459,7 @@ export function experiencePage(shell: string, profile: Rec, site: Site): [Made, 
   for (const e of profile.timeline as Rec[]) {
     const when = entryPeriod(e) + (e.expected_end_year && !e.end_date ? ' (expected ' + e.expected_end_year + ')' : '');
     const facts = [e.organization, when, e.location, employment(e)].filter((x) => x).join(' · ');
-    let logo: Img | null = null;
-    if (e.logo) {
-      const [src, size] = doc.image(e.logo, null);
-      logo = picture(src, size, e.logo_alt, 'entry-logo');
-    }
+    const logo = e.logo ? picture(doc, e.logo, e.logo_alt, 'entry-logo', 44) : null;
     body.push({ kind: 'entry', id: e.id, of: e.kind, logo, title: e.title, facts, summary: e.summary || null, highlights: e.highlights });
   }
   body.push(h2(doc, 'Skills', 'skills'));
@@ -352,11 +469,7 @@ export function experiencePage(shell: string, profile: Rec, site: Site): [Made, 
   }
   if (profile.credentials.length) {
     const items = profile.credentials.map((c: Rec, i: number) => {
-      let badge: Img | null = null;
-      if (c.badge) {
-        const [src, size] = doc.image(c.badge, null);
-        badge = picture(src, size, c.badge_alt, 'post-badge');
-      }
+      const badge = c.badge ? picture(doc, c.badge, c.badge_alt, 'post-badge', 52) : null;
       const name: Inline = c.verification_url ? anchor(doc.part('`credentials[' + i + '].verification_url`'), c.verification_url, c.title) : ['text', c.title];
       const issued = monthYear(c.issued_on, 'month');
       const dates = c.expires_on && !c.lifetime ? issued + ' – ' + monthYear(c.expires_on, 'month') : issued;
@@ -385,7 +498,7 @@ export function experiencePage(shell: string, profile: Rec, site: Site): [Made, 
 
   const title = 'Experience — ' + profile.name;
   const ld = { '@type': 'WebPage', name: title, description: profile.work_summary, about: person(profile) };
-  return [made(shell, title, pageHead(profile, title, profile.work_summary, '/experience/', ld), view), doc];
+  return [made(shell, profile, title, pageHead(profile, title, profile.work_summary, '/experience/', ld), view), doc];
 }
 
 export function contactPage(shell: string, profile: Rec, site: Site): [Made, Doc] {
@@ -399,5 +512,5 @@ export function contactPage(shell: string, profile: Rec, site: Site): [Made, Doc
     '@type': 'ContactPage', name: title, description: profile.contact_invitation,
     about: person(profile, { sameAs: profile.social_links.map((l: Rec) => l.url) }),
   };
-  return [made(shell, title, pageHead(profile, title, profile.contact_invitation, '/contact/', ld), view), doc];
+  return [made(shell, profile, title, pageHead(profile, title, profile.contact_invitation, '/contact/', ld), view), doc];
 }

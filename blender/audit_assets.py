@@ -10,7 +10,7 @@ import sys
 import bpy
 
 room, output = sys.argv[sys.argv.index('--') + 1:]
-rooms = {'lobby': 'build_scene', **{r: 'room_' + r for r in ('about', 'projects', 'experience', 'writing')}}
+rooms = {key:entry['source'] for key,entry in json.loads(Path(__file__).with_name('production.json').read_text())['scenes'].items()}
 source = Path(__file__).resolve().with_name(rooms[room] + '.py')
 if os.environ.get('ASSET'):
     raise ValueError('Unset ASSET to audit room placements rather than the studio bench')

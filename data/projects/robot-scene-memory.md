@@ -1,10 +1,10 @@
 ---
 title: "When should a robot look again?"
 name: "Robot scene-memory pilot"
-summary: "A first camera pilot for checking whether a remembered object has been removed or is hidden. Capture and verification code is built; comparison of view-selection policies is the next experiment."
+summary: "The detector missed the clock in all ten images where it was visible. I built a verifier that compares each new image with a reference view of the shelf."
 order: 6
 status: active
-status_note: "Development pilot: four objects, twelve query images, one camera position. Held-out evaluation is pending."
+status_note: "I tested four objects in twelve images from one camera position. I tuned the verifier on those images. Testing on new arrangements comes next."
 types: [research, hardware, software]
 technologies: ["Python", "NumPy", "OpenCV", "YOLO-World", "DINOv2", "Raspberry Pi"]
 role: "Capture tooling, verification, and study design"
@@ -14,13 +14,13 @@ dates_approximate: false
 featured: 2
 cover: 12840419b409b9b20e54683e668a4d2a76e26f67-1536x864.jpg
 cover_alt: "Four shelf views showing a reference, two occlusions, and a removed chess clock."
-cover_caption: "First development pilot: one viewpoint and lighting condition. The evidence code was adjusted on these images."
-problem: "A missed detection is ambiguous: the object may have moved, become hidden, or simply been missed by the detector."
-approach: "I combine reference-image matching, image-quality checks, and obstruction cues. The planned study will vary the next camera view while keeping the verification rule and sensing budget fixed."
+cover_caption: "I kept the camera and lighting fixed. I tuned the verifier on these same photos."
+problem: "A robot remembers a clock on a shelf. Its detector comes back empty. Did someone take the clock, hide it behind a book or leave it in plain sight?"
+approach: "I compare each image with a reference photo. I check that the camera views line up, that the image is sharp enough and that nothing new blocks the object."
 highlights:
-  - "Built Raspberry Pi capture tooling, registration checks, an offline verification core, and synthetic tests."
-  - "Analyzed four targets across twelve query images at one viewpoint; adjusted the evidence checks after observing failures."
-  - "Designed an arrangement-separated evaluation of view selection; held-out results are still pending."
+  - "Built a Raspberry Pi camera rig and software to capture and compare images offline."
+  - "Tested four objects in each of 12 photos. I traced every wrong answer to the image that caused it."
+  - "Designed a follow-up test that keeps new shelf arrangements separate from the ones I used for tuning."
 links:
   - label: "Project repository"
     kind: repo
@@ -28,15 +28,21 @@ links:
 ---
 ## What the first pilot changed
 
-The verifier initially called two book occlusions removals. Adding a novelty cue and changing the sharpness check moved the development score from 45/48 to 48/48 target-query decisions on the same photos. Those decisions share images and objects; they are not 48 independent tests.
+My verifier made three mistakes in 48 decisions. Twice, a book hid an object and the verifier called it removed. The detector had missed the book, so the obstruction score was zero. The third time, I really had removed the clock. A neighboring object moved too, which threw off the sharpness check. The verifier answered “unknown.”
+
+I added a second way to spot an obstruction. I compare patches in the new image with the reference to find material that wasn't there before. I also mask changed pixels before measuring sharpness.
+
+That took the score from 45/48 to 48/48 on the same photos. Each photograph contributes four decisions, one per object. The score tells me I fixed those examples. I still need a fresh shelf arrangement to measure how well the changes generalize.
 
 The public pilot notes show examples and explain the changes. Raw captures and the full analysis table are currently local.
 
 ## The next experiment
 
-Freeze the evidence code, capture unseen arrangements, and compare fixed-order and geometric view selectors before adding a learned ranker. Report false removals, decision coverage, and views used under the same budget.
+I’ll keep the verifier fixed and try it on shelf arrangements it hasn’t seen. One method will check views in a fixed order. Another will choose a view from the geometry of the scene. I’ll give both the same number of chances to look.
 
-The current pilot uses one viewpoint, so it cannot yet answer whether adaptive view selection helps. The planned replay study measures geometric travel cost; it will not establish robot energy use or closed-loop navigation performance.
+I’ll count false removals, how often the verifier can make a decision and how many views it needs. That gives me a baseline before I try a learned ranking model.
+
+The camera arm in the Fabrication Bay illustrates this next experiment. The pilot used one fixed camera. A replay can estimate camera travel, but I’ll need a physical robot to measure navigation performance and battery use.
 
 ## Evidence sources
 

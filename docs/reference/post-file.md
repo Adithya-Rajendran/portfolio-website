@@ -46,6 +46,8 @@ projects: [homelab]
 - A field that is not in the table is an error.
 - The parser checks the type of each field.
 - The site copies `image` without a change, so it must be a PNG or a JPEG of 1200 × 630 px with no EXIF data.
+- `node tools/social.mjs blender/out/cards` uses Chromium and the images of the station in `public/arrival/` to make a JPEG for each post.
+- The command shows the slug and file name of each image and does not change the post.
 
 ## Body
 

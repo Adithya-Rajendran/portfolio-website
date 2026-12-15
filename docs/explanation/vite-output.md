@@ -1,7 +1,7 @@
 ---
 type: explanation
 title: The Vite output
-depends: [docs/reference/build-files.md, docs/explanation/page-generator.md, docs/reference/endpoints.md, docs/reference/test-hooks.md, docs/explanation/page-layer.md]
+depends: [docs/reference/build-files.md, docs/explanation/page-generator.md, docs/reference/endpoints.md, docs/reference/test-hooks.md, docs/explanation/page-layer.md, docs/explanation/exterior.md]
 ---
 # The Vite output
 
@@ -12,38 +12,68 @@ It writes all files into `dist/`, and Git does not keep this directory.
 
 ## The bundles
 
-Vite makes a small bundle from `src/main.js`.
-Vite makes a second bundle from `src/app/shell/boot.ts`, the engine and three.js, and `src/main.js` loads it only when the browser has WebGL 2.
-The engine and three.js are in one file of the second bundle, because the parts of the engine that load later also use them.
+Vite starts from `index.html` and `station/index.html`.
+They share the small `plain` bundle for the navigation, content and checks of the browser.
+It contains `src/content/locations.ts` and `src/flight/transit.ts` so the page can show the name of the next room while the engine loads.
+The generator of the pages and the code of `plain` use `src/flight/pictures.ts` to select the same image for the screen.
 
-The two bundles share only some small files, so a page of the station loads the small bundle and then the second bundle. The HTML of a page links to no file that the second bundle uses, so a page without JavaScript requests no script.
+The bundle also contains `replaceLocation()` of `src/app/routes/history.ts`.
+The reader, the controls on the image of the room and the viewer of the drawings use it to change the current address.
+The code of `src/main.js` can show [the view from orbit](exterior.md) without the scripts of the rooms.
+
+Entry to a 3D room starts the load of `src/app/shell/boot.ts`, the engine and three.js.
+The `three` bundle contains three.js, `GLTFLoader`, `BufferGeometryUtils` and `meshopt_decoder.module.js`.
+The `engine` bundle contains the code of the station that uses these parts.
+When only the engine changes, the browser can use the copy of `three` in its cache.
+
+After the WebGL 2 check, `src/main.js` loads `src/engine/room/model.ts` in parallel with the engine.
+The request for `scene.json` can start while the browser loads the engine.
+
+The 3D rooms and the study share `src/glb.ts` to read the model files in `gzip`.
+The page of the study uses `src/station/main.ts`.
+It loads `src/glb.ts` and `src/station/orbit.ts` in parallel only when the visitor opens the exterior model.
+The request for the model can start while three.js loads.
 
 The hologram, the drone, the route map and the field of Comms each have a bundle.
 A room loads only the bundle of its thing, and it starts this load when it reads its `scene.json`.
 The code that builds the shaders of the next rooms also has a bundle.
-The page loads this bundle only when the browser does not show the tab.
+With the `warm` switch on a DEV host, the page loads this bundle while the browser does not show the tab.
 
-Vite also makes a bundle from `src/app/main.tsx` and Solid.
-It makes a bundle from the demo and its CSS file, and a bundle for each part of UI SDK.
-`src/main.js` loads the bundle of `src/app/main.tsx` when it starts, because Solid draws the head-up display.
-The head-up display loads the bundle of the button of UI SDK after the first room loads.
+The `page` bundle contains Solid, the state of the page and the parts of UI SDK for the buttons of the picks.
+These parts start together, so the browser uses one request for the group.
+Only the rooms use `src/app/main.tsx`, because Solid draws the head-up display.
+The browser can show the image and the first markers while it loads the controls of the room.
+
 `src/main.js` loads the bundle of the demo only for `ui=demo`. See [the page layer](page-layer.md#start).
 
 The router of the addresses and `@solidjs/router` are in a different bundle, which the page loads when the opening of the first room starts.
-The buttons of the room's things, the frame of the reader and its toast also have their bundles.
-The page loads them after the first frame of the room.
+The page requests the bundle of `InspectBar` while the first room loads.
+The frame of the reader and its toast have different bundles.
+The page can request the frame when a thing with an article goes into focus.
 
-Vite makes one CSS file from the style sheets that `index.html` links.
-These style sheets give the properties of the site, the shell, the cover, the article and the plain page.
+The engine uses the dimensions in `station/design.json` for the marks on the rotors, and the hologram uses them for the model.
+Vite gives the two bundles one copy of this data.
+The controls of the clock in Fabrication have a bundle.
+The other four exhibits share the bundle `Trials`.
+The page requests the applicable bundle when an exhibit goes into focus or a link opens its example.
+
+The bar uses `src/station/figures.ts` for the values of the hologram in the Atrium.
+The example of `Arcadia` and the page of the study also use this code.
+The same function gives the value of gravity at the floor in all three views.
+
+The pages share the styles for the navigation and the values of `tokens.css`.
+The portfolio adds the styles of the home page, the cover, the articles and the rooms.
+The study adds `src/station/guide.css`.
 Each component of the page layer loads its style sheet, so its styles are in the CSS file of its bundle.
+
 The name of each file in `/app/` has a hash of its content, so a new version of a file has a new name.
 For this reason, the cache rule of `/app/*` is `immutable`. See [the cache rules](../reference/endpoints.md#cache-rules).
 
 ## The server of Vite
 
-`pnpm dev` writes the pages into `public/` with `pnpm pages --shell index.html --out public`.
-Then it starts the server of Vite, which serves `index.html`, `src/` and `public/`.
-These pages load `/src/main.js` from the server of Vite, so a change to a script shows after a new load of the page.
+`pnpm dev` writes the pages into `public/` with `pnpm pages --home --shell index.html --out public`.
+The server uses `publicPages()` of `vite.config.ts` to find the file `index.html` for an address that ends in `/`.
+It keeps the query of the address, so the test for the first view also works with this server.
 For a path with no file, the server of Vite sends the status 404, as the published site does.
 The server of Vite shows the review pages at `/src/pages/blueprint.html` and `/src/pages/asset.html`.
 

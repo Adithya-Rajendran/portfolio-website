@@ -1,6 +1,7 @@
 // Unit tests of the room and the reading that an address names, and of the switches that an address keeps.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { linkedModel } from '../../content/locations.ts';
 import { addresses, keptSearch, split } from './address.ts';
 
 const content = JSON.parse(readFileSync(new URL('../../../public/content.json', import.meta.url), 'utf8'));
@@ -58,6 +59,19 @@ describe('the switches of an address', () => {
   test('a room query names nothing and is not kept', () => {
     expect(keptSearch(new URLSearchParams([['room', 'about'], ['shot', 'hero']]))).toBe('?shot=hero');
     expect(keptSearch(new URLSearchParams([['room', 'about']]))).toBe('');
+  });
+
+  test('only a model in the fabrication bay can be opened directly, and it stays in that room', () => {
+    const s = '?view=3d&model=robot-scene-memory';
+    expect(linkedModel('/portfolio/', s)).toBe('robot-scene-memory');
+    expect(keptSearch(new URLSearchParams(s + '&try=1'))).toBe('?view=3d');
+    expect(keptSearch(new URLSearchParams(s))).toBe('?view=3d');
+    expect(linkedModel('/portfolio/', '?view=read&model=robot-scene-memory')).toBeUndefined();
+    expect(linkedModel('/portfolio/robot-scene-memory/', s)).toBeUndefined();
+    expect(linkedModel('/blog/', s)).toBeUndefined();
+    for (const value of ['x', 'toString', '__proto__', 'homelab/../']) {
+      expect(linkedModel('/portfolio/', '?view=3d&model=' + value)).toBeUndefined();
+    }
   });
 
   test('the address of a room keeps the switches', () => {

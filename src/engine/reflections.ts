@@ -1,6 +1,7 @@
 // The radiance probe of each room, the live specular lighting and the chart reflection.
 import * as THREE from 'three';
-import {uPx} from './kit/index.ts';
+import { uPx } from './kit/index.ts';
+import { cubeLayout } from './cube-uv.ts';
 import type { Mirror } from './mirror.ts';
 import { programsOf } from './programs.ts';
 
@@ -42,7 +43,7 @@ export function liveSpecPars({ probes, sky, live, lights, grid = 0 }: { probes: 
   #define PROBES ${P}
   uniform highp sampler2DArray tRoomSpec; uniform vec3 uProbePos[PROBES], uBoxLo, uBoxHi; uniform float uProbeRange, uSpecGain;
   ${sky ? 'uniform sampler2D tSky; uniform mat3 uSkyM; uniform float uSkyHalf, uSkyGain, uSkyLod;' : ''}
-  ${live ? 'uniform samplerCube tLive; uniform vec3 uLiveEye, uLiveC; uniform float uLiveR, uLiveLod;' : ''}
+  ${live ? 'uniform sampler2D tLive; uniform vec3 uLiveEye, uLiveC; uniform float uLiveR, uLiveHalf, uLiveLod;' : ''}
   ${NL ? `uniform vec3 uLP[${NL}], uLI[${NL}], uLD[${NL}], uLS[${NL}];` : ''}
   ${NL && grid ? `uniform highp sampler3D tLampGrid0; ${grid > 4 ? 'uniform highp sampler3D tLampGrid1;' : ''} uniform vec3 uGridLo, uGridInv;` : ''}
   vec2 envAB(float r, float nv) {
@@ -60,15 +61,19 @@ export function liveSpecPars({ probes, sky, live, lights, grid = 0 }: { probes: 
     vec2 uv = d.xy/(d.z*uSkyHalf)*.5 + .5;
     if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return vec3(0.);
     vec3 t = textureLod(tSky, uv, uSkyLod + log2(max(rough*rough*2048., 1.))).rgb; return t*t*${(8).toFixed(1)}*uSkyGain; }` : ''}
-  ${live ? `vec4 liveAlong(vec3 W, vec3 R, float rough) {
-    float below = smoothstep(uLiveC.y + .5, uLiveC.y - 1.5, W.y); if (below <= 0.) return vec4(0.);
+  ${live ? `vec4 liveAt(vec3 d, float lod) {
+    return textureLod(tLive, d.xz*(.5/(d.y*uLiveHalf)) + .5, lod);
+  }
+  vec4 liveAlong(vec3 W, vec3 R, float rough) {
+    float below = 1. - smoothstep(uLiveC.y - 1.5, uLiveC.y + .5, W.y); if (below <= 0.) return vec4(0.);
     vec3 oc = W - uLiveC; float b = dot(oc, R), h = b*b - dot(oc, oc) + uLiveR*uLiveR;
     if (h <= 0.) return vec4(0.);
+    float edge = smoothstep(0., .64, h); below *= edge*edge;
     h = sqrt(h); float t0 = -b - h, t1 = -b + h; if (t1 <= 0.) return vec4(0.);
     float lod = uLiveLod + rough*5.;
-    vec4 far = textureLod(tLive, W + R*t1 - uLiveEye, lod);
+    vec4 far = liveAt(W + R*t1 - uLiveEye, lod);
     if (t0 <= 0.) return far*below;
-    vec4 near = textureLod(tLive, W + R*t0 - uLiveEye, lod);
+    vec4 near = liveAt(W + R*t0 - uLiveEye, lod);
     return (near + far*(1. - near.a))*below; }` : ''}
   struct Env { vec3 hit; int i0, i1; float w1; };
   Env envSetup(vec3 W, vec3 R) {
@@ -121,18 +126,50 @@ export function liveSpecPars({ probes, sky, live, lights, grid = 0 }: { probes: 
 `;
 }
 
+export function prepareProbe(probe: { width: number } | undefined, ...targets: ({ setEnv(texture: THREE.Texture): void } | null)[]) {
+  if (!probe || !targets.some(Boolean)) return false;
+  const layout = new THREE.Texture();
+  layout.mapping = THREE.CubeUVReflectionMapping;
+  layout.image = { height: THREE.MathUtils.floorPowerOfTwo(probe.width) };
+  for (const target of targets) target?.setEnv(layout);
+  return true;
+}
+
 export function probeEnvironment(renderer: THREE.WebGLRenderer, u: Record<string, THREE.IUniform>, probe: { width: number; height: number }) {
-  const raw = new THREE.WebGLRenderTarget(probe.width,probe.height,{type:THREE.HalfFloatType,depthBuffer:false});
-  raw.texture.mapping=THREE.EquirectangularReflectionMapping; raw.texture.wrapS=THREE.RepeatWrapping;
-  const sc=new THREE.Scene(), mat=new THREE.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
-    vertexShader:'varying vec2 p; void main(){p=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader:`uniform highp sampler2DArray tRoomSpec; uniform float uProbeRange; varying vec2 p;
-      void main(){vec3 a=textureLod(tRoomSpec,vec3(fract(p.x+.25),1.-p.y,0.),0.).rgb;gl_FragColor=vec4(a*a*uProbeRange,1.);}`});
-  const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat); plane.frustumCulled=false; sc.add(plane);
-  const prev=renderer.getRenderTarget(), pm=new THREE.PMREMGenerator(renderer);
-  try { renderer.setRenderTarget(raw); renderer.render(sc,new THREE.Camera()); renderer.setRenderTarget(prev);
-    return pm.fromEquirectangular(raw.texture);
-  } finally { renderer.setRenderTarget(prev); const keep = programsOf(renderer); keep.retirePmrem(pm); plane.geometry.dispose(); keep.retire(mat); raw.dispose(); }
+  const { geometry, width, height } = cubeLayout(probe.width);
+  const atlas = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, depthBuffer: false });
+  atlas.texture.mapping = THREE.CubeUVReflectionMapping;
+  atlas.texture.name = 'Baked room lighting';
+  const material = new THREE.ShaderMaterial({
+    uniforms: u, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: `attribute vec4 direction; varying vec4 vRay;
+      void main(){ vRay = direction; gl_Position = vec4(position, 1.); }`,
+    fragmentShader: `uniform highp sampler2DArray tRoomSpec; uniform float uProbeRange; varying vec4 vRay;
+      vec3 radiance(vec3 uv, float level) {
+        vec3 a = textureLod(tRoomSpec, uv, level).rgb;
+        return a*a*uProbeRange;
+      }
+      void main(){
+        vec3 d = normalize(vRay.xyz);
+        vec3 uv = vec3(fract(.5 + atan(d.x, -d.z)*.15915494309), acos(clamp(d.y,-1.,1.))*.31830988618, 0.);
+        float level = floor(vRay.w);
+        vec3 a = radiance(uv, level);
+        if (vRay.w > level) a = mix(a, radiance(uv, level + 1.), vRay.w - level);
+        gl_FragColor = vec4(a, 1.);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  const before = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(atlas);
+    renderer.render(mesh, new THREE.Camera());
+    return atlas;
+  } finally {
+    renderer.setRenderTarget(before);
+    geometry.dispose();
+    programsOf(renderer).retire(material);
+  }
 }
 
 const direction = new THREE.Vector3(), up = new THREE.Vector3();

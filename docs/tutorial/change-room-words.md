@@ -24,15 +24,15 @@ At the end, the Atrium shows the words that you wrote.
    ```sh
    pnpm dev
    ```
-3. Open the address of Vite in a browser.
+3. Open `/?view=3d` at the address of Vite in a browser.
 
-The browser shows the Atrium with the words `We go` and `for all of us.`
+The Atrium shows the name `Adithya Rajendran`.
 
 ## Change the words
 
 1. Open the file `public/content.json` in a text program.
 2. Find the list `headline` of the room `lobby`.
-3. Replace the two lines of the list with two lines of your words.
+3. Replace the name in the list with your words.
    ```json
    "headline": ["Hello", "from the station."],
    ```
@@ -41,10 +41,12 @@ The browser shows the Atrium with the words `We go` and `for all of us.`
 
 ## Put back the original words
 
-1. Remove your change from the file.
-   ```sh
-   git checkout -- public/content.json
+1. Replace your lines with the original name.
+   ```json
+   "headline": ["Adithya Rajendran"],
    ```
+2. Write `public/content.json`.
+3. Load the Atrium again.
 
 ## Result
 

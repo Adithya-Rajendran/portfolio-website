@@ -95,9 +95,14 @@ export function splitext(name: string): [string, string] {
   return dot > lead - 1 && dot >= lead ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 }
 
-export function mediaName(path: string): string {
-  const key = createHash('sha1').update(readFileSync(path)).update(ENCODING, 'utf8').digest('hex').slice(0, 8);
-  return splitext(basename(path))[0] + '.' + key + '.webp';
+export function mediaNames(path: string): (width?: number) => string {
+  const hash = createHash('sha1').update(readFileSync(path)).update(ENCODING, 'utf8');
+  const base = splitext(basename(path))[0];
+  return (width) => {
+    const suffix = width ? '.' + width + 'w' : '';
+    const key = hash.copy().update(suffix).digest('hex').slice(0, 8);
+    return base + suffix + '.' + key + '.webp';
+  };
 }
 
 export function imageFile(name: unknown): string | null {
@@ -160,7 +165,8 @@ export function orientPpm(path: string, o: number): void {
 }
 
 export function encode(src: string, size: Size, tmp: string): Buffer {
-  const [[w, h], [ow, oh], o] = displaySize(src);
+  const [[w, h], , o] = displaySize(src);
+  const [ow, oh] = size;
   const out = join(tmp, 'out.webp');
   const args: (string | number)[] = ['-quiet', '-metadata', 'none'];
   if (o !== 1) {

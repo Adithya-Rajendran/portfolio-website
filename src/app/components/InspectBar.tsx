@@ -1,6 +1,6 @@
 // The controls of the inspect bar: the toolbar of BACK and the tour, the ways of a door, the list of choices, READ, the keys of the bar and the area it covers.
 import { Dynamic, type JSX } from '@solidjs/web';
-import { Show, createEffect, createSignal, onSettled, type Component } from 'solid-js';
+import { Show, createEffect, createSignal, flush, onSettled, type Component } from 'solid-js';
 import type { Focused, Rect } from '../../engine/types.ts';
 import { useContent } from '../state/content.ts';
 import { useStation } from '../state/station.ts';
@@ -11,8 +11,9 @@ import type { StopsProps } from './Stops.tsx';
 
 export const TOOLS_LABEL = 'Inspect controls';
 export const CHOICES_LABEL = 'Catalogue volumes';
-export const PHONE = '(max-width: 720px)';
-const PARTS = 'button, #named, [role="listbox"], [role="menu"]';
+export const PHONE = '(max-width: 720px), (max-height: 500px)';
+const LIST_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+const PARTS = 'button, a, #named, [role="listbox"], [role="menu"]';
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -38,7 +39,9 @@ export function covering(root: HTMLElement): Rect | null {
   for (const el of root.querySelectorAll<HTMLElement>(PARTS)) {
     const r = laid(el, root, at);
     if (!r || !r.width || !r.height) continue;
-    left = Math.min(left, r.left); top = Math.min(top, r.top); right = Math.max(right, r.left + r.width); bottom = Math.max(bottom, r.top + r.height);
+    const live = el.getBoundingClientRect();
+    left = Math.min(left, r.left, live.left); top = Math.min(top, r.top, live.top);
+    right = Math.max(right, r.left + r.width, live.right); bottom = Math.max(bottom, r.top + r.height, live.bottom);
   }
   if (read) read.hidden = true;
   return right > left ? { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top } : null;
@@ -55,6 +58,15 @@ export function InspectBar(props: ControlsProps): JSX.Element {
   const [opened, setOpened] = createSignal<string | null>(null);
   const [stops, setStops] = createSignal<Component<StopsProps> | undefined>(undefined);
   const f = () => state.focused();
+  const path = () => state.picks().find((item) => item.id === f()?.pick)?.path;
+  const plans = () => path() === '/portfolio/personal-website/';
+  const label = () => {
+    const url = path();
+    if (url?.startsWith('/blog/') || f()?.list) return 'note';
+    if (url?.startsWith('/portfolio/')) return 'project';
+    if (url?.startsWith('/about/')) return 'bio';
+    return '';
+  };
   const folded = () => {
     const now = f();
     return !!now && now.current >= 0 && opened() !== now.pick;
@@ -79,7 +91,14 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     const root = props.root();
     const again = (e: KeyboardEvent) => {
       const i = optionOf(e), now = station.focused.get();
-      if (e.key !== 'Enter' || i === null || !now || i !== now.current) return;
+      if (i === null || !now || i !== now.current) return;
+      if (folded() && matchMedia(PHONE).matches &&
+          (LIST_KEYS.has(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey))) {
+        setOpened(now.pick);
+        flush();
+        return;
+      }
+      if (e.key !== 'Enter') return;
       if (now.canRead) station.read();
       else if (matchMedia(PHONE).matches && opened() !== now.pick) setOpened(now.pick);
       else return;
@@ -121,10 +140,10 @@ export function InspectBar(props: ControlsProps): JSX.Element {
   return (
     <>
       <Toolbar label={TOOLS_LABEL}>
-        <Tool id="back" onPress={() => station.back()}>{f()?.backLabel ?? ''}</Tool>
-        <Tool id="prev" label="Previous" onPress={() => station.step(-1)}>‹</Tool>
-        <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span>
-        <Tool id="next" label="Next" onPress={() => station.step(1)}>›</Tool>
+        <Tool id="back" onPress={() => station.back()}>{f()?.backLabel === '←  BACK' ? '←  Back' : f()?.backLabel ?? ''}</Tool>
+        <Tool id="prev" label="Previous room stop" onPress={() => station.step(-1)}>‹</Tool>
+        <span class="room-stop">Stop <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span></span>
+        <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>›</Tool>
       </Toolbar>
       <span id="ways" class={{ list: !!f()?.list, chosen: folded() }} onPointerDown={down} onClick={press}>
         <Show when={f()?.ways.length === 1 ? f()!.ways[0] : null}>
@@ -137,11 +156,27 @@ export function InspectBar(props: ControlsProps): JSX.Element {
         <Show when={(f()?.ways.length ?? 0) > 1 ? stops() : undefined}>
           {(view) => <Dynamic component={view()} label={f()?.verb ?? ''} ways={f()?.ways ?? []} onShown={measure} />}
         </Show>
-        <Show when={f()?.options}>
+        <Show when={f()?.name === 'TELESCOPE'}>
+          <div role="group" aria-label="Telescope magnification" class="magnification">
+            {['1×', '2×', '4×'].map((label, i) => <button type="button" aria-pressed={f()?.current === i ? 'true' : 'false'} onClick={() => station.choose(i)}>{label}</button>)}
+          </div>
+        </Show>
+        <Show when={f()?.name !== 'TELESCOPE' ? f()?.options : null}>
           {(choices) => <Listbox label={CHOICES_LABEL} choices={choices()} current={f()?.current ?? -1} onChoose={(i) => station.choose(i)} />}
         </Show>
+        <Show when={f()?.list}>
+          <span class={{ delivery: true, retrieving: !!f()?.retrieving }} role="status">
+            {f()?.retrieving ? 'Drone en route' : f()?.canRead ? 'Note delivered' : 'Choose a note for the drone to bring.'}
+          </span>
+        </Show>
         <Show when={f()?.readLabel}>
-          <button id="enter" type="button" hidden={!f()?.canRead} aria-label={words.readThis} onClick={() => { if (station.focused.get()?.canRead) station.read(); }}>{f()?.readLabel}</button>
+          <button id="enter" type="button" hidden={!f()?.canRead} aria-label={f()?.retrieving ? 'Read now' : label() ? 'Read ' + label() : words.readThis}
+            onClick={() => { if (station.focused.get()?.canRead) station.read(); }}>
+            Read<span>{f()?.retrieving ? ' now' : label() ? ' ' + label() : ''}</span><b aria-hidden="true">→</b>
+          </button>
+        </Show>
+        <Show when={plans()}>
+          <a class="plans" href="/station/"><span>Station </span>plans ↗</a>
         </Show>
       </span>
     </>

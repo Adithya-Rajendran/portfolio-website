@@ -1,4 +1,5 @@
 // Frame, memory and load benchmark for tools/bench.sh
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { deadline, fail, requirePinned } from './measure-guard.mjs';
 const [url, w = 1920, h = 1080, secs = 8, runs = 3] = process.argv.slice(2);
@@ -39,7 +40,7 @@ for (let run = 0; run < +runs; run++) {
   const p = await ctx.newPage(); await p.addInitScript(HOOK);
   p.on('pageerror', (e) => console.log('[pageerror]', e.message));
   p.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 300)); });
-  const t0 = Date.now(); await p.goto(url);
+  await p.goto(roomURL(url));
   await p.waitForFunction(() => window.__lobby?.ready() > 0, null, { polling: 'raf', timeout: 300000 });
   const load = await p.evaluate(() => { const r = performance.getEntriesByType('resource'), n = performance.getEntriesByType('navigation')[0];
     return { ms: Math.round(performance.now()), requests: r.length + 1, kb: Math.round((r.reduce((a, e) => a + e.transferSize, 0) + n.transferSize) / 1024), mem: window.__gpumem() }; });

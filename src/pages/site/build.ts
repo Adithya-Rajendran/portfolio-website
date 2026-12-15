@@ -12,15 +12,20 @@ import { encode, imageFile, imageInfo } from './images.ts';
 import { RESERVED_PREFIXES, RUNTIME_IDS } from './ids.ts';
 import { Doc, renderMarkdown } from './markdown.ts';
 import type { Made, Site } from './pages.tsx';
-import { aboutPage, contactPage, experiencePage, listPage, portfolioPage, postPage, projectPage } from './pages.tsx';
-import { DATA, ROOT, SHELL } from './paths.ts';
+import { aboutPage, contactPage, experiencePage, homePage, listPage, portfolioPage, postPage, projectPage } from './pages.tsx';
+import { stationDesign, stationPage, stationText } from './station.tsx';
+import { DATA, ROOT, SHELL, SITE } from './paths.ts';
+import { experimentData } from '../../content/experiment-data.ts';
+import { study } from '../../content/locations.ts';
+import type { PublishedPage } from '../../content/portfolio.ts';
+import { articleText, homeText, viewPath } from './reading.ts';
 import { VIEW_FILE } from '../../app/components/article/types.ts';
 import { codePointCompare, dumps, quote, startsWith, strip } from './py.ts';
 
 export { RESERVED_PREFIXES, RUNTIME_IDS };
 export const KEEP = Symbol('keep');
 export const RECORD = '.generated-files';
-export const OWNED = ['blog/', 'portfolio/', 'about/', 'experience/', 'contact/', 'media/', 'profile.json'];
+export const OWNED = ['blog/', 'portfolio/', 'about/', 'experience/', 'contact/', 'media/', 'profile.json', 'station/index.html', 'station/index.md'];
 
 export type Output = Buffer | typeof KEEP;
 export type Outputs = Map<string, Output>;
@@ -44,11 +49,6 @@ export function bodyStart(path: string): number {
   return k + 1;
 }
 
-function setPage(outputs: Outputs, dir: string, made: Made): void {
-  outputs.set(dir + 'index.html', Buffer.from(made.text, 'utf8'));
-  outputs.set(dir + VIEW_FILE, Buffer.from(JSON.stringify(made.view) + '\n', 'utf8'));
-}
-
 function pyRel(path: string): string {
   return relative(process.cwd(), path) || '.';
 }
@@ -65,16 +65,43 @@ function addFiles(outputs: Outputs, doc: Doc): void {
 export type Built = { outputs: Outputs; posts: Rec[]; projects: Rec[]; profile: Rec; warnings: string[] };
 
 export function build(postsDir: string, out: string, projectsDir: string | null = null, profilePath: string | null = null, shellPath = SHELL,
-  say: Say = () => {}): Built {
+  say: Say = () => {}, home = false): Built {
   const shell = readFileSync(shellPath, 'utf8');
   const taken = new Set<string>([...shell.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!));
   taken.add('page');
+  taken.add('pagenav');
   for (const id of RUNTIME_IDS) taken.add(id);
   const projDir = projectsDir || join(DATA, 'projects');
   const { posts, projects, profile } = loadData(postsDir, projDir, profilePath || join(DATA, 'profile.json'));
   const bySlug = new Map<string, Rec>(posts.map((p) => [p.slug, p]));
   const byProject = new Map<string, Rec>(projects.map((p) => [p.slug, p]));
   const outputs: Outputs = new Map();
+  const cv = resume(profile);
+  const site: Site = { taken, posts: bySlug, projects: byProject, resume: cv && '/resume/' + quote(cv[0]) };
+  if (home) outputs.set('index.html', Buffer.from(homePage(shell, profile, projects, posts, site.resume)));
+  const documents: PublishedPage[] = [];
+  function publish(path: string, kind: PublishedPage['kind'], title: string, markdown: string) {
+    const project = kind === 'project' ? byProject.get(path.split('/')[2]!) : undefined;
+    const trial = study(project?.slug);
+    const demo = trial && { label: trial.action, url: SITE + trial.url };
+    const model = path === '/station/' ? 'station' : trial?.model;
+    const experiment = model && experimentData(model, stationDesign);
+    documents.push({ path, url: SITE + path, kind, title, markdown, status: project?.status, demo, experiment });
+    outputs.set(path.slice(1) + 'index.md', Buffer.from(markdown));
+  }
+  publish('/', 'home', profile.name, homeText(profile, projects, posts, site.resume));
+  const station = join(dirname(shellPath), 'station', 'index.html');
+  const template = readIfThere(station)?.toString('utf8') ?? readFileSync(join(ROOT, 'station', 'index.html'), 'utf8');
+  outputs.set('station/index.html', Buffer.from(stationPage(template, profile)));
+  publish('/station/', 'page', 'Arcadia Station', stationText(profile));
+  function setPage(made: Made): void {
+    const { view } = made;
+    const path = viewPath(view), dir = path.slice(1);
+    outputs.set(dir + 'index.html', Buffer.from(made.text));
+    outputs.set(dir + VIEW_FILE, Buffer.from(JSON.stringify(view) + '\n'));
+    const title = view.kind === 'blog' ? 'Writing' : view.kind === 'portfolio' ? 'Projects' : view.title;
+    publish(path, view.kind, title, articleText(view, profile.name));
+  }
   const entries: Rec[] = [];
   const media = new Map<string, [string, [number, number]]>();
   const warnings: string[] = [];
@@ -82,7 +109,7 @@ export function build(postsDir: string, out: string, projectsDir: string | null 
     const path = join(postsDir, p.slug + '.md');
     const doc = new Doc(pyRel(path), bodyStart(path), taken, new Set(bySlug.keys()), '/blog/media', new Set(byProject.keys()));
     const [body] = renderMarkdown(p.body, 'post', 1, doc);
-    setPage(outputs, 'blog/' + p.slug + '/', postPage(shell, p, doc, body, profile, bySlug));
+    setPage(postPage(shell, p, doc, body, profile, site));
     if (p.image) outputs.set('blog/media/' + p.image, readFileSync(imageFile(p.image)!));
     addFiles(outputs, doc);
     for (const [k, v] of doc.media) media.set(k, v);
@@ -94,31 +121,28 @@ export function build(postsDir: string, out: string, projectsDir: string | null 
   }
   const v = createHash('sha256').update(dumps(entries, { sortKeys: true }), 'utf8').digest('hex').slice(0, 8);
   outputs.set('blog/index.json', Buffer.from(dumps({ v, posts: entries }, { indent: 1 }) + '\n', 'utf8'));
-  setPage(outputs, 'blog/', listPage(shell, entries, profile));
+  setPage(listPage(shell, entries, profile));
 
-  const cv = resume(profile);
-  const site: Site = { taken, posts: bySlug, projects: byProject, resume: cv && '/resume/' + quote(cv[0]) };
   const order = listing(projects).flat();
-  const pages: [string, Made, Doc][] = [];
+  const pages: [Made, Doc][] = [];
   order.forEach((p, i) => {
     const path = join(projDir, p.slug + '.md');
     const doc = new Doc(pyRel(path), null, site.taken, new Set(site.posts.keys()), '/media', new Set(site.projects.keys()));
     doc.firstLine = bodyStart(path);
     const next = order.length > 1 ? order[(i + 1) % order.length]! : null;
-    pages.push(['portfolio/' + p.slug + '/', ...projectPage(shell, p, doc, profile, site, next)]);
+    pages.push(projectPage(shell, p, doc, profile, site, next));
   });
-  for (const [rel, make] of [['portfolio/', portfolioPage], ['about/', aboutPage], ['experience/', experiencePage],
-    ['contact/', contactPage]] as [string, typeof aboutPage][]) {
-    pages.push([rel, ...make(shell, profile, site)]);
-  }
-  for (const [dir, made, doc] of pages) {
-    setPage(outputs, dir, made);
+  for (const make of [portfolioPage, aboutPage, experiencePage, contactPage]) pages.push(make(shell, profile, site));
+  for (const [made, doc] of pages) {
+    setPage(made);
     addFiles(outputs, doc);
     for (const [k, val] of doc.media) media.set(k, val);
     warnings.push(...doc.warnings);
   }
   outputs.set('portfolio/index.json', versioned('projects', portfolioJson(projects)));
   outputs.set('profile.json', versioned(null, profileJson(profile, site.resume)));
+  outputs.set('pages.json', Buffer.from(JSON.stringify(documents) + '\n'));
+  outputs.set('llms-full.txt', Buffer.from(documents.map((d) => d.markdown).join('\n---\n\n')));
 
   const tmp = mkdtempSync(join(tmpdir(), 'site-'));
   try {
@@ -328,16 +352,17 @@ export function writeExtras(out: string, files: Map<string, Buffer>, say: Say = 
   }
 }
 
-export type Options = { posts: string; projects: string; profile: string; out: string; shell: string };
+export type Options = { posts: string; projects: string; profile: string; out: string; shell: string; home: boolean };
 
 export function parseArgs(argv: string[]): Options {
-  const o: Options = { posts: join(DATA, 'posts'), projects: join(DATA, 'projects'), profile: join(DATA, 'profile.json'), out: join(ROOT, 'public'), shell: SHELL };
+  const o: Options = { posts: join(DATA, 'posts'), projects: join(DATA, 'projects'), profile: join(DATA, 'profile.json'), out: join(ROOT, 'public'), shell: SHELL, home: false };
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--home') { o.home = true; continue; }
     const m = /^--(posts|projects|profile|out|shell)(?:=(.*))?$/.exec(argv[i]!);
-    if (!m) throw new Exit('usage: pages [--posts DIR] [--projects DIR] [--profile FILE] [--out DIR] [--shell FILE]\nunknown argument: ' + argv[i]);
+    if (!m) throw new Exit('usage: pages [--posts DIR] [--projects DIR] [--profile FILE] [--out DIR] [--shell FILE] [--home]\nunknown argument: ' + argv[i]);
     const value = m[2] ?? argv[++i];
     if (value === undefined) throw new Exit('pages: --' + m[1] + ' needs a value');
-    o[m[1] as keyof Options] = value;
+    o[m[1] as Exclude<keyof Options, 'home'>] = value;
   }
   return o;
 }
@@ -346,7 +371,7 @@ export function main(argv: string[] = [], say: Say = (l) => { process.stdout.wri
   const a = parseArgs(argv);
   let built: Built, extras: Map<string, Buffer>;
   try {
-    built = build(a.posts, a.out, a.projects, a.profile, a.shell, say);
+    built = build(a.posts, a.out, a.projects, a.profile, a.shell, say, a.home);
     extras = buildExtras(built.posts, built.profile, built.projects);
     for (const rel of extras.keys()) outPath(a.out, rel);
     for (const rel of built.outputs.keys()) outPath(a.out, rel);

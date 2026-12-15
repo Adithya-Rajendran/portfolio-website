@@ -1,8 +1,9 @@
 // End-to-end spec of the addresses: Back, Forward, the reader, a fragment, a room query, index.html, a late or lost router, and the Library at /blog/.
+import { viewPath } from '../helpers/browser.ts';
 import type { Page } from '@playwright/test';
 import { expect, test, type BlogPostEntry } from '../fixtures/site.ts';
 
-const Q = '?shot=hero&rollat=20';
+const Q = viewPath('', { pin: true });
 const LONG = { timeout: 150_000 };
 
 const state = (p: Page) => p.evaluate(() => {
@@ -27,16 +28,16 @@ test.describe('history: the address, Back and the reader', () => {
   test('keys and clicks on the page of an article leave the hidden room alone, and the offer still opens the article', async ({ page, siteData }) => {
     const errors = attachErrorCollector(page);
     const A = twoPosts(siteData.posts);
-    await page.goto(`/blog/${A.slug}/${Q}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(viewPath(A.url, { pin: true, view: 'read' }), { waitUntil: 'domcontentloaded' });
     await page.mouse.wheel(0, 1800);
-    await page.waitForSelector('#stepin', LONG);
+    await page.waitForSelector('[data-enter]', LONG);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowLeft');
     await page.mouse.click(300, 400);
     await page.waitForTimeout(400);
     const s = await page.evaluate(() => ({ path: location.pathname, mode: document.documentElement.className, bar: !(document.querySelector('#inspectbar') as HTMLElement | null)?.hidden && !!document.querySelector('#inspectbar') }));
-    expect(s).toEqual({ path: `/blog/${A.slug}/`, mode: 'reading', bar: false });
-    await page.click('#stepin');
+    expect(s).toEqual({ path: `/blog/${A.slug}/`, mode: 'browse', bar: false });
+    await page.click('[data-enter]');
     await open(page, A.slug);
     expect(errors).toEqual([]);
   });
@@ -94,7 +95,8 @@ test.describe('history: the address, Back and the reader', () => {
 
   test('a room query names nothing: the address opens the Atrium and stays as it is', async ({ page }) => {
     const errors = attachErrorCollector(page);
-    const gone = new URLSearchParams([['room', 'about'], ['shot', 'hero'], ['rollat', '20']]);
+    const gone = new URLSearchParams(Q);
+    gone.set('room', 'about');
     await page.goto(`/?${gone}`);
     await room(page, 'lobby');
     expect(new URL(page.url()).search).toBe(`?${gone}`);
@@ -111,8 +113,6 @@ test.describe('history: the address, Back and the reader', () => {
     await page.goto(`/about/${Q}`);
     await room(page, 'about');
     await page.goto(`/blog/${A.slug}/${Q}#${sec}`);
-    await page.waitForSelector('#stepin', LONG);
-    await page.click('#stepin');
     await open(page, A.slug);
     await page.waitForTimeout(500);
     const at = await page.evaluate((id) => {
@@ -181,22 +181,22 @@ test.describe('history: the address, Back and the reader', () => {
   test('/blog/ is the Library, and the nav, Back and Forward keep the room and the address together', async ({ page }) => {
     const errors = attachErrorCollector(page);
     const where = () => page.evaluate(() => ({ room: (window as any).__lobby.mode().room as string, path: location.pathname + location.search, title: document.title, volumes: (window as any).__lobby.volumes().length as number }));
-    await page.goto('/blog/?shot=hero&rollat=20');
+    await page.goto('/blog/' + Q);
     await room(page, 'writing');
     const w = await where();
     expect(w.volumes).toBeGreaterThan(0);
     expect(w.title).toBe('Writing — Library');
-    await page.goto('/about/?shot=hero&rollat=20');
+    await page.goto('/about/' + Q);
     await room(page, 'about');
     await page.click('#hud nav a[data-room="writing"]');
     await room(page, 'writing');
-    expect((await where()).path).toBe('/blog/?shot=hero&rollat=20');
+    expect((await where()).path).toBe('/blog/' + Q);
     await page.goBack();
     await room(page, 'about');
-    expect((await where()).path).toBe('/about/?shot=hero&rollat=20');
+    expect((await where()).path).toBe('/about/' + Q);
     await page.goForward();
     await room(page, 'writing');
-    expect((await where()).path).toBe('/blog/?shot=hero&rollat=20');
+    expect((await where()).path).toBe('/blog/' + Q);
     expect(errors).toEqual([]);
   });
 });

@@ -17,7 +17,7 @@ Use this guide to add a project to Fabrication.
    ```
 4. Run the page generator.
    ```sh
-   pnpm pages
+   pnpm pages --home
    ```
 
 ## Verification

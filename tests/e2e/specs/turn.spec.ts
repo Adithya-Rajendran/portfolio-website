@@ -1,4 +1,5 @@
 // End-to-end spec for the turning of the Navigation route map and its hint
+import { setLabels } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { sleep, StationPage } from '../pages/station.ts';
 
@@ -30,6 +31,8 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
           hand: t.byHand() as boolean,
           head: t.heading() as number | null,
           named: d.named as string,
+          headline: document.querySelector('#named > span')?.textContent ?? '',
+          detail: document.querySelector('#named > small')?.textContent ?? '',
           hint: d.hint as string,
           grip: t.grip() as number,
           gliding: d.gliding as boolean,
@@ -78,6 +81,13 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
           .sort((a: any, b: any) => a.s - b.s),
       );
       const N = stations.length;
+      const timeline = [...siteData.profile.timeline].reverse();
+      const names = timeline.map((item) => `${item.current ? 'Now' : item.year} · ${item.org_short}`);
+      const engineNames = timeline.map((item) =>
+        `${item.current ? siteData.content.rooms.experience.now : item.year} · ${item.org_short}`.toUpperCase());
+      expect(stations.map((station: { name: string }) => station.name)).toEqual(engineNames);
+      const namesStation = (s: Awaited<ReturnType<typeof TS>>, k: number) =>
+        s.headline === names[k] && !!s.detail.trim() && s.named === s.headline + s.detail;
 
       await test.step('1. hooks and initial state', async () => {
         const missingHooks = await p.evaluate(() => {
@@ -101,6 +111,7 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
         expect(await p.evaluate(() => document.querySelector('#hud .hint .how')?.textContent)).toBe(HINT[profile.kind]);
       });
 
+      await setLabels(p, false);
       const home: number[] = [];
       for (const q of stations) {
         await p.evaluate((s) => (window as any).__lobby.turn.to(s, true), q.s);
@@ -313,7 +324,7 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
         if (N > 1) {
           await st.clearFocus();
           await rested();
-          const order: Array<[string, string, number | null]> = [];
+          const order: Array<[string, string | null, number | null]> = [];
           for (let k = 0; k <= N; k++) {
             await st.step(1);
             await p.waitForFunction(() => {
@@ -323,14 +334,15 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
             });
             order.push(
               await p.evaluate(() => {
-                const d = (window as any).__lobby.display.state();
                 const n = document.querySelector('#count')!.textContent!;
-                return [n, d.named, (window as any).__lobby.picks.find((q: any) => q.name === d.named)?.station ?? null];
+                const focused = (window as any).__station.focused.get();
+                return [n, focused?.name ?? null, (window as any).__lobby.picks.find((q: any) => q.name === focused?.name)?.station ?? null];
               }),
             );
+            if (k < N) expect(namesStation(await TS(), k), `station ${k} displays its title and milestone`).toBe(true);
           }
           expect(
-            order.slice(0, N).every((o, k) => o[2] === k && o[0].startsWith(`${k + 1} / `)),
+            order.slice(0, N).every((o, k) => o[2] === k && o[1] === engineNames[k] && o[0].startsWith(`${k + 1} / `)),
             'tour visits stations 0..N-1 first',
           ).toBe(true);
           expect(order[N][2] === null && order[N][0].startsWith(`${N + 1} / `), 'then visits rest of room').toBe(true);
@@ -339,22 +351,21 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
             await st.focus(stations[k].i);
             const ok = await onStation(k);
             const s = await TS();
-            expect(ok && s.front === k && !s.hand && s.named === stations[k].name, `focusing station ${k} turns map to it`).toBe(true);
+            expect(ok && s.front === k && !s.hand && namesStation(s, k), `focusing station ${k} turns map to it`).toBe(true);
           }
 
           await wheel(-240, 0);
           const got = await st.until(() => (window as any).__lobby.turn.front() !== 0, undefined, 60_000);
           await st.until(
-            () =>
+            (titles) =>
               (window as any).__lobby.turn.settled() &&
               !(window as any).__lobby.display.state().gliding &&
-              (window as any).__lobby.display.state().named ===
-                (window as any).__lobby.picks.find((q: any) => q.station === (window as any).__lobby.turn.front())?.name,
-            undefined,
+              document.querySelector('#named > span')?.textContent === titles[(window as any).__lobby.turn.front()],
+            names,
             90_000,
           );
           const sf = await TS();
-          expect(got && sf.front !== 0 && sf.hand && sf.named === stations[sf.front]?.name, 'hand turn moves focus to new front station').toBe(true);
+          expect(got && sf.front !== 0 && sf.hand && namesStation(sf, sf.front), 'hand turn moves focus to new front station').toBe(true);
 
           await st.clearFocus();
           await rested();
@@ -362,7 +373,7 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
           await st.focus(stations[0].i);
           await onStation(0);
           const s0 = await TS();
-          expect(s0.front === 0 && s0.named === stations[0].name && !s0.hand, 'wheel then immediate station 0 ends on station 0').toBe(true);
+          expect(s0.front === 0 && namesStation(s0, 0) && !s0.hand, 'wheel then immediate station 0 ends on station 0').toBe(true);
 
           if (!profile.phone && !profile.still) {
             const e = (await st.canvasPoint(0.9, 0.12))!;

@@ -1,4 +1,5 @@
 // CPU profile of the JavaScript of a frame
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 
 const origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, '');
@@ -14,7 +15,7 @@ try {
     HTMLCanvasElement.prototype.getContext = function (t, o) { const c = gc.call(this, t, o); if (t === 'webgl2' && this.id === 'scene') ctx2 = c; return c; };
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__js += performance.now() - a; window.__frames++; if (!window.__measuring) ctx2?.readPixels(0, 0, 1, 1, ctx2.RGBA, ctx2.UNSIGNED_BYTE, px); });
   });
-  await p.goto(url);
+  await p.goto(roomURL(url));
   await p.waitForFunction(() => window.__lobby?.ready() > 0, null, { polling: 'raf', timeout: 300000 });
   if (process.env.SETUP) await p.evaluate(process.env.SETUP);
   if (process.env.UNTIL) await p.waitForFunction(process.env.UNTIL, null, { timeout: 120000 });

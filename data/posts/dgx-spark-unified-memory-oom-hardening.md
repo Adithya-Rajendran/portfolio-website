@@ -1,67 +1,64 @@
 ---
-title: "Keeping a DGX Spark reachable under memory pressure"
-description: "Why model loads made my GB10 host unresponsive, how a memory guard intervenes, and what the tests establish about its limits."
+title: "Keeping my ASUS GX10 reachable under memory pressure"
+description: "Three model loads cost me three power cycles. I traced what Linux could see, why SSH stopped responding and when my guard should stop a Docker workload."
 published: 2026-10-21
-revised: 2026-10-25
-tags: [homelab, infrastructure, gpu, linux, memory, dgx-spark]
-image: 0f0e342e068902b2b48d53bc69ae5e04b3bc7579-1200x630.png
-image_alt: "Keeping a DGX Spark reachable under memory pressure. An engineering note by Adithya Rajendran."
+revised: 2026-12-14
+tags: [homelab, infrastructure, gpu, linux, memory, gb10]
+image: 76bc367d04d33ffd82584e49dca6f21ab644c53e-1200x630.jpg
+image_alt: "Keeping my ASUS GX10 reachable under memory pressure. An engineering note by Adithya Rajendran."
 takeaways:
-  - "The GB10 shares memory between the CPU and GPU. In these incidents, model loading left the host unable to respond over SSH."
-  - "The guard intervenes against Docker workloads; it does not cover Kubernetes pods or every source of host memory pressure."
-  - "Successful tests used older thresholds. The current 3 GiB hard floor and 256 MiB min_free_kbytes defaults have not received the same validation."
+  - "In one incident, available memory reached zero while swap was still 81% free. My earlyoom settings required both to run low."
+  - "I now check how fast memory falls as well as how much is left. That gives the host time to recover, but it can also stop a load too early."
+  - "The stress tests used an older 4 GiB threshold. The current 3 GiB setting still needs the same test."
 changelog:
+  - date: 2026-12-14
+    kind: update
+    note: "Added a sequence for comparing memory readings. Separated the earlier stress tests from the current settings and moved the recovery risks ahead of the examples."
   - date: 2026-10-25
     kind: correction
     note: "Corrected memory-estimate and Linux-setting explanations, Docker and dry-run behavior, and an inconsistent numerical example; distinguished current defaults from earlier stress tests."
 next: kubernetes-on-the-nvidia-dgx-spark
-next_reason: "Continue with GPU scheduling on the same hardware. Time-slicing adds scheduling slots; it does not provide memory isolation, and this Docker guard does not protect those pods."
+next_reason: "I also use the GX10 for Kubernetes experiments. Here’s what GPU time-slicing changes and why the Docker guard can’t help those pods."
 projects: [homelab, gb10-memory-guard]
 ---
-The GB10 in my ASUS Ascent GX10 shares one memory pool between the CPU and GPU, as the NVIDIA DGX Spark does. A large model load can therefore consume memory the host needs for services such as SSH. In my tests, running out of headroom did not always produce a clean allocation failure: the machine could stop responding.
+One line in my July logs still looks strange to me. Available memory had hit zero. I still had almost 13 GiB of free swap. I couldn’t get in over SSH to stop the model I’d started loading.
 
-That happened three times in July 2026. Each incident lasted 35 to 65 minutes and ended with a power cycle. I built a guard to stop a workload before the host reaches that state. This post explains the failures, the measurements behind the guard, and the limits of the protection. The scripts are in [gb10-hardening on GitHub](https://github.com/Adithya-Rajendran/gb10-hardening).
+I lost access to my ASUS Ascent GX10 three times in July 2026. Each outage lasted 35 to 65 minutes and ended with a power cycle. After the third one, I wanted a way to stop a model load while the machine could still do something about it.
 
-## Scope and tested versions
-
-This account concerns one GX10 installation. The repository records Ubuntu, kernel `7.0.0-1019-nvidia`, driver `595.99.02`, systemd, cgroup v2, and Docker as the tested environment. The implementation described here is pinned to [commit af4cd3c](https://github.com/Adithya-Rajendran/gb10-hardening/tree/af4cd3caf53e48e32f82af1ef0d43d0e61b563ef). Behavior on another kernel, driver, or container runtime needs its own check.
-
-The successful over-commit tests used a 4 GiB hard floor and a 1 GiB `min_free_kbytes` setting. The current defaults are 3 GiB and 256 MiB. That distinction matters: the tests support the approach, but do not validate those newer defaults.
+The GX10 uses NVIDIA’s GB10, the same chip as the DGX Spark. The CPU and GPU share a pool of physical memory. When I budget for a model, I also have to leave room for the operating system, including the SSH session I’ll need if I get the estimate wrong.
 
 ## What happened in July
 
-On 2026-07-01 I started Qwen3.5-122B-A10B (NVFP4) in vLLM with `--gpu-memory-utilization 0.85`. About ten minutes into loading, the kernel log filled with about 920 of these lines in one minute:
+On July 1, I started Qwen3.5-122B-A10B (NVFP4) in vLLM with `--gpu-memory-utilization 0.85`. About ten minutes into the load, the kernel logged roughly 920 copies of this message in a minute.
 
 ```text
 NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] ... _memdescAllocInternal(pMemDesc) @ mem_desc.c:1336
 ```
 
-After that the journal went silent for 39 minutes and SSH stopped responding. The same model failed the same way when I relaunched it that afternoon, and Nemotron-3-Super-120B did it again on 07-07 at `--gpu-memory-utilization 0.70`.
+The journal went quiet for 39 minutes. I tried the same model again that afternoon and lost the machine again. On July 7, Nemotron-3-Super-120B did the same thing with `--gpu-memory-utilization 0.70`.
 
-The kernel was still producing hung-task reports while normal services stopped making progress. Those symptoms were consistent with a memory-reclaim livelock, although the logs alone do not establish every part of the failure mechanism. With `panic=0`, `hung_task_panic=0`, and no watchdog configured, this installation had no automatic recovery path for the observed hang.
+One detail helped me piece the timeline together. While the journal was silent, rsyslog had kept some of the kernel’s hung-task reports in `/var/log/kern.log`. If your system keeps both logs, compare their timestamps before you assume the kernel stopped.
 
-For these incidents, rsyslog's `/var/log/kern.log` preserved lines missing from the journal. Compare both when debugging a similar failure; which record survives depends on the logging configuration and which processes stall.
+The reports fit a possible reclaim livelock. The kernel kept trying to free memory while ordinary services made no progress. I can’t prove the full sequence from the surviving logs. I had `panic=0`, `hung_task_panic=0` and no watchdog to restart the machine.
 
 ## Why nothing stepped in
 
-The kernel OOM killer and earlyoom both failed to stop the workload in time. SSH, which I needed to intervene, was also unusable.
+The kernel’s out-of-memory killer did run. It picked processes including `wireplumber`, `pipewire` and `dbus-daemon`. The model server survived. In the task dump, `VLLM::EngineCor` showed about 32 MB of resident memory. That number told me very little about the effect of loading a 122-billion-parameter model on this machine.
 
-The kernel OOM killer ran, but its victims included `wireplumber`, `pipewire`, and `dbus-daemon`, rather than the model server. The task dump listed `VLLM::EngineCor` at about 32 MB of resident memory (RSS), far below the memory I attributed to the GPU workload. That discrepancy helps explain the poor victim selection; RSS was not a reliable measure of this workload's total impact on the host.
-
-earlyoom was installed by 07-07 and logged this:
+By July 7, I had installed earlyoom. Here are two of its readings, one minute apart.
 
 ```text
 17:20:21 earlyoom: mem avail: 11054 of 124546 MiB ( 8.88%), swap free: 13294 of 16383 MiB (81.14%)
 17:21:21 earlyoom: mem avail:     0 of 124546 MiB ( 0.00%), swap free: 13233 of 16383 MiB (80.77%)
 ```
 
-earlyoom saw zero available memory but did not act because I had configured `-m 15 -s 5`: both memory and swap had to fall below their thresholds. Swap remained about 80% free in this incident, so the second condition never became true. I needed a trigger that did not depend on swap filling.
+In 60 seconds, available memory fell from 11,054 MiB to zero. My settings, `-m 15 -s 5`, required available memory to fall below 15% **and** free swap to fall below 5%. With 80.77% of swap still free, earlyoom had no reason to intervene.
 
-sshd was not OOM-killed either (it already runs at `oom_score_adj -1000`). It was starved: new logins hung for more than two minutes in uninterruptible sleep, waiting for memory.
+The SSH daemon was alive, too. Its `oom_score_adj` was already −1000. New logins spent more than two minutes waiting for memory in uninterruptible sleep. Protecting the daemon from the OOM killer solved only part of the problem.
 
 ## Where the memory went
 
-The kernel's OOM report from 07-01 shows the problem in one place:
+This is part of the July 1 out-of-memory (OOM) report.
 
 ```text
 active_anon:28827 inactive_anon:1132 active_file:803 inactive_file:909 shmem:30076
@@ -69,84 +66,98 @@ slab_unreclaimable:402640 free:149983      Free swap = 11559468kB / 16777212kB
 Node 0 Normal free:41640kB min:44924kB ... all_unreclaimable
 ```
 
-The first line reports page counts; the later fields explicitly marked `kB` use a different unit. At 4 KiB per page on this installation, the listed anonymous, file, shared-memory, and unreclaimable-slab counts total about 1.8 GiB. The excerpt shows very little free memory in the Normal zone and an `all_unreclaimable` report. It is not a complete accounting of RAM, so subtracting those few categories from total memory would not, by itself, prove how much the NVIDIA driver held.
+The units matter. The first line counts pages. Fields marked `kB` use a different unit. At 4 KiB per page, the anonymous, file, shared-memory and unreclaimable slab counts shown here add up to about 1.8 GiB.
 
-My working explanation was that the model load left too little headroom for the host. vLLM's `--gpu-memory-utilization` is a budget based on GPU-visible memory; on this machine the host shares the same physical pool. Loading weights, profiling, repacking, and allocating the KV cache can also create peaks that a steady-state fit estimate misses. The logs establish severe allocation pressure, but they do not isolate the contribution of every loading phase.
+The Normal zone was below its minimum, and the kernel reported `all_unreclaimable`. The excerpt doesn’t account for all of RAM. Subtracting those few fields from the total would give me no reliable estimate of what the NVIDIA driver held.
 
-## How much memory a model actually gets
+### How much memory a model actually gets
 
-Linux reports about 121.6 GiB as `MemTotal` on my GX10. That is the useful starting point for a host-memory budget. My accounting from `/proc/iomem` and the boot log puts roughly 6.5 GiB outside that total:
+I start with the number Linux reports as `MemTotal`, about 121.6 GiB on this GX10. I used the boot log and `/proc/iomem` to account for roughly 6.5 GiB outside that total.
 
-- 0.37 GiB is never handed to Linux by the firmware.
-- 3.55 GiB is reserved by firmware before Linux starts. One block of 2.56 GiB is the largest; `/proc/iomem` only labels it `reserved`.
-- 2.10 GiB is the `struct page` array, 64 bytes of bookkeeping for every 4 KiB page.
-- About 0.45 GiB for the kernel image and early boot allocations.
+- The firmware never hands about 0.37 GiB to Linux.
+- The firmware reserves another 3.55 GiB. The largest block is 2.56 GiB. Its only label is `reserved`.
+- The `struct page` array takes 2.10 GiB, at 64 bytes for each 4 KiB page.
+- The kernel image and other early allocations take about 0.45 GiB.
 
-These are rounded figures from this installation, not a universal GB10 memory map. A model must fit alongside the operating system, runtime, KV cache, and temporary allocations. Checkpoint size on disk is only a starting estimate: quantization, loading strategy, and offloading change the resident footprint.
+Those numbers vary by installation. Even on this one, the size of the model file tells me very little about the peak. Loading weights, profiling, repacking them and allocating the key-value (KV) cache all take memory. The vLLM budget uses GPU-visible memory. The host has to live in that same space.
 
 ## When MemAvailable overstates usable headroom
 
-A guard needs a signal it can act on. During an October vLLM test, `/proc/meminfo` reported 111.5 GiB of `MemAvailable` while `MemFree` was only 7.0 GiB and `KReclaimable` was around 100 GB. Low `MemFree` alone is normal on a cached Linux system; the concern here was the combination of those readings, an active GPU workload, and poor responsiveness.
+An October vLLM run gave me a stranger pair of readings. The machine was struggling to respond, yet Linux estimated that more than 100 GiB was available.
 
 ```text
 MemAvailable: 111.5 GiB
 MemFree:        7.0 GiB
 ```
 
-In that run, the growth in `KReclaimable` tracked the GPU workload, yet that apparent reclaimable capacity did not translate into a responsive host. The kernel includes an estimate of reclaimable memory in `MemAvailable`. Treating the latter as immediately usable headroom was therefore too optimistic for my guard. It also dropped briefly during rapid allocation, which explains why earlyoom could act during a ramp while missing the settled state.
+Low `MemFree` is common on a machine with a busy cache. What caught my eye was `KReclaimable`. It had grown to around 100 GB as the workload grew. Linux counts some reclaimable memory toward `MemAvailable`. I couldn’t count on getting those pages back quickly enough to keep SSH responsive.
 
-The guard uses this alternative signal, with all inputs converted to bytes:
+### Check the counters together
 
-```text
-TrueAvailable = MemAvailable - KReclaimable + SReclaimable
-```
-
-`KReclaimable` includes `SReclaimable`; subtracting the former and adding back the latter excludes the non-slab component. Despite the name `TrueAvailable`, this is a conservative heuristic for the behavior I observed, not a kernel metric or an exact measure of allocatable GPU memory. It can exclude genuinely reclaimable memory and can go negative. The [kernel's own estimate](https://github.com/torvalds/linux/blob/master/mm/show_mem.c) already discounts some reclaimable capacity, so this subtraction is not an exact reversal of its calculation.
-
-For a reproducible calculation, use all three fields from one /proc/meminfo snapshot and convert them to the same unit. Rounded values gathered at different times cannot establish an exact headroom figure.
-
-To inspect the inputs on another machine, capture them together while the workload is running:
+1. With the machine idle, save the output of the command below.
+2. Repeat the check while the model loads.
+3. Take another reading when the model serves requests.
+4. After the process exits, take a final reading.
 
 ```bash
 grep -E 'MemFree|MemAvailable|KReclaimable|SReclaimable' /proc/meminfo
 ```
 
-A large `KReclaimable` value is a reason to investigate, not proof of a driver fault. Compare idle, loading, steady-state, and post-exit readings with memory-pressure measurements and responsiveness. The relationship may change with the driver or workload.
+For each reading, compare the counters with memory pressure and SSH response time. Use values from the same snapshot for each calculation. Convert the values to the same unit before you subtract them.
 
-Two more details matter for anything that measures memory on a GB10:
+Here’s the estimate I used in [gb10-memguard](https://github.com/Adithya-Rajendran/gb10-hardening). The guard works in bytes.
 
-- After some vLLM exits, a large amount of memory remained in `KReclaimable`. In those observations, writing to `/proc/sys/vm/drop_caches` reduced it sharply. That is a workaround for the behavior I measured; it does not establish that the kernel could never reclaim those pages on its own.
-- llama.cpp behaved differently in an October 19 run: `KReclaimable` stayed near 0.3 GiB while the server was active, and its memory appeared as ordinary used memory. The large `KReclaimable` increase came after exit. I have not isolated why the engines differed. The same guard formula remains usable in this case because subtracting the small non-slab component changes little, but it is not an independent validation of the estimate.
+```text
+TrueAvailable = MemAvailable - KReclaimable + SReclaimable
+```
+
+`KReclaimable` includes `SReclaimable`. Adding the latter back removes only the non-slab portion from my estimate. I called the result `TrueAvailable` in the code. In hindsight, the name gives it more certainty than it deserves.
+
+The [kernel’s estimate](https://github.com/torvalds/linux/blob/master/mm/show_mem.c) already discounts some reclaimable memory. My shortcut can subtract memory the kernel could recover. The result can even go negative. I use it to decide when to intervene on this machine.
+
+### What changed with the inference engine
+
+After some vLLM runs, `KReclaimable` stayed high until I wrote to `/proc/sys/vm/drop_caches`. I saw a sharp drop after that write. I don’t know how much the kernel would have recovered on its own.
+
+With llama.cpp on October 19, `KReclaimable` stayed near 0.3 GiB while the server ran. Memory use showed up in the ordinary used count. The big increase came **after** exit. I still don’t know why the two engines behaved differently.
 
 ## The guard
 
-The main protection is `gb10-memguard`, a Python daemon using only the standard library. It aims to sample `/proc/meminfo` every 100 ms, computes `TrueAvailable` and its recent fall rate, and applies three rules. These are the current defaults; the stress-test results later in this post used an older hard floor.
+I wrote a small Python daemon with the standard library. It aims to read `/proc/meminfo` every 100 ms. Each sample gives it an estimate of the memory left and the rate at which that estimate is falling.
 
-- If headroom is falling faster than 2 GiB/s and its recent rate projects a drop below 3 GiB within 0.5 s, send SIGKILL.
-- If `TrueAvailable` is below 3 GiB, send SIGKILL without waiting for the soft threshold.
-- After 2 s accumulated below 8 GiB in one low-memory episode, send SIGTERM. Escalate to SIGKILL after 10 s if the target is still present and the episode has not recovered.
+The guard can stop a Docker workload and discard its unsaved work. Its fallback can select an unrelated container. Even with `MEMGUARD_DRY_RUN=1`, startup cleanup can still drop system caches. If you only need to observe the host, use the read-only counter check above.
 
-The scan looks for Docker scopes containing a command line with `vllm`, `llama-server`, or `ollama`. It orders matching scopes by their filesystem modification time, using that as a proxy for the newest workload. This is a selection policy, not a measurement of which workload caused the pressure.
+These are the defaults in [commit af4cd3c](https://github.com/Adithya-Rajendran/gb10-hardening/tree/af4cd3caf53e48e32f82af1ef0d43d0e61b563ef).
+
+- **Fast drop.** If headroom falls faster than 2 GiB/s, the guard projects it 0.5 seconds ahead. If the estimate falls below 3 GiB in that interval, it sends SIGKILL.
+- **Hard limit.** Below 3 GiB, the guard sends SIGKILL immediately.
+- **Sustained pressure.** After a total of 2 seconds below 8 GiB in one episode, the guard sends SIGTERM. If the process remains and the episode continues for another 10 seconds, it sends SIGKILL.
 
 ### Why a rate rule
 
-During a vLLM load the KV cache allocation drains memory at 17 to 41 GiB/s in my tests, and a killed process takes seconds to give memory back. A rule based only on the level has to sit around 20 GiB to survive that, which is what an early version did, and it kept a sixth of the machine unusable. Projecting the current rate 0.5 s ahead catches the ramp early while still letting a steady workload run closer to the floor.
+During KV cache allocation, I measured drops of 17 to 41 GiB/s. My early guard kept about 20 GiB in reserve just to survive that burst. That cost me roughly a sixth of the machine even when the workload had settled.
 
-The 0.5 s horizon is a tuning choice informed by two observed post-kill drops: 0.6 GiB and 14.6 GiB. Sending a signal does not immediately release every allocation, particularly when work remains blocked in the kernel or driver. A longer horizon would intervene earlier but also stop more loads that could have completed. These observations do not prove that 0.5 s covers every overshoot.
+I switched to looking half a second ahead. At 17 GiB/s, that gives a trigger point of about 11.5 GiB. At 41 GiB/s, it moves to about 23.5 GiB. A steady workload can use more of the machine. A fast load that would have finished with 6 GiB left can still get cut off early.
 
-This rule has a cost I should be clear about: it fires when `TrueAvailable - rate * 0.5 s` drops under 3 GiB. A vLLM load still allocating at 17 GiB/s is killed once headroom falls below about 11.5 GiB. A config whose KV allocation would finish with 6 GiB free does not survive the load.
+I saw headroom fall another 0.6 GiB after one stop and 14.6 GiB after another. It can take seconds for the kernel or driver to release allocations. Half a second is my compromise, and either of those numbers could change with a different workload.
 
 ### Why the slow rule has hysteresis
 
-Replaying 2.5 days of recordings showed 116 crossings of the 8 GiB line. A workload hovering around that threshold kept resetting the old timers. The current episode starts when a rule trips and ends when headroom reaches at least 9 GiB and the ramp rule is clear. Only time actually spent below the soft threshold counts toward its 2 s dwell. In the replay, 116 crossings became 9 episodes.
+I replayed two and a half days of readings. The estimate crossed the 8 GiB threshold 116 times. Each trip back across the line used to reset the timers.
 
-The 10 s escalation interval also came from logs: clean exits after SIGTERM took 0.5 to 7.6 s in the observed runs. I use 10 s as a practical cutoff for this workload, rather than a general bound on how long shutdown should take.
+Now the guard counts time below 8 GiB until headroom reaches at least 9 GiB and the fast-drop rule clears. That gap between the thresholds is the hysteresis. Those 116 crossings became nine episodes.
 
-### How it kills, and why not through Docker
+Clean exits after SIGTERM took 0.5 to 7.6 seconds in my logs. That’s where the 10-second wait came from.
 
-An early version used the Docker API to kill containers. During a severe pressure test, that call timed out after 3 s and the exception crashed the guard. systemd restarted it twice while the headroom estimate went negative. The machine recovered, but the incident showed why the kill path should not depend on a responsive Docker daemon.
+### How the guard chooses a container
 
-Target discovery and signalling now use cgroups and `/proc` directly. SIGKILL is sent through `cgroup.kill`, while SIGTERM is sent to the scope's processes. The implementation still makes a best-effort Docker API call after signalling to look up a readable container name; its 3 s timeout can delay the next iteration. The important improvement is that Docker is no longer needed to deliver the kill:
+An early version asked Docker to stop the workload. During one test, the API call timed out after three seconds. The exception took down the guard. By the time systemd had restarted it twice, my headroom estimate was negative.
+
+The guard now reads `/proc` and looks under `/sys/fs/cgroup/system.slice/docker-*.scope`. It looks for `vllm`, `llama-server` or `ollama` in a command line. I added the last two after the first matcher missed a llama.cpp server on October 19.
+
+If several containers match, the guard uses the most recent scope modification time. It can’t tell which container used the most GPU memory. For a hard limit or fast drop with no match, it looks for the largest sum of resident memory in a Docker scope. That sum must reach 8 GiB. Shared pages can count more than once.
+
+The guard sends SIGTERM to processes in the scope. For SIGKILL, it writes to `cgroup.kill`.
 
 ```python
 def kill_scope(scope, sig):
@@ -155,34 +166,45 @@ def kill_scope(scope, sig):
             f.write("1")  # request SIGKILL for the cgroup and descendants
 ```
 
-Two other rules came out of failures:
-
-- On October 19, a llama.cpp server sat below 8 GiB while an older matcher looked only for vLLM. The matcher now includes `llama-server` and `ollama`. If a hard or ramp kill is required and no eligible inference container matches, the fallback chooses the Docker scope with the largest sum of process RSS, provided that sum is at least 8 GiB. That fallback can kill an unrelated container, and summed RSS can double-count shared pages.
-- If a killed container has not disappeared 20 s later and memory is still below 3 GiB, the guard moves on to the next target instead of waiting.
+Only then does it ask Docker for a readable name. That lookup can still delay the next check by three seconds. If a target remains after 20 seconds and headroom is still below 3 GiB, the guard tries the next one.
 
 ### Cleaning up after a kill
 
-An early version dropped caches 3 s after a kill, before a vLLM process that took about 10 s to exit had released its allocations. The current implementation normally waits for the scope's process list to empty, but it also proceeds after a 60 s timeout. A separate sweep runs every 5 s when non-slab `KReclaimable` exceeds 8 GiB and the matcher finds no inference container. That scan does not prove the GPU is idle: native processes and other cgroup layouts are outside its view.
+I once dropped caches three seconds after a stop. The vLLM process took about ten seconds to exit. I’d cleaned up before it was done.
 
-`drop_caches` is system-wide and can cause extra I/O when useful cache must be rebuilt. I treat it as a targeted workaround to investigate, not routine memory housekeeping. The [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches) describes what it frees and the performance cost.
+The guard now waits for the scope’s process list to empty, up to 60 seconds. A separate check runs every five seconds. It can also drop caches when non-slab `KReclaimable` exceeds 8 GiB and the matcher finds no inference container.
+
+The matcher can miss work outside Docker. Dropping caches affects the whole host and can increase I/O. The [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches) explains that cost.
 
 ### Keeping the guard itself alive
 
-The guard attempts `mlockall()` and records whether it succeeded at startup. Its service uses `OOMScoreAdjust=-1000`, `Nice=-10`, and automatic restarts. Decisions go to an fsync'd file, the journal, and, when available, `/dev/kmsg`. CSV sampling is normally 1 Hz and rises to about 5 Hz during falling memory, low-memory episodes, or stalls. These choices improve resilience and diagnosis; filesystem writes and post-kill lookups can still delay the loop.
+At startup, the guard tries `mlockall()` and records the result. The service uses `OOMScoreAdjust=-1000`, `Nice=-10` and automatic restarts.
 
-### What the tests established
+The guard writes its decisions to a file with `fsync`, to the journal and, when available, to `/dev/kmsg`. It logs one CSV sample per second in normal use and about five per second during a drop, a stall or a low-memory episode. A slow disk can still delay the loop.
 
-The published test summary reports an 82 GB over-commit run killed at 19.4 GiB of estimated headroom, a minimum of 18.8 GiB, and recovery in 4 s. A fresh SSH login was described as instant in an earlier version of that test, compared with about 50 s without the guard. A more severe 95 GB case bottomed at 3.6 GiB and recovered on its own. A 75 GB model then served for 4.1 hours at 12 to 21 GiB of headroom with no guard actions.
+## What the tests established
 
-Those are observations from a small set of runs, not a reliability rate. The repository contains the implementation and result summaries, but not the complete raw traces needed to independently reconstruct these comparisons. A useful next result would repeat the same workloads with the current settings and publish the configuration, CSV, action log, and recovery measurement together.
+The first thing I wanted to know was whether I could log back in. In an early comparison, a new SSH session opened almost immediately with the guard. Without it, the same check took about 50 seconds. I didn’t record a precise time for the faster login.
+
+The [test summaries](https://github.com/Adithya-Rajendran/gb10-hardening) describe three runs.
+
+- **82 GB overcommit test.** The guard intervened at 19.4 GiB. Headroom fell to 18.8 GiB and recovered in four seconds.
+- **95 GB overcommit test.** Headroom reached 3.6 GiB. The machine recovered without a power cycle.
+- **75 GB model.** The model served requests for 4.1 hours. Headroom stayed between 12 and 21 GiB. The guard never intervened.
+
+### Scope and tested versions
+
+The repository records Ubuntu with kernel `7.0.0-1019-nvidia`, driver `595.99.02`, systemd, cgroup v2 and Docker. The July machine used driver `595.71.05`. By October, both the driver and vLLM had changed, and earlyoom saw a much larger process footprint. I can’t attribute that change to either one alone.
+
+The successful stress tests used a **4 GiB hard limit** and **1 GiB for `min_free_kbytes`**. The current values are **3 GiB** and **256 MiB**. I haven’t run the same sequence with those settings. The repository contains summaries, but the full traces aren’t public.
 
 ## The other layers
 
-The guard is the main intervention. The supporting settings aim to preserve access, improve logging, and provide recovery options if intervention is late. `apply.sh` groups them into numbered sections.
+I also wanted SSH to start quickly and logs to survive a reboot. These are excerpts from the numbered sections of `apply.sh` for my host. They change system behavior, and the optional recovery settings can interrupt all workloads.
 
 ### sshd
 
-This Ubuntu installation used socket activation for SSH. `apply.sh` keeps `ssh.service` running so the first connection does not also need to start the listening daemon. Authentication and session creation still need resources. It adds this drop-in to SSH and journald:
+Ubuntu used socket activation on this machine. I kept `ssh.service` running so a new connection wouldn’t also have to start the daemon. I used this systemd configuration for SSH and journald.
 
 ```text
 [Service]
@@ -192,7 +214,9 @@ CPUWeight=1000
 IOWeight=1000
 ```
 
-`MemoryMin` requests protection from reclaim up to a unit's effective limit; it does not preallocate memory for future logins. Parent limits and competing protected units matter. `CPUWeight` and `IOWeight` affect relative service under contention where the controllers support them, but cannot unblock an allocation waiting on memory. `user.slice` gets best-effort `MemoryLow=1G` protection. See the [systemd resource-control reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html).
+`MemoryMin` protects memory that a service uses, up to its effective limit. It sets aside no extra memory for the next login. Parent limits and other protected services affect the result.
+
+`CPUWeight` and `IOWeight` change how the controllers divide resources under load. Neither can release a blocked allocation. I also gave `user.slice` best-effort protection with `MemoryLow=1G`. The [systemd reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html) describes those controls.
 
 ### Kernel settings
 
@@ -204,9 +228,9 @@ kernel.hung_task_timeout_secs = 120
 kernel.hung_task_warnings = -1
 ```
 
-`min_free_kbytes` influences the per-zone free-memory watermarks. I increased it from roughly 45 MB on this installation to 1 GiB, then reduced it to 256 MiB after examining the capacity cost. The original measurements suggested that the smaller setting returned about 1 GiB of headroom. It is not a separate, fixed-size emergency RAM pool, and the current setting still needs the same severe over-commit test used for the earlier one.
+`min_free_kbytes` affects the free-memory thresholds in each zone. I raised it from about 45 MB to 1 GiB, then lowered it to 256 MiB to recover some capacity. It doesn’t create a separate pool of emergency RAM.
 
-`watermark_boost_factor=0` disables an additional reclaim boost triggered by fragmentation; ordinary reclaim still runs. This trades some proactive reclaim for retaining more cache during the observed loads. `kernel.sysrq=1` enables SysRq keyboard functions. An administrator's write to `/proc/sysrq-trigger`, such as `echo f > /proc/sysrq-trigger`, is permitted independently of that keyboard setting. See the kernel documentation for [VM controls](https://docs.kernel.org/admin-guide/sysctl/vm.html) and [SysRq](https://docs.kernel.org/admin-guide/sysrq.html).
+I disabled the extra reclaim boost for fragmentation. Normal reclaim still runs. The SysRq setting controls keyboard functions. Administrative writes to `/proc/sysrq-trigger` have separate rules. I used the kernel references for [VM controls](https://docs.kernel.org/admin-guide/sysctl/vm.html) and [SysRq](https://docs.kernel.org/admin-guide/sysrq.html).
 
 ### earlyoom as a backstop
 
@@ -214,11 +238,13 @@ kernel.hung_task_warnings = -1
 -r 60 -m 5,3 -s 100,100 -g --prefer '^(vllm|VLLM::.*|llama-server|ollama)$'
 ```
 
-`-s 100,100` removes the low-swap prerequisite that blocked intervention in July. The memory thresholds request SIGTERM below 5% and SIGKILL below 3%; the actual installer also includes an avoid list. These thresholds use `MemAvailable`, while the guard uses a different estimate, so the numbers cannot be directly ranked as if they measured the same thing. earlyoom remains a backstop for pressure its metric can see.
+The swap settings remove the low-swap requirement that kept earlyoom waiting in July. The memory thresholds request SIGTERM below 5% and SIGKILL below 3%. The installer also has an avoid list.
+
+earlyoom uses `MemAvailable`. My guard uses the estimate above. You can’t tell which one will act first just by comparing the thresholds.
 
 ### Automatic recovery
 
-`apply.sh --auto-recover` adds:
+**This option can reboot the host and lose the current run.** I accept that risk for unattended benchmarks. With `--auto-recover`, the installer sets these kernel options.
 
 ```text
 kernel.hung_task_panic = 1
@@ -227,15 +253,15 @@ kernel.panic_on_oops = 1
 kernel.panic = 20
 ```
 
-The optional mode also configures `RuntimeWatchdogSec=60s`. The panic settings can turn a detected hung task or other configured kernel failure into a reboot; the hardware watchdog only works if a usable watchdog device exists and systemd stops servicing it. This is a recovery option, not a guarantee that every hang will reboot on a fixed schedule. I enable it for unattended benchmarks, accepting the loss of the interrupted run. See the [systemd watchdog documentation](https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html#RuntimeWatchdogSec=).
+The installer also sets `RuntimeWatchdogSec=60s`. The [systemd watchdog](https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html#RuntimeWatchdogSec=) needs a working watchdog device. It can reset the machine if systemd stops servicing it. A stall can still leave systemd responsive enough to service the watchdog.
 
-### The smaller pieces
+### Logs and background services
 
-The installer enables persistent journaling with a 5 s sync interval and caps journal storage at 2 GB. This reduces the window of unsynced logs while the storage path is working; it cannot guarantee a final record during a stall. `apply.sh --trim` disables the DGX Dashboard services, measured at about 380 MiB on this installation. It leaves `fwupd` and `snapd` enabled. The earlier overhead estimate was about 0.2 GiB of extra kernel headroom plus 36 MiB for the daemons, but the larger capacity tradeoff is the guard's default 8 GiB soft threshold.
+I set a five-second sync interval for the persistent journal and a 2 GB limit. A stalled disk can still lose the last entries. The optional `--trim` setting disables DGX Dashboard services that took about 380 MiB on my machine. It leaves `fwupd` and `snapd` running.
 
 ## The SSH client side
 
-The server settings only help if the client does not give up first. With `ServerAliveInterval 15`, the default `ServerAliveCountMax 3` drops the connection after 45 s without a reply, and with SSH multiplexing that takes the shared connection with it. A stall can last longer than that. I added:
+My client used to give up after about 45 seconds without a reply. With multiplexing, that took every session on the shared connection down at once. I changed the client to wait for 12 missed replies at 15-second intervals.
 
 ```text
 Host gx10
@@ -246,20 +272,12 @@ Host gx10
   ControlPersist 24h
 ```
 
-On this installation, interactive SSH sessions live under `user.slice`. A benchmark launched there can consume the working set that `MemoryLow=1G` was intended to protect. Running a long job as a system service, for example with `sudo systemd-run --unit=<name> ...`, separates it from that slice. Choose its user and working directory explicitly. Running `systemd-run --user` would keep the job in the user hierarchy.
+On this machine, interactive sessions run under `user.slice`. A benchmark started there can consume the memory I wanted for a login. To keep the benchmark outside that slice, run it as a system service. Specify the user and working directory. A user service stays in the same hierarchy.
 
 ## Caveats
 
-The current 3 GiB hard floor and 256 MiB watermark setting have not been validated by the same 95 GB over-commit test. Until that comparison exists, the successful older runs should not be read as proof that the current defaults prevent the same failure.
+The guard can act only on the Docker scopes it scans. It misses native servers, VMs, rootless Docker and MicroK8s pods. A stable workload that stays below 8 GiB can also trip the slow rule.
 
-The rate rule can stop a fast load that would have settled safely. At 17 GiB/s, the 0.5 s projection reaches a 3 GiB floor when current headroom is about 11.5 GiB; at 41 GiB/s it does so at about 23.5 GiB. A future guard could use expected allocation sizes, but knowing the planned KV-cache size alone would not account for every temporary allocation.
+The optional `MEMGUARD_SOFT_NEEDS_PSI=1` setting adds a memory pressure check to the slow rule. If the guard cannot read the pressure data, it uses the plain slow rule. The hard limit and rate check stay the same. I’ve left the option off while I collect a baseline.
 
-The default soft rule also stops a workload that stays below 8 GiB even if it appears stable. `MEMGUARD_SOFT_NEEDS_PSI=1` makes that rule require measured memory pressure, but it does not change the hard or ramp rules. I have left it off while collecting a baseline. If PSI cannot be read, the implementation falls back to the plain soft rule.
-
-`MEMGUARD_DRY_RUN=1` suppresses signalling and the loop's cache drops, but the startup cleanup can still write to `drop_caches`. It is not a fully passive observation mode in this revision.
-
-The matcher scans `/sys/fs/cgroup/system.slice/docker-*.scope`. It does not cover native servers, workloads inside VMs, rootless Docker, or Kubernetes/containerd scopes. With several matching containers, selection follows scope modification time, not per-workload GPU usage. The RSS fallback stays within those Docker scopes.
-
-Driver and workload versions matter. In July, the OOM dump showed very little vLLM RSS; in October, with driver 595.99.02 instead of 595.71.05 and a newer vLLM, earlyoom saw a much larger process footprint. I have not isolated the cause, and the llama.cpp accounting difference remains unexplained.
-
-The lesson from this box is to validate a memory signal against the workload and the host's ability to make progress. Record loading peaks, keep recovery access in mind, and separate measured results from tuning assumptions. If another GB10 system shows different accounting, a trace with the driver, kernel, and workload versions would make that comparison useful.
+My next test is the 95 GB case with the current settings. I want to put the configuration, CSV trace, action log and time to a fresh SSH login side by side. That last measurement is the one I wish I’d taken properly the first time.

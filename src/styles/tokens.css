@@ -1,4 +1,10 @@
 /* The custom properties of the site: its colours, its edge and its type faces. */
-:root { --cy: #7fe3ff; --am: #ff9a4a; --fg: #e9f4fa; --soft: #a9c0cd; --edge: clamp(16px, 3vw, 40px);
+@font-face { font-family: "Space Grotesk"; font-weight: 300 700; font-display: swap;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+:root { --cy: #7fe3ff; --am: #ffad72; --fg: #eff6ff; --soft: #adc1d1; --edge: clamp(16px, 3vw, 40px);
   --ink: #dcecf5; --rule: rgba(127,227,255,.22); --text: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; }
+  --display: "Space Grotesk", var(--text);
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --night: #050d17; --deep: #091624; --ring: 1px solid #bddeff36; }

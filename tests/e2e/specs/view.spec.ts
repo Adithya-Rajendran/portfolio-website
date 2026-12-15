@@ -1,13 +1,14 @@
-// End-to-end spec that loads the landing page and checks a WebGL frame in each browser engine
+// End-to-end spec that loads the Atrium and checks a WebGL frame in each browser engine
+import { viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
-test('view: landing page loads and renders WebGL frame across browser engines', async ({ page }, testInfo) => {
+test('view: an explicit Atrium link renders a wide WebGL frame across browser engines', async ({ page }, testInfo) => {
   test.setTimeout(360_000);
   const errors = attachErrorCollector(page);
   const lite = testInfo.project.name === 'smoke-firefox' ? '/?tier=1&scale=0.5' : '/';
-  await page.goto(lite, { waitUntil: 'load', timeout: 60_000 });
+  await page.goto(viewPath(lite), { waitUntil: 'load', timeout: 60_000 });
 
   const t0 = Date.now();
   let state: {
@@ -35,5 +36,7 @@ test('view: landing page loads and renders WebGL frame across browser engines', 
   await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}.png`), timeout: 120_000 });
 
   expect(state?.intro ?? -1, `WebGL scene reached ready() >= 1 (${JSON.stringify(state)})`).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('#hud button[data-view="0"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(state?.mode).toMatchObject({ room: 'lobby' });
   expect(errors, `errors in ${testInfo.project.name}`).toEqual([]);
 });

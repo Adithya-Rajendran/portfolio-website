@@ -1,5 +1,6 @@
 // End-to-end spec of the Library's drone: it brings a chosen volume, changes it for another and docks again
 // @ts-nocheck
+import { viewPath } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { ORIGIN, streamAbort } from '../helpers/kit.ts';
 
@@ -10,7 +11,7 @@ test("drone: the Library's drone brings a volume, changes it and docks", async (
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   p.on('requestfailed', (r) => streamAbort(r) || errors.push(r.url())); p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await p.goto(`${ORIGIN}/blog/`); await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 120000 }); await p.waitForTimeout(1500);
+  await p.goto(viewPath(`${ORIGIN}/blog/`)); await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 120000 }); await p.waitForTimeout(1500);
   const i = await p.evaluate(() => { const L = window.__lobby, i = L.picks.findIndex((q) => q.options); L.setFocus(L.picks[i]); return i; });
   console.log('terminal is pick', i, 'buttons', await p.$$eval('#ways button', (bs) => bs.map((x) => x.textContent)));
   const N = await p.evaluate(() => window.__lobby.volumes().length);

@@ -1,0 +1,185 @@
+{
+  "posts/dgx-spark-unified-memory-oom-hardening.md": {
+    "sha256": "3225486d54c36cec01f321709973b4a534c17614ae4c459a80029a8e35e2e97d",
+    "edits": [
+      "body",
+      "changelog",
+      "description",
+      "image",
+      "image_alt",
+      "next_reason",
+      "revised",
+      "tags",
+      "takeaways",
+      "title"
+    ]
+  },
+  "posts/kubernetes-on-the-nvidia-dgx-spark.md": {
+    "sha256": "88268f6f6dc138693bac6312845523ed0a8c6c72f5350d8d1201716a2070b07d",
+    "edits": [
+      "body",
+      "changelog",
+      "description",
+      "image",
+      "next_reason",
+      "revised",
+      "takeaways"
+    ]
+  },
+  "posts/my-homelab.md": {
+    "sha256": "0f8a0b9a8573267d47f6fb2170a6b9acc491be6eef33cefcaee03d362e0037ca",
+    "edits": [
+      "body",
+      "changelog",
+      "description",
+      "image",
+      "next_reason",
+      "revised",
+      "takeaways"
+    ]
+  },
+  "posts/running-gui-apps-in-lxc-containers.md": {
+    "sha256": "f03c193ba8f600fca7bbd3269e6146767b7f31dd2841b2d086bfbd374667d50d",
+    "edits": [
+      "body",
+      "changelog",
+      "description",
+      "image",
+      "next_reason",
+      "revised",
+      "takeaways"
+    ]
+  },
+  "profile.json": {
+    "sha256": "312edee61f885c2b5acf0a1a0845954a9abada16ccc51b2315ed6cf5bb3f0d2b",
+    "edits": [
+      "bio",
+      "contact_intro",
+      "contact_invitation",
+      "contact_links",
+      "contact_routes",
+      "current_curiosities",
+      "headline",
+      "introduction",
+      "projects_intro",
+      "seo_description",
+      "tagline",
+      "timeline",
+      "work_summary",
+      "writing_description"
+    ]
+  },
+  "projects/agentbox.md": {
+    "sha256": "ec1d36af9771574f7e517230e0fbb35d0339205d66f72a8147336e11e868137f",
+    "edits": [
+      "body",
+      "highlights",
+      "status_note",
+      "summary"
+    ]
+  },
+  "projects/driving-detection-evaluation.md": {
+    "sha256": "f7dfb6cbb47f768fa5cf02b58fd32ad6b9931b46ffbd617c2051050504d934ba",
+    "edits": [
+      "approach",
+      "body",
+      "highlights",
+      "outcome",
+      "problem",
+      "summary"
+    ]
+  },
+  "projects/gb10-memory-guard.md": {
+    "sha256": "0e36f68260de106629398bf87506927f68b254ad52a575685c0cae8f677a5ac3",
+    "edits": [
+      "body",
+      "highlights",
+      "status_note",
+      "summary"
+    ]
+  },
+  "projects/gmail-spam-filter.md": {
+    "sha256": "11e12bb488ca6ac9f089ac94fadb3502c82029823083c7a4c8a43d605e1388b9",
+    "edits": [
+      "body",
+      "highlights",
+      "lessons",
+      "next_steps",
+      "role",
+      "status_note",
+      "summary"
+    ]
+  },
+  "projects/homelab.md": {
+    "sha256": "dc47cd552c0e984877c04b584e27f9a6e6092216e46acb9d68fe94aca6aa37fb",
+    "edits": [
+      "approach",
+      "body",
+      "highlights",
+      "lessons",
+      "links",
+      "next_steps",
+      "outcome",
+      "problem",
+      "summary"
+    ]
+  },
+  "projects/juju-agent-mcps.md": {
+    "sha256": "37b3d97d0acbc195e0887cc3371340778c13e04afec4efc1bc72503db2944a12",
+    "edits": [
+      "body",
+      "highlights",
+      "status_note",
+      "summary"
+    ]
+  },
+  "projects/kubernetes-cluster.md": {
+    "sha256": "41d63acb8aa2208b4776e24e2bead9d6f0d5d3ed855860dfbad0d697fcc77b37",
+    "edits": [
+      "body",
+      "highlights",
+      "summary"
+    ]
+  },
+  "projects/local-coding-agent-benchmarks.md": {
+    "sha256": "d1681733ccc31139746b91d79a93232e6877e902ddb0d810623ef7269327bcf4",
+    "edits": [
+      "approach",
+      "body",
+      "cover_caption",
+      "highlights",
+      "problem",
+      "status_note",
+      "summary"
+    ]
+  },
+  "projects/personal-website.md": {
+    "sha256": "ab4b04c8ba3431e29f945e92b856e7c82b7104f13426733d241f282a29112de1",
+    "edits": [
+      "approach",
+      "body",
+      "highlights",
+      "links",
+      "name",
+      "outcome",
+      "parameters",
+      "problem",
+      "quiet",
+      "summary",
+      "technologies",
+      "title"
+    ]
+  },
+  "projects/robot-scene-memory.md": {
+    "sha256": "0d94da275fa879ff4592715a1927295b75db03387181c96aa91570dca76bb338",
+    "edits": [
+      "approach",
+      "body",
+      "cover_caption",
+      "highlights",
+      "problem",
+      "status_note",
+      "summary"
+    ]
+  }
+}

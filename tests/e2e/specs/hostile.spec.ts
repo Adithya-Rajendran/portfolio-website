@@ -1,4 +1,5 @@
 // End-to-end spec of the rooms when the published data is hostile or thin: no markup of the data runs, and every room loads
+import { viewPath } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 
 const BAD = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>{tminus}';
@@ -59,18 +60,21 @@ test.describe('hostile: the rooms with hostile or thin data', () => {
           Element.prototype.insertAdjacentHTML = function (this: Element, w: InsertPosition, v: string) { note(v); return adj.call(this, w, v); };
         });
         if (content) await p.route(/\/content\.json/, async (r) => { const res = await r.fetch(); return r.fulfill({ response: res, json: content(await res.json()) }); });
-        await p.goto(path + '?shot=hero');
+        await p.goto(viewPath(path + '?shot=hero'));
         const ok = await p.waitForFunction(() => (window as any).__lobby?.ready() >= 1 && !!document.querySelector('#loader.done'), undefined, { timeout: 150_000 }).then(() => true, () => false);
         await p.waitForTimeout(1200);
         const r = await p.evaluate(() => ({
           xss: (window as any).__xss ?? 0,
           sinks: (window as any).__sinks,
-          imgs: document.querySelectorAll('#hud img, #hud script, #inspectbar img').length,
+          media: Array.from(document.querySelectorAll('#hud :is(img, script), #inspectbar :is(img, script)'), (el) => ({
+            logo: el.matches('#hud .brand > img[alt=""]'), src: el.getAttribute('src'), handler: el.hasAttribute('onerror'),
+          })),
           sub: document.querySelector('.sub')?.textContent?.slice(0, 90),
           cta: document.querySelector('.hero .cta')?.textContent ?? null,
         }));
         expect(ok, `${name} ${path}: the room loads`).toBe(true);
-        expect([r.xss, r.imgs], `${name} ${path}: no markup of the data runs ${JSON.stringify(r)}`).toEqual([0, 0]);
+        expect([r.xss, r.sinks], `${name} ${path}: data stays out of markup`).toEqual([0, []]);
+        expect(r.media, `${name} ${path}: only the static station logo`).toEqual([{ logo: true, src: '/arcadia.svg', handler: false }]);
         expect(errs, `${name} ${path}`).toEqual([]);
         if (content) {
           await p.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });

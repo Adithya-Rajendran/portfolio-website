@@ -34,7 +34,8 @@ Use this guide to run [the Playwright tests](../reference/e2e-files.md) on a loc
 
 - To run the tests one time, use Playwright without `run.mjs`:
   ```sh
-  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep-invert @timing
+  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep-invert '@timing|@engines'
+  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep @engines --workers=1
   pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep @timing --workers=1
   ```
 

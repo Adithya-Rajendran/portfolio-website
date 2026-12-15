@@ -82,7 +82,7 @@ describe('the agent bridge', () => {
     const things = snap.find((c) => c.component === 'scene-picks');
     expect(things).toMatchObject({ label: 'Room things' });
     expect(things?.actions).toEqual(expect.arrayContaining(['inspect', 'read']));
-    expect(things?.items).toEqual([{ value: 'door', label: 'ATRIUM: ENTER' }, { value: 'log', label: 'CAPTAIN LOG: READ' }]);
+    expect(things?.items).toEqual([{ value: 'door', label: 'ATRIUM: ENTER' }, { value: 'log', label: 'All notes · CAPTAIN LOG: READ' }]);
   });
 
   it('gives the element of the station no role and no name, so a screen reader does not meet it', async () => {

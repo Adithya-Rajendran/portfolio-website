@@ -1,0 +1,367 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="1024" viewBox="0 0 1536 1024">
+  <title>Adithya Rajendran • A notebook on robot perception</title>
+  <desc>Left, a book blocks a fixed camera’s view of a mug in the first scene-memory pilot. Right, a side elevation of the camera arm and chess clock in Arcadia’s Fabrication Bay illustrates the question of where to look next.</desc>
+  <defs>
+    <style>
+      text {fill:#0c2231}
+      .folio {font-family:'Liberation Mono',monospace;font-size:32px;font-weight:bold;fill:#9a3823}
+      .owner {font-family:'Liberation Mono',monospace;font-size:43px;font-weight:bold}
+      .title {font-family:'Liberation Serif',serif;font-size:87px;font-weight:bold;stroke:#0c2231;stroke-width:1.4;stroke-linejoin:round}
+      .prose {font-family:'Liberation Serif',serif;font-size:43px;font-style:italic;font-weight:bold;stroke:#0c2231;stroke-width:.75}
+      .caption {font-family:'Liberation Sans Narrow',sans-serif;font-weight:bold;font-size:36px}
+      .copper {fill:#95301d}
+      .pen {fill:none;stroke:#95301d;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+      .ink {stroke:#0c2231;stroke-linecap:round;stroke-linejoin:round;stroke-width:4.6;fill:#f5ecd5}
+      .thin {stroke:#0c2231;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+      .guide {fill:none;stroke:#395867;stroke-width:1.65;stroke-linecap:round}
+    </style>
+    <!-- The page grid is faint under the drawings. The cloth bookmark occupies x=800…898. -->
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M0 1H36M1 0V36" stroke="#55818d" stroke-width="1.5" opacity=".12"/>
+    </pattern>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" stroke="#0c2231" stroke-width="2.4"/>
+    </pattern>
+    <pattern id="fine" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M-2 4L2 8M-2 -2L8 8M4 -2L8 2" stroke="#0c2231" stroke-width="1.35"/>
+    </pattern>
+    <pattern id="cloth" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M-2 2L2 -2M-2 10L10 -2M6 10L10 6" stroke="#9a3823" stroke-width="2.4"/>
+    </pattern>
+    <g id="rules">
+      <path d="M0 103H610M0 892H610" stroke="#0c2231" stroke-width="3.8"/>
+      <path d="M0 110H610M0 899H610" stroke="#0c2231" stroke-width="1.4"/>
+      <path d="M0 106H56M0 895H56" stroke="#95301d" stroke-width="10"/>
+    </g>
+    <!-- Running heads, a six-blade iris and the forward view down the Arcadia spine. -->
+    <g id="iris" fill="#0c2231">
+      <circle r="26" fill="#0c2231"/>
+      <path d="M-10 -6L0 -12L10 -6V6L0 12L-10 6Z" fill="#ecdfc3"/>
+      <path id="blade" d="M-10 -4L-10 -25" stroke="#ecdfc3" stroke-width="2.6"/>
+      <use xlink:href="#blade" transform="rotate(60)"/>
+      <use xlink:href="#blade" transform="rotate(120)"/>
+      <use xlink:href="#blade" transform="rotate(180)"/>
+      <use xlink:href="#blade" transform="rotate(240)"/>
+      <use xlink:href="#blade" transform="rotate(300)"/>
+      <circle r="31" stroke="#0c2231" stroke-width="3" fill="none"/>
+    </g>
+    <g id="station" stroke="#0c2231" stroke-linecap="round" fill="none">
+      <circle r="28" stroke-width="4"/>
+      <circle r="22.7" stroke-width="1.8"/>
+      <path id="spoke" d="M0 -6V-26" stroke-width="5"/>
+      <use xlink:href="#spoke" transform="rotate(120)"/>
+      <use xlink:href="#spoke" transform="rotate(240)"/>
+      <path d="M-23 -13L23 13M0 27V-5M23 -13L-5 3" stroke-width="2.4"/>
+      <circle r="7.5" fill="#0c2231"/>
+      <circle r="3" stroke="none" fill="#f5ecd5"/>
+      <circle cx="0" cy="-27" r="4.5" fill="#0c2231"/>
+      <circle cx="23.4" cy="13.5" r="4.5" fill="#0c2231"/>
+      <circle cx="-23.4" cy="13.5" r="7" stroke="#f5ecd5" stroke-width="2.4" fill="#95301d"/>
+    </g>
+    <g id="cross" stroke="#395867" stroke-width="1.7" fill="none">
+      <path d="M-13 0H13M0 -13V13"/>
+      <circle r="5"/>
+    </g>
+    <!-- Camera. The optical axis is foreshortened in the axonometric view. -->
+    <g id="ring">
+      <path d="M0 -47A24.4 47 0 0 1 0 47H12A24.4 47 0 0 0 12 -47Z" fill="#0c2231" stroke="#0c2231" stroke-width="2.4"/>
+      <path d="M2 -45A23.6 45 0 0 1 2 45M9 -45A23.6 45 0 0 1 9 45" fill="none" stroke="#f5ecd5" stroke-width="2.2"/>
+    </g>
+    <g id="bolt">
+      <circle r="5.5" fill="#f5ecd5" stroke="#0c2231" stroke-width="2"/>
+      <path d="M-2.7 1.6L2.7 -1.6" stroke="#0c2231" stroke-width="2"/>
+    </g>
+    <g id="focus-barrel" stroke="#0c2231" stroke-linejoin="round" stroke-width="3.4">
+      <path d="M5 -49H48L65 -41H106A21.5 41 0 0 1 106 41H65L48 49H5Z" fill="#f5ecd5"/>
+      <path d="M22 -49H49L64 -41H106A21 41 0 0 1 125 -18Q117 -30 103 -29H20Z" fill="#fff9e6" stroke="none"/>
+      <path d="M12 8H126Q125 30 106 41H64L48 49H12Z" fill="url(#fine)" stroke="none"/>
+      <path d="M11 26H122Q116 41 106 41H64L48 49H11Z" stroke="none" fill="#0c2231"/>
+      <path d="M62 -42A22 42 0 0 1 62 42H76A22 42 0 0 0 76 -42Z" fill="#95301d" stroke-width="1.4"/>
+      <path d="M5 -21H114M6 -16H52M83 -16H111M4 2H123M12 23H120" fill="none" stroke-width="1.65"/>
+      <path d="M48 -49A25.5 49 0 0 1 48 49M80 -41A21.5 41 0 0 1 80 41M87 -41A21.5 41 0 0 1 87 41M94 -41A21.5 41 0 0 1 94 41" fill="none" stroke-width="2.6"/>
+      <use xlink:href="#ring" transform="translate(103) scale(.94)"/>
+      <use xlink:href="#ring" transform="translate(23) scale(1.15)"/>
+      <path d="M47 -27H60M41 -37H56M38 -45H49M51 -9H63M52 10H63M50 17H61M45 34H56" stroke="#f5ecd5" stroke-width="1.7"/>
+    </g>
+    <g id="camera">
+      <path d="M105 611L132 601L172 628L140 645L104 624Z" fill="#0c2231" stroke="#0c2231" stroke-width="3.2"/>
+      <path d="M79 616L116 601L176 640L139 656Z" fill="#f5ecd5" stroke="#0c2231" stroke-width="3.5"/>
+      <path d="M79 616L139 656L176 640V650L139 666L79 626Z" fill="#0c2231" stroke="#0c2231" stroke-width="2.8"/>
+      <path d="M139 656V663M143 658L174 645" stroke="#f5ecd5" stroke-width="1.6"/>
+      <path d="M110 598L128 591L148 613V632L132 640L110 627Z" fill="#0c2231" stroke="#0c2231" stroke-width="3"/>
+      <use xlink:href="#focus-barrel" transform="translate(122 578) rotate(-22.45)"/>
+      <g transform="matrix(.616 .418 0 .848 122 578)" stroke="#0c2231" stroke-width="4.6" stroke-linejoin="round">
+        <path d="M-72 -63L-38 -93H106V33L72 63L-72 58Z" fill="#efe3c5"/>
+        <path d="M72 -63L106 -93V33L72 63Z" fill="url(#hatch)"/>
+        <path d="M-50 -63L-19 -92M-39 -63L-8 -92M-28 -63L3 -92M-17 -63L14 -92M-6 -63L25 -92M5 -63L36 -92M16 -63L47 -92M27 -63L58 -92M38 -63L69 -92M49 -63L80 -92" stroke-width="1.9"/>
+        <path d="M-58 -80H86L94 -72V42L84 54H-58Z" fill="#95301d"/>
+        <rect x="-72" y="-63" width="144" height="126" rx="8" fill="#0c2231"/>
+        <path d="M-59 -56H53M-59 55H53M62 -38V39M-62 -38V39M-31 -22L-47 -38H-36M-30 -13L-47 -30M-30 -6L-50 -26M32 -9H50V22H30M35 4H49M-32 9H-46V26H-30M-16 21V44H-25M-4 22V51M8 21V32L26 49H39M17 25L42 43M-30 32L-44 45" stroke="#f5ecd5" fill="none" stroke-width="2.6"/>
+        <path d="M-24 -20H24V21H-24Z" fill="#f5ecd5"/>
+        <path d="M-13 -10H13V12H-13Z" fill="#95301d" stroke-width="2"/>
+        <path d="M-24 -37H27M-21 -29H24" stroke="#f5ecd5" stroke-width="4" stroke-dasharray="4 4"/>
+        <use xlink:href="#bolt" x="-55" y="-47"/>
+        <use xlink:href="#bolt" x="55" y="-47"/>
+        <use xlink:href="#bolt" x="-55" y="47"/>
+        <use xlink:href="#bolt" x="55" y="47"/>
+      </g>
+    </g>
+    <!-- Behind the book, a porcelain mug with a rolled rim and a narrow foot. -->
+    <g id="mug" class="ink">
+      <path d="M56 -19C105 -73 140 -32 126 26C119 55 85 71 57 77L51 57C93 45 102 34 108 7C113 -17 102 -42 72 0Z" fill="#0c2231"/>
+      <path d="M67 -21C107 -70 139 -31 124 23C119 42 101 59 78 64L75 53Q110 40 114 11C122 -25 102 -50 72 -6Z" fill="#f5ecd5" stroke-width="2.7"/>
+      <path d="M111 -38Q124 -15 117 9M85 56Q116 46 120 19" stroke-width="1.7" fill="none"/>
+      <ellipse cy="67" rx="65" ry="31" fill="#0c2231"/>
+      <path d="M-78 -64L-71 53C-70 108 70 108 71 53L78 -64Z" fill="#fff8e4" stroke-width="4"/>
+      <path d="M-78 -60Q-69 -42 -56 -38L-47 71Q-73 67 -71 40Z" fill="url(#fine)" stroke="none"/>
+      <path d="M27 -27L25 64Q-9 84 -61 62C-38 97 68 98 71 52L78 -59Q66 -34 27 -27Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M53 -37L49 57Q43 76 0 83C48 84 70 72 71 51L78 -61Z" fill="#0c2231" stroke-width="1.5"/>
+      <path d="M65 -45L61 16M60 26L59 42" stroke="#f5ecd5" stroke-width="3"/>
+      <path d="M-74 -39C-54 -2 37 2 70 -35M-73 47C-63 84 50 94 70 50M-64 45C-56 66 -19 72 -2 70M-43 -15L-42 18M-40 28V47" fill="none" stroke-width="1.7"/>
+      <ellipse cy="-64" rx="78" ry="41" fill="#fff8e4" stroke-width="4.5"/>
+      <ellipse cy="-64" rx="68" ry="32.5" fill="#0c2231"/>
+      <path d="M-54 -45C-39 -79 44 -81 65 -61C57 -31 -22 -22 -54 -45Z" fill="#f5ecd5" stroke-width="1.6"/>
+      <path d="M-54 -45C-39 -79 44 -81 65 -61C57 -31 -22 -22 -54 -45Z" fill="url(#hatch)" stroke-width="1.6"/>
+      <path d="M-46 -83C-30 -92 -7 -94 6 -93M-67 -64Q-63 -75 -53 -79" stroke="#f5ecd5" stroke-width="1.9" fill="none"/>
+    </g>
+    <!-- Clothbound book. Its broad face is perpendicular to the optical axis. -->
+    <g id="book" stroke="#0c2231" stroke-width="3.5" stroke-linejoin="round">
+      <path d="M304 494L334 482L469 573L440 586Z" fill="#0c2231"/>
+      <path d="M332 242L468 334V574L332 482Z" fill="#95301d"/>
+      <path d="M305 256L331 246L463 335V574L438 584Z" fill="#fff8e4"/>
+      <path d="M445 344V579M454 342V574M458 361V499M449 501V541M449 553V569M461 473V555M449 344V414M449 437V476M317 255L448 344M325 253L457 342M375 283L403 302" stroke-width="1.4"/>
+      <path d="M309 260L334 250L464 338M438 354L465 343M443 562L464 554" fill="none" stroke-width="2.1"/>
+      <path d="M301 261Q300 249 313 246L335 239L341 245L317 255Z" fill="#95301d"/>
+      <g transform="matrix(.616 .418 0 .848 303 252)">
+        <path d="M0 0H222V285H0Q-5 285 -5 276V8Q-5 0 0 0Z" fill="#ba5536" stroke-width="6"/>
+        <path d="M18 0V285M29 0V285M211 0V285M28 15H210M28 268H209" fill="none" stroke="#792e20" stroke-width="2.4"/>
+        <path d="M3 9V275M24 7V277M33 9H211M33 275H211" stroke="#f5cb94" stroke-width="2.6"/>
+        <path d="M82 1H157V283H82Z" fill="#0c2231" stroke-width="3"/>
+        <path d="M89 3V281M151 3V281M83 25H157M83 34H157M83 97H157M83 106H157M83 240H157M83 249H157" fill="none" stroke="#f5cb94" stroke-width="2.2"/>
+        <path d="M118 45L139 65L118 86L97 65ZM118 53L129 65L118 77L107 65Z" fill="#f5cb94" fill-rule="evenodd" stroke="none"/>
+        <path d="M36 52V181M202 129V232M40 246H76" stroke="#efae77" stroke-width="1.8"/>
+        <path d="M-4 0H222V285H-4Z" fill="none" stroke-width="4"/>
+      </g>
+    </g>
+    <!-- For the station study, +X is to the left and +Z up. One metre is 250 units.
+         Shoulder (0,.42), elbow (.34,1.33), forearm (1.11,1.68), wrist (1.46,1.31). -->
+    <g id="casting" stroke="#0c2231" stroke-linecap="round" stroke-linejoin="round" stroke-width="5.2" fill="#fff8e4">
+      <path d="M6 -31L37 -40L57 -33L195 -26L212 -31L234 -28V28L212 31L195 26L57 33L37 40L6 31Z"/>
+      <path d="M12 -32L38 -39L57 -32L195 -25L214 -30L226 -20L194 -13L62 -18L53 -9L23 -7Z" stroke="none" fill="#0c2231"/>
+      <path d="M44 -20L207 -11L201 -3L64 -5Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M44 -5L201 -1M42 21L201 17M47 27L198 21" fill="none" stroke-width="2"/>
+      <path d="M86 8L160 7L164 13L86 16Z" fill="#0c2231" stroke-width="1.6"/>
+      <path d="M102 9L104 14M111 9L113 14M120 9L122 14" stroke="#f5ecd5" stroke-width="2.7"/>
+      <path d="M56 -33V33M192 -26V26M201 -27V27" stroke-width="4"/>
+      <path d="M64 -34H72V34H64ZM158 -29H167V29H158Z" fill="#0c2231" stroke-width="2.5"/>
+      <path d="M76 -32H84V33H76ZM171 -28H189V28H171Z" fill="#ae4022" stroke-width="1.8"/>
+      <path d="M82 -21V24M181 11V25" stroke="#f5cd92" stroke-width="1.8"/>
+    </g>
+    <g id="bearing" stroke="#0c2231" stroke-width="4.4">
+      <circle r="40" fill="#0c2231"/>
+      <circle r="34.8" fill="#fff7dc" stroke-width="1.8"/>
+      <circle r="31.5" fill="none" stroke-width="1.2"/>
+      <circle r="21" fill="#0c2231" stroke-width="3"/>
+      <circle r="15.3" fill="none" stroke="#d76c42" stroke-width="4.8"/>
+      <circle r="9" fill="#fff7dc" stroke-width="2"/>
+      <circle r="3.6" fill="#0c2231" stroke="none"/>
+      <g stroke="none" fill="#0c2231">
+        <g id="joint-bolts">
+          <path d="M-4 -28L0 -32L4 -28L2 -24H-2Z"/>
+          <path d="M-4 28L0 32L4 28L2 24H-2Z"/>
+        </g>
+        <use xlink:href="#joint-bolts" transform="rotate(45)"/>
+        <use xlink:href="#joint-bolts" transform="rotate(90)"/>
+        <use xlink:href="#joint-bolts" transform="rotate(135)"/>
+      </g>
+    </g>
+    <g id="pedestal" transform="translate(1375 696)" stroke="#0c2231" stroke-width="4.6" stroke-linejoin="round" fill="#fff8e4">
+      <path d="M-87.5 0V-12L-75 -15L-66 -35V-47.5H-57.5V-52.5L-63.5 -55L-51 -97.5H51L63.5 -55L57.5 -52.5V-47.5H66V-35L75 -15L87.5 -12V0Z"/>
+      <path d="M-82 -13H82V0H-82ZM-66 -47H66V-36H-66ZM-61 -57L-51 -97H-31L-38 -57Z" fill="#0c2231" stroke-width="2.4"/>
+      <path d="M-54 -37H-32L-39 -14H-73L-65 -34ZM-28 -54L-25 -91H-3V-54ZM42 -56L39 -93H49L60 -56Z" fill="url(#hatch)" stroke="none"/>
+      <path d="M-65 -35H66M-63 -55H63M-59 -64H58M-60 -59H60M-69 -26H69M-74 -16H74" fill="none" stroke-width="2.6"/>
+      <path d="M-64 -22H63M-53 -60H53" stroke="#95301d" stroke-width="5"/>
+      <path d="M-81 -9H83M-53 -43H16M46 -43H57" stroke="#f5ecd5" stroke-width="2.4"/>
+      <path d="M-83 -13V-19H-77V-13M77 -13V-19H83V-13M-59 -14V-19H-53V-14M-4 -14V-19H4V-14M53 -14V-19H59V-14" fill="#0c2231" stroke-width="3"/>
+    </g>
+    <g id="imager" transform="translate(1010 368.5)" stroke="#0c2231" stroke-linejoin="round" stroke-width="3.7">
+      <path d="M-3 3Q-34 8 -29 39Q-28 56 -15 53" stroke-width="7" fill="none"/>
+      <path d="M-4 3Q-34 8 -30 39Q-29 54 -15 53" stroke-width="2.7" stroke="#bc5739" fill="none"/>
+      <path d="M-16 15H16V35H-16ZM-10 35H10V52H-10Z" fill="#fff8e4"/>
+      <path d="M-15 29H16M-8 41H9" stroke-width="5"/>
+      <path d="M-23 51H23V66H-23Z" fill="#0c2231"/>
+      <path d="M-20 55H19M-18 61H-12M-8 61H-3M10 61H18" stroke="#f5ecd5" stroke-width="2"/>
+      <path d="M-11 66H11V79H-11Z" fill="#0c2231"/>
+      <path d="M-10 73H10" stroke="#d76c42" stroke-width="4"/>
+      <path d="M-8 79Q0 86 8 79" fill="#fff8e4" stroke-width="2.6"/>
+    </g>
+    <g id="watch-face" stroke="#0c2231" stroke-linecap="round">
+      <circle r="26.5" fill="#0c2231" stroke-width="2.8"/>
+      <circle r="22.5" fill="#fff8e4"/>
+      <g stroke-width="2">
+        <path id="seconds" d="M0 -20V-17M0 20V17M20 0H17M-20 0H-17"/>
+        <use xlink:href="#seconds" transform="rotate(30)"/>
+        <use xlink:href="#seconds" transform="rotate(60)"/>
+      </g>
+      <path d="M0 -20V-16.5" stroke="#95301d" stroke-width="4"/>
+    </g>
+    <g id="clock" transform="translate(1137 581.75)" stroke="#0c2231" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-41 32H-16V39H-41ZM16 32H41V39H16Z" fill="#0c2231" stroke-width="2.5"/>
+      <path d="M-36 -32V-39H-22V-32M22 -32V-42H36V-32" fill="#0c2231" stroke-width="2"/>
+      <path d="M-39 -39H-19M19 -43H39" stroke-width="5"/>
+      <rect x="-61" y="-32.75" width="122" height="68.75" rx="7" stroke-width="3.8" fill="#b14c2f"/>
+      <use xlink:href="#watch-face" x="-29"/>
+      <use xlink:href="#watch-face" x="29"/>
+      <path d="M-32.5 -18.5L-29 0L-41.5 -4.5M32.5 -18.5L29 0L16.5 4.5" stroke-width="3.8" fill="none"/>
+      <circle cx="-29" r="3" fill="#95301d"/>
+      <circle cx="29" r="3" fill="#95301d"/>
+      <path d="M-57 30H56M-57 19V27M57 19V27" stroke="#f5cd92" stroke-width="1.5"/>
+    </g>
+    <g id="test-stand" stroke="#0c2231" stroke-width="3.8" stroke-linejoin="round" fill="#fff8e4">
+      <path d="M1079 695H1094V640H1079ZM1275 695H1288V640H1275Z"/>
+      <path d="M1083 643V696M1279 643V696" stroke-width="7"/>
+      <path d="M1075 693H1098M1272 693H1290" stroke-width="6"/>
+      <rect x="1053" y="620.75" width="244" height="19.75" rx="5"/>
+      <path d="M1054 630H1295V640H1054Z" fill="url(#hatch)" stroke-width="2"/>
+      <path d="M1061 625.5H1120M1143 625.5H1290" stroke-width="1.8"/>
+      <use xlink:href="#clock"/>
+      <g stroke-width="3">
+        <path d="M1222 515H1240V620H1222ZM1263 526H1281V620H1263Z" fill="#0c2231"/>
+        <path d="M1242.5 507H1260.5V620H1242.5Z" fill="#ac442b"/>
+        <path d="M1225 537H1237M1225 543H1237M1246 528H1257M1246 534H1257M1266 549H1278M1266 555H1278" stroke="#f2c485" stroke-width="3.1"/>
+        <path d="M1227 601H1235M1227 595H1235M1227 589H1235M1248 601H1256M1248 595H1256M1268 601H1276" stroke="#f5ecd5" stroke-width="2.5"/>
+      </g>
+      <path d="M1054 688V659L1060 653H1108L1114 659V688L1105 695H1062Z" fill="#b14c2f" stroke-width="3"/>
+      <path d="M1055 662H1113M1055 686H1113M1065 662V686M1071 663V677" stroke-width="2"/>
+      <path d="M1089 663V686M1095 663V686" stroke="#f8ce96" stroke-width="2"/>
+    </g>
+    <g id="arm">
+      <!-- Construction arcs use the successive joint centres and link lengths. -->
+      <g class="guide" opacity=".72">
+        <path d="M1133.42 616A242.86 242.86 0 0 1 1475 369.68M1078.87 375A211.45 211.45 0 0 1 1125.19 231M970.17 276A127.33 127.33 0 0 0 1119 401.5" stroke-dasharray="10 6 2 6"/>
+        <path d="M934 276H1218M1010 248V729M1097.5 232V374M925 368.5H1096M1290 262V491M1212 363.5H1468M1375 285V734M1196 591H1473M1036 620.75H1384M1053 540V703M1297 490V694M1137 501V681M1060 581.75H1211" stroke-dasharray="21 6 3 6"/>
+        <path d="M953 309L1098 276L1206 247M1107 247L1085 312M1400 658L1258 278M990 389L1137 234M1030 245L1341 387"/>
+        <path d="M1010 398V465M1375 659V729" stroke-width="2.6"/>
+        <use xlink:href="#cross" x="1010" y="276"/>
+        <use xlink:href="#cross" x="1290" y="276"/>
+        <use xlink:href="#cross" x="1375" y="363.5"/>
+        <use xlink:href="#cross" x="1375" y="276"/>
+      </g>
+      <path d="M1027 697H1473L1457 710H1027Z" fill="url(#hatch)"/>
+      <path d="M953 697H1475" stroke="#0c2231" stroke-width="4.5"/>
+      <use xlink:href="#pedestal"/>
+      <use xlink:href="#test-stand"/>
+      <use xlink:href="#imager"/>
+      <use xlink:href="#casting" transform="translate(1375 591) rotate(-110.487) scale(1.01192 1.03125)"/>
+      <use xlink:href="#casting" transform="translate(1290 363.5) rotate(-155.55605) scale(.88106 .8625)"/>
+      <use xlink:href="#casting" transform="translate(1097.5 276) rotate(133.40886) scale(.53053 .58125)"/>
+      <!-- Paired cables and harness clips. -->
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path id="loom" d="M1388 587Q1366 499 1310 360C1295 323 1274 318 1247 307L1111 257Q1090 249 1075 272L1007 360" stroke="#0c2231" stroke-width="14"/>
+        <path d="M1390 587Q1368 499 1312 360C1297 323 1276 318 1249 307L1113 257Q1092 249 1077 272L1009 360" stroke="#de7240" stroke-width="4.8"/>
+        <path d="M1385 587Q1363 499 1307 360C1292 323 1271 318 1244 307L1108 257Q1087 249 1072 272L1004 360" stroke="#f5ecd5" stroke-width="2.1"/>
+        <path d="M1359 530L1382 521M1318 427L1341 418M1244 316L1252 297M1152 283L1161 263M1031 306L1048 318" stroke="#0c2231" stroke-width="7.5"/>
+      </g>
+      <use xlink:href="#bearing" transform="translate(1375 591) scale(1.0875)"/>
+      <use xlink:href="#bearing" transform="translate(1290 363.5) scale(.9375)"/>
+      <use xlink:href="#bearing" transform="translate(1097.5 276) scale(.69375)"/>
+      <use xlink:href="#bearing" transform="translate(1010 368.5) scale(.48125)"/>
+      <!-- Witness lines locate the optical axis relative to the pedestal. -->
+      <path d="M1010 708V738M1375 708V738M1010 724H1123M1261 724H1375" class="thin"/>
+      <path d="M1010 724L1028 720V728ZM1375 724L1357 720V728Z" fill="#0c2231"/>
+      <text x="1192.5" y="733" text-anchor="middle" font-family="Liberation Mono,monospace" font-weight="bold" font-size="29">1.46 m</text>
+      <g class="pen">
+        <!-- Camera and clock. -->
+        <g transform="translate(1091 449) rotate(-4.5) skewX(-10) scale(1.08)">
+          <path d="M18 -18C13 -27 1 -20 2 -8Q2 4 17 -4M41 -17C36 -26 24 -21 24 -6C24 6 35 -2 41 -18L41 -1M52 -21L51 -1Q60 -34 65 -16L65 -2Q75 -33 79 -16L79 -1M88 -9Q107 -13 100 -20Q92 -23 88 -10Q84 4 101 -1M111 -21L110 0Q112 -22 124 -20M149 -17C144 -26 132 -21 132 -6C132 6 143 -2 149 -18L150 -1"/>
+        </g>
+        <path d="M1070 434Q1057 425 1030 441L1048 441M1030 441L1038 427"/>
+        <g transform="translate(919 565) rotate(-7) skewX(-10) scale(1.18)">
+          <path d="M18 -18C13 -27 1 -20 2 -8Q2 4 17 -4M29 -37L27 -6Q27 1 32 0M49 -21Q41 -22 40 -9Q40 7 53 -3Q61 -22 49 -21M78 -18C73 -27 61 -20 62 -8Q62 4 77 -4M87 -37L86 -1M103 -22L87 -9L103 -2"/>
+        </g>
+        <path d="M975 577Q1007 609 1062 581L1041 580M1062 581L1050 599"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="1536" height="1024" fill="#ecdfc3"/>
+  <rect width="1536" height="1024" fill="url(#grid)"/>
+  <g id="pilot">
+    <use xlink:href="#rules" transform="translate(62) scale(1.03 1)"/>
+    <use xlink:href="#iris" transform="translate(94 62) scale(.89)"/>
+    <text class="owner" x="149" y="77">ADITHYA RAJENDRAN</text>
+    <text class="folio" x="687" y="76" text-anchor="end">18</text>
+    <text class="title" x="59" y="203">Hidden or gone?</text>
+    <path d="M465 231Q562 215 674 223Q570 223 492 234L464 236Z" fill="#95301d"/>
+    <g id="shelf-study">
+      <!-- The optical axis and the shelf surface project along (1,−.414) and (1,.679). -->
+      <g class="guide" opacity=".64">
+        <path d="M57 613L556 407M90 635L589 429M125 659L624 453M160 682L659 476M209 700L690 501M297 691L680 533"/>
+        <path d="M65 586L223 693M129 560L288 667M193 533L352 641M257 507L416 614M321 480L480 588M385 454L544 561M449 428L608 535M513 401L672 509"/>
+        <path d="M60 571L219 679L687 485M283 239L488 378M282 485L459 605M277 263L356 230M410 357L495 322M407 599L484 567" stroke-width="2.4"/>
+        <path d="M555 271V522M298 232V526M471 309V598M437 306V625M215 481V698M93 469V635" stroke-dasharray="11 6 2 6"/>
+        <ellipse cx="555" cy="467" rx="78" ry="41"/>
+        <use xlink:href="#cross" x="298" y="263"/>
+        <use xlink:href="#cross" x="555" y="467"/>
+      </g>
+      <path d="M79 623L171 594L226 635L139 669ZM303 498L343 484L501 558L440 592ZM494 483Q521 510 582 494L661 459L617 439L532 441Z" fill="url(#hatch)"/>
+      <path d="M249 528L506 303L604 368V498L506 432Z" fill="#d99052" opacity=".24"/>
+      <use xlink:href="#mug" transform="translate(555 401)"/>
+      <use xlink:href="#book"/>
+      <!-- A solid cone to the near cover, dashed continuations to the remembered target. -->
+      <path d="M238 530L346 440L387 468V523L346 496Z" fill="#d87744" opacity=".34"/>
+      <path d="M238 530L346 440L387 468V523L346 496Z" stroke="#fff8e4" stroke-width="7" fill="none"/>
+      <path d="M238 530L346 440L387 468V523L346 496ZM238 530L387 468M238 530L346 496" stroke="#95301d" stroke-width="3.5" fill="none"/>
+      <path d="M346 440L506 303M387 468L604 368M387 523L604 498M346 496L506 432" stroke="#fff8e4" stroke-width="5" opacity=".85" fill="none"/>
+      <path d="M346 440L506 303M387 468L604 368M387 523L604 498M346 496L506 432" stroke="#95301d" stroke-width="2.9" stroke-dasharray="10 6" fill="none"/>
+      <g fill="#95301d" stroke="#fff8e4" stroke-width="2">
+        <circle cx="346" cy="440" r="5.6"/><circle cx="387" cy="468" r="5.6"/>
+        <circle cx="387" cy="523" r="5.6"/><circle cx="346" cy="496" r="5.6"/>
+      </g>
+      <use xlink:href="#camera"/>
+      <g class="pen">
+        <!-- Lower case ink annotations: fixed view, mug, book. -->
+        <g transform="translate(82 332) rotate(-6) skewX(-10) scale(.98)">
+          <path d="M19 -32Q15 -43 8 -35Q5 -30 6 -13L7 7Q5 12 1 11M-1 -18L14 -19M21 -20Q17 -5 21 0M21 -30L22 -31M31 -20L46 0M45 -20L29 0M54 -9Q74 -12 65 -20Q55 -23 52 -9Q50 5 67 -2M90 -17Q82 -24 76 -13Q69 1 81 0Q91 -1 92 -35Q90 -9 91 0"/>
+          <path d="M114 -20Q115 -10 117 0Q126 -9 129 -20M138 -20Q134 -7 139 -1M139 -30L140 -31M148 -9Q167 -13 160 -20Q152 -23 148 -10Q144 4 161 -1M169 -20L173 0L181 -16L187 0Q195 -9 195 -21"/>
+        </g>
+        <path d="M169 349Q126 387 132 486L120 464M132 486L142 463"/>
+        <g transform="translate(584 270) rotate(-5) skewX(-10)">
+          <path d="M2 -22L2 -1Q10 -34 15 -17L15 -1Q25 -33 29 -16L29 -2M40 -22Q33 8 46 -3Q55 -10 53 -22L54 -1M81 -18Q71 -28 65 -13C59 3 74 1 81 -16Q84 9 76 14Q67 19 63 12"/>
+        </g>
+        <path d="M568 259Q527 254 518 283L514 271M518 283L532 274"/>
+        <g transform="translate(531 622) rotate(-5) skewX(-10) scale(1.16)">
+          <path d="M5 -38L2 -2Q4 -21 15 -21C25 -21 20 4 5 -1M36 -21Q28 -22 27 -9Q27 7 40 -3Q48 -22 36 -21M62 -21Q54 -22 53 -9Q53 7 66 -3Q74 -22 62 -21M80 -37L79 -1M96 -22L80 -9L96 -2"/>
+        </g>
+        <path d="M507 617Q462 631 436 595L441 614M436 595L456 604"/>
+      </g>
+    </g>
+    <text class="prose" x="63" y="796">Twice my verifier said “missing”</text>
+    <text class="prose" x="63" y="852">when a book blocked the view.</text>
+    <path d="M476 811Q571 801 649 810L620 813Q559 809 491 816Z" fill="#95301d"/>
+    <g class="caption" transform="translate(64 960)">
+      <text class="caption copper" x="0">PILOT</text>
+      <text class="caption" x="125">1 view</text>
+      <circle cx="242" cy="-11" r="4.5" fill="#95301d"/>
+      <text class="caption" x="266">4 targets</text>
+      <circle cx="417" cy="-11" r="4.5" fill="#95301d"/>
+      <text class="caption" x="443">12 images</text>
+    </g>
+  </g>
+  <g id="concept">
+    <use xlink:href="#rules" transform="translate(901) scale(.94 1)"/>
+    <use xlink:href="#station" transform="translate(932 62) scale(.94)"/>
+    <text class="owner" x="984" y="77">ARCADIA STATION</text>
+    <text class="folio" x="1472" y="76" text-anchor="end">19</text>
+    <text class="title" x="904" y="203" style="font-size:103px">Look again.</text>
+    <path d="M1175 234Q1270 221 1416 220Q1301 228 1206 237L1172 238Z" fill="#95301d"/>
+    <use xlink:href="#arm"/>
+    <text class="prose" x="910" y="796">If I get one more view, where</text>
+    <text class="prose" x="910" y="852">should I put the camera?</text>
+    <g class="caption" transform="translate(913 960)">
+      <text class="caption copper">A02</text>
+      <text class="caption" x="87">Fabrication Bay</text>
+      <circle cx="332" cy="-11" r="4.5" fill="#95301d"/>
+      <text class="caption" x="358">Clock model</text>
+    </g>
+  </g>
+</svg>

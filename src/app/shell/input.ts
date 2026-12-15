@@ -74,21 +74,54 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
     return () => { ac.abort(); clearTimeout(idle); canvas.classList.remove('turns'); hand = null; swept = false; };
   }
 
+  let orbit: { id: number; x: number; y: number; moved: boolean } | null = null;
+  function endOrbit() {
+    if (orbit?.moved) swept = true;
+    orbit = null;
+    canvas.classList.remove('revolving');
+  }
+  station.focused.subscribe((pick) => {
+    endOrbit();
+    canvas.classList.toggle('rotatable', !!pick?.rotatable);
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button || !can.tap() || !station.focused.get()?.rotatable) return;
+    swept = false;
+    orbit = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!orbit || e.pointerId !== orbit.id) return;
+    if (!e.buttons || !can.tap()) return endOrbit();
+    const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+    if (!orbit.moved) {
+      if (Math.hypot(dx, dy) <= CLICK) return;
+      orbit.moved = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      canvas.classList.add('revolving');
+    }
+    orbit.x = e.clientX; orbit.y = e.clientY;
+    const speed = 3 / Math.max(320, Math.min(innerWidth, innerHeight));
+    station.orbit?.(-dx * speed, dy * speed * .58);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    canvas.addEventListener(type, (e) => { if (orbit && orbit.id === e.pointerId) endOrbit(); });
+  }
   const size = () => station.resize(innerWidth, innerHeight, devicePixelRatio);
   addEventListener('resize', size);
-  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; station.pointerGone(); });
+  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; if (!hand && !orbit) swept = false; station.pointerGone(); });
   addEventListener('pointerout', (e) => { if (!e.relatedTarget) station.pointerGone(); });
-  addEventListener('blur', () => { station.pointerGone(); });
+  addEventListener('blur', () => { endOrbit(); station.pointerGone(); });
   document.addEventListener('visibilitychange', () => { station.setHidden(document.hidden); });
   if (document.hidden) station.setHidden(true);
   addEventListener('pointermove', (e) => {
-    station.pointer(e.clientX, e.clientY, e.pointerType, { scene: e.target === canvas, steer: !hand?.on, at: e.timeStamp });
+    if (orbit?.moved) return;
+    station.pointer(e.clientX, e.clientY, e.pointerType, { scene: e.target === canvas, steer: !hand?.on && e.target === canvas, at: e.timeStamp });
   });
   addEventListener('deviceorientation', (e) => {
     if (e.gamma != null && e.beta != null && !hand?.on) station.tilt(e.gamma, e.beta);
   });
   addEventListener('click', (e) => {
-    if (!can.tap() || !(e.target instanceof Element) || !e.target.isConnected || e.target.closest('#hud nav, #inspectbar, #reader, a, button')) return;
+    if (!can.tap() || !(e.target instanceof Element) || !e.target.isConnected || e.target.closest('#hud nav, dialog, #inspectbar, #reader, a, button')) return;
     if (swept || (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > CLICK)) return;
     station.tap(e.clientX, e.clientY);
   });

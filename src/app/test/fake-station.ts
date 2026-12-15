@@ -42,6 +42,6 @@ export function fakeStation() {
   const contactLinkRect = vi.fn((i: number) => linkRects.get(i) ?? null);
   const setContactLinkState = vi.fn((_i: number | null, _state: ContactLinkState) => {});
   const frame = () => { for (const fn of frames) fn(0); };
-  const station = { ...values, setView, rectOf, onFrame, focus, read, step, back, choose, travel, setCovered, contactLinkRect, setContactLinkState } as unknown as Station;
+  const station = { ...values, setView, rectOf, onFrame, focus, read, step, back, choose, travel, setCovered, contactField: () => null, contactLinkRect, setContactLinkState } as unknown as Station;
   return { station, values, setView, rects, frame, focus, read, step, back, choose, travel, setCovered, linkRects, setContactLinkState };
 }

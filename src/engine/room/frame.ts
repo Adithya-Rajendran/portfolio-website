@@ -16,7 +16,7 @@ const _m3 = new THREE.Matrix3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quate
 
 export interface FrameParts {
   info: SceneInfo; tex: RoomTextures; phases: Phases; k: Look; scene: THREE.Scene; sky: Sky;
-  SUN: THREE.Vector3; sunNow: THREE.Vector3; PORTAL: THREE.Vector3; pivots: Map<number, THREE.Group>; liveCam: THREE.CubeCamera | null;
+  SUN: THREE.Vector3; sunNow: THREE.Vector3; PORTAL: THREE.Vector3; pivots: Map<number, THREE.Group>; liveCam: THREE.PerspectiveCamera | null;
   hologram: { update(t: number): void } | null; routeMap: { update(t: number): void } | null; drone: Drone | null; comms: Comms | null;
   reader: Reader | null; rp: RoomPicks; screens: Screens;
 }
@@ -33,11 +33,12 @@ export class RoomFrame {
     const roll = phases.rollAt(t);
     sky.quaternion.setFromAxisAngle(AXIS, roll); sunNow.copy(SUN).applyQuaternion(sky.quaternion);
     if (skyU && frame) skyU.uSkyM.value.copy(frame).multiply(_m3.setFromMatrix4(_m4.makeRotationFromQuaternion(_q.copy(sky.quaternion).invert())));
-    if (NSKY) this.skyLayer(t, NSKY);
+    if (NSKY) this.skyLayer(t, phases.skySources.length);
     const phi = phases.phi(t);
     for (const [turn, g] of pivots) g.rotation.y = phi * turn;
     if (PHASES.length === 3) this.chand(phi, PHASES);
     hologram?.update(t); routeMap?.update(t); drone?.update(t); reader?.update(t);
+    rp.advance?.(t);
     rp.arrive();
     comms?.update(t, Math.min(0.1, t - this.last)); this.last = t; screens.update();
     if (drone && !drone.lit && ++this.frames > 3) this.lightDrone(drone);
@@ -89,8 +90,13 @@ export class RoomFrame {
     const { scene, liveCam, k: { liveU, liveRT, liveBlank } } = this.p;
     if (!liveCam || !liveU || !liveRT || !liveBlank) return;
     const bg = scene.background, clear = renderer.getClearAlpha(), u = liveU.tLive;
-    scene.background = null; renderer.setClearAlpha(0); u.value = liveBlank.texture;
-    liveCam.update(renderer, scene);
-    scene.background = bg; renderer.setClearAlpha(clear); u.value = liveRT.texture;
+    const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    try {
+      scene.background = null; renderer.setClearAlpha(0); u.value = liveBlank.texture;
+      renderer.setRenderTarget(liveRT); renderer.render(scene, liveCam);
+    } finally {
+      scene.background = bg; renderer.setClearAlpha(clear); u.value = liveRT.texture;
+      renderer.setRenderTarget(target, face, mip);
+    }
   }
 }

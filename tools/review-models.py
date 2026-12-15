@@ -2,12 +2,14 @@
 # One canonical Blender studio for each registered asset, without a whole room build
 USAGE = """One canonical Blender studio per registered asset, without building a whole room.
   python3 tools/review-models.py --list
-  python3 tools/review-models.py telescope closed_book   # or no keys for the full set
+  python3 tools/review-models.py telescope closed_book
+  python3 tools/review-models.py --catalogue
 Writes two views per asset in blender/out/model-review/<room>/. This is a review
 list, not a placement inventory: see blender/audit_assets.py for actual use.
 """
 import argparse
 import ast
+import csv
 import os
 from pathlib import Path
 import subprocess
@@ -35,16 +37,23 @@ def main():
         'lobby': ['pressure_door', *registered('assets_projection.py', 'ATRIUM_PROJECTION')],
         'about': list(registered('room_about.py', 'ASSETS')),
         'experience': list(registered('assets_projection.py', 'NAVIGATION_PROJECTION')),
-        'projects': [*registered('assets_tech.py', 'TECH'), *registered('assets_exhibits.py', 'EXHIBIT_ASSETS')],
+        'projects': [*registered('assets_tech.py', 'TECH'), *registered('assets_exhibits.py', 'EXHIBIT_ASSETS'), *registered('assets_experiments.py','EXPERIMENTS')],
         'writing': [*registered('assets_reading.py', 'READING_ASSETS'), *registered('room_writing.py', 'ASSETS')],
     }
     parser = argparse.ArgumentParser(description=USAGE)
+    parser.add_argument('--catalogue', action='store_true', help='Render only placed families at 576 by 432 pixels')
     parser.add_argument('--list', action='store_true'); parser.add_argument('assets', nargs='*')
     opts = parser.parse_args()
     flat = [k for keys in studios.values() for k in keys]
     if len(flat) != len(set(flat)): raise ValueError('Asset keys must have unique canonical studios')
     unknown = set(opts.assets) - set(flat)
     if unknown: parser.error('unknown assets: ' + ', '.join(sorted(unknown)))
+    if opts.catalogue:
+        with (root / 'docs/asset-placements.tsv').open() as src:
+            placed = {r['bench_key'] for r in csv.DictReader(src, delimiter='\t')}
+        if missing := placed - set(flat): parser.error('missing studios: ' + ', '.join(sorted(missing)))
+        opts.assets = [k for k in (opts.assets or flat) if k in placed]
+        if not opts.assets: parser.error('no placed assets in selection')
     for room, keys in studios.items():
         names = [k for k in keys if not opts.assets or k in opts.assets]
         if not names: continue
@@ -56,8 +65,8 @@ def main():
         with tempfile.TemporaryDirectory(dir=out) as work:
             for name in names:
                 with (out / f'{name}.log').open('w') as log:
-                    subprocess.run([source / 'run.sh', '-b', '--python-exit-code', '2', '-P', source / script],
-                                   env={**os.environ, 'ASSET': name, 'ASSET_OUT': work, 'SPP': os.environ.get('SPP', '12')},
+                    subprocess.run([source / 'run.sh', '-b', '-t', os.environ.get('BLENDER_THREADS', '0'), '--python-exit-code', '2', '-P', source / script],
+                                   env={**os.environ, 'ASSET': name, 'BENCH_SCALE': '60' if opts.catalogue else '100', 'ASSET_OUT': work, 'SPP': os.environ.get('SPP', '12')},
                                    stdout=log, stderr=subprocess.STDOUT, check=True)
                 for i in range(2):
                     image = Path(work) / f'asset_{name}_{i}.png'; image.replace(out / image.name)

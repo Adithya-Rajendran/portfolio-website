@@ -1,6 +1,7 @@
 room	all_objects	meshes	meshes_inside_builders	meshes_outside_builders	lights	cameras	other_objects
-lobby	1002	998	387	611	2	1	1
-about	2828	2824	2720	104	3	1	0
-projects	1984	1968	1532	436	15	1	0
-experience	944	932	750	182	11	1	0
-writing	10139	10129	10084	45	9	1	0
+lobby	3873	3822	379	3443	49	1	1
+projects	4390	4352	2685	1667	37	1	0
+writing	10697	10672	10324	348	24	1	0
+about	3541	3521	2770	751	19	1	0
+experience	2513	2492	806	1686	20	1	0
+comms	1284	1258	138	1120	25	1	0

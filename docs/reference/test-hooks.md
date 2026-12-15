@@ -15,6 +15,8 @@ It also gives the values on `window.__modules`.
 
 In a step of `act()`, the value `station` finds the component of the rooms, because that component has no name.
 
+The hooks for the rooms start only in the 3D view, for example `/?view=3d` for the Atrium.
+
 ## Hooks
 
 | Hook | Return value |
@@ -49,7 +51,8 @@ In a step of `act()`, the value `station` finds the component of the rooms, beca
 - `ScanSheet`: the sheet of a scan, with the uniform `uSnap`.
 - `ScanFan`: the fan of a scan.
 - `ScanBody`: the box of a thing with a shape in a scan.
-- `ReadFlow`: the mesh of the receive way.
+- `ReadFlow` is the mesh of the receive way.
+- `ProjectTiles` is the mesh for the assembly of the project list.
 - `ReadPrint`: the mesh of the unfold way.
 - A mesh that the page does not show has `visible` false, on the mesh or on a parent.
 

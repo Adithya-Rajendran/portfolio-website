@@ -1,44 +1,69 @@
 ---
 title: "Running GUI apps in LXD containers"
-description: "The LXD profile I use to run GUI tools on my Linux desktop, with shared display sockets, GPU access, and the limits of that isolation."
+description: "I wanted an app in an Ubuntu container to open a window on my usual desktop. Here’s the LXD profile I use and how I check each display connection."
 published: 2026-03-26
-revised: 2026-10-25
+revised: 2026-12-14
 tags: [homelab, containers, linux]
-image: 2f1a10bc0ed068b1f4ff1c502fd59e6bb98738b2-1200x630.png
+image: d5e5152a4f2bc658be68828b859db0fc6bc5e8ec-1200x630.jpg
 image_alt: "Running GUI apps in LXD containers. An engineering note by Adithya Rajendran."
 takeaways:
-  - "An LXD proxy relays the host's display sockets into the container, while a GPU device gives applications access to rendering hardware."
-  - "Adapt the UID, GID, socket paths, and display assumptions to your desktop. The original notes do not establish a host-version compatibility matrix."
-  - "This profile assumes a trusted, single-user container. Sharing display services is not a security boundary for hostile applications."
+  - "Two LXD proxies connect the container to my Wayland and Xwayland sockets. The GPU device handles rendering."
+  - "Check the user IDs, GPU group and display paths before you create the profile."
+  - "I use this setup for tools I trust. The container can connect to my desktop, and other users in it can reach the display sockets."
 changelog:
+  - date: 2026-12-14
+    kind: update
+    note: "Moved the permissions and display checks ahead of the profile. Added checks for the first login and kept the downloadable YAML unchanged."
   - date: 2026-10-25
     kind: correction
     note: "Added a downloadable profile, documented the missing host-version record, and explained container-side 0777 socket permissions. The profile is unchanged; no new compatibility test is claimed."
 next: my-homelab
-next_reason: "See how I organize the rest of the lab around explicit dependencies, from the Raspberry Pi bootstrap tier to the OpenStack machines."
+next_reason: "I use LXD elsewhere in the rack, too. Three Raspberry Pis keep my provisioning tools running while I rebuild the cloud."
 projects: [homelab]
 ---
-I wanted to keep GUI applications and their dependencies in a container while using them from my normal Linux desktop. This LXD profile connects the container to the host’s display sockets and GPU, so application windows appear alongside my other desktop apps.
+I wanted Antigravity to open next to my other windows. I also wanted to be able to throw away its entire development environment without picking through the packages on my desktop.
 
-This post walks through the LXD profile I use for that setup. It runs applications such as Antigravity in an isolated container while their windows render natively on my desktop.
+I could put the application in an LXD container easily enough. Getting a window out of it was the interesting part.
 
-## The Core Problem: Display Sockets Don’t Cross Container Boundaries
+## How the window gets to my desktop
 
-On a modern Linux desktop, graphical applications connect through Unix-domain sockets. Wayland commonly uses `$XDG_RUNTIME_DIR/wayland-0`, while X11 or Xwayland uses a socket under `/tmp/.X11-unix/`. Those sockets live in host-managed runtime directories, which a container cannot access by default.
+On my desktop, a Wayland application talks to the compositor through a Unix socket. An application that uses X11 talks to Xwayland through a different socket. Neither path exists in a new container.
 
-There are a few common workarounds:
+I could have run a second desktop over VNC or RDP. SSH forwarding would have covered X11. What I wanted was one desktop with both kinds of windows.
 
-- Bind-mounting the socket directory works, but it exposes the host’s runtime directory directly to the container and broadens the access surface.
-- SSH X forwarding supports X11, but it adds latency and does not provide a native Wayland path.
-- Running VNC or RDP inside the container adds a second desktop session and more moving parts.
+I use an LXD `proxy` device for each display connection. The application connects to a socket in the container. LXD relays that connection to the host. This lets me share the two connections without mounting my whole runtime directory.
 
-I prefer LXD’s `proxy` device. It relays connections between a socket path on the host and a separate endpoint inside the container. The container does not receive a direct bind mount of the host socket, although it still gains access to the host display service.
+## Before you use the profile
 
-## The Profile
+**Use this profile only in a trusted, single-user container.** The display connections let applications interact with the host desktop. X11 clients can sometimes see or affect other windows. The profile also gives applications access to the GPU.
 
-[Download the profile as gui-lxd-profile.yaml](../assets/files/8b46b93f83223a11d762796f2775bb697b0a94ce.yaml). This file matches the listing below; check the environment and permission assumptions before applying it.
+The two sockets in `/mnt` use mode `0777`. Other users who can reach that directory can connect to them. The private permissions on `/run/user/1000` do not restrict access through `/mnt`.
 
-This example assumes a desktop user with UID/GID 1000, a Wayland socket at `/run/user/1000/wayland-0`, Xwayland on display `:1`, and a GPU-access group with GID 44 inside the container. Check the desktop IDs and display sockets on the host, and the GPU group ID in the container image.
+### Environment assumptions
+
+I used an Ubuntu 24.04 container. My original notes don’t include the host OS, LXD version, compositor or driver version. Record those details if you try this on a different desktop.
+
+On the **host**, run these checks from a terminal in the desktop session.
+
+```bash
+id
+printf '%s\n' "$XDG_RUNTIME_DIR" "$WAYLAND_DISPLAY" "$DISPLAY"
+ls -l "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" /tmp/.X11-unix/
+```
+
+Compare the output with the values in my profile.
+
+- My desktop user has UID 1000 and GID 1000. These are the host credentials for the proxies.
+- Wayland uses `/run/user/1000/wayland-0`.
+- Xwayland uses display `:1`. Its socket is `/tmp/.X11-unix/X1`.
+
+In the **container image**, check the UID of `ubuntu` and the group IDs for `video` and `render`. My example uses UID 1000 and GPU group ID 44. The GPU group belongs to the container. It can differ from the host group.
+
+If your values differ, update the paths and IDs in the profile before you create it. Keep the names in the script, the proxy devices and the login environment consistent.
+
+## The profile
+
+[Download gui-lxd-profile.yaml](../assets/files/8b46b93f83223a11d762796f2775bb697b0a94ce.yaml). I’ve included the same file here so you can see what runs on the first boot.
 
 ```yaml
 config:
@@ -126,95 +151,69 @@ devices:
     mode: "0777"
 ```
 
-### Environment assumptions
+## How it works
 
-The launch command uses an Ubuntu 24.04 container image. The original notes do not record the host OS, LXD release, compositor, or GPU-driver versions, so this is a configuration example rather than a verified compatibility matrix. Record those versions when reproducing it, and check the UID/GID and socket assumptions above.
+### Devices
 
-The socket endpoints use `mode: "0777"`. That makes them accessible to other container users who can reach `/mnt`, even though the normal Wayland runtime directory is private. This profile assumes a trusted, single-user container. Restrict socket ownership and permissions for a multi-user setup, then test both display paths. LXD documents `mode`, `uid`, and `gid` separately from the proxy process’s `security.uid` and `security.gid` in its [proxy-device reference](https://canonical.com/lxd/docs/latest/reference/devices_proxy/).
+The `listen` path is where the application connects inside the container. The `connect` path is the socket on the host. I provide both display paths because an Electron app can fall back to X11 in a Wayland session.
 
-## How It Works
+If the proxy reports `EACCES`, check `security.uid` and `security.gid` against the desktop user’s IDs. Those options specify the proxy’s credentials. The socket has separate ownership and permission settings. The [LXD proxy reference](https://canonical.com/lxd/docs/latest/reference/devices_proxy/) describes both sets of options.
 
-### Devices: Proxy Sockets and GPU Passthrough
+### Packages
 
-The `devices` section is where the real work happens.
+I use cloud-init to install the Mesa graphics libraries, D-Bus utilities and fonts. The GPU device gives the container access to hardware. The application still needs the right libraries to use it.
 
-`wayland_socket` and `xwayland_socket` are both `proxy` devices. For each one, LXD accepts connections at `listen` inside the container (`/mnt/wayland-0` or `/mnt/X1`) and relays them to `connect` on the host. With the container-side bind setting, LXD creates the listening endpoint inside the container rather than on the host.
+If you use an NVIDIA GPU, check the runtime requirements for your LXD version. My Mesa package list alone does not supply the NVIDIA runtime.
 
-`security.uid` and `security.gid` make the proxy process drop privileges to UID/GID 1000. That matches the host desktop user in this example; it is not a portable constant. Verify the host user’s IDs before applying the profile, or the proxy may fail with `EACCES`.
+### The socket setup script
 
-> **Why both Wayland and X11?** Some apps (especially Electron-based tools like Antigravity) may fall back to X11 via Xwayland even on a Wayland session. Providing both sockets means you don’t have to fight with environment variables to coerce an app into the right protocol.
+LXD puts the sockets in `/mnt`. Most applications look for them elsewhere. At boot, a systemd service creates the runtime directories and links each socket to the path the application expects.
 
-The `gpu` device exposes the host GPU to the container. Its `gid` option sets the group owner of the device inside the container, so `44` is only correct when that is the intended GPU-access group in the image. Verify the `video` and `render` group IDs rather than assuming a universal value. Hardware acceleration is noticeably smoother than software rendering for GPU-composited interfaces.
+The script sets the mode of `/run/user/1000` to `0700`. Only the owner can enter that directory. If a window never appears, I check the links before I change any graphics settings.
 
-### cloud-init Package Installation
+### Environment variables
 
-The packages install three things:
+The login shell reads `.profile`. On my machine, `WAYLAND_DISPLAY` selects `wayland-0` inside `XDG_RUNTIME_DIR`. For an X11 client, `DISPLAY=:1` selects `X1`. I also set `QT_QPA_PLATFORM=wayland` for Qt applications.
 
-1. Graphics stack: `libgl1`, `libgl1-mesa-dri`, `libegl1`, `mesa-vulkan-drivers`, and `libwayland-egl1` provide Mesa’s OpenGL, EGL, Vulkan, and Wayland support. Without the required libraries, applications may fail to start or fall back to CPU rendering.
-    - NVIDIA note: Follow LXD’s NVIDIA passthrough path rather than installing a second kernel driver inside the container. Depending on the LXD version and setup, use an NVIDIA CDI device or `nvidia.runtime` to pass the host runtime libraries into the container.
-2. Desktop plumbing: `dbus-user-session` and `xdg-utils` support interprocess messaging and MIME/URL handling. Many desktop applications expect a D-Bus user session; without one, some integrations fail silently.
-3. Fonts: Fonts are easy to overlook. Without them, applications may show missing glyphs or placeholder text. `fonts-liberation` and `fonts-ubuntu` cover several common families.
+## Using the profile
 
-### The Socket Setup Script
-
-The proxy devices create sockets at `/mnt/wayland-0` and `/mnt/X1` inside the container. Applications expect them at `$XDG_RUNTIME_DIR/wayland-0` and the X11 socket path under `/tmp/.X11-unix/`, so the profile links the proxy endpoints into those locations.
-
-The `setup-gui-sockets.sh` script bridges this gap by symlinking the `/mnt` sockets into the expected locations:
-
-```bash
-if [ -S /mnt/wayland-0 ] && [ ! -e "${run_dir}/wayland-0" ]; then
-  ln -s /mnt/wayland-0 "${run_dir}/wayland-0"
-fi
-if [ -S /mnt/X1 ] && [ ! -e "${tmp_dir}/X1" ]; then
-  ln -s /mnt/X1 "${tmp_dir}/X1"
-fi
-```
-
-The script also creates `/run/user/1000` with mode `0700` and ownership assigned to the `ubuntu` user. Many Wayland-aware applications check this runtime directory at launch and exit if it is missing or has the wrong ownership.
-
-The script runs as a oneshot systemd service enabled for `multi-user.target` and ordered after `local-fs.target`, so it runs during boot before a typical interactive user session.
-
-### Environment Variables
-
-The `.profile` additions wire up the session for both Wayland and X11:
-
-```bash
-export WAYLAND_DISPLAY=wayland-0       # Wayland socket name (relative to XDG_RUNTIME_DIR)
-export XDG_SESSION_TYPE=wayland        # Tells toolkits this is a Wayland session
-export QT_QPA_PLATFORM=wayland         # Forces Qt apps to use the Wayland backend
-export DISPLAY=:1                      # X display number (matches XWayland socket X1)
-export XDG_RUNTIME_DIR=/run/user/1000  # Runtime dir for the ubuntu user
-```
-
-`DISPLAY=:1` matches the `X1` socket used by this profile. Do not assume every host uses display `:1`; confirm the active X11 or Xwayland display and socket before applying the profile.
-
-## Using the Profile
-
-Save the profile as `gui.yaml`, then create it:
+On the **host**, save your copy as `gui.yaml`. Create the profile.
 
 ```bash
 lxc profile create gui < gui.yaml
 ```
 
-Launch a container with it:
+Launch the container with both profiles. The default profile supplies the usual network and storage devices in my setup.
 
 ```bash
 lxc launch ubuntu:24.04 ai-dev --profile default --profile gui
 ```
 
-Wait for cloud-init to finish using `lxc exec ai-dev -- cloud-init status --wait`. Then open a login shell as the container’s ubuntu user. This loads the desktop settings from .profile. Install your application, then launch it as ubuntu:
+Wait for cloud-init to finish.
+
+```bash
+lxc exec ai-dev -- cloud-init status --wait
+```
+
+If cloud-init reports an error, correct it before you continue. Open a login shell as `ubuntu`.
 
 ```bash
 lxc exec ai-dev -- su --login ubuntu
-# Install your application, then launch it as ubuntu.
 ```
+
+Inside the **container**, check the two links. If you changed the socket names, use your names in these commands.
+
+```bash
+ls -l "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" /tmp/.X11-unix/X1
+xdpyinfo | head
+```
+
+My links point to `/mnt/wayland-0` and `/mnt/X1`. The `xdpyinfo` output identifies the X display. It checks only the X11 connection.
+
+Install your application in the container. Start it as `ubuntu`. Check that the window appears on the host desktop.
 
 ## Caveats
 
-- Audio: This profile does not configure audio. Supporting it usually requires exposing the appropriate PipeWire socket and matching its permissions and session environment.
-- Clipboard: Clipboard behavior depends on the compositor and protocol in use. Test it on your host before adding a `wl-copy`/`wl-paste` bridge or another compositor-specific workaround.
-    - X11 clipboard sharing usually works, but X11 provides a weaker isolation boundary: a client may be able to observe or interact with other X11 clients on the host.
-- NVIDIA GPUs: Device paths, runtime libraries, and group IDs may differ from Mesa-based setups. Use LXD’s documented NVIDIA passthrough configuration rather than assuming this generic profile is sufficient.
-- User IDs: This profile assumes the `ubuntu` user has UID 1000 inside the container and the desktop user has UID/GID 1000 on the host. If either differs, update that side’s paths and IDs. The proxy’s `security.uid` and `security.gid` select its host-side credentials; the runtime directory and GPU-access group must match the container user.
+I left audio out of this profile. Clipboard behavior also depends on the compositor and the display protocol. If you need the clipboard, test it with the application you plan to use.
 
-This setup is useful for isolating application files and dependencies, but display and GPU access deliberately cross the container boundary. Treat it as operational isolation for trusted tools, not as a VM-strength sandbox for hostile code.
+The part I like is how ordinary the finished setup looks. The window sits next to the rest of my work. When I’m done with the experiment, all its packages are still in the container.

@@ -1,6 +1,7 @@
 // The reader's frame: the title, CLOSE, the contents, the article in its scroll area, the progress, the copy buttons and their toast.
-import { For, Show, createSignal, flush, getOwner, onSettled, runWithOwner } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, flush, getOwner, isDisposed, onSettled, runWithOwner } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
+import { study } from '../../content/locations.ts';
 import type { ReaderInfo } from '../../engine/types.ts';
 import { useStation } from '../state/station.ts';
 import { useContent } from '../state/content.ts';
@@ -8,6 +9,7 @@ import { ScrollArea } from '../ui/ScrollArea.tsx';
 import { Progress } from '../ui/Progress.tsx';
 import type { Notes } from '../ui/Toast.tsx';
 import { articleFor } from './article.ts';
+import { savedReading } from '../routes/history.ts';
 import { clipOf, offScreen } from './place.ts';
 import { readerPort } from './port.ts';
 import '../../styles/reader.css';
@@ -32,8 +34,9 @@ export function Reader(): JSX.Element {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const owner = getOwner();
   const [late, setLate] = createSignal<LateNotes | null>(null);
-  let notesAsked: Promise<LateNotes> | null = null;
+  let notesAsked: Promise<LateNotes | null> | null = null;
   const notesLater = () => (notesAsked ??= import('../ui/Toast.tsx').then((ui) => {
+    if (owner && isDisposed(owner)) return null;
     const made = { ui, notes: runWithOwner(owner, () => ui.createNotes()) };
     setLate(made);
     return made;
@@ -45,15 +48,37 @@ export function Reader(): JSX.Element {
   const [heads, setHeads] = createSignal<Head[]>([]);
   const [current, setCurrent] = createSignal(-1);
   const [fraction, setFraction] = createSignal(0);
+  const trial = createMemo(() => {
+    const path = state.reader().url?.split('#')[0] ?? '';
+    return study(/^\/portfolio\/([^/]+)\/?$/.exec(path)?.[1]);
+  });
   const mark = () => content.rooms[state.room().id ?? '']?.nav ?? '';
-  let host!: HTMLDivElement, head!: HTMLDivElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
-  let marks: Element[] = [], goTo: string | null = null;
+  let host!: HTMLDivElement, head!: HTMLDivElement, rail!: HTMLElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
+  let marks: HTMLElement[] = [], goTo: string | null = null;
+  let endHeading = -1, atEnd = false;
 
-  function progress() {
-    const max = scroll.scrollHeight - scroll.clientHeight, y = scroll.getBoundingClientRect().top + 90;
+  function followHeading(index: number) {
+    if (index < 0) { rail.scrollTop = 0; return; }
+    const link = rail.querySelectorAll('a')[index];
+    if (!link || !rail.clientHeight) return;
+    const top = link.offsetTop, bottom = top + link.offsetHeight;
+    if (top < rail.scrollTop) rail.scrollTop = top;
+    else if (bottom > rail.scrollTop + rail.clientHeight) rail.scrollTop = bottom - rail.clientHeight;
+  }
+
+  createEffect(current, followHeading);
+
+  function progress(resized = false) {
+    if (!scroll.clientHeight) return;
+    const max = scroll.scrollHeight - scroll.clientHeight, top = Math.min(max, Math.max(0, scroll.scrollTop));
+    if (atEnd && top < max - 1) endHeading = -1;
+    atEnd = top >= max - 1;
     let now = -1;
-    marks.forEach((h, i) => { if (h.getBoundingClientRect().top < y) now = i; });
-    setFraction(max > 0 ? scroll.scrollTop / max : 1);
+    if (atEnd && endHeading >= 0) now = endHeading;
+    else if (atEnd && top > 0) now = marks.length - 1;
+    else while (now + 1 < marks.length && marks[now + 1].offsetTop < top + 90) now++;
+    if (resized) followHeading(now);
+    setFraction(atEnd ? 1 : top / max);
     setCurrent(now);
   }
 
@@ -71,11 +96,14 @@ export function Reader(): JSX.Element {
     body.replaceChildren(el ?? Object.assign(document.createElement('p'), { className: 'reader-error', textContent: words.failed }));
     const named = el?.querySelector('h1')?.textContent ?? '';
     const room = content.rooms[station.room.get().id ?? '']?.nav ?? '';
-    marks = el ? [...el.querySelectorAll(HEADS)].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentElement?.id}-title` }))) : [];
+    marks = el ? [...el.querySelectorAll<HTMLElement>(HEADS)].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentElement?.id}-title` }))) : [];
     host.classList.toggle('plain', !marks.length);
     setTitle(named.toUpperCase() === room.toUpperCase() ? '' : named);
     setHeads(marks.map((h) => ({ id: h.id, text: h.textContent ?? '' })));
-    progress();
+    endHeading = -1;
+    atEnd = false;
+    setCurrent(-1);
+    setFraction(0);
   }
 
   async function copy(b: Element) {
@@ -83,7 +111,7 @@ export function Reader(): JSX.Element {
     try {
       await navigator.clipboard.writeText(pre?.textContent ?? '');
       b.textContent = words.copied;
-      notesLater().then((n) => n.ui.note(n.notes, words.copied, COPIED_MS), (e: unknown) => console.error(e));
+      notesLater().then((n) => n?.ui.note(n.notes, words.copied, COPIED_MS), (e: unknown) => console.error(e));
       setTimeout(() => { b.textContent = words.copy; }, COPIED_MS);
     } catch {
       b.textContent = words.copy;
@@ -99,14 +127,18 @@ export function Reader(): JSX.Element {
     if (/^\/(blog\/files|resume)\//.test(href)) { a.target = '_blank'; a.rel = 'noopener'; return; }
     if (href.startsWith('#')) {
       e.preventDefault();
-      scroll.querySelector(`#${CSS.escape(href.slice(1))}`)?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-    } else if (href.startsWith('/') && readerPort.follow(href) !== false) e.preventDefault();
+      jump(href.slice(1));
+      if (rail.contains(a)) scroll.focus({ preventScroll: true });
+    } else if (href.startsWith('/') && readerPort.follow(href, a) !== false) e.preventDefault();
   }
 
-  function jump(anchor: string) {
-    const h = anchor && scroll.querySelector(`#${CSS.escape(anchor)}`);
-    if (h) h.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-    else scroll.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+  function jump(anchor: string, behavior: ScrollBehavior = still ? 'instant' : 'smooth') {
+    const h = anchor && scroll.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
+    const top = h ? h.offsetTop - (parseFloat(getComputedStyle(h).scrollMarginTop) || 0) : 0;
+    const max = scroll.scrollHeight - scroll.clientHeight;
+    endHeading = h && top >= max - 1 ? marks.findIndex((mark) => h === mark || h === mark.parentElement) : -1;
+    scroll.scrollTo({ top, behavior });
+    if (top >= max - 1 && scroll.scrollTop >= max - 1) progress(true);
   }
 
   onSettled(() => {
@@ -133,29 +165,51 @@ export function Reader(): JSX.Element {
       goTo = anchor || null;
       station.setReaderContentReady(false, measure());
       articleFor(path).then((el) => { if (mine !== token) return; show(el); const h1 = el.querySelector('h1')?.textContent?.trim(); if (h1) readerPort.titled(path, h1); }, (err) => { console.error(err); if (mine === token) show(null); })
-        .finally(() => { if (mine !== token) return; flush(); ready = true; station.setReaderContentReady(true); });
+        .finally(() => { if (mine !== token) return; flush(); ready = true; station.setReaderContentReady(true); place(); });
     };
     const place = () => {
       const f = station.frameOf('reader');
       if (!f) { if (!host.hidden) host.hidden = true; return; }
-      if (f.width !== width || f.height !== height) { width = f.width; height = f.height; host.style.width = `${width}px`; host.style.height = `${height}px`; }
-      if (host.hidden) {
+      const resized = f.width !== width || f.height !== height;
+      if (resized) { width = f.width; height = f.height; host.style.width = `${width}px`; host.style.height = `${height}px`; }
+      if (host.hidden || resized) queueMicrotask(() => progress(true));
+      if (host.hidden || fresh) {
         host.hidden = false;
-        if (fresh) { fresh = false; scroll.scrollTop = 0; }
+        const previous = fresh && url ? savedReading(url) : null;
         const asked = readerPort.takeFirst(), at = goTo ?? asked;
         goTo = null;
-        if (at) scroll.querySelector(`#${CSS.escape(at)}`)?.scrollIntoView({ block: 'start' });
-        queueMicrotask(progress);
+        if (fresh) { fresh = false; scroll.scrollTop = previous?.top ?? 0; }
+        if (at && !previous) jump(at, 'instant');
       }
       host.style.transform = f.transform;
       host.style.visibility = offScreen(f, innerWidth, innerHeight) ? 'hidden' : '';
       const r = f.reveal;
       if (r < 1) host.style.clipPath = clipOf(r);
-      else if (!opened) { opened = true; host.style.clipPath = ''; host.classList.add('open'); scroll.focus({ preventScroll: true }); notesLater().catch((e: unknown) => console.error(e)); }
+      else if (!opened) {
+        opened = true; host.style.clipPath = ''; host.classList.add('open');
+        const previous = url && savedReading(url);
+        const link = previous && previous.link >= 0 ? body.querySelectorAll('a')[previous.link]
+          : previous && previous.study ? head.querySelector<HTMLAnchorElement>('.reader-study') : null;
+        if (link) link.focus();
+        else scroll.focus({ preventScroll: true });
+        notesLater().catch((e: unknown) => console.error(e));
+      }
     };
     const onResize = () => { if (url !== null) station.setReaderContentReady(ready, measure()); };
     follow(station.reader.get());
-    const stops = [station.reader.subscribe(follow), station.onFrame(place), readerPort.attach({ jump })];
+    const anchor = () => {
+      const heading = marks[current()];
+      if (!heading && scroll.scrollTop > 0) {
+        const figure = body.querySelector<HTMLElement>('.post-cover[id]');
+        if (figure && figure.offsetTop < scroll.scrollTop + scroll.clientHeight * .65
+          && figure.offsetTop + figure.offsetHeight > scroll.scrollTop) return figure.id;
+      }
+      return heading?.closest('section.entry[id]')?.id ?? heading?.id ?? (marks.length ? '' : undefined);
+    };
+    const position = (link?: HTMLAnchorElement) => url && ready && !host.hidden && (opened || (link && host.contains(link)))
+      ? { url, top: scroll.scrollTop, anchor: anchor(), link: link ? [...body.querySelectorAll('a')].indexOf(link) : -1, ...(link?.classList.contains('reader-study') && { study: true }) }
+      : null;
+    const stops = [station.reader.subscribe(follow), station.onFrame(place), readerPort.attach({ jump, place: position })];
     addEventListener('resize', onResize);
     return () => { removeEventListener('resize', onResize); for (const stop of stops) stop(); };
   });
@@ -165,9 +219,25 @@ export function Reader(): JSX.Element {
       <div class="reader-head" ref={(el) => { head = el; }}>
         <span class="reader-mark">{mark()}</span>
         <span class="reader-title">{title()}</span>
+        <Show when={heads().length}>
+          <label class="reader-jump">
+            <span>{current() < 0 ? 'Contents' : heads()[current()]?.text}</span>
+            <select aria-label={words.contents} value={heads()[current()]?.id ?? ''}
+              onChange={(e) => { jump(e.currentTarget.value); scroll.focus({ preventScroll: true }); }}>
+              <option value="">Back to top</option>
+              <For each={heads()}>{(h) => <option value={h.id}>{h.text}</option>}</For>
+            </select>
+          </label>
+        </Show>
+        <Show when={trial()}>{(demo) => (
+          <a class="reader-study" href={demo().url} aria-label={demo().action + ' in 3D'} aria-haspopup="dialog">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M3 1 13 7 3 13Z" /></svg>
+            <span>{demo().action}</span>
+          </a>
+        )}</Show>
         <button class="reader-close" type="button" onClick={() => readerPort.follow(null)}>{words.back}</button>
       </div>
-      <nav class="reader-rail" aria-label={words.contents}>
+      <nav class="reader-rail" aria-label={words.contents} ref={(el) => { rail = el; }}>
         <p>{words.contents}</p>
         <ol>
           <For each={heads()}>

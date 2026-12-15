@@ -29,7 +29,8 @@ test.describe('hud: the words of the head-up display', () => {
       p.evaluate(() => ({
         hidden: document.getElementById('hud')!.classList.contains('hidden'),
         brand: document.getElementById('brand')?.textContent ?? null,
-        ring: document.querySelector('#hud .brand .ring')?.getAttribute('aria-hidden') ?? null,
+        home: document.querySelector('#hud .brand')?.getAttribute('href'),
+        logo: document.querySelector('#hud .brand img[alt=""]')?.getAttribute('src'),
         links: [...document.querySelectorAll<HTMLAnchorElement>('#hud nav a[data-room]')].map((a) => [a.dataset.room, new URL(a.href).pathname, a.classList.contains('here'), a.getAttribute('aria-current')]),
         group: document.querySelector('#hud nav [role="group"]')?.getAttribute('aria-label') ?? null,
         views: [...document.querySelectorAll<HTMLElement>('#hud nav [data-view]')].map((b) => [b.dataset.view, b.tagName.toLowerCase(), b.textContent, b.getAttribute('aria-pressed'), b.getAttribute('aria-keyshortcuts')]),
@@ -41,7 +42,10 @@ test.describe('hud: the words of the head-up display', () => {
     let n = await nav();
     expect(n.hidden).toBe(false);
     expect(n.brand).toBe(C.brand);
-    expect(n.ring).toBe('true');
+    expect(n.home).toBe('/?view=orbit');
+    expect(n.logo).toBe('/arcadia.svg');
+    await expect(p.locator('#hud .brand')).toHaveAccessibleName(/Back to orbit/);
+    await expect(p.locator('#hud nav a[data-room]')).toHaveText(Object.values(C.rooms).map((r: any) => r.nav[0] + r.nav.slice(1).toLowerCase()));
     expect(n.links.map((l) => l[0])).toEqual(Object.keys(C.rooms));
     expect(n.links.map((l) => l[1])).toEqual(Object.values(C.rooms).map((r: any) => r.path));
     expect(n.links.filter((l) => l[2]).map((l) => [l[0], l[3]])).toEqual([['about', 'page']]);
@@ -49,16 +53,28 @@ test.describe('hud: the words of the head-up display', () => {
     expect(n.views).toEqual([['0', 'button', 'WIDE', 'true', 'V'], ['1', 'button', C.rooms.about.close, 'false', 'V']]);
     expect(n.heading).toBe(1);
     expect(n.kicker).toBe(C.rooms.about.kicker);
-    expect(n.cta).toBe(C.rooms.about.cta);
+    await expect.poll(async () => (await nav()).cta).toBe(C.rooms.about.cta);
     const look = await p.evaluate(() => {
-      const pick = (e: Element) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return { top: Math.round(r.top * 10) / 10, height: Math.round(r.height * 10) / 10, font: c.font, spacing: c.letterSpacing, color: c.color, border: c.borderBottom, background: c.backgroundColor, shadow: c.textShadow }; };
+      const pick = (e: Element) => {
+        const rect = e.getBoundingClientRect();
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        const style = getComputedStyle(e);
+        return { y, height: rect.height, font: style.font, background: style.backgroundColor, hit: e.contains(document.elementFromPoint(x, y)) };
+      };
       const link = document.querySelector('#hud nav a[data-room]:not(.here)')!;
       const views = [...document.querySelectorAll('#hud nav [data-view]')].map(pick);
       const gaps = [...document.querySelectorAll('#hud nav > *')].filter((e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length).map((e) => e.tagName.toLowerCase());
       return { link: pick(link), views, gaps };
     });
     if (!profile.phone) {
-      for (const v of look.views) expect(v, 'a view item looks like a room link').toEqual(look.link);
+      expect(look.link.hit).toBe(true);
+      for (const v of look.views) {
+        expect(v.hit, 'the view controls are unobstructed').toBe(true);
+        expect(v.y).toBeCloseTo(look.link.y, 0);
+        expect(v.height).toBeGreaterThanOrEqual(36);
+      }
+      expect(look.views[0].font).toBe(look.views[1].font);
+      expect(look.views[0].background).not.toBe(look.views[1].background);
       expect(look.gaps.filter((t) => t !== 'a' && t !== 'span'), 'the nav lays out only the links, the line and the view items').toEqual([]);
     }
     const view = () => p.evaluate(() => (window as any).__station.view.get());
@@ -86,7 +102,11 @@ test.describe('hud: the words of the head-up display', () => {
       expect(new URL(p.url()).pathname).toBe('/portfolio/');
     } else {
       expect(await p.evaluate(() => getComputedStyle(document.querySelector('#hud nav')!).display)).toBe('none');
-      expect(await goRoom(st, 'projects')).toBe(true);
+      await p.locator('.room-toggle').tap();
+      await expect(p.locator('#directory .cabins a[aria-current="page"]')).toContainText('About me');
+      await p.locator('#directory .cabins a').filter({ hasText: 'Projects' }).tap();
+      expect(await st.inRoom('projects')).toBe(true);
+      expect(new URL(p.url()).pathname).toBe('/portfolio/');
     }
     await expect.poll(async () => (await nav()).links.filter((l) => l[2]).map((l) => l[0])).toEqual(['projects']);
     n = await nav();
@@ -95,7 +115,7 @@ test.describe('hud: the words of the head-up display', () => {
     expect(errs).toEqual([]);
   });
 
-  test('the hint: the general words at the start, gone after the first inspection', async ({ context, profile, siteData }) => {
+  test('a first inspection retires the general hint, the project hint waits for Object memory', async ({ context, profile, siteData }) => {
     const errs: string[] = [];
     const D = siteData.content.display as any;
     const want = D.hint[profile.kind];
@@ -116,8 +136,21 @@ test.describe('hud: the words of the head-up display', () => {
     expect(await hintShown(st)).not.toBe(true);
     await st.clearFocus();
     expect(await goRoom(st, 'projects')).toBe(true);
-    await p.waitForTimeout(1500);
-    expect((await st.dstate()).hint).toBe('');
+    const project = (siteData.content as any).rooms.projects.hint;
+    expect(project[profile.kind]).toContain('Object memory');
+    await expect.poll(async () => (await st.dstate()).hint).toBe(project[profile.kind]);
+    const activate = async (name: string) => {
+      const open = p.locator('.open-points');
+      const button = p.locator('#directory [data-object]').filter({ hasText: name });
+      if (profile.phone) { await open.tap(); await button.tap(); }
+      else { await open.click(); await button.click(); }
+      await expect(p.locator('#angles')).toBeVisible();
+      await st.clearFocus();
+    };
+    await activate('Detection');
+    expect((await st.dstate()).hint).toBe(project[profile.kind]);
+    await activate('Object memory');
+    await expect.poll(async () => (await st.dstate()).hint).toBe('');
     expect(await hintShown(st)).not.toBe(true);
     expect(errs).toEqual([]);
   });
@@ -146,11 +179,15 @@ test.describe('hud: the words of the head-up display', () => {
       expect(rest.filter((q) => q.name !== q.name!.toUpperCase() || q.verb !== q.verb!.toUpperCase()), path + ': capitals').toEqual([]);
       expect(rest.filter((q) => !verbs.has(q.verb) && !/^\d+ /.test(q.verb!) && q.verb !== D.stops), path + ': display verbs').toEqual([]);
       for (const q of picks.filter((x) => x.reads)) expect(q.name, path + ': the reading pick has no name').toBe('');
+      if (id === 'writing') {
+        const label = p.locator('.picks [data-pin="name"] [data-kind="terminal"] .point-name');
+        await expect(label).toBeVisible({ timeout: 30_000 });
+        await expect(label).toHaveText('All notes');
+      }
       const s = await st.dstate();
       const own = C.rooms[id].hint?.[kind];
       expect(s.hint, path + ': hint').toBe(own ?? D.hint[kind]);
-      if (id === 'writing') expect(s.cue === null || s.cue.words === C.rooms.writing.cue?.[kind] || s.cue.name === D.catalogue, path + ': cue').toBe(true);
-      else expect(s.cue, path + ': no cue').toBeNull();
+      expect(s.cue, path + ': no duplicate cue').toBeNull();
     }
     expect(await goRoom(st, 'writing')).toBe(true);
     expect(await p.evaluate(() => { const q = (window as any).__lobby.picks.find((x: any) => x.options); return q ? [q.name, q.verb] : null; })).toEqual([D.catalogue, D.choose]);

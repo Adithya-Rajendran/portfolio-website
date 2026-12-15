@@ -42,16 +42,20 @@ describe('furnish with the fixture site', () => {
     furnish(c, site);
     expect(c.rooms.projects.exhibits.map((e: { name: string } | null) => e?.name ?? null))
       .toEqual(['Second', 'Minimal', 'Quiet', 'Homelab <&> "one"', 'Unranked']);
-    expect(c.rooms.projects.screens.list.map((s: { name: string }) => s.name)).toEqual(['Second', 'Minimal', 'Quiet', 'Homelab <&> "one"']);
+    expect(c.rooms.projects.screens.list).toEqual([]);
   });
 
   test('Navigation has a station for each entry of the timeline, the newest last', async () => {
     serve();
     const c = content(), site = await loadSite();
+    const current = site.profile.timeline[0];
+    current.organization = 'Technical Consulting & Research, Inc. (TCR)';
     furnish(c, site);
     const stations = c.rooms.experience.stations;
     expect(stations).toHaveLength(site.profile.timeline.length);
     expect(stations.at(-1).model).toBe(c.rooms.experience.models.at(-1));
+    expect(stations.at(-1).specs.slice(0, 2)).toEqual([['ROLE', current.title], ['AT', current.organization]]);
+    expect(stations.map((s: { url: string }) => s.url)).toEqual(site.profile.timeline.map((e: { url: string }) => e.url).reverse());
   });
 
   test('Contact gets the profile links and the résumé last', async () => {

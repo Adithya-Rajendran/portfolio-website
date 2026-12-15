@@ -9,5 +9,5 @@ interface Window {
 }
 
 interface Navigator {
-  connection?: { saveData?: boolean };
+  connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
 }

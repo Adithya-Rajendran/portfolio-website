@@ -1,4 +1,5 @@
 // Page object for the station page
+import { viewPath } from '../helpers/browser.ts';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   attachErrorCollector,
@@ -212,13 +213,15 @@ export class StationPage {
     path: string,
     roomId: string,
     errs: string[],
-    { pin = true, timeout = 150_000 }: { pin?: boolean; timeout?: number } = {},
+    { pin = true, animation = false, timeout = 150_000 }: { pin?: boolean; animation?: boolean; timeout?: number } = {},
   ): Promise<StationPage> {
     const page = await ctx.newPage();
     attachErrorCollector(page, errs);
     const station = new StationPage(page);
-    await page.goto(`${path}${pin ? (path.includes('?') ? '&' : '?') + 'shot=hero&rollat=20' : ''}`);
-    await station.inRoom(roomId, timeout);
+    await page.goto(viewPath(path, { pin, animation }));
+    if (!await station.inRoom(roomId, timeout)) {
+      throw new Error(`Room ${roomId} did not open at ${path}: ${errs.join(', ') || await page.locator('#what').textContent()}`);
+    }
     await page.waitForTimeout(1000);
     return station;
   }
@@ -236,9 +239,9 @@ export class StationPage {
       );
   }
 
-  async until<T = undefined>(fn: (arg: T) => unknown, arg?: T, timeout = 60_000): Promise<boolean> {
+  async until<T = undefined>(fn: Parameters<typeof this.page.waitForFunction<unknown, T>>[0], arg?: T, timeout = 60_000): Promise<boolean> {
     return this.page
-      .waitForFunction(fn as (arg: T) => boolean, arg as T, { timeout, polling: 150 })
+      .waitForFunction(fn, arg as T, { timeout, polling: 150 })
       .then(
         () => true,
         () => false,
@@ -402,11 +405,14 @@ export class StationPage {
   }
 
   async readNow(phone: boolean, how: 'glyph' | 'button' = 'glyph', timeout = 60_000): Promise<{ ok: boolean; t: number; pressed: true | string }> {
-    await this.until(() => {
-      const q = (window as any).__lobby.picks.find((x: any) => x.reads);
-      return q.live() && q.mesh.parent.visible;
-    }, undefined, 20_000);
-    await this.page.waitForTimeout(500);
+    if (how === 'button') await this.page.locator('#enter').waitFor({ state: 'visible' });
+    else {
+      await this.until(() => {
+        const q = (window as any).__lobby.picks.find((x: any) => x.reads);
+        return q.live() && q.mesh.parent.visible;
+      }, undefined, 20_000);
+      await this.page.waitForTimeout(500);
+    }
     const t = Date.now();
     let pressed: true | string = true;
     if (how === 'button') {
@@ -422,13 +428,10 @@ export class StationPage {
   }
 
   async leave(phone: boolean): Promise<boolean> {
-    if (phone) await this.poke('.reader-close', true);
-    else await this.page.keyboard.press('Escape');
-    let ok = await this.until(() => (window as any).__lobby.reader.state() === 'closed', undefined, 8000);
-    if (!ok && phone) {
-      await this.poke('#back', true);
-      ok = await this.until(() => (window as any).__lobby.reader.state() === 'closed', undefined, 8000);
-    }
+    if (phone) {
+      if (await this.poke('.reader-close', true) !== true) return false;
+    } else await this.page.keyboard.press('Escape');
+    const ok = await this.until(() => (window as any).__lobby.reader.state() === 'closed', undefined, 8000);
     await this.page.waitForTimeout(800);
     return ok;
   }

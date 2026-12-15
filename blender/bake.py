@@ -27,12 +27,8 @@ SPIN = s['lobby'].to_dict().get('spin')
 SKY_PHASES = 6; SKY_RES = 512; ALB_RES = 2048
 
 s = bpy.context.scene
-p = bpy.context.preferences.addons['cycles'].preferences
-DEV = os.environ.get('LOBBY_DEVICE', 'CUDA')
-p.compute_device_type = DEV; p.get_devices()
-for d in p.devices: d.use = (d.type == DEV)
-print('DEVICES', [(d.name, d.type) for d in p.devices if d.use], flush=True)
-s.cycles.device = 'GPU'
+exec(open(os.path.join(HERE, 'device.py')).read(), globals())
+cycles_device(s)
 s.cycles.samples = SPP
 s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.015
 s.cycles.use_denoising = True; s.cycles.denoiser = 'OPENIMAGEDENOISE'
@@ -92,7 +88,7 @@ for o in meshes:
         group = o['grp']; m = o.data.materials[0] if len(o.data.materials) == 1 else None
         if m and m.name.rsplit('.', 1)[0] in polished and not group.startswith('chand'):
             group = 'polish'; o['grp'] = group
-        elif m and m.name.rsplit('.', 1)[0] == 'leaf':
+        elif m and m.name.rsplit('.', 1)[0] in ('leaf', 'leaf_sage', 'leaf_deep', 'leaf_stem'):
             group = 'foliage'; o['grp'] = group
         byg.setdefault(group, []).append(o)
     else:
@@ -123,7 +119,7 @@ for key, ob in groups.items():
     else:
         activate(ob)
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=(11.0 if len(me.polygons) < 6000 else 2.5) / res, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=(11.0 if len(me.polygons) < 6000 else 2.5) / res, area_weight=0.0, correct_aspect=True, scale_to_bounds=(key == 'folio' and ROOM == 'about'))
         bpy.ops.object.mode_set(mode='OBJECT')
 
 def principled(m):
@@ -182,13 +178,18 @@ def other_light(on, outside=None):
     outside = on if outside is None else outside
     inside_light(on); sun_light(outside); sky_light(outside)
 
+def print_layer(key):
+    return ROOM == 'about' and key == 'folio' and bool(SPIN)
+
 def bake_px(key, ob, res, margin, kind='COMBINED', direct=True):
     img = bpy.data.images.new('bake_tmp', res, res, float_buffer=True, alpha=False)
     for m in bpy.data.materials:
         if m.node_tree and 'BAKE' in m.node_tree.nodes: m.node_tree.nodes['BAKE'].image = img
     activate(ob)
     s.render.bake.margin = margin
-    if kind in ('DIFFUSE', 'COMBINED'):
+    if kind == 'COMBINED' and print_layer(key):
+        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'INDIRECT'} | ({'DIRECT'} if direct else set()), margin=margin)
+    elif kind in ('DIFFUSE', 'COMBINED'):
         pf = {'COLOR'} if kind == 'DIFFUSE' else {'INDIRECT', 'DIFFUSE'} | ({'DIRECT', 'EMIT'} if direct else set())
         bpy.ops.object.bake(type=kind, pass_filter=pf, margin=margin)
     else: bpy.ops.object.bake(type=kind, margin=margin)
@@ -205,7 +206,8 @@ if 'base' in PASSES:
     chand_light(False); other_light(True, outside=not SPIN)
     for key in static:
         if ONLY and key not in ONLY: continue
-        bake(key, groups[key], int(RES[key] * SCALE), key, max(2, int(10 * SCALE)))
+        size, padding = (512, 3) if print_layer(key) else (RES[key], 10)
+        bake(key, groups[key], int(size * SCALE), key, max(2, int(padding * SCALE)))
 if 'chand' in PASSES and HAS_CHAND:
     chand_light(True); other_light(True, outside=not SPIN)
     for key in groups:
@@ -237,7 +239,7 @@ if 'sky' in PASSES and SPIN:
         vl.update()
         for key in static:
             if ONLY and key not in ONLY: continue
-            t = time.time(); res = max(128, int(layer_res(key, SKY_RES) * SCALE))
+            t = time.time(); res = max(128, int((256 if print_layer(key) else layer_res(key, SKY_RES)) * SCALE))
             sun_light(False); sky_light(True); px = bake_px(key, groups[key], res, 3)
             sun_light(True); sky_light(False); px += bake_px(key, groups[key], res, 3, direct=False)
             save_encoded(px, res, res, os.path.join(OUTD, 'tex', '%s_s%d.webp' % (key, i)))
@@ -247,7 +249,7 @@ if 'sky' in PASSES and SPIN:
 if 'albedo' in PASSES and SPIN:
     for key in static:
         if ONLY and key not in ONLY: continue
-        res = max(128, int(min(RES[key] // 2, ALB_RES) * SCALE))
+        res = max(128, int((RES[key] if print_layer(key) else min(RES[key] // 2, ALB_RES)) * SCALE))
         save_encoded(bake_px(key, groups[key], res, max(2, int(6 * SCALE)), kind='DIFFUSE'), res, res, os.path.join(OUTD, 'tex', key + '_a.webp'), rng=1.0)
         print('BAKED %s_a %dpx' % (key, res), flush=True)
 
@@ -321,10 +323,11 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUTD, 'room.glb'), export_format
 info = s['lobby'].to_dict()
 info['room'] = ROOM; info['v'] = int(time.time()); info['groups'] = list(groups.keys()); info['hdr_range'] = HDR_RANGE; info['em_range'] = EM_RANGE
 info.pop('probe', None)
+if print_layer('folio') and 'folio' in groups: info['irradiance'] = ['folio']
 info['finish'] = {'groups': FINISHED, 'view': 'above surface', 'glossy': 'live', 'ao_distance': AO_DISTANCE}
 info['lights'] = LIGHTS
 if SPIN: info['spin'] = dict(SPIN, phases=SKY_PHASES, layered=static)
 if HAS_CHAND: info['chand'] = dict(info.get('chand', {}), phases=PHASES, layered=static, spin=dict(chandA=1, chandB=-1))
-with open(os.path.join(OUTD, 'scene.json'), 'w') as f:
+with open(os.path.join(OUTD, 'scene.json'), 'w', encoding='utf-8', newline='\n') as f:
     f.write(json.dumps(info, indent=1) + '\n')
 print('EXPORTED', os.path.getsize(os.path.join(OUTD, 'room.glb')) // 1024, 'KB')

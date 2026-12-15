@@ -1,0 +1,192 @@
+// Station arrivals, the saved reading view and the visitor's controls for switching views.
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures/site.ts';
+import { expectClearTargets } from '../helpers/browser.ts';
+
+const long = { timeout: 150_000 };
+const choice = (page: Page) => page.evaluate(() => localStorage.getItem('arcadia:view'));
+
+async function standard(page: Page) {
+  await expect(page.locator('html')).toHaveClass('browse');
+  await expect(page.locator('#page')).toBeVisible();
+  await expect(page.locator(':is(#leave, #loader, #scene):visible')).toHaveCount(0);
+  await expect(page.locator('[data-orbit][data-live]')).toHaveCount(0);
+  await expect(page.locator('#transit picture')).toHaveCount(0);
+}
+
+async function holdEntry(page: Page) {
+  const gate = Promise.withResolvers<void>();
+  await page.route(/\/app\/index-[\w-]+\.js$/, async (route) => {
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  return gate.resolve;
+}
+
+test('Exit and re-entry work before the station code arrives, even with data saving on', async ({ page, context, profile }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+  const release = await holdEntry(page);
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('html')).toHaveClass('station');
+    await expect(page.locator('#transit picture[data-room="lobby"]')).toHaveCount(1);
+    const card = page.locator('.arrival-bio');
+    await expect(card.locator('strong')).toHaveText('Adithya Rajendran');
+    await expect(card.locator('span')).toHaveText(['Multidisciplinary engineer', 'Cloud infrastructure and intelligent robotics']);
+    await expect(card).not.toContainText(/\{\w+\}/);
+    await page.locator('#leave').click();
+    await expect(page).toHaveURL('/?view=read');
+  } finally { release(); }
+  await standard(page);
+  expect(await choice(page)).toBe('read');
+  await page.reload();
+  await standard(page);
+  await page.locator('.skip-ahead').click();
+  await expect(page).toHaveURL('/?view=read#projects');
+  await page.locator('.shelf-title a[href="/portfolio/"]').click();
+  await standard(page);
+  await page.goto('/?view=3d');
+  await standard(page);
+  const tab = await context.newPage();
+  try {
+    await tab.goto('/?view=orbit');
+    await standard(tab);
+    if (!profile.still) await expect(tab.locator('.orbit-preview')).toBeVisible();
+    const start = await holdEntry(tab);
+    try {
+      await tab.goto('/?view=read', { waitUntil: 'commit' });
+      await tab.locator('.home-actions .launch').click();
+    } finally { start(); }
+    await expect(tab.locator('html')).toHaveClass('station');
+    expect(await choice(tab)).toBeNull();
+  } finally { await tab.close(); }
+});
+
+for (const restricted of ['full', 'blocked']) {
+  test('standard links keep the reading view when browser storage is ' + restricted, async ({ page }) => {
+    await page.addInitScript((condition) => {
+      if (condition === 'blocked') {
+        for (const key of ['localStorage', 'sessionStorage']) {
+          Object.defineProperty(window, key, { get() { throw new DOMException('Blocked', 'SecurityError'); } });
+        }
+      } else {
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (this === localStorage) throw new DOMException('Full', 'QuotaExceededError');
+          write.call(this, key, value);
+        };
+      }
+    }, restricted);
+    await page.goto('/');
+    await page.locator('#leave').click();
+    await standard(page);
+    await page.locator('.shelf-title a[href="/portfolio/"]').click();
+    await standard(page);
+    await page.locator('[data-enter]').click();
+    await expect(page.locator('html')).toHaveClass('station');
+    if (restricted === 'full') expect(await page.evaluate(() => sessionStorage.getItem('arcadia:view'))).toBeNull();
+  });
+}
+
+test('the article opens inside the station with a clear Exit and Back respects the choice', async ({ page, siteData }) => {
+  const article = siteData.projects.find((project) => project.slug === 'robot-scene-memory')!;
+  await page.goto('/?view=3d');
+  await expect(page.locator('html')).toHaveClass('station');
+  await page.goto(article.url);
+  await expect(page.locator('#reader.open')).toBeVisible(long);
+  await expect(page.locator('#reader h1')).toHaveText(article.title);
+  await expectClearTargets(page.locator('#leave, #reader .reader-close'));
+  const panel = await page.locator('#reader').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const back = document.querySelector('#back')?.getBoundingClientRect();
+    return {
+      width: r.width / innerWidth, height: r.height / innerHeight,
+      topGap: r.top - document.querySelector('#leave')!.getBoundingClientRect().bottom,
+      bottomGap: (back?.height ? back.top : innerHeight) - r.bottom,
+    };
+  });
+  expect(panel.topGap).toBeGreaterThanOrEqual(0);
+  expect(panel.bottomGap).toBeGreaterThanOrEqual(0);
+  expect(panel.width).toBeGreaterThanOrEqual(.85);
+  expect(panel.height).toBeGreaterThanOrEqual(.85);
+  if (page.viewportSize()!.width > 720) {
+    expect(panel.width).toBeLessThanOrEqual(.90);
+    expect(panel.height).toBeLessThanOrEqual(.90);
+  }
+  await page.locator('#leave').click();
+  await standard(page);
+  await expect(page.locator('#page article h1')).toHaveText(article.title);
+  await page.goBack();
+  await standard(page);
+  await page.goto('/portfolio/?view=3d&model=' + article.slug + '&try=1');
+  await expect(page).toHaveURL(article.url + '?view=read');
+  await standard(page);
+  await page.locator('.story-entry .inspect-link').click();
+  await expect(page.locator('html')).toHaveClass('station');
+  expect(await choice(page)).toBeNull();
+});
+
+test('exit follows the active heading from Canonical to Skills and back to a timeline entry', async ({ page }) => {
+  await page.goto('/experience/#canonical-2024');
+  const active = page.locator('#reader.open .reader-rail [aria-current="location"]');
+  await expect(active).toHaveAttribute('href', '#canonical-2024-title', long);
+  const jump = async (id: string) => {
+    const select = page.locator('#reader .reader-jump select');
+    if (await select.isVisible()) await select.selectOption(id);
+    else await page.locator(`#reader .reader-rail a[href="#${id}"]`).click();
+    await expect(active).toHaveAttribute('href', '#' + id);
+  };
+  await jump('skills');
+  await page.locator('#leave').click();
+  await standard(page);
+  await expect(page).toHaveURL('/experience/?view=read#skills');
+  await expect(page.locator('#page #skills')).toBeInViewport();
+  await page.reload();
+  await standard(page);
+  await expect(page.locator('#page #skills')).toBeInViewport();
+  await page.locator('[data-enter]').evaluate((el: HTMLButtonElement) => el.click());
+  await expect(active).toHaveAttribute('href', '#skills', long);
+  await jump('tcr-2023-title');
+  await page.locator('#leave').click();
+  await standard(page);
+  await expect(page).toHaveURL('/experience/?view=read#tcr-2023');
+  await expect(page.locator('#page #tcr-2023 h2')).toBeInViewport();
+});
+
+test('the same page can enter, exit and re-enter without losing its mode on reload', async ({ page }) => {
+  await page.goto('/about/?view=read');
+  const enter = page.locator('[data-enter]');
+  await enter.click();
+  await expect(page.locator('#loader.done')).toHaveCount(1, long);
+  await page.locator('#leave').click();
+  await expect(page.locator('html')).toHaveClass('browse');
+  await expect(enter).toBeFocused();
+  expect(await choice(page)).toBe('read');
+  await enter.click();
+  await expect(page.locator('html')).toHaveClass('station');
+  expect(await choice(page)).toBeNull();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveClass('station');
+});
+
+test('the exterior only draws on request and can be left in the standard view', async ({ page, profile }) => {
+  test.skip(profile.still, 'reduced motion keeps the exterior still');
+  const flight: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/flight/approach.arc') flight.push(request.url());
+  });
+  await page.goto('/?view=read');
+  await standard(page);
+  await expectClearTargets(page.locator('.orbit-preview, .callout'));
+  expect(flight).toHaveLength(0);
+  await page.locator('.orbit-preview').click();
+  await expect(page).toHaveURL('/?view=orbit');
+  await expect(page.locator('[data-orbit]')).toHaveAttribute('data-live', '', long);
+  await page.locator('.orbit-exit').click();
+  await standard(page);
+  expect(await choice(page)).toBe('read');
+  const trips = flight.length;
+  await page.goto('/');
+  await standard(page);
+  expect(flight).toHaveLength(trips);
+});

@@ -49,6 +49,10 @@ const TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.woff2': 'font/woff2',
+  '.zip': 'application/zip',
+  '.md': 'text/markdown; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
   '.pdf': 'application/pdf',
@@ -59,6 +63,14 @@ const TYPES = {
 
 function underRoot(file, root) {
   return file === root || file.startsWith(root + sep);
+}
+
+function missing(req, res) {
+  const page = join(siteDir, '404.html');
+  if (req.headers.accept?.includes('text/html') && existsSync(page)) {
+    res.writeHead(404, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
+    createReadStream(page).pipe(res);
+  } else res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
 }
 
 createServer((req, res) => {
@@ -90,8 +102,7 @@ createServer((req, res) => {
   try {
     st = statSync(target);
   } catch {
-    res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
-    return;
+    return missing(req, res);
   }
 
   if (st.isDirectory()) {
@@ -103,8 +114,7 @@ createServer((req, res) => {
     try {
       st = statSync(target);
     } catch {
-      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
-      return;
+      return missing(req, res);
     }
   }
 

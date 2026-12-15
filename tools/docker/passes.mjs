@@ -1,4 +1,5 @@
 // GPU ms, JS ms, draw calls and triangles of each render pass, per frame
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { deadline, fail, requirePinned } from './measure-guard.mjs';
 
@@ -17,7 +18,7 @@ try {
     HTMLCanvasElement.prototype.getContext = function (t, o) { const c = gc.call(this, t, o); if (t === 'webgl2' && this.id === 'scene') ctx2 = c; return c; };
     window.requestAnimationFrame = (cb) => raf((t) => { const a = performance.now(); cb(t); window.__js += performance.now() - a; window.__frames++; if (!window.__measuring) ctx2?.readPixels(0, 0, 1, 1, ctx2.RGBA, ctx2.UNSIGNED_BYTE, px); });
   });
-  await p.goto(url);
+  await p.goto(roomURL(url));
   await p.waitForFunction(() => window.__lobby?.ready() > 0, null, { polling: 'raf', timeout: 300000 });
   if (process.env.SETUP) await p.evaluate(process.env.SETUP);
   if (process.env.UNTIL) await p.waitForFunction(process.env.UNTIL, null, { timeout: 120000 });
@@ -28,7 +29,7 @@ try {
     const L = window.__lobby, R = L.renderer, gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), px = new Uint8Array(4);
     const mode = L.mode(), [mw, mh] = mode.mirror.split('x').map(Number);
     const fx = Object.entries(L.post.effects?.targets?.() ?? {});
-    const label = (rt) => (rt === null ? 'final' : fx.find(([, list]) => list.includes(rt))?.[0] ?? (rt === L.post.scene ? 'scene' : L.post.bloom.includes(rt) ? 'bloom' : rt.isWebGLCubeRenderTarget ? 'livecube' : rt.depthTexture ? 'shadow'
+    const label = (rt) => (rt === null ? 'final' : fx.find(([, list]) => list.includes(rt))?.[0] ?? (rt === L.post.scene ? 'scene' : L.post.bloom.includes(rt) ? 'bloom' : rt.texture.name === 'temporal' ? 'temporal' : rt.isWebGLCubeRenderTarget || rt.texture.name === 'orrery' ? 'livecube' : rt.depthTexture ? 'shadow'
       : rt.texture.colorSpace === 'srgb' ? 'screens' : rt.width === mw && rt.height === mh ? 'mirror' : 'chart'));
     const S = {}, pend = [], render = R.render.bind(R), reset = R.info.reset.bind(R.info); let frames = 0, disjoint = 0;
     const at = (k) => (S[k] ??= { gpu: 0, q: 0, cpu: 0, renders: 0, calls: 0, tris: 0 });

@@ -1,4 +1,5 @@
 // End-to-end spec of the waits of a room change: shader builds that never end or that fail still let the room become ready
+import { viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 test.describe('waits: a room change does not hang on its shader builds', () => {
@@ -10,7 +11,7 @@ test.describe('waits: a room change does not hang on its shader builds', () => {
     test('shader builds that ' + (kind === 'never' ? 'never end' : 'fail') + ' still let About become ready', async ({ page }) => {
       test.setTimeout(240_000);
       const errors = attachErrorCollector(page);
-      await page.goto('/?shot=hero&rollat=20');
+      await page.goto(viewPath('/?shot=hero&rollat=20'));
       await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'lobby' && !!document.querySelector('#loader.done'), null, { timeout: 150_000, polling: 250 });
       await page.evaluate((k) => {
         const r = (window as any).__lobby.renderer;

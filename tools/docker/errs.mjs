@@ -1,4 +1,5 @@
 // Page load that collects console errors and failed requests
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import { streamAbort } from './reqfail.mjs';
 const origin = process.env.ORIGIN || 'http://127.0.0.1:8080';
@@ -12,7 +13,7 @@ try {
   p.on('pageerror', e => error('[pageerror]', e.message));
   p.on('requestfailed', r => streamAbort(r) || error('[failed]', r.url(), r.failure()?.errorText));
   p.on('response', r => { if (r.status() >= 400) error('[http]', r.status(), r.url()); });
-  await p.goto(url.href);
+  await p.goto(roomURL(url.href));
   await p.waitForFunction(id => document.querySelector('#loader')?.dataset.failed ||
     (window.__lobby?.mode().room === id && document.querySelector('#loader.done')), room, { timeout: 120000 });
   await p.waitForTimeout(750);

@@ -53,32 +53,14 @@ export function label([first, second]: readonly (string | number)[], color = '#b
   });
   s.scale.set(width, width / 4, 1); return s;
 }
-export function sheet({ title, rows, accent = -1 }: { title: string; rows: readonly (readonly string[])[]; accent?: number }, color = '#bfefff', width = 1.15, pane = 0) {
-  const h = 74 + rows.length * 45, m = pane ? 24 : 0, W = 512 + 2 * m, H = h + 2 * m;
-  const s = sprite(W, H, (W - m) / W, (c) => {
-    if (pane) {
-      const n = 5, a = 1 - (1 - pane) ** (1 / n); c.fillStyle = `rgba(3, 10, 18, ${a})`;
-      for (let k = 0; k < n; k++) c.fillRect(k * 2, k * 2, W - k * 4, H - k * 4);
-      c.strokeStyle = color; c.globalAlpha = 0.22; c.lineWidth = 1; c.strokeRect(9.5, 9.5, W - 19, H - 19); c.globalAlpha = 1;
-      c.translate(m, m);
-    }
-    c.fillStyle = color; c.font = `600 30px ${SANS_LABEL}`; c.fillText(title, 16, 30); c.fillRect(16, 54, 480, 2);
-    rows.forEach(([k, v], i) => {
-      const y = 96 + i * 45;
-      c.fillStyle = color; c.globalAlpha = 0.6; c.textAlign = 'left'; c.font = `500 20px ${SANS_LABEL}`; c.fillText(k, 16, y);
-      const room = 480 - c.measureText(k).width - 18; let px = 24;
-      c.font = `500 ${px}px ${SANS_LABEL}`; while (px > 15 && c.measureText(v).width > room) c.font = `500 ${--px}px ${SANS_LABEL}`;
-      c.globalAlpha = 0.25; c.fillRect(16, y + 22, 480, 1);
-      c.globalAlpha = 1; c.textAlign = 'right'; c.fillStyle = i === accent ? '#ffd9a8' : color; c.fillText(v, 496, y);
-    });
-  });
-  if (pane) Object.assign(s.material, { blendDst: THREE.OneMinusSrcAlphaFactor });
-  s.material.depthTest = false; s.renderOrder = 10; s.userData.pane = pane;
-  const size: [number, number] = [width * W / 512, width * H / 512];
-  s.userData.size = size; s.scale.set(size[0], size[1], 1); return s;
-}
-
-export const spring = (rate: number) => ({ x: 0, to: 0, step() { this.x += (this.to - this.x) * rate; return smooth01(this.x); } });
+export const spring = (rate: number) => ({
+  x: 0, to: 0,
+  step(dt = 1 / 60) {
+    this.x += (this.to - this.x) * (1 - (1 - rate) ** (Math.max(0, dt) * 60));
+    if (Math.abs(this.to - this.x) < .0005) this.x = this.to;
+    return smooth01(this.x);
+  },
+});
 
 const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
 const isTexture = (v: unknown): v is THREE.Texture => isObject(v) && 'isTexture' in v && !!v.isTexture;

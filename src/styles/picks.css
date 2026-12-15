@@ -30,4 +30,12 @@
 .picks .pick[data-docked] { height: auto; max-width: calc(100vw - 32px); box-sizing: border-box; opacity: 1; pointer-events: auto; z-index: 3;
   padding: 6px 10px; background: rgba(2,5,9,.62); border-left: 1px solid var(--cy); color: var(--fg); font: inherit; font-size: 11px; letter-spacing: .3em; line-height: 1.4;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: 2px solid var(--cy); outline-offset: 3px; backdrop-filter: blur(6px); text-shadow: 0 1px 8px #000; }
+.picks .pick[data-docked][aria-pressed="true"]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .picks .pick[data-docked]::after { content: attr(aria-label); }
+
+#lock.pinned .lock-tag { display: none; }
+.picks .pick[data-pin]:not([data-docked]) { opacity: 1; z-index: 2; overflow: visible; touch-action: manipulation; }
+.picks .pick[data-pin]:not([data-docked]):is(:hover, :focus-visible, [data-over]) { z-index: 3; }
+.picks .pick:not([data-pin]) .signal, .pick[data-docked] .signal { display: none; }
+:root[data-no-labels] .signal, #hud:is(.hidden, .inspecting) ~ .picks .signal { display: none; }
+:is(#lock, #cue) .lock-tag { color: var(--cy); background: #051322ef; font: 500 11px/1.35 var(--mono); letter-spacing: .055em; border-radius: 3px; }

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# TSV placement catalogue made from the five outputs of blender/audit_assets.py
+# TSV placement catalogue made from the outputs of blender/audit_assets.py
 import ast
 import csv
 import json
 from pathlib import Path
 import sys
 
-rooms = ('lobby', 'about', 'projects', 'experience', 'writing')
 source = Path(__file__).resolve().parents[1] / 'blender'
+rooms = tuple(json.loads((source/'production.json').read_text())['scenes'])
 folder = Path(sys.argv[1]); traces = {}
 for room in rooms:
     trace = json.loads((folder / (room + '.json')).read_text())

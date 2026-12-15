@@ -1,148 +1,317 @@
-// End-to-end spec of the streamed textures: the sky and orrery layers, refused files, save data, a room left early and the whole-array path
-// @ts-nocheck
+// Browser checks for model transfers, texture tiers, animation layers, failed requests, room changes and uncompressed uploads.
+import type { APIRequestContext, Page } from '@playwright/test';
+import type { SceneInfo } from '../../../src/engine/room/info.ts';
+import type { TextureQuality } from '../../../src/engine/room/streaming.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { ORIGIN, streamAbort } from '../helpers/kit.ts';
 
-test('layers: the streamed sky and orrery layers', async ({ browser, profile }) => {
-  test.skip(profile.name !== 'desktop', 'the streamed layers are checked once, on the desktop');
-  test.setTimeout(1_200_000);
-  const origin = ORIGIN;
-let failed = 0;
-const ok = (c, msg) => { console.log(`${c ? '  ok  ' : '  FAIL'} ${msg}`); if (!c) { failed++; fails.push(msg); } };
-const b = browser, fails = [];
+type Layer = { have: number[]; failed: number[]; rgba: boolean; parts: boolean };
+type State = {
+  sky: [number, number, number]; chand: number[] | null; hold: boolean; layers: Record<string, Layer>;
+  split: number; small: number; queued: number; running: number; staged: number;
+  quality: { early: number; choice: TextureQuality; target: Exclude<TextureQuality, 'auto'>; resident: number[] };
+  cover?: { at: number[]; first: number[]; rechosen: number; ok: boolean };
+};
 
-async function open(q, setup) {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }), p = await ctx.newPage(), errors = [];
-  p.on('pageerror', (e) => errors.push(e.message));
-  await setup?.(p, ctx);
-  await p.goto(`${origin}/${q}`);
-  await p.waitForFunction(() => window.__lobby?.ready() > 0, null, { polling: 100, timeout: 180000 });
-  return { ctx, p, errors };
-}
-const state = (p) => p.evaluate(() => window.__lobby.scene.userData.stream.state());
-const settled = (p, ms = 90000) => p.waitForFunction(() => window.__lobby.scene.userData.stream.settled(), null, { polling: 100, timeout: ms }).then(() => true, () => false);
-const turns = async (p) => { const a = (await state(p)).chand; await p.waitForTimeout(1500); const c = (await state(p)).chand; return !!a && a.some((x, i) => Math.abs(x - c[i]) > 1e-4); };
-const skyIn = (s) => { const [i, j, f] = s.sky; return all(s, (n) => n.endsWith('_s')).every(([, l]) => l.have.includes(i) && (!f || l.have.includes(j))); };
-const all = (s, want = () => true) => Object.entries(s.layers).filter(([n]) => want(n));
-
-for (const [room, path] of [['lobby', ''], ['about', 'about/']]) {
-  const { ctx, p, errors } = await open(path);
-  const done = await settled(p), s = await state(p);
-  ok(done, `${room}: every layer fetched (${Object.keys(s.layers).length} layered textures)`);
-  ok(all(s).every(([n, l]) => l.failed.length === 0 && l.have.length === (n.endsWith('_s') ? 6 : 3)), `${room}: every layer in, none given up`);
-  ok(!s.hold, `${room}: no hold left`);
-  const f = await state(p);
-  ok(f.split > 0 && f.small === 0, `${room}: every texture cut in two ends at full detail (${f.split} textures, ${f.small} still small)`);
-  ok(skyIn(s), `${room}: the sky samples only layers that are in`);
-  if (room === 'lobby') ok(await turns(p), 'lobby: the orrery turns once its phases are in');
-  ok(!errors.length, `${room}: no page error ${errors.join(' | ')}`);
-  await ctx.close();
+async function manifest(request: APIRequestContext, room: string) {
+  const response = await request.get('/assets/' + room + '/scene.json');
+  expect(response.ok()).toBe(true);
+  const info = await response.json() as SceneInfo;
+  const index = info.tex_stream;
+  if (!index) throw new Error('Missing texture index for ' + room);
+  const file = (name: string) => {
+    const span = index[name];
+    if (!span) throw new Error('Missing texture part ' + room + '/' + name);
+    return '/assets/' + room + '/tex/stream-' + span[0] + '.ktx2';
+  };
+  const files = (suffix: string) => new Set(Object.keys(index).filter((name) => name.endsWith(suffix)).map(file));
+  const geometry = async (page: Page, small: boolean) => {
+    const gzip = info.model_gzip && await page.evaluate(() => typeof DecompressionStream === 'function');
+    const limited = await page.evaluate(() => ((navigator as Navigator & { deviceMemory?: number }).deviceMemory || Infinity) <= 2);
+    const name = info.mobile_model && (small || limited) ? 'mobile' : 'room';
+    const base = '/assets/' + room + '/';
+    return [base + 'scene.json', base + name + '.glb' + (gzip ? '.gz' : '') + '?v=' + (info.model_v || info.v || 0)];
+  };
+  return { file, geometry, mid: files('.mid'), tail: files('.tail'), layers: Object.keys(info.tex_layers ?? {}).sort() };
 }
 
-{
-  let tries = 0, counted = 0, missing = 0;
-  const { ctx, p, errors } = await open('', (pg) => {
-    pg.on('requestfailed', (r) => { if (!streamAbort(r)) counted++; });
-    pg.on('response', (r) => { if (r.status() === 404 && /archC_s5\.ktx2/.test(r.url())) missing++; });
-    return pg.route(/\/assets\/lobby\/tex\/(foliage_c1|archC_s4|archC_s5)\.ktx2/, (r) => { tries++; return /s5/.test(r.request().url()) ? r.fulfill({ status: 404, body: 'Not found' }) : r.abort(); });
+function modelRequests(page: Page, room: string) {
+  const requests: string[] = [];
+  page.on('request', (r) => {
+    const { pathname, search } = new URL(r.url());
+    if (pathname.startsWith('/assets/' + room + '/') && /\/(?:scene\.json|(?:room|mobile)\.glb(?:\.gz)?)$/.test(pathname)) requests.push(pathname + search);
   });
-  const done = await settled(p), s = await state(p);
-  ok(done, 'refused layers: streaming ends');
-  ok(s.layers.foliage_c.failed.includes(1) && s.layers.archC_s.failed.includes(4) && s.layers.archC_s.failed.includes(5), `refused layers: given up (${tries} requests refused)`);
-  ok(tries >= 12, 'refused layers: each was tried four times');
-  ok(counted >= 8 && missing >= 4, `refused layers: a refused .ktx2 still counts as a failed request (${counted}) and a 404 as an HTTP error (${missing})`);
-  ok(!s.hold, 'refused layers: the orrery hold let go');
-  ok(await turns(p), 'refused layers: the orrery turns');
-  ok(!errors.length, `refused layers: no page error ${errors.join(' | ')}`);
-  await ctx.close();
+  return requests;
 }
 
-{
-  const { ctx, p, errors } = await open('', (pg) => pg.route(/\/assets\/lobby\/tex\/props\.tail\.ktx2/, (r) => r.fulfill({ status: 404, body: 'Not found' })));
-  const done = await settled(p);
-  const s = await state(p);
-  ok(done && s.small === 1 && !s.hold, `refused tail: streaming ends, one texture stays small (${s.small}), nothing held`);
-  ok(!errors.length, `refused tail: no page error ${errors.join(' | ')}`);
-  await ctx.close();
+function ready(page: Page, room: string) {
+  return page.waitForFunction((name) => window.__lobby?.mode().room === name && window.__lobby.ready() > 0, room, { polling: 100, timeout: 180000 });
 }
-{
-  let tails = 0;
-  const { ctx, p, errors } = await open('', async (pg) => {
-    await pg.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
-    pg.on('request', (r) => { if (/\.tail\.ktx2/.test(r.url())) tails++; });
+
+async function open(page: Page, room: string, path: string, quality: TextureQuality) {
+  await page.addInitScript((value) => localStorage.setItem('arcadia.quality', value), quality);
+  const url = new URL(path, ORIGIN);
+  url.searchParams.set('view', '3d');
+  if (quality !== 'auto') {
+    url.searchParams.set('scale', '0.5');
+    url.searchParams.set('tier', '1');
+  }
+  if (quality === 'ultra') url.searchParams.set('uploadkb', '4096');
+  await page.goto(url.href);
+  await ready(page, room);
+}
+
+const state = (page: Page): Promise<State> => page.evaluate(() => window.__lobby.scene.userData.stream.state());
+
+async function settled(page: Page) {
+  await page.waitForFunction(() => window.__lobby.scene.userData.stream.settled(), null, { polling: 100, timeout: 180000 });
+  const result = await state(page);
+  expect(result).toMatchObject({ queued: 0, running: 0, staged: 0, hold: false });
+  return result;
+}
+
+function skyIsPresent(s: State) {
+  const [i, j, f] = s.sky;
+  const skies = Object.entries(s.layers).filter(([name]) => name.endsWith('_s'));
+  expect(skies.length).toBeGreaterThan(0);
+  for (const [name, layer] of skies) {
+    expect(layer.have, name).toContain(i);
+    if (f) expect(layer.have, name).toContain(j);
+  }
+}
+
+function everyLayer(s: State, skyCount: number) {
+  for (const [name, layer] of Object.entries(s.layers)) {
+    expect(layer.failed, name).toEqual([]);
+    expect(layer.have, name).toEqual(Array.from({ length: name.endsWith('_s') ? skyCount : 3 }, (_, i) => i));
+  }
+  skyIsPresent(s);
+}
+
+async function orreryTurns(page: Page, s: State) {
+  if (!s.chand) throw new Error('Missing orrery');
+  await page.waitForFunction((before) => {
+    const current = window.__lobby.scene.userData.stream.state().chand;
+    return before.some((n, i) => Math.abs(n - current[i]) > 1e-4);
+  }, s.chand, { polling: 100, timeout: 10000 });
+}
+
+test.describe('layers', () => {
+  test.describe.configure({ mode: 'default' });
+  test.beforeEach(({ profile }) => {
+    test.skip(profile.name !== 'desktop', 'the texture paths are checked once, on the desktop');
   });
-  const done = await settled(p), s = await state(p);
-  ok(done && tails === 0 && s.small === s.split && s.split > 0, `save data: no tail fetched (${tails}), every texture stays small (${s.small} of ${s.split}); the layers still come`);
-  ok(Object.values(s.layers).every((l) => !l.failed.length) && !s.hold, 'save data: the sky and orrery layers all arrive');
-  ok(!errors.length, `save data: no page error ${errors.join(' | ')}`);
-  await ctx.close();
-}
-
-{
-  let cdp;
-  const { ctx, p, errors } = await open('', async (pg, c) => {
-    cdp = await c.newCDPSession(pg);
-    await cdp.send('Network.enable');
-    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 10 * 125000, uploadThroughput: 10 * 125000 / 4 });
+  test.afterEach(async ({ page }) => {
+    expect(await page.pageErrors()).toEqual([]);
   });
-  const lobbyTex = /\/assets\/lobby\/tex\//;
-  let left = 0, aborted = 0, finishedAfter = 0, startedAfter = 0;
-  p.on('request', (r) => { if (/\/assets\/about\/scene\.json/.test(r.url()) && !left) left = Date.now(); if (left && lobbyTex.test(r.url())) startedAfter++; });
-  p.on('requestfailed', (r) => { if (lobbyTex.test(r.url())) aborted++; });
-  p.on('requestfinished', (r) => { if (left && lobbyTex.test(r.url())) finishedAfter++; });
-  const before = await state(p);
-  ok(before.running > 0 || before.queued > 0, `leaving: lobby layers still streaming (${before.running} under way, ${before.queued} queued)`);
-  await p.evaluate(() => window.__lobby.enter('about'));
-  for (let i = 0; i < 100 && !left; i++) await p.waitForTimeout(100);
-  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  await p.waitForFunction(() => window.__lobby.mode().room === 'about' && window.__lobby.ready() > 0, null, { polling: 100, timeout: 180000 });
-  ok(skyIn(await state(p)), 'leaving: as its cover lifts, the next room samples only sky layers that are in');
-  await p.waitForTimeout(1000);
-  ok(left > 0, 'leaving: the next room started loading');
-  ok(aborted >= 1, `leaving: the lobby downloads under way were aborted (${aborted})`);
-  ok(finishedAfter === 0 && startedAfter === 0, `leaving: no lobby layer started or finished after (${startedAfter} started, ${finishedAfter} finished)`);
-  ok(!errors.length, `leaving: no page error ${errors.join(' | ')}`);
-  await ctx.close();
-}
 
-{
-  const { ctx, p, errors } = await open('?roll=48');
-  await settled(p);
-  const cdp = await ctx.newCDPSession(p);
-  await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 10 * 125000, uploadThroughput: 10 * 125000 / 4 });
-  await p.evaluate(async () => {
-    const { uTime } = window.__modules.kit, at = () => ((uTime.value / 48) % 1) * 6 % 1;
-    while (!(at() > 0.25 && at() < 0.35)) await new Promise((r) => requestAnimationFrame(r));
-    window.__lobby.enter('about');
+  for (const [room, path] of [['lobby', '/'], ['about', '/about/']]) {
+    test(room + ' reaches native detail with the three stabilized sky layers', async ({ page, request }) => {
+      const files = await manifest(request, room);
+      const models = modelRequests(page, room);
+      const paths: string[] = [];
+      page.on('request', (r) => {
+        const url = new URL(r.url());
+        if (url.pathname.startsWith('/assets/' + room + '/tex/')) paths.push(url.pathname);
+      });
+      await open(page, room, path, 'ultra');
+      expect(models).toEqual(await files.geometry(page, false));
+      const s = await settled(page);
+      expect(Object.keys(s.layers).sort()).toEqual(files.layers);
+      everyLayer(s, 3);
+      expect(s.quality.target).toBe('ultra');
+      expect(s.split).toBeGreaterThan(0);
+      expect(s.small).toBe(0);
+      expect(s.quality.resident[2]).toBeGreaterThan(0);
+      expect(paths.some((p) => files.mid.has(p))).toBe(true);
+      expect(paths.some((p) => files.tail.has(p))).toBe(true);
+      expect(new Set(paths).size).toBe(paths.length);
+      if (room === 'lobby') await orreryTurns(page, s);
+    });
+  }
+
+  test('balanced requests the middle levels and leaves the largest levels on the server', async ({ page, request }) => {
+    const files = await manifest(request, 'projects');
+    const paths: string[] = [];
+    page.on('request', (r) => paths.push(new URL(r.url()).pathname));
+    await open(page, 'projects', '/portfolio/', 'balanced');
+    const s = await settled(page);
+    expect(s.quality.target).toBe('balanced');
+    expect(s.split).toBeGreaterThan(0);
+    expect(s.quality.resident).toEqual([0, s.split, 0]);
+    expect(paths.some((p) => files.mid.has(p))).toBe(true);
+    expect(paths.some((p) => files.tail.has(p))).toBe(false);
   });
-  await p.waitForFunction(() => window.__lobby.mode().room === 'about' && window.__lobby.ready() > 0, null, { polling: 100, timeout: 180000 });
-  const { cover } = await state(p);
-  ok(!!cover && cover.at[0] !== cover.first[0], `re-choose: the sky crossed into another layer while the room loaded (${JSON.stringify(cover?.first)} -> ${JSON.stringify(cover?.at)})`);
-  ok(!!cover && cover.rechosen > 0 && cover.ok, `re-choose: the cover waited for the layers the sky samples as it lifts (${cover?.rechosen} fetched again)`);
-  ok(!errors.length, `re-choose: no page error ${errors.join(' | ')}`);
-  await ctx.close();
-}
 
-{
-  const { ctx, p, errors } = await open('contact/', async (pg) => {
-    await pg.addInitScript(() => {
+  test('refused layers get four attempts per file and release the orrery', async ({ page, request }) => {
+    const { file } = await manifest(request, 'lobby');
+    const missing = file('archC_s5');
+    const attempts = new Map([file('foliage_c1'), file('archC_s4'), missing].map((path) => [path, 0]));
+    let failures = 0, notFound = 0;
+    page.on('requestfailed', (r) => {
+      if (attempts.has(new URL(r.url()).pathname) && !streamAbort(r)) failures++;
+    });
+    page.on('response', (r) => {
+      if (new URL(r.url()).pathname === missing && r.status() === 404) notFound++;
+    });
+    await page.route((url) => attempts.has(url.pathname), (route) => {
+      const path = new URL(route.request().url()).pathname;
+      attempts.set(path, (attempts.get(path) ?? 0) + 1);
+      return path === missing ? route.fulfill({ status: 404, body: 'Not found' }) : route.abort();
+    });
+    await open(page, 'lobby', '/?roll=600', 'economy');
+    const s = await settled(page);
+    expect(s.layers.foliage_c.failed).toContain(1);
+    expect(s.layers.archC_s.failed).toEqual([4, 5]);
+    expect([...attempts.values()]).toEqual([4, 4, 4]);
+    expect(failures).toBe(8);
+    expect(notFound).toBe(4);
+    skyIsPresent(s);
+    await orreryTurns(page, s);
+  });
+
+  test('a refused final part keeps exactly one texture at its previous level', async ({ page, request }) => {
+    const { file } = await manifest(request, 'lobby');
+    const path = file('props.tail');
+    let tries = 0;
+    await page.route((url) => url.pathname === path, (route) => {
+      tries++;
+      return route.fulfill({ status: 404, body: 'Not found' });
+    });
+    await open(page, 'lobby', '/', 'ultra');
+    const s = await settled(page);
+    expect(tries).toBe(4);
+    expect(s.small).toBe(1);
+    expect(s.quality.resident[0]).toBe(0);
+    everyLayer(s, 3);
+  });
+
+  test('the core scene accepts input before the distant walls finish on slow links', async ({ page, request }) => {
+    const { file, mid, tail } = await manifest(request, 'lobby');
+    const wall = file('archC'), first = file('archC.start');
+    expect(first).not.toBe(wall);
+    const gate = Promise.withResolvers<void>();
+    const paths: string[] = [];
+    let waiting = false;
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g', downlink: 1.6 }, configurable: true }));
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname;
+      if (path.startsWith('/assets/lobby/tex/')) paths.push(path);
+    });
+    await page.route((url) => url.pathname === wall, async (route) => {
+      waiting = true;
+      await gate.promise;
+      await route.continue();
+    });
+    try {
+      await open(page, 'lobby', '/', 'economy');
+      await expect.poll(() => waiting, { timeout: 45000 }).toBe(true);
+      await expect(page.locator('#loader.done')).toHaveCount(1);
+      expect((await state(page)).quality.early).toBeGreaterThan(0);
+      await page.locator('.open-points').click();
+      await expect(page.locator('#directory')).toBeVisible();
+      await page.keyboard.press('Escape');
+    } finally { gate.resolve(); }
+    const s = await settled(page);
+    expect(s.quality.early).toBe(0);
+    everyLayer(s, 3);
+    expect(paths.filter((path) => path === first)).toHaveLength(1);
+    expect(paths.filter((path) => path === wall)).toHaveLength(1);
+    expect(paths.some((path) => mid.has(path) || tail.has(path))).toBe(false);
+  });
+
+  test('Save-Data keeps every active layer without any detail requests', async ({ page, request }) => {
+    const { geometry, mid, tail } = await manifest(request, 'lobby');
+    const models = modelRequests(page, 'lobby');
+    const detail: string[] = [];
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true }));
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname;
+      if (mid.has(path) || tail.has(path)) detail.push(path);
+    });
+    await open(page, 'lobby', '/', 'auto');
+    expect(models).toEqual(await geometry(page, true));
+    const s = await settled(page);
+    expect(detail).toEqual([]);
+    expect(s.quality).toMatchObject({ choice: 'auto', target: 'economy', early: 0 });
+    expect(s.split).toBeGreaterThan(0);
+    expect(s.small).toBe(s.split);
+    everyLayer(s, 3);
+  });
+
+  test('leaving aborts pending downloads and starts no work for the old room', async ({ page, request }) => {
+    const { mid } = await manifest(request, 'lobby');
+    const gate = Promise.withResolvers<void>();
+    let waiting = 0, aborted = 0, startedAfter = 0, finishedAfter = 0, left = false;
+    const lobby = (path: string) => path.startsWith('/assets/lobby/tex/');
+    page.on('request', (r) => {
+      const path = new URL(r.url()).pathname;
+      if (path === '/assets/about/scene.json') left = true;
+      if (left && lobby(path)) startedAfter++;
+    });
+    page.on('requestfailed', (r) => { if (lobby(new URL(r.url()).pathname) && streamAbort(r)) aborted++; });
+    page.on('requestfinished', (r) => { if (left && lobby(new URL(r.url()).pathname)) finishedAfter++; });
+    await page.route((url) => mid.has(url.pathname), async (route) => {
+      waiting++;
+      await gate.promise;
+      await route.continue();
+    });
+    try {
+      await open(page, 'lobby', '/', 'ultra');
+      await expect.poll(() => waiting, { timeout: 45000 }).toBeGreaterThan(0);
+      const before = await state(page);
+      expect(before.running).toBeGreaterThan(0);
+      await page.evaluate(() => window.__lobby.enter('about'));
+      await expect.poll(() => left).toBe(true);
+    } finally { gate.resolve(); }
+    await ready(page, 'about');
+    skyIsPresent(await state(page));
+    await page.waitForTimeout(1000);
+    expect(aborted).toBeGreaterThan(0);
+    expect([finishedAfter, startedAfter]).toEqual([0, 0]);
+  });
+
+  test('the cover waits for the sky layers that became visible during the move', async ({ page, request }) => {
+    const { file } = await manifest(request, 'about');
+    const first = file('archC');
+    await open(page, 'lobby', '/?roll=48', 'economy');
+    everyLayer(await settled(page), 6);
+    await page.route((url) => url.pathname === first, async (route) => {
+      const phase = await page.evaluate(() => Math.floor(window.__modules.kit.uTime.value / 8));
+      await page.waitForFunction((at) => Math.floor(window.__modules.kit.uTime.value / 8) !== at, phase, { timeout: 30000 });
+      await route.continue();
+    });
+    await page.evaluate(() => window.__lobby.enter('about'));
+    await ready(page, 'about');
+    const s = await state(page);
+    expect(s.cover).toBeTruthy();
+    expect(s.cover?.at[0]).not.toBe(s.cover?.first[0]);
+    expect(s.cover?.rechosen).toBeGreaterThan(0);
+    expect(s.cover?.ok).toBe(true);
+    skyIsPresent(s);
+  });
+
+  test('uncompressed arrays release their CPU copies after a refused layer', async ({ page, request }) => {
+    const path = (await manifest(request, 'comms')).file('archC_s4');
+    await page.addInitScript(() => {
       const hide = /compressed_texture|texture_compression/i;
       for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) {
-        const ge = C.prototype.getExtension, gs = C.prototype.getSupportedExtensions;
-        C.prototype.getExtension = function (n) { return hide.test(n) ? null : ge.call(this, n); };
-        C.prototype.getSupportedExtensions = function () { return gs.call(this).filter((n) => !hide.test(n)); };
+        const get = C.prototype.getExtension, list = C.prototype.getSupportedExtensions;
+        Object.defineProperty(C.prototype, 'getExtension', {
+          configurable: true, value(name: string) { return hide.test(name) ? null : Reflect.apply(get, this, [name]); },
+        });
+        C.prototype.getSupportedExtensions = function () { return list.call(this)?.filter((n) => !hide.test(n)) ?? null; };
       }
     });
-    await pg.route(/\/assets\/comms\/tex\/archC_s4\.ktx2/, (r) => r.abort());
+    await page.route((url) => url.pathname === path, (route) => route.abort());
+    await open(page, 'comms', '/contact/?roll=600', 'ultra');
+    const s = await settled(page);
+    const layers = Object.values(s.layers);
+    expect(layers.length).toBeGreaterThan(0);
+    expect(s.quality.target).not.toBe('ultra');
+    expect(layers.every((l) => l.rgba && !l.parts)).toBe(true);
+    expect(layers.every((l) => l.have.length + l.failed.length === 6)).toBe(true);
+    expect(s.layers.archC_s.failed).toContain(4);
+    skyIsPresent(s);
   });
-  const done = await settled(p, 180000), s = await state(p), L = Object.values(s.layers);
-  ok(done && L.length > 0 && L.every((l) => l.rgba), `rgba: every layered texture took the whole-array path (${L.length})`);
-  ok(L.every((l) => l.have.length + l.failed.length === 6) && s.layers.archC_s.failed.includes(4), 'rgba: every layer in but the refused one');
-  ok(L.every((l) => !l.parts), 'rgba: no layer kept in RAM once none is still to come');
-  ok(skyIn(s), 'rgba: the sky samples only layers that are in');
-  ok(!errors.length, `rgba: no page error ${errors.join(' | ')}`);
-  await ctx.close();
-}
-  expect(fails, `${failed} checks fail`).toEqual([]);
 });

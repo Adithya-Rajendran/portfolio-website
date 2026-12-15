@@ -1,18 +1,155 @@
-/* The cover over the station while a room loads, the notice when the station fails, and the cover on a page that is read. */
-#loader { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
-  background: #04060a; transition: opacity .45s ease; z-index: 5; }
-#loader.done { opacity: 0; pointer-events: none; transition-duration: 1.2s; }
-#loader .mark { font-size: 44px; color: var(--cy); animation: pulse 1.6s ease-in-out infinite; }
-#loader .bar { width: 220px; height: 2px; background: #16222c; }
-#loader .bar i { display: block; height: 100%; width: 0; background: var(--cy); box-shadow: 0 0 12px var(--cy); transition: width .2s; }
-#loader .label { font-size: 11px; letter-spacing: .45em; color: #7d94a3; }
-#loader[data-failed] .mark { animation: none; }
+/* Room arrival pictures, loading progress and fallback notice. */
+#transit, #loader {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  transition: visibility 0s linear, opacity .24s ease-out;
+}
+#transit {
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 36%, #183048 0%, #081522 38%, var(--night));
+  overflow: hidden;
+  isolation: isolate;
+}
+html:not(.station) #transit { display: none; }
+#transit picture, #transit img, #transit::after { position: absolute; width: 100%; height: 100%; inset: 0; }
+#transit picture { opacity: 0; transition: opacity .18s ease; }
+#transit picture[data-first] { transition: none; opacity: 1; }
+#transit picture[data-ready] { opacity: 1; }
+#transit > picture[data-first]:not([data-ready])::before {
+  content: ""; position: absolute; inset: -6px; filter: blur(4px);
+  background: center / cover no-repeat var(--first, none);
+}
+@media (min-aspect-ratio: 16/9) {
+  #transit > picture[data-first]:not([data-ready])::before { background-image: var(--scope, var(--first, none)); }
+}
+@media (max-aspect-ratio: 3/4) {
+  #transit > picture[data-first]:not([data-ready])::before { background-image: var(--crane, var(--first, none)); }
+}
+#transit img { object-fit: cover; }
+#transit::after {
+  content: "";
+  background: linear-gradient(180deg, #020914dd, transparent 22%, transparent 63%, #020914ee);
+}
+.arrival-bio {
+  position: absolute; z-index: 1; pointer-events: none;
+  left: max(var(--edge), env(safe-area-inset-left)); right: max(var(--edge), env(safe-area-inset-right));
+  bottom: max(calc(5vh + 83px), calc(env(safe-area-inset-bottom) + 107px));
+  width: max-content; max-width: calc(100% - 2 * var(--edge));
+  color: #e0ecf3; text-shadow: 0 2px 9px #01060cee;
+  font: 400 clamp(.92rem, 1.13vw, 1.14rem)/1.45 var(--text);
+}
+.arrival-bio strong {
+  display: block; margin-bottom: 9px; color: var(--fg);
+  font: 500 clamp(36px, 3.6vw, 59px)/1.05 var(--display); letter-spacing: -.055em;
+}
+.arrival-bio span { display: block; }
+@media (max-width: 950px), (max-height: 670px) {
+  .arrival-bio { font-size: clamp(12px, 3.5vw, 15px); line-height: 1.35; }
+  .arrival-bio strong { margin-bottom: 6px; font-size: 34px; }
+}
+@media (max-width: 720px) {
+  .arrival-bio { bottom: max(calc(5vh + 76px), calc(env(safe-area-inset-bottom) + 100px)); }
+  .arrival-bio strong { font-size: clamp(25px, 7vw, 33px); }
+}
+@media (min-width: 951px) {
+  .arrival-bio { bottom: max(77px, calc(5vh + 44px), calc(env(safe-area-inset-bottom) + 64px)); }
+}
+@media (max-height: 545px) { .arrival-bio { display: none; } }
+body:has(#loader.done) .arrival-bio, #transit:has(.arrival-selection:not([hidden])) .arrival-bio { visibility: hidden; }
+.destination {
+  position: absolute; left: max(var(--edge), env(safe-area-inset-left)); top: max(21px, calc(env(safe-area-inset-top) + 13px)); z-index: 1;
+  display: flex; gap: 13px; align-items: center; color: var(--fg); font: 500 1.05rem/1.3 var(--display);
+}
+.destination span:first-child {
+  letter-spacing: .1em; color: var(--am); font: 500 12px/1.2 var(--mono);
+  padding-right: 13px; border-right: 1px solid #a5c3d875;
+}
+#loader {
+  z-index: 5;
+  display: grid;
+  justify-items: start;
+  align-content: end;
+  gap: 12px;
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) max(5vh, calc(env(safe-area-inset-bottom) + 24px)) max(var(--edge), env(safe-area-inset-left));
+  pointer-events: auto;
+}
+#loader.done, body:has(#loader.done) > #transit {
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity .58s ease, visibility 0s .58s;
+}
+body:has(#loader.done) > #transit .destination, #loader.done > * { visibility: hidden; }
+#loader .mark { display: none; }
+#loader .bar, #loader .label { width: min(100%, 365px); }
+#loader .bar { order: 2; height: 3px; background: #abcbe847; }
+#loader .bar i { display: block; height: 100%; width: 0; min-width: 2%; background: var(--cy); box-shadow: 0 0 11px #7fe3ff99; transition: width .15s; }
+#loader .label {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font: 500 12px/1.5 var(--mono); letter-spacing: .11em; color: var(--fg); text-transform: uppercase;
+  text-shadow: 0 1px 4px black;
+}
+#loader .percentage { color: var(--cy); font-variant-numeric: tabular-nums; }
+#transit picture[data-model]::after {
+  content: ''; position: absolute; inset: 0 0 auto; height: max(165px, calc(env(safe-area-inset-top) + 148px));
+  background: linear-gradient(180deg, #010a14f5, #020c1acf 49%, transparent);
+}
+body:has(#transit .arrival-model) #loader:not([data-failed]) {
+  align-content: start; padding-top: max(65px, calc(env(safe-area-inset-top) + 54px)); gap: 7px;
+}
+body:has(#transit .arrival-model) #loader .label { text-shadow: 0 1px 4px black, 0 2px 8px black; }
+body:has(#transit > picture[data-first], #transit .arrival-pins) #loader:not([data-failed]) .percentage { font-size: 0; letter-spacing: 0; }
+body:has(#transit > picture[data-first], #transit .arrival-pins) #loader:not([data-failed]) .percentage::after { content: 'Loading 3D'; font-size: 11px; letter-spacing: .09em; }
 #loader[data-failed] .bar, #loader[data-failed] .percentage { display: none; }
 #nogl.cover { position: fixed; left: 0; right: 0; top: calc(50% + 56px); z-index: 6; margin: 0 auto; text-align: center; font-size: 15px; }
 #nogl.cover [data-why] { display: none; }
-@media (prefers-reduced-motion: reduce) { #loader .mark { animation: none; } }
-@keyframes pulse { 50% { opacity: .35; transform: scale(.92); } }
 html.reading #loader { inset: auto 18px 18px auto; display: flex; gap: 12px; align-items: center; padding: 11px 14px; background: rgba(4,8,13,.86); border: 1px solid var(--rule); z-index: 6; }
-html.reading #loader .mark, html.reading #loader .bar { display: none; }
-html.reading #loader.done { opacity: 0; }
+html.reading #loader .bar { display: none; }
 html.reading #loader:has(~ #stepin) { visibility: hidden; }
+@media (max-height: 500px) {
+  body:has(#transit > picture[data-first], #transit .arrival-pins) #loader {
+    padding-bottom: max(13px, env(safe-area-inset-bottom)); gap: 8px;
+  }
+}
+@media (max-width: 440px) {
+  .destination { max-width: calc(100% - 155px); gap: 9px; font-size: .93rem; top: max(13px, calc(env(safe-area-inset-top) + 6px)); min-height: 36px; }
+  .destination span:first-child { padding-right: 9px; font-size: 11px; }
+  #loader .label { font-size: 11px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loader:not(.done, [data-failed]) .bar:is(:not([role]), [aria-valuenow="0"]) {
+    background: linear-gradient(100deg, transparent 38%, #92ebffab 50%, transparent 62%) right / 300% 100% no-repeat #abcbe847;
+    animation: receiving-room 1.85s linear infinite;
+  }
+  .story-entry .inspect-link[data-departing] .study-image, .project-deck li:has(.inspect-link[data-departing]) picture,
+  html.station[data-exhibit] #transit { view-transition-name: project; }
+  html.station[data-exhibit]::view-transition-group(project) {
+    z-index: 2; animation-duration: .31s; animation-timing-function: cubic-bezier(.25, .85, .24, 1);
+  }
+  ::view-transition-image-pair(project) { overflow: clip; }
+  ::view-transition-old(project), ::view-transition-new(project) {
+    width: 100%; height: 100%; object-fit: cover; mix-blend-mode: normal;
+  }
+  ::view-transition-old(project) { z-index: 1; object-fit: contain; animation: release-list .14s ease-in both; }
+  ::view-transition-new(project) { animation: none; }
+  html.station[data-exhibit]::view-transition-old(root) { animation: release-list .31s ease-out both; }
+  html.station::view-transition-old(root) {
+    z-index: 1; mix-blend-mode: normal; animation: through-hatch .28s ease-in both;
+  }
+  html.station::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+}
+@keyframes receiving-room { to { background-position: left; } }
+@keyframes release-list { from { opacity: 1; } to { opacity: 0; } }
+@keyframes through-hatch {
+  from { opacity: 1; transform: scale(1); }
+  28% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.26); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none; mix-blend-mode: normal;
+  }
+  html.station[data-exhibit]::view-transition-old(root) {
+    z-index: 1; animation: release-list .10s step-end both;
+  }
+  #transit, #loader, #transit picture, #loader .bar i, #loader.done, body:has(#loader.done) > #transit { transition: none; }
+}

@@ -74,8 +74,14 @@ def a_console(M=I4, grp='props', w=1.6):
         for c in range(int(w / 0.085) - 2): rbox('con_key', (0.05, 0.06, 0.016), D @ T((0.16 - r * 0.075, -w / 2 + 0.13 + c * 0.085, 0.043)), 't_light' if (r + c) % 5 else 't_orange', grp, bevel=0.004)
     for c in range(6): lathe('con_switch', [(0, 0.03), (0.006, 0.03), (0.008, 0.008), (0.014, 0.006), (0.014, 0), (0, 0)], 't_chrome', grp, segs=8, closed=False, M=D @ T((-0.12, -w / 2 + 0.16 + c * 0.07, 0.035)))
     rbox('con_strip', (0.012, w * 0.4, 0.004), D @ T((-0.2, w * 0.2, 0.037)), None, None, em='t_cy'); rbox('con_strip2', (0.012, w * 0.2, 0.004), D @ T((-0.2, -w * 0.3, 0.037)), None, None, em='t_warn')
-    rbox('con_hood', (0.1, w * 0.7, 0.34), M @ T((-0.3, 0, 1.08), (0, -0.25, 0)), 't_paint', grp, bevel=0.015); rbox('con_glass', (0.006, w * 0.62, 0.26), M @ T((-0.245, 0, 1.085), (0, -0.25, 0)), 't_glass', grp)
-    rbox('con_glow', (0.004, w * 0.5, 0.012), M @ T((-0.24, 0, 0.98), (0, -0.25, 0)), None, None, em='t_cy')
+    for s in (-1, 1):
+        P = D @ T((-.147, s*.116, .056))
+        optic('annulus', P, (0, 0, 0), .083, .033, 'satin', grp, 18)
+        optic('calibrator', P @ T((0, 0, .028)), (0, 0, 0), .066, .029, 'marine', grp, 16)
+        rbox('index_tab', (.012, .044, .01), P @ T((0, s*.027, .057)), 'signal', grp)
+    for x in (-.241, .243):
+        for s in (-1, 1):
+            optic('corner_drive', D @ T((x, s*(w/2-.043), .032)), (0, 0, 0), .013, .02, 'titanium', grp, 6)
 
 def a_opchair(M=I4, grp='props'):
     for a in range(5):

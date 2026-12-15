@@ -1,0 +1,173 @@
+[
+  {
+    "code": "000",
+    "title": "Drawing register",
+    "detail": "General arrangement, interfaces, crew spaces and first-order studies",
+    "group": "Configuration   /   Independent study",
+    "scale": "NTS",
+    "sheet": 1,
+    "bytes": 211389
+  },
+  {
+    "code": "101",
+    "title": "General arrangement",
+    "detail": "Orthographic projections, overall envelope and docking axis",
+    "group": "Arrangement   /   AR-100",
+    "scale": "1:2000",
+    "sheet": 2,
+    "bytes": 76324
+  },
+  {
+    "code": "102",
+    "title": "Counter-rotating wheels",
+    "detail": "Station numbering, wheel phase, spoke and rim geometry",
+    "group": "Arrangement   /   AR-100",
+    "scale": "As shown",
+    "sheet": 3,
+    "bytes": 72190
+  },
+  {
+    "code": "103",
+    "title": "Spin transfer interface",
+    "detail": "Transfer from the pressurized car to the radial lift",
+    "group": "Arrangement   /   AR-100",
+    "scale": "As shown",
+    "sheet": 4,
+    "bytes": 53404
+  },
+  {
+    "code": "104",
+    "title": "Fixed spine and utilities",
+    "detail": "Wing positions and clearance for the wheels",
+    "group": "Arrangement   /   AR-100",
+    "scale": "As shown",
+    "sheet": 5,
+    "bytes": 64043
+  },
+  {
+    "code": "105",
+    "title": "Pressure module",
+    "detail": "Common shell, service galleries, light-field wall and deck coordinates",
+    "group": "Arrangement   /   AR-100",
+    "scale": "As shown",
+    "sheet": 6,
+    "bytes": 412159
+  },
+  {
+    "code": "106",
+    "title": "Orbital assembly sequence",
+    "detail": "Assembly in orbit and checks before crew entry",
+    "group": "Arrangement   /   AR-100",
+    "scale": "NTS",
+    "sheet": 7,
+    "bytes": 302144
+  },
+  {
+    "code": "201",
+    "title": "A01   /   Atrium",
+    "detail": "Payload integration and route selection  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:125",
+    "sheet": 8,
+    "bytes": 528960
+  },
+  {
+    "code": "202",
+    "title": "A02   /   Fabrication Bay",
+    "detail": "Sensor calibration and payload servicing  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:125",
+    "sheet": 9,
+    "bytes": 313671
+  },
+  {
+    "code": "203",
+    "title": "A03   /   Library",
+    "detail": "Offline reference and anomaly review  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:80",
+    "sheet": 10,
+    "bytes": 417112
+  },
+  {
+    "code": "204",
+    "title": "B01   /   Observation Lounge",
+    "detail": "Crew rest and remote observation  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:75",
+    "sheet": 11,
+    "bytes": 319121
+  },
+  {
+    "code": "205",
+    "title": "B02   /   Navigation",
+    "detail": "Trajectory review and simulation  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:100",
+    "sheet": 12,
+    "bytes": 255744
+  },
+  {
+    "code": "206",
+    "title": "B03   /   Communications",
+    "detail": "Ground liaison and delay emulation  •  Deck plan and longitudinal section",
+    "group": "Room installation   /   AR-200",
+    "scale": "1:100",
+    "sheet": 13,
+    "bytes": 177616
+  },
+  {
+    "code": "301",
+    "title": "Orbit and apparent gravity",
+    "detail": "Orbit geometry, artificial gravity and crew motion",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 14,
+    "bytes": 40487
+  },
+  {
+    "code": "302",
+    "title": "Mass and rotation",
+    "detail": "Mass allocation, momentum matching and load paths",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 15,
+    "bytes": 42428
+  },
+  {
+    "code": "303",
+    "title": "Electrical balance",
+    "detail": "Solar generation, stored energy and loss of one wing",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 16,
+    "bytes": 43217
+  },
+  {
+    "code": "304",
+    "title": "Heat and water",
+    "detail": "Cooling capacity, loss of one radiator and water recovery",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 17,
+    "bytes": 38804
+  },
+  {
+    "code": "305",
+    "title": "Verification register",
+    "detail": "Clearances, limits of the model and necessary tests",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 18,
+    "bytes": 43087
+  },
+  {
+    "code": "306",
+    "title": "Basis of the design",
+    "detail": "Coordinate systems, interpretation and references",
+    "group": "Engineering study   /   AR-300",
+    "scale": "NTS",
+    "sheet": 19,
+    "bytes": 42535
+  }
+]

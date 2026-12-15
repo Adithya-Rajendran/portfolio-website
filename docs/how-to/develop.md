@@ -26,7 +26,8 @@ Use this guide to see a change to the scripts or the CSS files in a browser.
 
 ## Verification
 
-- The browser shows the Atrium.
+- The home page shows the station above Earth.
+- `Enter station` opens the Atrium.
 - A change to a file in `src/` shows after a new load of the page.
 
 ## Additional resources

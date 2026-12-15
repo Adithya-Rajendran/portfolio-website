@@ -1,7 +1,7 @@
 ---
 title: "Rebuildable OpenStack homelab"
 name: "Homelab"
-summary: "A personal cloud with PXE bare-metal provisioning, segmented networking, and a NAS whose lifecycle stays independent of the OpenStack cluster."
+summary: "I built an OpenStack cloud I can erase without losing the tools I need to reinstall it. The first three machines in the chain are Raspberry Pis."
 order: 2
 status: active
 types: [infrastructure]
@@ -10,38 +10,35 @@ role: "Owner and operator"
 started: 2022-01-01
 date_precision: year
 dates_approximate: false
-problem: "I wanted a homelab where I could experiment and break things without worrying about how long it would take to rebuild. Reinstalling an OS across three MS-01s every time got old, and MAAS and Landscape, which manage the machines, need a place to run too."
-approach: "A three-tier bootstrap chain. Three Raspberry Pi 5s, the only machines installed by hand, run MAAS and Landscape on Ubuntu Core with MicroCloud. MAAS provisions a Dell Inspiron, which hosts the Juju controller, and three Minisforum MS-01s over PXE."
-outcome: "The x86 OpenStack tier can be reprovisioned over PXE. Keeping the NAS outside Ceph separates its lifecycle from cluster redeployments; this is not a measured disaster-recovery or availability result."
+problem: "The machines I wanted to reinstall also needed a provisioning service. Where could I run it so it would survive every rebuild?"
+approach: "I run MAAS and Landscape Server on three Raspberry Pi 5s with Ubuntu Core and MicroCloud. MAAS installs Ubuntu over the network on a Dell Inspiron and three Minisforum MS-01s. The Dell hosts the Juju controller."
+outcome: "I can reinstall the x86 machines over PXE while the provisioning services stay on the Pis. My NAS sits outside Ceph, so rebuilding OpenStack leaves my personal files in place."
 highlights:
-  - "Built a three-tier provisioning chain: Raspberry Pi services bootstrap PXE provisioning of the x86 OpenStack nodes."
-  - "Separated management and Ceph replication traffic with VLANs; configured link aggregation and jumbo frames for the relevant network paths."
-  - "Kept the NAS outside the redeployable cluster so routine cloud rebuilds do not require rebuilding personal storage."
+  - "Distributed the OpenStack control plane, compute and Ceph across three MS-01s."
+  - "Separated management and storage traffic with VLANs. I configured link aggregation and jumbo frames on the paths that needed them."
+  - "Kept the GPU server and NAS independent of the OpenStack deployment."
 lessons:
-  - "Most of the failures in this lab have started at Layer 2."
-  - "The interesting work is not making the cluster bigger; it is making the existing pieces fit together better and contributing what I learn back to the projects that power it."
+  - "A switch port in the wrong mode can stop MAAS from commissioning a machine."
+  - "When Ceph traffic took the gateway, latency went from 0.4 ms to 7 ms. Checking the route explained the jump."
 next_steps:
-  - "Measure a clean PXE rebuild: record starting state, elapsed time, manual steps, and services that remain available."
-  - "Run a bounded node-failure and restore exercise, with explicit recovery checks and separate NAS backup verification."
+  - "Time a complete rebuild. Record each manual step and which services stay available."
+  - "Test recovery after the loss of one node. Verify a restore from the NAS separately."
 links:
   - label: "A Homelab Built to Be Rebuilt"
     kind: article
     post: my-homelab
-  - label: "Talos deployment configuration"
-    kind: repo
-    url: "https://github.com/Adithya-Rajendran/homelab-talos"
   - label: "GB10 memory-pressure notes"
     kind: article
     post: dgx-spark-unified-memory-oom-hardening
 ---
-The OpenStack deployment uses three Raspberry Pi 5s to host the bootstrap services. MAAS provisions a Dell Inspiron and three Minisforum MS-01s over PXE; the Dell hosts the Juju controller used to build the cloud.
+## What stays outside OpenStack
 
-The NAS has an independent lifecycle outside Ceph. That helps protect it from intentional cloud redeployments; it does not substitute for backups or establish recovery time after a failure.
+The NAS holds 12 TB of storage. The ASUS Ascent GX10 uses an NFS share on it for experiments. Both machines have work to do while I rebuild the cloud.
 
-The GPU tier includes an ASUS Ascent GX10, based on NVIDIA GB10. My [MicroK8s write-up](/blog/kubernetes-on-the-nvidia-dgx-spark/) describes its GPU time-slicing setup. The separate [memory-pressure guard](/portfolio/gb10-memory-guard/) targets Docker workloads on the GX10.
+On the GX10 I use [MicroK8s to share one GPU](/blog/kubernetes-on-the-nvidia-dgx-spark/). A separate [memory guard](/portfolio/gb10-memory-guard/) can stop Docker workloads on the same host. Its scope ends at Docker.
 
 ## Related infrastructure experiments
 
-A separate [Talos-on-Proxmox configuration repository](https://github.com/Adithya-Rajendran/homelab-talos) records a three-node Kubernetes deployment using OpenTofu, talhelper, Cilium, and Argo CD. It is a separate deployment from the OpenStack bootstrap chain described here. Cluster upgrades still require an operator; Argo CD reconciles the in-cluster platform.
+[My Talos configuration](https://github.com/Adithya-Rajendran/homelab-talos) describes a separate three-node Kubernetes lab on Proxmox. I use OpenTofu, talhelper and Cilium. Argo CD keeps the services inside the cluster in sync with Git. An operator still runs cluster upgrades.
 
-The [full OpenStack write-up](/blog/my-homelab/) documents the bootstrap chain, network failures, and limits of the current setup.
+[The OpenStack field note](/blog/my-homelab/) follows the rebuild from the first Pi to the last mini PC. It also covers the switch configuration that cost me a DHCP lease.

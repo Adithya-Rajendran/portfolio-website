@@ -10,23 +10,34 @@ A builder is a Python function that makes one family of objects.
 Shared furniture has one definition in Python, but each room bakes it into the lightmap atlas of that room.
 The kit does not make instances at run time, and it does not decrease the downloads.
 
-## Builders that the rooms share
+## The shared parts
 
-| Builder | Source | Rooms |
-|---|---|---|
-| `pressure_door()` | `blender/build_scene.py` | All rooms. Each room can change the surround and the signs, but it keeps the dimensions, the gaskets, the hardware and the pick target of the door. |
-| `a_bay, a_ladder, a_armchair, a_stack, a_openbook, a_closed_book, a_shelf_volume, a_bookend` | `blender/assets_reading.py` | The parts for books in the Lounge and the Library, which do not read code from the scripts of each other. |
-| Pylons | `blender/assets_tech.py` | The Atrium and Navigation |
-| `a_stanchion` and `a_floorhatch` | `blender/assets_tech.py` | The Atrium and Fabrication |
-| `a_grille` and the extinguishers | `blender/assets_tech.py` | Navigation and Fabrication |
-| `boxed_cushion()` | `blender/build_scene.py` | The seat and the back of each wing chair, and the seat pads of the sofa in the Lounge. The placement changes the dimensions, the direction and the material. |
-| The other `a_*` builders | `blender/assets_projection.py`, `blender/assets_lounge.py`, `blender/assets_exhibits.py` | One room each. A studio can render them alone. |
+The doors in the Atrium and the other rooms have the same opening.
+The builder in `blender/habitat.py` keeps the gaskets and the controls in the same positions.
+Each room supplies its signs.
+An exit for the crew can appear in the model without a pick for the visitor.
 
-- `blender/surface_finishes.py` holds the shared material recipes. They change the Blender bakes, but not the book or the drone that three.js moves.
-- The Atrium, the Lounge and the Library share the scene of Earth outside and the system of the rolling sky.
-- All rooms use the systems of the wall screens and of the floor reflection.
-- A call to `a_shelf_volume` makes one upright book and zero or two gilt bands. It does not make a new book design.
-- A stanchion call makes a belt with two posts. `posts=` tells which of the posts it makes: 0 at the start, and the length of the belt at the end. Two belts at the same point can then share one post.
+The Library and the Lounge use the same shelves and books from `blender/assets_reading.py`.
+Only the Library has a catalogue on the table.
+The browser loads the titles of the notes from the site data.
+A new note can appear without a new bake.
+
+The rooms with a view of Earth use the same sky system.
+The telescope in the Lounge uses a second image of Earth.
+The browser loads that image when the visitor looks through the lens.
+
+## How the robots move
+
+A model of a robot that moves must keep its joints after the bake.
+The browser moves the arms and the cameras with the room clock.
+The three service robots in `blender/robots/` have a model for each of two sizes.
+The browser loads the model when the work area comes into view.
+Blender uses the full model for the first image of the room.
+
+The lift and the camera in Fabrication use the same reference point on the target.
+The camera can follow the target as the lift goes up.
+In the Library, one camera reads the cards while a second camera follows the drone.
+The Lounge has no robots.
 
 ## How a builder works
 
@@ -34,7 +45,6 @@ The kit does not make instances at run time, and it does not decrease the downlo
 - Before the room loads the module, it supplies its `MAT` and `EM` palette. For example, the kit of the Lounge and the Library uses `BOOKS` and the keys of its materials. `map_table` uses `EM_core` of Navigation.
 - A builder uses only local dimensions. The script of the room keeps the fixed positions of the room, the labels on the walls and the data of the picks.
 - The canonical studio of a builder is the set of materials that the builder can use.
-- `blender/build_scene.py`, `room_about.py`, `room_writing.py` and `room_comms.py` set `PEOPLE = False`, so these scripts place no models of persons.
-- The six route stops are in `src/engine/routemap.ts`, not in the mesh of the table.
+- `src/engine/routemap.ts` places the route stops on the table. The models turn with the orrery.
 
 [The review pages](../reference/review-pages.md) show the builders, their studios and where the rooms use them.

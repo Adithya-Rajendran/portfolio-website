@@ -1,10 +1,10 @@
 ---
 title: "A memory-pressure guard for GB10 Docker workloads"
 name: "GB10 memory guard"
-summary: "A Linux guard built after large model loads left my GX10 unresponsive. It estimates memory headroom and stops selected Docker workloads when pressure or allocation rate crosses configured limits."
+summary: "Three model loads left my ASUS GX10 unreachable over SSH. I built a guard that estimates how much memory the host has left and how fast a Docker workload is using it."
 order: 8
 status: active
-status_note: "Implemented for Docker workloads. Current thresholds still need the earlier stress-test sequence."
+status_note: "The host recovered in two tests with the earlier settings. I still need to repeat them with the current settings."
 types: [infrastructure, software]
 technologies: ["Python", "Linux", "systemd", "cgroup v2", "Docker", "NVIDIA GB10"]
 role: "Failure analysis, guard implementation, and documentation"
@@ -12,9 +12,9 @@ started: 2026-01-01
 date_precision: year
 dates_approximate: false
 highlights:
-  - "Reads Linux memory counters and pressure signals to detect low headroom and fast allocation ramps."
-  - "Stops selected Docker cgroups through cgroup v2 and records actions and memory telemetry."
-  - "Documents protected host services, recovery settings, cache cleanup, and the guard’s coverage limits."
+  - "I set a target of ten samples per second for the Linux memory counters."
+  - "The guard uses the rate of change to estimate how much memory will remain in half a second."
+  - "The log records the Docker scope, the intervention and the readings around it."
 parameters:
   - label: "Current soft threshold"
     value: "8 GiB"
@@ -32,10 +32,12 @@ links:
 ---
 ## The intervention
 
-The guard reads Linux memory counters and pressure signals, tracks rapid allocation ramps, and stops selected cgroup v2 workloads. I added host-service protections and telemetry to help diagnose the failure and recovery sequence.
+I measured memory use rising by 17 to 41 GiB per second as vLLM allocated its cache. The host can keep losing memory for seconds after I stop a process. Waiting until the last few gigabytes are gone can be too late.
+
+My guard checks the rate of change as well as the amount left. If it projects a drop below the hard limit within half a second, it can stop the workload early. That buys time for the host at the cost of sometimes stopping a load that would have fit.
 
 ## What remains untested
 
-The documented stress observations used a 4 GiB hard floor and 1 GiB kernel reserve. Current defaults use 3 GiB and 256 MiB; the same stress sequence has not been repeated with them, and raw traces are not public.
+In the 95 GB stress test, the host recovered after the estimate fell to 3.6 GiB. I used a 4 GiB hard limit and a 1 GiB setting for `min_free_kbytes`. The current defaults are 3 GiB and 256 MiB. The full traces are still private.
 
-The scan covers selected Docker workloads. Native processes, rootless Docker, and MicroK8s/containerd pods are outside its scope. The headroom calculation is a heuristic, and startup cache dropping also occurs in dry-run mode.
+The guard looks for Docker scopes. It cannot stop native processes, rootless Docker workloads or MicroK8s pods. Its fallback can select an unrelated container. Even in dry-run mode, startup cleanup can drop host caches.

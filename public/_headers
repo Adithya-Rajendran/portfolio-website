@@ -6,18 +6,43 @@
 /assets/*/scene.json
   ! Cache-Control
   Cache-Control: no-cache
+/machines/*
+  Cache-Control: public, max-age=31536000, immutable
 /app/*
   Cache-Control: public, max-age=31536000, immutable
 /vendor/*
   Cache-Control: public, max-age=2592000
+/flight/*
+  Cache-Control: public, max-age=86400
+  Content-Type: application/octet-stream
+/arrival/*
+  Cache-Control: public, max-age=604800
+/station/
+  Link: <index.md>; rel="alternate"; type="text/markdown", <model.json>; rel="describedby"; type="application/json", </llms.txt>; rel="help"
+  Cache-Control: no-cache
+/station/drawings/*
+  Cache-Control: public, max-age=86400
+/station/arcadia.glb
+  Cache-Control: public, max-age=86400
+  Content-Type: model/gltf-binary
+/station/arcadia.glb.gz
+  Cache-Control: public, max-age=86400
+  Content-Type: application/gzip
+/station/:file.json
+  Cache-Control: no-cache
+/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
+  Cache-Control: no-cache
 
 # Written by the page generator, src/pages/site. Cloudflare joins the values of every rule that matches a path, so
 # these rules are disjoint from each other and from the ones above (:slug is one path segment, * the rest).
 # Pages, the JSON the rooms read (the posts, the projects, the profile) and the article.json of each page are always revalidated (no-cache: ask, and
 # a 304 when unchanged), so a new post or a correction shows at once.
 /blog/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /blog/:slug/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /blog/index.json
   Cache-Control: no-cache
@@ -26,8 +51,10 @@
 /blog/:slug/article.json
   Cache-Control: no-cache
 /portfolio/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /portfolio/:slug/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /portfolio/index.json
   Cache-Control: no-cache
@@ -36,18 +63,23 @@
 /portfolio/:slug/article.json
   Cache-Control: no-cache
 /about/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /about/article.json
   Cache-Control: no-cache
 /experience/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /experience/article.json
   Cache-Control: no-cache
 /contact/
+  Link: <index.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="help"
   Cache-Control: no-cache
 /contact/article.json
   Cache-Control: no-cache
 /profile.json
+  Cache-Control: no-cache
+/pages.json
   Cache-Control: no-cache
 # Images the generator re-encoded (a post's in /blog/media/, the projects' and the profile's in /media/) are named
 # <source>.<8 hex of source+encoding>.webp, so a name never changes meaning.
@@ -63,6 +95,20 @@
   Cache-Control: public, max-age=3600
 /llms.txt
   Cache-Control: public, max-age=3600
+/llms-full.txt
+  Cache-Control: no-cache
+/index.md
+  Cache-Control: no-cache
+  Content-Type: text/markdown; charset=utf-8
+  Link: </>; rel="canonical"
+/:section/index.md
+  Cache-Control: no-cache
+  Content-Type: text/markdown; charset=utf-8
+  Link: </:section/>; rel="canonical"
+/:section/:slug/index.md
+  Cache-Control: no-cache
+  Content-Type: text/markdown; charset=utf-8
+  Link: </:section/:slug/>; rel="canonical"
 /robots.txt
   Cache-Control: public, max-age=3600
 # The résumé keeps its name when the file is replaced.

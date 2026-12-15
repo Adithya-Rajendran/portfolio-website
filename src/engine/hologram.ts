@@ -1,155 +1,285 @@
-// The holographic mission display above the dais: Earth, the orbit of the station and their labels.
+// The twin rotors, radial lifts and utility wings projected over the atrium table.
 import * as THREE from 'three';
-import { GLOW, VERT_XZ, CY, GOLD, V, cy, gold, uTime, uPx, lineMat, glow, glsl, cloud, label, sheet, spring } from './kit/index.ts';
-
-interface Pixels {
-  d: Uint8ClampedArray;
-  w: number;
-  h: number;
-}
+import design from '../../station/design.json';
+import { GLOW, VERT_XZ, CY, V, cy, gold, uTime, uPx, glsl, cloud, spring } from './kit/index.ts';
+import { reducedMotion } from './kit/motion.ts';
+import { tanHalf } from './kit/view.ts';
+import { inspectionField } from './inspection-field.ts';
 
 export interface HologramText {
   station: [string, string];
-  destination: [string, string];
-  relay: [string, string];
-  moon: [string, string];
-  cities: [string, number, number][];
-  panel: { title: string; rows: [string, string][] };
+  title: string;
 }
 
 export interface HologramOptions {
   scene: THREE.Object3D;
   position: THREE.Vector3;
-  sunDir: THREE.Vector3;
   text: HologramText;
-  base: string;
-  ver?: string;
   lensY?: number;
   gain?: number;
   radius?: number;
+  view(): [number, number];
 }
 
-const maps: Record<string, Promise<Pixels>> = {};
-const pixels = (src: string): Promise<Pixels> => (maps[src] ??= (async () => {
-  const img = new Image(); img.src = src; await img.decode();
-  const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
-  const cx = cv.getContext('2d', { willReadFrequently: true }); if (!cx) throw new Error('A hologram map has no 2D context.'); cx.drawImage(img, 0, 0);
-  return { d: cx.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
-})());
-const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const { spin, structure: dim } = design;
+const tau = 2 * Math.PI;
+const X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
+const polar = (x: number, r: number, angle: number) => V(x, r * Math.sin(angle), -r * Math.cos(angle));
 
-export async function createHologram({ scene, position, sunDir, text, base, ver = '', lensY = 0.52, gain = 1.5, radius = 0.62 }: HologramOptions) {
-  const R = radius, K = R / 0.62, DEG = Math.PI / 180;
-  const root = new THREE.Group(); root.position.copy(position); scene.add(root);
-  const U = { uTime, uPx, uSun: { value: sunDir }, uScan: { value: 0 }, uGain: { value: 1 } };
-  const ll = (lat: number, lon: number, r = R) => V(r * Math.cos(lat) * Math.cos(lon), r * Math.sin(lat), -r * Math.cos(lat) * Math.sin(lon));
+class Lattice {
+  starts: number[] = [];
+  ends: number[] = [];
+  colors: number[] = [];
+  panels: number[] = [];
+  coating: number[] = [];
+  points: number[] = [];
+  radii: number[] = [];
 
-  const tilt = new THREE.Group(); tilt.rotation.z = 0.41; root.add(tilt);
-  const spin = new THREE.Group(); tilt.add(spin);
-  {
-    const [land, city] = await Promise.all([pixels(`${base}/tex/landmask.png${ver}`), pixels(`${base}/tex/citylights.png${ver}`)]);
-    const P: number[] = [], kind: number[] = [], seed: number[] = [];
-    const isLand = (x: number, y: number) => land.d[(Math.min(land.h - 1, Math.max(0, y)) * land.w + ((x + land.w) % land.w)) * 4] > 127;
-    const add = (v: THREE.Vector3, k: number, i: number) => { P.push(v.x, v.y, v.z); kind.push(k); seed.push(i); };
-    for (let y = 0; y < land.h; y++) {
-      const lat = (0.5 - (y + 0.5) / land.h) * Math.PI; if (Math.abs(lat) > 1.45) continue;
-      for (let x = 0; x < land.w; x++) {
-        if (!isLand(x, y) || (isLand(x - 1, y) && isLand(x + 1, y) && isLand(x, y - 1) && isLand(x, y + 1))) continue;
-        if (hash(x, y) > Math.cos(lat) * 1.15) continue;
-        add(ll(lat, ((x + 0.5) / land.w - 0.5) * 2 * Math.PI), 1, hash(y, x));
-      }
+  segment(a: THREE.Vector3, b: THREE.Vector3, color: THREE.Color) {
+    this.starts.push(a.x, a.y, a.z);
+    this.ends.push(b.x, b.y, b.z);
+    this.colors.push(color.r, color.g, color.b);
+  }
+
+  face(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.Color) {
+    for (const p of [a, b, c, a, c, d]) {
+      this.panels.push(p.x, p.y, p.z);
+      this.coating.push(color.r, color.g, color.b);
     }
-    for (let i = 0, N = 12000; i < N; i++) {
-      const lat = Math.asin(1 - 2 * (i + 0.5) / N), lon = ((i * 2.399963) % (2 * Math.PI)) - Math.PI;
-      if (isLand(Math.floor((lon / (2 * Math.PI) + 0.5) * land.w), Math.floor((0.5 - lat / Math.PI) * land.h))) add(ll(lat, lon), 0, hash(i, 1));
+  }
+
+  sleeve(x0: number, x1: number, r0: number, r1: number, color: THREE.Color, center = V()) {
+    for (let i = 0; i < 24; i++) {
+      const a = i * tau / 24, b = (i + 1) * tau / 24;
+      this.face(polar(x0, r0, a).add(center), polar(x0, r0, b).add(center),
+        polar(x1, r1, b).add(center), polar(x1, r1, a).add(center), color);
     }
-    for (let y = 0; y < city.h; y++) {
-      const lat = (0.5 - (y + 0.5) / city.h) * Math.PI, c = Math.cos(lat);
-      for (let x = 0; x < city.w; x++) {
-        const v = city.d[(y * city.w + x) * 4] / 255;
-        if (v < 0.12 || hash(x + 7, y + 3) > v * v * 2.4 * c + 0.03) continue;
-        add(ll(lat, ((x + 0.5) / city.w - 0.5) * 2 * Math.PI, R * 1.004), 2, v);
-      }
+  }
+
+  node(p: THREE.Vector3, size: number) {
+    this.points.push(p.x, p.y, p.z);
+    this.radii.push(size);
+  }
+
+  loop(x: number, r: number, color: THREE.Color, y = 0, z = 0, count = 144) {
+    const center = V(x, y, z);
+    let start = V(0, 0, -r).add(center);
+    for (let k = 1; k <= count; k++) {
+      const end = polar(0, r, k * tau / count).add(center);
+      this.segment(start, end, color);
+      start = end;
     }
-    spin.add(cloud(P, new THREE.ShaderMaterial({ ...GLOW, uniforms: U,
-      vertexShader: `attribute float aKind, aI; uniform vec3 uSun; uniform float uTime, uPx, uScan, uGain; varying vec3 vCol;
+  }
+
+  tube(x: number, span: number, r: number, color: THREE.Color, center = V()) {
+    this.sleeve(x - span / 2, x + span / 2, r, r, color, center);
+    for (const t of [-.5, .5]) this.loop(x + t * span, r, color, center.y, center.z, 24);
+    for (let i = 0; i < 6; i++) {
+      const p = polar(x - span / 2, r, tau * i / 6).add(center);
+      this.segment(p, p.clone().addScaledVector(X, span), color);
+    }
+  }
+
+  build(mat: THREE.ShaderMaterial, skin: THREE.ShaderMaterial, time: THREE.IUniform<number>, color: THREE.Color) {
+    const wire = new THREE.InstancedBufferGeometry();
+    wire.setIndex([0, 1, 2, 2, 1, 3]);
+    wire.setAttribute('position', new THREE.Float32BufferAttribute([0,-1,0, 1,-1,0, 0,1,0, 1,1,0], 3));
+    const lines = (data: number[]) => new THREE.InstancedBufferAttribute(new Float32Array(data), 3);
+    wire.setAttribute('begin', lines(this.starts));
+    wire.setAttribute('endPoint', lines(this.ends));
+    wire.setAttribute('tint', lines(this.colors));
+    wire.instanceCount = this.starts.length / 3;
+    wire.boundingSphere = new THREE.Sphere(V(), dim.rimOuter + dim.moduleRadius);
+    const surfaces = new THREE.BufferGeometry();
+    surfaces.setAttribute('position', new THREE.Float32BufferAttribute(this.panels, 3));
+    surfaces.setAttribute('color', new THREE.Float32BufferAttribute(this.coating, 3));
+    surfaces.computeVertexNormals();
+    const body = new THREE.Mesh(surfaces, skin), grid = new THREE.Mesh(wire, mat);
+    body.renderOrder = 6.1;
+    grid.renderOrder = 6.2;
+    const beacons = cloud(this.points, new THREE.ShaderMaterial({
+      ...GLOW, uniforms: { uPx, uTime: time, light: { value: color } },
+      vertexShader: `uniform float uPx, uTime; attribute float size; varying float energy;
         void main(){
-          vec4 w = modelMatrix*vec4(position, 1.0);
-          vec3 n = normalize(mat3(modelMatrix)*position), v = normalize(cameraPosition - w.xyz);
-          float facing = dot(n, v), day = smoothstep(-0.15, 0.25, dot(n, uSun));
-          float front = smoothstep(-0.3, 0.12, facing);
-          float rim = 1.0 + 1.5*pow(1.0 - abs(facing), 3.0);
-          float scan = exp(-pow((n.y - uScan)/0.06, 2.0));
-          vec3 col; float size;
-          if (aKind > 1.5) {
-            float tw = 0.7 + 0.3*sin(uTime*(1.5 + aI*4.0) + aI*57.0);
-            col = ${GOLD}*(0.5 + 2.2*aI)*tw*(1.0 - 0.9*day); size = 0.009 + 0.012*aI;
-          } else if (aKind > 0.5) { col = ${CY}*(0.5 + 0.7*day); size = 0.0085; }
-          else { col = ${CY}*(0.10 + 0.32*day); size = 0.008; }
-          col = col*mix(0.16, 1.0, front)*rim + ${CY}*scan*0.8*front;
-          vec4 mv = viewMatrix*w; gl_Position = projectionMatrix*mv;
-          float px = size*uPx/max(-mv.z, 0.01);
-          gl_PointSize = max(px, 1.6);
-          vCol = col*uGain*min(1.0, px*px/2.56);
+          vec4 p = modelViewMatrix * vec4(position,1.);
+          gl_Position = projectionMatrix * p;
+          float width = size * length(modelViewMatrix[0].xyz) * uPx / max(-p.z, .08);
+          gl_PointSize = clamp(width, 3., 94.);
+          energy = .8 + .2 * cos(uTime * 2.4 + position.y * .02);
         }`,
-      fragmentShader: `varying vec3 vCol; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vCol*smoothstep(0.5, 0.15, d), 1.0); }`,
-    }), { aKind: kind, aI: seed }));
+      fragmentShader: `uniform vec3 light; varying float energy;
+        void main(){
+          float d = length(gl_PointCoord * 2. - 1.);
+          float halo = 3. * exp(-d * d * 75.) + .32 * pow(max(1. - d, 0.), 3.);
+          gl_FragColor = vec4(light * energy * halo, 1.);
+        }`,
+    }), { size: this.radii });
+    beacons.renderOrder = 6.3;
+    grid.add(body, beacons);
+    return grid;
   }
-  {
-    const p: THREE.Vector3[] = [];
-    for (let la = -60; la <= 60; la += 30) for (let i = 0; i < 96; i++) p.push(ll(la * DEG, i / 96 * 6.2832), ll(la * DEG, (i + 1) / 96 * 6.2832));
-    for (let lo = 0; lo < 360; lo += 30) for (let i = 0; i < 48; i++) p.push(ll((i / 48 - 0.5) * Math.PI, lo * DEG), ll(((i + 1) / 48 - 0.5) * Math.PI, lo * DEG));
-    spin.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p), lineMat(cy(0.9), 0.1)));
-    const axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, -R * 1.32, 0), V(0, R * 1.32, 0)]),
-      new THREE.LineDashedMaterial({ color: cy(1.2), dashSize: 0.03, gapSize: 0.025, opacity: 0.6, ...GLOW }));
-    axis.computeLineDistances(); tilt.add(axis);
+}
+
+function fixedFrame() {
+  const mesh = new Lattice();
+  mesh.tube(0, dim.spineLength, dim.spineRadius, cy(.59));
+  for (const sign of [1, -1]) {
+    mesh.tube(sign * (dim.spineLength + dim.portLength) / 2, dim.portLength, dim.portRadius, cy(1.3));
+    mesh.node(V(sign * (dim.spineLength / 2 + dim.portLength)), 36);
+    for (let i = 0; i < 6; i++) mesh.loop(sign * (86 + 18 * i), dim.spineRadius * 1.12, cy(.38), 0, 0, 12);
   }
-  const shellMat = new THREE.ShaderMaterial({ ...GLOW, uniforms: U,
-    vertexShader: `varying vec3 vN, vW;
-      void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform vec3 uSun; uniform float uTime, uGain; varying vec3 vN, vW;
-      void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-        float f = pow(1.0 - max(dot(n, v), 0.0), 2.6), day = smoothstep(-0.3, 0.4, dot(n, uSun));
-        float lines = 0.8 + 0.2*sin(vW.y*230.0 - uTime*2.5);
-        gl_FragColor = vec4(${CY}*(0.025 + 0.8*f)*(0.4 + 0.6*day)*lines*uGain, 1.0); }` });
-  root.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.045, 48, 32), shellMat));
-  const scanDisc = new THREE.Mesh(new THREE.RingGeometry(0.001, 1, 72).rotateX(-Math.PI / 2), glsl(`uniform float uGain; varying vec2 vP;
-    void main(){ float r = length(vP), a = smoothstep(0.84, 0.985, r)*(1.0 - smoothstep(0.985, 1.0, r))*0.5 + 0.025;
-      gl_FragColor = vec4(${CY}*a*uGain, 1.0); }`, U, { vertexShader: VERT_XZ, side: THREE.DoubleSide }));
-  root.add(scanDisc);
+  for (const { spec, axis } of [{ spec: design.solar, axis: Z }, { spec: design.thermal, axis: Y }]) {
+    for (const x of spec.stations) for (const sign of [1, -1]) {
+      const at = (u: number, v: number) => V(x + u * spec.chord).addScaledVector(axis, sign * (spec.root + v * spec.span));
+      mesh.face(at(-.5, 0), at(.5, 0), at(.5, 1), at(-.5, 1), axis === Z ? cy(.72) : cy(.42));
+      for (const side of [-.5, 0, .5]) mesh.segment(at(side, 0), at(side, 1), cy(.63));
+      for (let j = 0; j <= 10; j++) mesh.segment(at(-.5, j / 10), at(.5, j / 10), cy(.39));
+      mesh.segment(V(x), at(0, 0), cy(.9));
+    }
+  }
+  return mesh;
+}
 
-  const ringGeo = (r: number, tube: number) => new THREE.TorusGeometry(r, tube, 6, 220).rotateX(Math.PI / 2);
-  const trailMat = (color: THREE.Color, dots: boolean) => glsl(`uniform float uPhase, uGain; uniform vec3 uColor; varying vec2 vUv;
-    void main(){ float d = fract(uPhase - vUv.x);
-      float b = 0.2 + 1.9*exp(-d*9.0); ${dots ? 'b *= step(0.5, fract(vUv.x*150.0));' : ''}
-      gl_FragColor = vec4(uColor*b*uGain, 1.0); }`, { uPhase: { value: 0 }, uColor: { value: color }, uGain: U.uGain });
-  const marker = (r: number, color: THREE.Color) => {
-    const g = Object.assign(new THREE.Group(), { halo: new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.OctahedronGeometry(r * 2.4)), lineMat(color, 0.7)) });
-    g.add(new THREE.Mesh(new THREE.OctahedronGeometry(r), glow(color)), g.halo); return g;
-  };
-  const orbit = new THREE.Group(); orbit.rotation.set(0.45, 0, 0); root.add(orbit);
-  const RO = 0.78 * K, orbitMat = trailMat(cy(1.3), false);
-  const station = marker(0.02, new THREE.Color(1.6, 2.6, 3.2)), stationLabel = label(text.station);
-  orbit.add(new THREE.Mesh(ringGeo(RO, 0.0032), orbitMat), station, stationLabel);
+function wheel(sign: number, phase: number) {
+  const mesh = new Lattice(), c = sign > 0 ? cy : gold, x = sign * dim.plane;
+  mesh.tube(x, dim.hubSpan, dim.hubOuter, c(.64));
+  mesh.loop(x, dim.rimOuter, c(.43));
+  for (const side of [1, -1]) {
+    const sideX = x + side * dim.rimAxial;
+    mesh.loop(sideX, dim.rimInner, c(.47));
+    mesh.loop(sideX, dim.rimOuter, c(.96));
+    mesh.loop(x + side * (dim.hubSpan / 2 + 2), dim.hubInner, c(.76), 0, 0, 24);
+  }
+  for (let i = 0; i < dim.bays; i++) {
+    const a = i / dim.bays * tau, next = (i + 1) / dim.bays * tau;
+    const edge = (side: number, angle: number, radius = dim.rimOuter) => polar(x + side * dim.rimAxial, radius, angle);
+    const panel = c(i % 3 ? .52 : .89);
+    mesh.face(edge(-1, a), edge(1, a), edge(1, next), edge(-1, next), panel);
+    for (const side of [-1, 1]) mesh.face(edge(side, a), edge(side, next), edge(side, next, dim.rimInner), edge(side, a, dim.rimInner), panel);
+    mesh.segment(edge(-1, a), edge(1, a), c(i % 3 === 0 ? .79 : .31));
+    if (i % 3 === 0) mesh.node(edge(sign, a), i % 6 ? 8 : 14);
+    if (i % 6 === 0) {
+      mesh.segment(edge(sign, a, dim.rimInner), edge(sign, a, dim.rimInner - 5), c(1.18));
+      mesh.segment(edge(sign, a, dim.rimInner - 5), edge(sign, a + tau / 240, dim.rimInner - 5), c(1.18));
+    }
+  }
+  for (let j = 0; j < 3; j++) {
+    const a = phase * Math.PI / 180 + tau * j / 3;
+    const r = spin.radius - dim.deckOffset, center = polar(0, r, a);
+    mesh.tube(x, dim.barrel, dim.moduleRadius, c(.96), center);
+    mesh.node(polar(x + sign * (dim.barrel / 2 + dim.head), r, a), 44);
+    for (const side of [1, -1]) {
+      const cap = x + side * dim.barrel / 2;
+      mesh.sleeve(cap, cap + side * dim.head, dim.moduleRadius, 4, c(.75), center);
+      mesh.loop(cap + side * dim.head, 4, c(1.3), center.y, center.z, 16);
+      mesh.loop(cap - side * 5, dim.moduleRadius, c(.58), center.y, center.z, 20);
+      const at = (edge: number, rho: number) => polar(x + side * dim.liftAxis + edge * dim.liftRadius, rho, a);
+      mesh.face(at(-1, dim.hubOuter), at(1, dim.hubOuter), at(1, r - dim.moduleRadius), at(-1, r - dim.moduleRadius), c(.48));
+      for (const edge of [1, -1]) mesh.segment(at(edge, dim.hubOuter), at(edge, r - dim.moduleRadius), c(.53));
+      for (let k = 0; k < 12; k++) {
+        const radius = (i: number) => dim.hubOuter + i * (r - dim.moduleRadius - dim.hubOuter) / 12;
+        mesh.segment(at(1, radius(k)), at(-1, radius(k + 1)), c(.32));
+        mesh.segment(at(0, radius(k)), polar(x, radius(k + 1), a), c(.22));
+        if (k % 3 === 0) mesh.segment(at(0, radius(k)), polar(x, radius(k), a), c(.4));
+      }
+    }
+  }
+  return mesh;
+}
 
-  const moonOrbit = new THREE.Group(); moonOrbit.rotation.set(-0.12, 0, 0.1); root.add(moonOrbit);
-  const RM = 1.5 * K, moonMat = trailMat(cy(0.7), true), moon = new THREE.Group();
-  moon.add(new THREE.Mesh(new THREE.SphereGeometry(0.085 * K, 24, 16), shellMat),
-    new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.08 * K, 1)), lineMat(cy(1.0), 0.35)));
-  moonOrbit.add(new THREE.Mesh(ringGeo(RM, 0.0026), moonMat), moon);
+const pitch = .62, yaw = -.73, bank = 1.19, lift = .488, magnification = 1.36;
+const pose = new THREE.Quaternion().setFromAxisAngle(Z, bank)
+  .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0)));
+const axis = X.clone().applyQuaternion(pose), across = Y.clone().applyQuaternion(pose), along = Z.clone().applyQuaternion(pose);
 
-  const way = new THREE.CatmullRomCurve3(Array.from({ length: 81 }, (_, i) => {
-    const s = i / 80, a = 0.6 + 4.2 * Math.pow(s, 0.75), r = RO + 1.25 * K * Math.pow(s, 1.7);
-    return V(r * Math.cos(a), 0.75 * K * s * s, r * Math.sin(a));
+function extent(n: THREE.Vector3) {
+  const axial = Math.abs(n.dot(axis)), radial = Math.hypot(n.dot(across), n.dot(along));
+  const ring = (dim.plane + dim.rimAxial) * axial + dim.rimOuter * radial;
+  const habitat = (dim.plane + dim.barrel / 2 + dim.head) * axial + (spin.radius - dim.deckOffset + dim.moduleRadius) * radial;
+  const wing = (spec: typeof design.solar | typeof design.thermal, direction: THREE.Vector3) =>
+    (Math.max(...spec.stations.map(Math.abs)) + spec.chord / 2) * axial + (spec.root + spec.span) * Math.abs(n.dot(direction));
+  return Math.max(ring, habitat, wing(design.solar, along), wing(design.thermal, across), (dim.spineLength / 2 + dim.portLength) * axial + dim.portRadius * radial);
+}
+
+export function stationFrame(w: number, h: number, fov: number, radius: number) {
+  const short = h <= 500, panels = w >= 920 && h >= 625;
+  const side = panels ? THREE.MathUtils.clamp(w * .18, 201, 275) + Math.min(40, w * .03) + 14 : 0;
+  const compact = panels && h < 800;
+  const top = short || compact ? 54 : 58;
+  const controls = compact ? 53 : panels ? 61 : short ? 64 : w <= 720 ? 169 : 230;
+  const bottom = Math.max(top + 80, h - controls);
+  const r = Math.min(.44 * Math.min(w, h), w / 2 - side, (bottom - top) / 2);
+  const y = (top + bottom) / 2;
+  const scale = radius * magnification / dim.rimOuter, p = 2 * tanHalf(fov) / h;
+  function limits(direction: THREE.Vector3, center: number) {
+    const lo = (center - r) * p, hi = (center + r) * p;
+    const near = extent(direction.clone().addScaledVector(Z, hi)) * scale;
+    const far = extent(direction.clone().addScaledVector(Z, lo)) * scale;
+    return { distance: (near + far) / (hi - lo), offset: (d: number) => (near - far - d * (hi + lo)) / 2 };
+  }
+  const horizontal = limits(X, 0), vertical = limits(Y, h / 2 - y);
+  const distance = Math.max(horizontal.distance, vertical.distance);
+  return { distance, offset: V(horizontal.offset(distance), lift + vertical.offset(distance), 0), y, r };
+}
+
+export function createHologram({ scene, position, lensY = .937, gain = 1.5, radius = .92, view }: HologramOptions) {
+  const R = radius, K = R / .76, still = reducedMotion();
+  const root = new THREE.Group(); root.position.copy(position); scene.add(root);
+  const field = inspectionField(false);
+  root.add(field.field);
+  const U = { uTime: still ? { value: 0 } : uTime, uPx, uGain: { value: gain }, uFocus: { value: 0 } };
+  const skin = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, uniforms: U,
+    vertexShader: `varying vec3 ink, n, p;
+      void main(){
+        ink = color;
+        n = normalMatrix * normal;
+        p = mat3(modelViewMatrix) * position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `uniform float uTime, uGain, uFocus; varying vec3 ink, n, p;
+      void main(){
+        vec3 normal = normalize(n);
+        float rim = pow(1. - abs(normal.z), 2.);
+        float light = .12 + .32 * abs(dot(normal, vec3(-.48,.86,.16))) + .58 * rim;
+        float scan = exp(-26. * abs(fract(p.y*.29 - uTime*.145) - .5));
+        float a = (.41 + .34*uFocus) * (.79 + .17*p.z);
+        gl_FragColor = vec4(ink * (light + scan * .35) * uGain, a);
+      }`,
+  });
+  const wire = new THREE.ShaderMaterial({
+    ...GLOW, side: THREE.DoubleSide, forceSinglePass: true, uniforms: U,
+    vertexShader: `attribute vec3 begin, endPoint, tint; uniform float uPx, uFocus;
+      varying vec3 ink, p; varying float edge;
+      void main(){
+        vec4 a = modelViewMatrix * vec4(begin,1.);
+        vec4 b = modelViewMatrix * vec4(endPoint,1.);
+        vec2 line = b.xy/max(.04,-b.z) - a.xy/max(.04,-a.z);
+        float span = max(length(line),1e-6);
+        vec4 v = mix(a,b,position.x);
+        p = v.xyz - modelViewMatrix[3].xyz;
+        edge = position.y;
+        ink = tint * min(1., span*uPx);
+        float width = mix(.98,1.4,uFocus);
+        v.xy += vec2(-line.y,line.x) * edge * width * max(.04,-v.z) / (uPx * span);
+        gl_Position = projectionMatrix * v;
+      }`,
+    fragmentShader: `uniform float uTime, uGain, uFocus; varying vec3 ink, p; varying float edge;
+      void main(){
+        float scan = exp(-26. * abs(fract(p.y*.29 - uTime*.145) - .5));
+        float intensity = (.58 + .27*p.z) * (1. + .6*scan) * uGain;
+        float line = 1. - smoothstep(.04,1.,abs(edge));
+        gl_FragColor = vec4(ink * intensity * line * mix(.78,1.,uFocus), 1.);
+      }`,
+  });
+  const table = new THREE.Group(), model = new THREE.Group();
+  table.add(model); root.add(table);
+  model.name = 'Arcadia';
+  const fixed = fixedFrame().build(wire, skin, U.uTime, cy(2));
+  const rotors = spin.rotors.map(({ sign, phase }) => ({
+    object: wheel(sign, phase).build(wire, skin, U.uTime, sign > 0 ? cy(2) : gold(2)), sign,
   }));
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 14), glow(gold(2.2)));
-  tip.position.copy(way.getPoint(1)); tip.quaternion.setFromUnitVectors(V(0, 1, 0), way.getTangent(1));
-  const ark = marker(0.024, new THREE.Color(3.2, 2.2, 1.0)), arkLabel = label(text.destination, '#ffd9a8');
-  arkLabel.position.copy(tip.position).add(V(0.06, 0.1, 0));
-  orbit.add(tip, ark, arkLabel, new THREE.Mesh(new THREE.TubeGeometry(way, 260, 0.0048, 5, false), glsl(`uniform float uTime, uGain; varying vec2 vUv;
-    void main(){ float flow = smoothstep(0.3, 0.5, fract(vUv.x*64.0 - uTime*0.55)), fade = smoothstep(0.0, 0.05, vUv.x)*smoothstep(1.0, 0.93, vUv.x);
-      gl_FragColor = vec4(${GOLD}*(0.3 + 1.5*flow)*fade*uGain, 1.0); }`, U)));
-
+  model.add(fixed, ...rotors.map(({ object }) => object));
   const y0 = lensY - position.y, y1 = -R * 0.78;
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, 0.42, y1 - y0, 56, 1, true), glsl(`uniform float uTime, uGain; varying vec2 vUv;
     void main(){ float a = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.7)*0.2;
@@ -164,7 +294,7 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
         vec4 mv = modelViewMatrix*vec4(cos(a)*r, mix(uY.x, uY.y, h), sin(a)*r, 1.0); gl_Position = projectionMatrix*mv;
         float px = 0.012*uPx/max(-mv.z, 0.01); gl_PointSize = max(px, 1.6);
         vA = sin(h*3.14159)*uGain*min(1.0, px*px/2.56); }`,
-    fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(${CY}*1.4*vA*smoothstep(0.5, 0.1, d), 1.0); }` }));
+    fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(${CY}*1.4*vA*(1.0 - smoothstep(0.1, 0.5, d)), 1.0); }` }));
   const TICKS = ['b = step(0.07, fract(a*6.0))*0.75;',
     'float tk = fract(a*180.0), major = step(fract(a*18.0), 1.0/10.0); b = step(tk, 0.2)*mix(step(0.55, rr)*0.55, 1.0, major);',
     'b = step(fract(a*3.0), 0.6)*0.9;'];
@@ -177,49 +307,31 @@ export async function createHologram({ scene, position, sunDir, text, base, ver 
   });
   root.add(cone, motes, ...dials);
 
-  const details: THREE.Group[] = [];
-  const detail = (parent: THREE.Object3D, ...children: THREE.Object3D[]) => {
-    const g = new THREE.Group(); g.scale.setScalar(1e-4); g.visible = false; parent.add(g); details.push(g);
-    if (children.length) g.add(...children);
-    return g;
-  };
-  {
-    const leaders: THREE.Vector3[] = [], cities = detail(spin);
-    for (const [name, lat, lon] of text.cities) {
-      const a = ll(lat * DEG, lon * DEG, R * 1.01), b = ll(lat * DEG, lon * DEG, R * 1.2); leaders.push(a, b);
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), glow(gold(2.4))); dot.position.copy(a);
-      const tag = label([name, `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}  ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`], '#ffd9a8', 0.34);
-      tag.position.copy(b); cities.add(dot, tag);
-    }
-    cities.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(leaders), lineMat(gold(1.6), 0.8)));
+  const open = spring(.068);
+  function frameCamera(pos: THREE.Vector3, tgt: THREE.Vector3, camera: THREE.PerspectiveCamera) {
+    const [w, h] = view();
+    const frame = stationFrame(w, h, camera.fov, R);
+    field.place(w, h, frame.y, frame.r * .95);
+    tgt.copy(position).add(frame.offset);
+    pos.copy(tgt).addScaledVector(Z, frame.distance);
   }
-  const RR = R * 1.24, relayTag = label(text.relay, undefined, 0.5); relayTag.position.set(RR, 0.06, 0);
-  const relay = detail(root, relayTag, new THREE.Mesh(ringGeo(RR, 0.0018), glow(cy(0.5))),
-    cloud(Array.from({ length: 24 }, (_, i) => [Math.cos(i / 24 * 6.2832) * RR, 0, Math.sin(i / 24 * 6.2832) * RR]).flat(), new THREE.PointsMaterial({ color: cy(2.2), size: 0.028, ...GLOW })));
-  relay.rotation.set(-0.9, 0, 0.5);
-  detail(moon, label(text.moon, undefined, 0.5)).position.set(0.12, 0.1, 0);
-  detail(root, sheet(text.panel)).position.set(-R * 1.75, R * 0.55, 0.2);
-
-  const open = spring(0.07), baseY = root.position.y;
+  let last = 0, readAt = -Infinity;
+  function setExpanded(on: boolean, next?: { reads?: boolean } | null) {
+    open.to = +on;
+    readAt = next?.reads ? last : -Infinity;
+  }
   function update(t: number) {
-    if (Math.abs(open.to - open.x) > 1e-3) {
-      const k = open.step();
-      root.scale.setScalar(1 + 0.55 * k); root.position.y = baseY + 0.55 * k;
-      for (const g of details) { g.visible = k > 0.02; g.scale.setScalar(Math.max(1e-4, k)); }
-    }
-    relay.rotation.y = t * 0.07;
-    U.uGain.value = gain * (0.95 + 0.05 * Math.sin(t * 23.0) * Math.sin(t * 5.1));
-    spin.rotation.y = t * 0.09;
-    const s = Math.sin(t * 0.42) * 0.97; U.uScan.value = s;
-    scanDisc.position.y = s * R; scanDisc.scale.setScalar(R * Math.sqrt(1 - s * s) * 1.07);
-    const p = (t * 0.03) % 1, a = p * 2 * Math.PI;
-    orbitMat.uniforms.uPhase.value = p; station.position.set(RO * Math.cos(a), 0, RO * Math.sin(a));
-    station.halo.rotation.y = t; station.halo.scale.setScalar(1 + 0.25 * Math.sin(t * 3));
-    stationLabel.position.set(station.position.x + 0.05, 0.11, station.position.z);
-    const pm = (t * 0.008 + 0.3) % 1, am = pm * 2 * Math.PI;
-    moonMat.uniforms.uPhase.value = pm; moon.position.set(RM * Math.cos(am), 0, RM * Math.sin(am)); moon.rotation.y = t * 0.2;
-    ark.position.copy(way.getPoint((t * 0.045) % 1)); ark.halo.rotation.x = t * 1.3; ark.halo.scale.setScalar(1 + 0.3 * Math.sin(t * 5));
-    dials[0].rotation.y = t * 0.05; dials[1].rotation.y = -t * 0.025; dials[2].rotation.y = t * 0.11;
+    const k = still ? open.to : open.step(Math.min(.2, t - last)), angle = still ? 0 : t * tau * spin.rpm / 60;
+    const reading = still ? 0 : 1 - THREE.MathUtils.smoothstep(t - readAt, .42, .77);
+    last = t;
+    for (const rotor of rotors) rotor.object.rotation.x = rotor.sign * angle;
+    U.uFocus.value = k;
+    field.show(Math.max(k, reading));
+    table.rotation.z = bank + .07 * Math.sin(angle * .5) * (1 - k);
+    model.rotation.set(pitch, yaw + .125 * Math.sin(angle * .72) * (1 - k), 0, 'XYZ');
+    model.scale.setScalar(R / dim.rimOuter * THREE.MathUtils.lerp(1.16, magnification, k));
+    table.position.y = THREE.MathUtils.lerp(.13, lift, Math.max(k, reading));
   }
-  return { root, update, setExpanded: (v: boolean) => { open.to = +v; } };
+  update(0);
+  return { root, update, frameCamera, setExpanded, cover: field.level };
 }

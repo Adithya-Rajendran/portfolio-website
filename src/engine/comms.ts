@@ -1,26 +1,27 @@
 // The Contact room's field of light, its links and its drone.
 import * as THREE from 'three';
 import { GLOW, VERT_UV, uTime, spring } from './kit/index.ts';
-import { SANS, SERIF, canvas2d, canvasTexture, spacing, wrapWords } from './kit/canvas.ts';
+import { SANS, SANS_LABEL, canvas2d, canvasTexture, spacing, wrapWords } from './kit/canvas.ts';
 import { reducedMotion, smoothstep } from './kit/motion.ts';
-import type { Comms, CommsOptions, CommsStandby } from './types-f4d.d.ts';
+import { courier } from './room/courier.ts';
+import type { Comms, CommsOptions } from './types-f4d.d.ts';
 
 type Rect = [number, number, number, number];
 type Align = 'left' | 'center' | 'right';
 interface Layout {
-  W: number; H: number; size: [number, number]; lift: number; drone: [number, number]; m: number; standby: [number, number, number]; invite: [number, number];
+  W: number; H: number; size: [number, number]; lift: number; drone: [number, number]; m: number;
   T: { top: number; kick: number; lede: number; ledeMax: number; body: number; btn: number; sub: number; gap: number; links: number };
 }
 interface Link { label: string; url: string; strong: boolean; sub: string }
-type Uniforms = { tMap: { value: THREE.Texture | null }; uOpen: { value: number }; uLife: { value: number }; uGain: { value: number }; uSize: { value: THREE.Vector2 } };
+type Uniforms = { tMap: { value: THREE.Texture | null }; uOpen: { value: number }; uStandby: { value: number }; uLife: { value: number }; uGain: { value: number }; uSize: { value: THREE.Vector2 } };
 
 const INK = { fg: '#f4faff', soft: 'rgba(224,240,255,0.93)', line: 'rgba(150,215,255,0.62)', cy: '#9be6ff', warm: '#ffdcae',
   fill: 'rgba(143,227,255,0.15)', lit: 'rgba(143,227,255,0.3)' };
 const DRONE_COL = '#8fd6ff';
 const LAYOUT: { land: Layout; port: Layout } = {
-  land: { W: 1600, H: 1000, size: [1.92, 1.2], lift: 0.14, drone: [1.3, 0.26], m: 80, standby: [392, 610, 64], invite: [200, 1],
+  land: { W: 1600, H: 1000, size: [1.92, 1.2], lift: 0.14, drone: [1.3, 0.26], m: 80,
           T: { top: 104, kick: 28, lede: 66, ledeMax: 2, body: 40, btn: 46, sub: 28, gap: 28, links: 150 } },
-  port: { W: 1000, H: 1400, size: [1.15, 1.61], lift: 0.3, drone: [0.3, 1.4], m: 60, standby: [455, 690, 76], invite: [230, 2],
+  port: { W: 1000, H: 1400, size: [1.15, 1.61], lift: 0.3, drone: [0.3, 1.4], m: 60,
           T: { top: 96, kick: 32, lede: 60, ledeMax: 4, body: 42, btn: 48, sub: 30, gap: 20, links: 150 } },
 };
 const STANDBY = 0.62, REACH = 0.45, HALO = 0.16;
@@ -41,7 +42,7 @@ function shade(uniforms: Uniforms) {
 function field(uniforms: Uniforms) {
   return new THREE.ShaderMaterial({
     ...GLOW, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms, vertexShader: VERT_UV,
-    fragmentShader: `uniform sampler2D tMap; uniform float uOpen, uLife, uGain; uniform vec2 uSize; varying vec2 vUv; ${HUE}
+    fragmentShader: `uniform sampler2D tMap; uniform float uOpen, uStandby, uLife, uGain; uniform vec2 uSize; varying vec2 vUv; ${HUE}
       void main(){
         ${UNFOLD}
         vec2 q = abs(vUv - 0.5)*2.0, d = (vec2(ox, oy) - q)*uSize*0.5;
@@ -49,9 +50,10 @@ function field(uniforms: Uniforms) {
         float px = fwidth(e), rim = 1.0 - smoothstep(0.0, max(0.005, px*1.5), e), glow = exp(-e/0.035) + 0.35*exp(-e/0.16);
         float grain = 0.5 + 0.5*sin(vUv.x*uSize.x*9.0 + vUv.y*uSize.y*6.0 + uLife*0.7)*sin(vUv.y*uSize.y*13.0 - uLife*0.45);
         vec3 t = tint(vUv, uLife), c = vec3(0.004, 0.011, 0.018) + t*(0.006 + 0.005*grain + glow*0.05 + rim*0.85);
-        vec3 ui = texture2D(tMap, vUv).rgb; ui = ui*ui;
+        vec4 ink = texture2D(tMap, vUv);
+        vec3 ui = ink.rgb*ink.rgb/mix(1.0, ink.a, 0.6*uStandby);
         float k = smoothstep(0.0, 0.15, uOpen);
-        gl_FragColor = vec4((c + ui*uGain)*k, (0.93 - 0.2*rim)*k);
+        gl_FragColor = vec4((c + ui*uGain)*k, (0.93 + 0.05*uStandby - 0.2*rim)*k);
       }`,
   });
 }
@@ -75,7 +77,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   const kept = (text.links || []).filter(web).slice(0, 6);
   const c = canvas2d(), cv = c.canvas;
   let tex: THREE.CanvasTexture | null = null, shown: Layout | null = null, L = LAYOUT.land, T = L.T, W = 0, H = 0, cam: THREE.Camera | null = null, life = 0;
-  const U: Uniforms = { tMap: { value: null }, uOpen: { value: 0 }, uLife: { value: 0 }, uGain: { value: 2.8 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const U: Uniforms = { tMap: { value: null }, uOpen: { value: 0 }, uStandby: { value: 1 }, uLife: { value: 0 }, uGain: { value: 2.8 }, uSize: { value: new THREE.Vector2(1, 1) } };
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(), shade(U)); dark.renderOrder = 0.4; root.add(dark);
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(), field(U)); panel.renderOrder = 0.5; root.add(panel);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(), halo(U)); glow.renderOrder = 6; root.add(glow);
@@ -83,10 +85,11 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   function layout() {
     const [vw, vh] = view(), next = LAYOUT[vw < vh * 0.9 ? 'port' : 'land']; if (next === shown) return false;
     shown = L = next; T = L.T; W = cv.width = L.W; H = cv.height = L.H; U.uSize.value.set(...L.size);
-    tex?.dispose(); tex = canvasTexture(cv, { anisotropy: 8 }); U.tMap.value = tex;
+    tex?.dispose(); tex = canvasTexture(cv, { anisotropy: 8 }); tex.premultiplyAlpha = true; U.tMap.value = tex;
     for (const m of [dark, panel, hit, glow]) { m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(L.size[0] + (m === glow ? 2 * HALO : 0), L.size[1] + (m === glow ? 2 * HALO : 0)); }
     return true;
   }
+  const dispatch = courier(root);
   const open = spring(0.07); let expanded = false;
 
   const seed = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.004, 8, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 2.2, 3.0), ...GLOW }));
@@ -102,7 +105,11 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
     fragmentShader: `uniform vec3 uCol; uniform float uK, uTime; varying vec3 vN, vV;
       void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uCol*uCol*f*uK*(0.9 + 0.1*sin(uTime*2.3)), 1.0); }` });
   const aura = new THREE.Mesh(shape(0.5, 0.3, 0.4), auraMat);
-  drone.add(body, band, aura);
+  drone.name = 'Link relay';
+  const optic = new THREE.Mesh(new THREE.CircleGeometry(.043,16), new THREE.MeshBasicMaterial({ color: 0x99ddff }));
+  optic.position.z = .12;
+  drone.add(body, band, aura, optic);
+  const sight = new THREE.Vector3(), home = new THREE.Vector3();
 
   const links = kept.map((k, i): Link => {
     const u = new URL(k[1], location.href);
@@ -111,7 +118,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   });
   const zones = new Map<number, Rect>();
   let hover: number | null = null, ring: number | null = null;
-  const redraw = () => { draw(); if (tex) tex.needsUpdate = true; };
+  const redraw = () => { draw(); if (tex && (!expanded || !cv.isConnected)) tex.needsUpdate = true; };
 
   function font(weight: string | number, size: number, family = SANS, gap = 0) { c.font = `${weight} ${size}px ${family}`; spacing(c, gap); }
   const wrap = (str: string | undefined, width: number, most = 99) => { const ls = (str || '').split('\n').flatMap((para) => wrapWords(c, para.split(/(?<= )/), width, '')).map((l) => l.trim()).filter(Boolean); return ls.length > most ? [...ls.slice(0, most - 1), ls[most - 1].replace(/[\s,;:.]*\S*$/, '…')] : ls; };
@@ -133,12 +140,6 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
     if (out) arrow(x + w - pad - as, base - z * 0.36 - as / 2, as, on ? INK.fg : ink);
     zones.set(i, [x, y, x + w, y + h]);
   }
-  function invitation() {
-    const [y0, y1, kick] = L.standby, s: CommsStandby = text.standby || {}, what = s.invite ?? '', [most, rows] = L.invite, x = W / 2;
-    caps(s.kicker ?? '', x, y0, kick, INK.cy, 'center');
-    let size = most, ls: string[]; do { font('italic 400', size, SERIF); ls = wrap(what, W - 2 * L.m); } while (ls.length > rows && (size -= 10) > 60);
-    c.fillStyle = INK.fg; c.textAlign = 'center'; ls = ls.slice(0, rows); ls.forEach((l, i) => c.fillText(l, x, y1 + (i + (rows - ls.length) / 2) * size)); c.textAlign = 'left';
-  }
   function header() {
     const { m } = L, right = W - m, y = T.top;
     caps(text.title, m, y, T.kick, INK.cy); if (text.name) caps(text.name, right, y, T.kick, INK.soft, 'right');
@@ -147,13 +148,13 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   }
   function words(y0: number, y1: number) {
     const { m } = L, w = W - 2 * m, lead = [T.lede * 1.22, T.body * 1.44], gap = [T.body * 0.7, T.body], seek = (text.seeking || []).filter(Boolean);
-    font(400, T.lede, SERIF); const lede = wrap(text.intro, w, T.ledeMax);
+    font(500, T.lede, SANS_LABEL); const lede = wrap(text.intro, w, T.ledeMax);
     font(600, T.kick, SANS, T.kick * 0.3); const kw = text.openTo && seek.length ? c.measureText(text.openTo.toUpperCase()).width + T.kick * 0.8 : 0;
     font(400, T.body); const one = seek.join('   ·   '), inline = c.measureText(one).width <= w - kw, sought = inline && one ? [one] : seek, over = kw && !inline ? T.kick * 1.9 : 0;
     let most = 6, more: string[], total: number;
     do { font(400, T.body); more = most ? wrap(text.invitation, w, most) : []; total = lede.length * lead[0] + (more.length ? gap[0] + more.length * lead[1] : 0) + (sought.length ? gap[1] + over + sought.length * lead[1] : 0); } while (total > y1 - y0 && most-- > 0);
     let top = y0 + Math.max(0, (y1 - y0 - total) / 2);
-    font(400, T.lede, SERIF); c.fillStyle = INK.fg; for (const l of lede) { c.fillText(l, m, top + T.lede * 0.8); top += lead[0]; }
+    font(500, T.lede, SANS_LABEL); c.fillStyle = INK.fg; for (const l of lede) { c.fillText(l, m, top + T.lede * 0.8); top += lead[0]; }
     if (more.length) top += gap[0];
     font(400, T.body); c.fillStyle = INK.soft; for (const l of more) { c.fillText(l, m, top + T.body * 0.8); top += lead[1]; }
     if (!sought.length) return;
@@ -177,18 +178,25 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   }
   function draw() {
     const { m } = L, bottom = H - m;
-    c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic'; c.textAlign = 'left'; zones.clear();
-    if (!expanded) return invitation();
+    c.clearRect(0, 0, W, H); c.textBaseline = 'alphabetic'; c.textAlign = 'left'; zones.clear();
+    if (!expanded) return;
     const y = header(), top = bottom - tall(T.links);
     words(y + 24, top - 34);
     ways(top, bottom);
   }
 
   const _c = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), at = (v: THREE.Vector3, x: number, y: number, eye: THREE.Camera) => v.set((x / W - 0.5) * L.size[0], (0.5 - y / H) * L.size[1], 0).applyMatrix4(hit.matrixWorld).project(eye);
+  function frame() {
+    if (layout()) redraw();
+    hit.position.y = L.lift;
+    hit.scale.setScalar(1);
+    hit.updateWorldMatrix(true, false);
+    return { size: L.size, beside: L === LAYOUT.land };
+  }
   layout(); redraw();
   return {
     root, hit, drone, mode: 'links',
-    frame: () => ({ size: L.size, beside: L === LAYOUT.land }),
+    frame,
     setExpanded(on, camera) { expanded = on; cam = camera ?? cam; hover = ring = null; redraw(); },
     click(uv) {
       if (!expanded || open.x < 0.9) return null;
@@ -199,6 +207,11 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
     typing: () => false,
     expanded: () => expanded,
     links: () => links.map((k) => ({ label: k.label, note: k.sub, url: k.url })),
+    field() {
+      if (!expanded || !cam || open.x < .995) return null;
+      at(_a, 0, 0, cam); at(_b, W, H, cam);
+      return [cv, (1 + _a.x) * .5, (1 - _a.y) * .5, (_b.x - _a.x) * .5, (_a.y - _b.y) * .5];
+    },
     linkRect(i) { const r = zones.get(i); if (!r || !expanded || !cam || open.x <= 0.9) return null; at(_a, r[0], r[1], cam); at(_b, r[2], r[3], cam); return [(Math.min(_a.x, _b.x) + 1) / 2, (1 - Math.max(_a.y, _b.y)) / 2, Math.abs(_b.x - _a.x) / 2, Math.abs(_b.y - _a.y) / 2]; },
     setLinkState(i, { hover: over, focusVisible }) {
       if (i === null) hover = ring = null;
@@ -206,6 +219,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
       redraw();
     },
     area(camera, out) {
+      if (!expanded) return false;
       const ox = smoothstep(0, 0.45, U.uOpen.value), oy = smoothstep(0.25, 1, U.uOpen.value);
       if (ox <= 0 || oy <= 0) return false;
       panel.updateWorldMatrix(true, false);
@@ -220,15 +234,34 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
     setEnv(env) { for (const m of [body.material, band.material]) { m.envMap = env; m.needsUpdate = true; } },
     update(t, dt) {
       if (layout()) redraw();
-      open.to = expanded ? 1 : STANDBY; U.uOpen.value = open.step();
+      open.to = expanded ? 1 : STANDBY;
+      if (still) { t = 0; open.x = open.to; }
+      U.uOpen.value = open.step(dt);
       const near = THREE.MathUtils.clamp((open.x - STANDBY) / (1 - STANDBY), 0, 1);
+      dispatch(t, expanded ? 1 - smoothstep(0, .64, near) : 1);
+      for (const m of [dark, panel, glow, drone]) m.visible = expanded;
+      U.uStandby.value = 1 - near;
       if (!still) life += dt * (1 - near); U.uLife.value = life;
-      U.uGain.value = 2.8 + (1 - near) * (0.3 + (still ? 0 : 0.25 * Math.sin(life * 1.1)));
+      U.uGain.value = expanded && cv.isConnected ? 0 : 2.8 + (1 - near) * (0.3 + (still ? 0 : 0.25 * Math.sin(life * 1.1)));
       const k = 1 + REACH * (1 - near);
       for (const m of [dark, panel, hit, glow]) { m.scale.setScalar(k); m.position.y = L.lift * k; } hit.updateMatrixWorld();
       seed.scale.setScalar(1 - 0.5 * open.x); seed.rotation.z = t * 0.4;
-      drone.position.x = L.drone[0] * k; drone.position.y = L.drone[1] * k + Math.sin(t * 1.3) * 0.025;
-      drone.rotation.y = -0.45 + Math.sin(t * 0.37) * 0.12; drone.rotation.z = Math.sin(t * 0.9) * 0.04;
+      if (expanded) {
+        const box = zones.get(ring ?? hover ?? -1);
+        const tx = box ? (box[0] + box[2]) / (2*W) - .5 : 0;
+        const ty = box ? .5 - (box[1] + box[3]) / (2*H) : .15;
+        const land = L === LAYOUT.land;
+        const x = land ? L.drone[0] : box ? tx*L.size[0] : L.drone[0];
+        const y = land && box ? L.lift + ty*L.size[1] : L.drone[1];
+        const fade = still || near < .07 ? 1 : 1 - Math.exp(-12*dt);
+        drone.position.lerp(home.set(x*k,y*k,-.18),fade);
+        sight.set(tx*L.size[0]*k,(L.lift + ty*L.size[1])*k,.13).sub(drone.position);
+        drone.rotation.order = 'YXZ';
+        drone.rotation.y += (Math.atan2(sight.x,sight.z) - drone.rotation.y) * fade;
+        drone.rotation.x += (-Math.atan2(sight.y,Math.hypot(sight.x,sight.z)) - drone.rotation.x) * fade;
+        optic.material.color.setHex(box ? 0xffac57 : 0x99ddff);
+        auraMat.uniforms.uK.value = box ? .7 : .35;
+      }
     },
     dispose() { tex?.dispose(); },
   };

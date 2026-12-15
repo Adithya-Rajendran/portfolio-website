@@ -1,6 +1,7 @@
 // Playwright configuration for the end-to-end specs
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
+import { GPU_ARGS } from './helpers/browser.ts';
 
 const E2E_DIR = import.meta.dirname;
 const ROOT = path.resolve(E2E_DIR, '../..');
@@ -9,7 +10,6 @@ const origin = process.env.ORIGIN || `http://127.0.0.1:${port}`;
 const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(ROOT, 'test-results');
 const reportDir = process.env.PLAYWRIGHT_HTML_REPORT || path.join(ROOT, 'playwright-report');
 
-const GPU_ARGS = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
 const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|keyboard|page|plaincheck|plainpage|view)\.spec\.ts/;
 
 export default defineConfig({

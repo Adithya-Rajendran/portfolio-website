@@ -20,6 +20,8 @@ export interface Addresses {
 export function keptSearch(switches: URLSearchParams): string {
   const kept = new URLSearchParams(switches);
   kept.delete('room');
+  kept.delete('model');
+  kept.delete('try');
   const text = kept.toString();
   return text ? `?${text}` : '';
 }

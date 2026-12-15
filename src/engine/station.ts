@@ -1,14 +1,19 @@
 // createStation: the renderer, the camera, the frame loop, the governor and the open room, behind the Station boundary.
 import * as THREE from 'three';
+import { doorDestination } from '../content/locations.ts';
 import { Post, postFormat } from './post.ts';
 import { Lighting, askedEffects, type FxLevel } from './lighting.ts';
 import { Governor, loadRoomMode, saveRoomMode } from './governor.ts';
 import { Q, SKIP, V, num, uTime, uPx, uMirror, DSCALE, setDistanceScale } from './kit/index.ts';
 import { reducedMotion, smooth01 } from './kit/motion.ts';
-import { tanHalf } from './kit/view.ts';
+import { coverView, tanHalf } from './kit/view.ts';
 import { loadRoom } from './room/index.ts';
+import { crane } from './room/showcase.ts';
+import { Observation } from './room/occlusion.ts';
+import { flyby } from './room/flyby.ts';
+import { Instrument } from './room/instrument.ts';
 import type { Warmed } from './room/warm.ts';
-import { saveData } from './room/textures.ts';
+import { compact, saveData } from './room/textures.ts';
 import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
@@ -16,10 +21,13 @@ import { windowShadow } from './sunlight.ts';
 import { DEV } from './dev.js';
 import { GL_ATTRS } from './context.js';
 import { createGpuTimer } from './gpu-timer.ts';
+import { drained, frameQueue, holdStudy, sceneScale, type StudyFrame } from './frame-pacing.ts';
+import { firstFrame, type FrameProbe } from './first-frame.ts';
+import { automaticResolution, reflectionRatio, screenRatio, softwareRenderer } from './resolution.ts';
 import { createMirror, setFloors, renderMirror } from './mirror.ts';
 import { pickHit, rectOf as rectOfPick, toRect, tourOrder as orderOf } from './picking.ts';
 import { store, polled } from './readable.ts';
-import type { Content, ContactInfo, Focused, Pick, PickId, PickKind, PointerHow, ReaderInfo, Rect, Room, RoomId, RoomStatus,
+import type { ClockView, Content, ContactInfo, EnterOptions, Focused, Pick, PickId, PickKind, PointerHow, ReaderInfo, Rect, Room, RoomId, RoomStatus,
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
 type WarmCode = typeof import('./room/warm.ts');
@@ -28,6 +36,7 @@ type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
 export function createStation(canvas: HTMLCanvasElement, content: Content, site: SiteData, host: StationHost): Station {
+  const mobile = compact();
   const renderer = new THREE.WebGLRenderer({ canvas, ...GL_ATTRS });
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.debug.checkShaderErrors = DEV && num('shadercheck', 1) > 0;
@@ -38,73 +47,143 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const safeStorage = () => { try { return globalThis.localStorage; } catch { return null; } };
   setDistanceScale(HDR_OK ? 1 : 0.01);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000), maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const REFL_SCALE = num('refl', mobile ? 0.55 : 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
+  const automatic = automaticResolution(Q);
+  const software = automatic && softwareRenderer(gl), packed = FLOAT && !software;
   const mirror = createMirror(HDR_OK);
-  const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, FLOAT), asked) : null;
-  const post = new Post(renderer, { hdr: HDR_OK, packed: FLOAT, msaa: 4, effects: lighting, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
-    bloom: 0.0375 * num('bloom', 1), keep: num('keep', 0.02), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.045) } });
+  const asked = askedEffects(), lighting = HDR_OK && asked.size ? new Lighting(postFormat(HDR_OK, packed), asked) : null;
+  const temporal = FLOAT && !software && !SKIP.has('temporal');
+  const post = new Post(renderer, { hdr: HDR_OK, packed, temporal, msaa: mobile || software ? 0 : 4, effects: lighting, look: { contrast: num('contrast', 1.3), saturation: num('sat', 1.08),
+    bloom: 0.0375 * num('bloom', 1), keep: num('keep', 0.02), threshold: num('bloomth', 1.3), vignette: num('vig', 0.45), grain: num('grain', 0.012) } });
+  const queue = frameQueue(gl, software ? present : undefined, 2);
   lighting?.use(camera);
   let room: Room | null = null, busy = false, active = true, hidden = false, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
-  const REFL_SCALE = num('refl', 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
-  const PINNED_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', 4) ? 0 : 1);
+  const FIRST_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', mobile || software ? 0 : 4) ? 0 : 1);
   const PINNED_SCALE = Q.has('scale') ? num('scale', 1) : null;
-  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: PINNED_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx') });
-  let tier = -1, reflScale = REFL_SCALE;
+  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: FIRST_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx') });
+  if (temporal && automatic) gov.temporalFloor = .65;
+  let tier = -1;
   function setTier(t: number) {
     if (t !== tier) {
       tier = t;
-      post.setMSAA(t ? 0 : 4); post.setFXAA(!!t);
+      post.setMSAA(t ? 0 : 4); post.setFXAA(!!t && !temporal);
       mirror.rt.samples = t ? 0 : 4; mirror.rt.dispose();
-      reflScale = t ? Math.min(1, REFL_SCALE * 1.3) : REFL_SCALE; mirror.minLod.value = t ? 0.8 : 0;
+      mirror.minLod.value = t ? 0.8 : 0;
     }
     const level: FxLevel = !gov.fx ? 'off' : t ? 'cheap' : 'full';
     if (lighting && lighting.level !== level) lighting.setLevel(level, post);
   }
-  setTier(PINNED_TIER);
-  function applyScale() {
-    const cw = canvas.width, ch = canvas.height, s = gov.scale, tan = tanHalf(camera.fov);
-    const rw = Math.max(8, Math.round(cw * s * reflScale)), rh = Math.max(8, Math.round(ch * s * reflScale));
-    post.setSize(cw * s, ch * s); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
-    mirror.pxPerRad.value = rh / (2 * tan); uPx.value = post.scene.height / (2 * tan);
+  if (software) gov.fx = false;
+  setTier(FIRST_TIER);
+  const bloomBuild = software && !SKIP.has('bloom') ? post.precompileBloom().catch((error: unknown) => { console.warn('The bloom build failed', error); }) : null;
+  function pixelScale() {
+    const f = 2 * tanHalf(camera.fov);
+    mirror.pxPerRad.value = mirror.size.y / f;
+    uPx.value = post.scene.height / f;
   }
+  let pausedStudy: StudyFrame | null = null;
+  let renderStart = 0, renderTime = 0, presentedAt = 0;
+  let moving = false, steeringFrame = false, steeringUntil = 0, preview = false, requestedPreview = false;
+  function steering(ms: number) {
+    pausedStudy = null;
+    if (software && !still) { steeringUntil = performance.now() + ms; steeringFrame = true; }
+  }
+  const displayed = software ? new THREE.PerspectiveCamera() : null;
+  let displayedClock: ClockView | null = null;
+  let crop: THREE.PerspectiveCamera | null = null;
+  let outputRatio = 1;
+  function sizeOutput() {
+    if (canvas.width !== Math.floor(W * outputRatio) || canvas.height !== Math.floor(H * outputRatio) || outputRatio !== renderer.getPixelRatio()) {
+      renderer.setDrawingBufferSize(W, H, outputRatio);
+    }
+  }
+  function present() {
+    presentedAt = performance.now();
+    if (renderStart) renderTime = (presentedAt - renderStart) / 1000;
+    renderStart = 0;
+    sizeOutput();
+    post.present();
+    displayed?.copy(camera, false);
+    displayedClock = observer.read(W, H);
+    crop = null;
+    if (!busy && room && active) callFrames(uTime.value);
+  }
+  function applyScale() {
+    const stressed = automatic && tier === 1 && gov.scale < .65 && !gov.fx;
+    outputRatio = Math.min(DPR, num('dpr', screenRatio(W, H, DPR, mobile, software, stressed)));
+    if (!software || !room || busy) sizeOutput();
+    const reflScale = reflectionRatio(REFL_SCALE, tier, automatic ? gov.scale : 1, gov.fx);
+    const cw = Math.floor(W * outputRatio), ch = Math.floor(H * outputRatio), s = gov.scale;
+    const rw = Math.max(8, Math.round(cw * s * reflScale)), rh = Math.max(8, Math.round(ch * s * reflScale));
+    const main = sceneScale(s, software, moving, preview);
+    post.setSize(cw * main, ch * main); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
+    pixelScale();
+  }
+  let roomFov = camera.fov, readingChanged = true, slowFrames = 0;
+  let quickRead = false, repaint = true;
+  const delayed = () => software || slowFrames >= 3;
+  const fromCrane = () => room?.id === 'projects' && W * 4 <= H * 3;
   function resize() {
-    renderer.setPixelRatio(Math.min(DPR, num('dpr', 2))); renderer.setSize(W, H, false);
+    queue.discard();
+    displayedClock = null;
+    readingChanged = repaint = true;
     camera.aspect = W / H;
     const base = tanHalf(room?.info.fov ?? 50);
-    camera.fov = Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(base * Math.max(1, (16 / 9) / camera.aspect))));
+    if (camera.view?.enabled) camera.clearViewOffset();
+    roomFov = camera.fov = Math.min(fromCrane() ? crane.fov : 96, THREE.MathUtils.radToDeg(2 * Math.atan(base * Math.max(1, (16 / 9) / camera.aspect))));
     camera.updateProjectionMatrix(); applyScale();
     if (focus.pick) focus.to = focus.pick.pose();
   }
 
-  function draw(t: number) {
-    const r = room!;
+  function basePass(r: Room) {
     renderer.info.reset();
     r.scene.updateMatrixWorld();
     if (!SKIP.has('sunlight')) r.prepass?.(renderer);
     r.capture?.(renderer);
     r.chart?.draw(renderer, r.scene, camera);
+  }
+  function reflectionPass(r: Room) {
     if (!SKIP.has('mirror')) { if (lighting) lighting.mirror(() => renderMirror(renderer, mirror, r, camera)); else renderMirror(renderer, mirror, r, camera); }
-    lighting?.prepass(renderer, r.scene, post);
+  }
+  function mainPass(r: Room) {
+    const lens = r.eyepiece;
+    lighting?.prepass(renderer, r.scene, post, lens?.iris.value ?? r.projectionCover?.value);
     post.setKeep(r.comms?.area(camera, keepArea) ? keepArea : null);
-    renderer.setRenderTarget(post.scene); renderer.render(r.scene, camera);
-    post.render(t, SKIP.has('bloom'));
+    renderer.setRenderTarget(post.scene); renderer.render(lens?.iris.value === 1 ? lens.mesh : r.scene, camera);
   }
-  function drained(limit: number) {
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now();
-    if (!sync) return Promise.resolve();
-    gl.flush();
-    return new Promise<void>((done) => {
-      const poll = () => {
-        const s = gl.clientWaitSync(sync, 0, 0);
-        if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED || s === gl.WAIT_FAILED || performance.now() - t > limit) { gl.deleteSync(sync); done(); } else setTimeout(poll, 4);
-      };
-      poll();
-    });
+  function draw(t: number) {
+    const r = room!;
+    if (r.eyepiece?.iris.value === 1) renderer.info.reset();
+    else { basePass(r); reflectionPass(r); }
+    mainPass(r);
+    if (software) post.renderOffscreen(t, SKIP.has('bloom'));
+    else post.render(t, SKIP.has('bloom'), camera);
   }
-  async function warm(r: Room) {
-    camera.position.copy(r.CAM); camera.lookAt(r.TGT); camera.updateMatrixWorld();
-    r.update(uTime.value); draw(uTime.value);
-    await drained(1500);
+  async function warm(r: Room, model?: string, study = false) {
+    const pose = model && r.id === 'projects' ? r.picks.find((p) => p.inspection?.key === model)?.pose() : undefined;
+    camera.position.copy(pose?.pos ?? (fromCrane() ? crane.pos : r.CAM));
+    _look.copy(pose?.tgt ?? (fromCrane() ? crane.tgt : r.TGT));
+    if (software && pose && study && model === 'clock') {
+      observer.prime();
+      if (observer.place(_look, roomFov, W, H, 0)) pixelScale();
+    }
+    camera.lookAt(_look);
+    camera.updateMatrixWorld();
+    r.update(uTime.value);
+    if (!software) { draw(uTime.value); await drained(gl, 1500); return; }
+    const end = performance.now() + 8500;
+    const finishPass = () => drained(gl, Math.min(5000, end - performance.now()));
+    const stale = () => r !== room || gl.isContextLost();
+    basePass(r); await finishPass();
+    if (stale()) return;
+    reflectionPass(r); await finishPass();
+    if (stale()) return;
+    mainPass(r); await finishPass();
+    if (stale()) return;
+    post.renderOffscreen(uTime.value, SKIP.has('bloom')); await finishPass();
+    if (stale()) return;
+    present(); await drained(gl, 1500);
   }
   function brightness(n: number) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4); let sum = 0;
@@ -112,14 +191,16 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     return sum / (3 * (n - 1) ** 2);
   }
   const series: number[] = [], keepArea = new Float32Array(8);
+  let probe: FrameProbe | null = null, first = true;
+  function releaseProbe() { probe?.dispose(); probe = null; }
 
   const mouse = new THREE.Vector2(), smooth = new THREE.Vector2(), _hero = V(), _close = V(), _look = V(), _p = V();
-  const still = reducedMotion(), PINNED = Q.has('shot') || still;
-  const HOLD = num('hold', 1.2), TRAVEL = num('travel', 5.5);
+  const still = reducedMotion(), TRAVEL = Math.max(0.1, num('travel', 1.6));
+  const observer = new Observation(camera, still), instrument = new Instrument(camera, still);
   const SHOT = ({ hero: 0, close: 1 } as Record<string, number>)[Q.get('shot') ?? ''] ?? num('shot', 0);
-  let view = 1, viewTarget = 1, navTouched = false, intro = 0, t0 = 0;
+  let view = 0, viewTarget = 0, intro = 0, t0 = 0;
 
-  const focus = { pick: null as Pick | null, to: null as { pos: THREE.Vector3; tgt: THREE.Vector3 } | null, f: 1,
+  const focus = { arc: false, pick: null as Pick | null, to: null as { pos: THREE.Vector3; tgt: THREE.Vector3 } | null, f: 1,
     from: { pos: V(), tgt: V() }, cur: { pos: V(), tgt: V() }, dest: V() };
   let tour: Pick[] | null = null, leaving: ReturnType<typeof setTimeout> | null = null;
   let pointer: { x: number; y: number } | null = null, over: Pick | null = null, aim = false, aimed = 0, hovered = 0, onScene: [number, number] | null = null;
@@ -128,24 +209,34 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   let nextId = 0;
   const idOf = (p: Pick) => { let id = ids.get(p); if (!id) { id = `p${++nextId}`; ids.set(p, id); byId.set(id, p); } return id; };
   const pickOf = (id: PickId | null | undefined) => (id == null ? null : byId.get(id) ?? null);
-  const tourOrder = (): Pick[] => (room ? (tour ??= orderOf(room.picks, room.CAM)) : []);
+  const tourOrder = (): Pick[] => (room ? (tour ??= orderOf(room.picks, room.CAM, room.id)) : []);
   const kindOf = (p: Pick): PickKind => (p.door ? 'door' : p === room?.terminal ? 'terminal' : p.station != null ? 'station' : p.click ? 'contact' : p.source ? 'exhibit' : 'thing');
 
   function focusedNow(): Focused | null {
     const p = focus.pick; if (!p) return null;
     const order = tourOrder(), door = p.door, ways = !door ? [] : door.stops ?? [[`ENTER ${door.label}`, door.to ?? '']];
+    const current = p.current?.() ?? -1, physical = !!p.enter?.();
+    const retrieving = p === room?.terminal && !!room?.volumes[current] && !physical;
     return {
-      pick: idOf(p), name: p.name ?? '', verb: p.verb ?? '', aside: !!p.aside, steady: !!p.steady, backLabel: p.backLabel ?? '←  BACK',
+      pick: idOf(p), name: p.name ?? '', verb: p.verb ?? '', aside: !!p.aside, steady: !!p.steady, rotatable: !!p.inspection, backLabel: p.backLabel ?? '←  BACK',
       tour: { index: order.indexOf(p), count: order.length },
       ways: ways.map(([label, to]) => ({ label, to: to ?? '' })),
       options: p.options ? p.options.map(([label, , sub]) => (sub ? { label, sub } : { label })) : null,
-      current: p.current?.() ?? -1, list: !!p.list, canRead: !!p.enter?.(), readLabel: p.enterLabel ?? '', typing: !!p.typing?.(), reads: !!p.reads,
+      current, list: !!p.list, retrieving, canRead: physical || retrieving, readLabel: p.enterLabel ?? '', typing: !!p.typing?.(), reads: !!p.reads,
+      offeredPath: p === room?.terminal ? room.volumes[current]?.url : p.source?.()?.url,
       url: p.url?.() ?? null, title: p.title?.() ?? null,
     };
   }
   const focused = polled(focusedNow, () => (focus.pick ? [idOf(focus.pick), !!focus.pick.enter?.(), focus.pick.current?.() ?? -1, !!focus.pick.typing?.()] : null));
   const livePicks = (): Pick[] => (room ? room.picks.filter((p) => !p.reads && (!p.live || p.live())) : []);
+  function label(p: Pick) {
+    if (!p.surface) return;
+    const path = p.source?.()?.url;
+    return { surface: p.surface, path, headline: path && titles.get(path.split('#')[0]) };
+  }
   const picks = polled((): StationPick[] => livePicks().map((p) => ({ id: idOf(p), name: p.name ?? '', verb: p.verb ?? '', kind: kindOf(p), canRead: !!p.enter?.(),
+    ...label(p),
+    ...(p.door?.stops ? { stops: p.door.stops.map(([, to]) => to) } : {}),
     ...(p.cta ? { cta: true } : {}), ...(p.cue ? { cue: p.cue } : {}) })), () => livePicks().map((p) => [idOf(p), !!p.enter?.()]));
   const pointed = store<PickId | null>(null), wideAtRest = store(false), hintTurnDone = store(false);
   const gliding = polled(() => focus.f < 1);
@@ -153,27 +244,52 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const roomState = store<RoomStatus>({ id: null, status: 'loading', progress: 0, label: '' });
   const readerNow = (): ReaderInfo => {
     const r = room?.reader;
-    return { state: r?.state() ?? 'closed', url: r?.url() ?? null, title: r?.title() ?? null, phone: W <= 720 };
+    return { source: r?.offeredBy()?.name, state: r?.state() ?? 'closed', url: r?.url() ?? null, title: r?.title() ?? null, phone: W <= 720 };
   };
   const reader = polled(readerNow, () => [room?.reader?.state() ?? 'closed', room?.reader?.url() ?? null, W <= 720]);
   const contactNow = (): ContactInfo => ({ open: !!room?.comms?.expanded(), links: room?.comms?.links() ?? [] });
   const contact = polled(contactNow, () => !!room?.comms?.expanded());
 
-  function setFocus(pick: Pick | null = null) {
+  function setFocus(pick: Pick | null = null, now = false) {
     if (pick === focus.pick) return;
+    if (software && !busy && !pick?.reads && (pick?.surface === 'model' || focus.pick?.surface === 'model')) {
+      queue.discard();
+      requestedPreview = true;
+    }
+    if (observer.clear(roomFov)) pixelScale();
+    if (instrument.clear(roomFov)) pixelScale();
     focus.pick?.onFocus?.(false, pick); pick?.onFocus?.(true);
-    focus.pick = pick; focus.to = pick?.pose() ?? null; focus.f = still ? 1 : 0;
+    pick?.inspection?.reset();
+    const folio = room?.id === 'about' && pick?.surface === 'model' && pick.name === 'FIELD BOOK';
+    room?.scene.userData.stream?.focus?.(folio ? 'folio' : pick?.inspection?.key);
+    quickRead = !!pick?.reads && delayed();
+    if (quickRead) room?.reader?.revealNow();
+    readingChanged = true;
+    focus.arc = room?.id === 'projects' && !focus.pick?.reads && !pick?.reads;
+    focus.pick = pick; focus.to = pick?.pose() ?? null; focus.f = still || now || quickRead ? 1 : 0;
+    if (pick?.inspection?.key === 'clock' && now && displayedClock?.at === 0) observer.prime();
+    else displayedClock = null;
     pointer = null;
     focus.from.pos.copy(focus.cur.pos); focus.from.tgt.copy(focus.cur.tgt);
     if (leaving) clearTimeout(leaving);
     leaving = null;
-    if (pick) { navTouched = true; viewTarget = Math.round(view); }
+    if (pick) viewTarget = Math.round(view);
     gliding.poll(); view$.poll();
-    focused.poll();
+    focused.poll(); reader.poll();
   }
   function step(d: number) { if (busy) return; const t = tourOrder(), i = t.indexOf(focus.pick!); setFocus(t[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + t.length) % t.length]); }
-  function travel(id: RoomId | '' | undefined, delay = 0) {
-    if (id && !leaving) leaving = setTimeout(() => { if (host.travel) host.travel(id); else void enter(id); }, delay);
+  function travel(id: RoomId | '' | undefined) {
+    if (id && !leaving) leaving = setTimeout(() => {
+      leaving = null;
+      if (host.travel) host.travel(id);
+      else void enter(id);
+    }, 0);
+  }
+  function visit(pick: Pick | null, destination?: string, now = false) {
+    const door = pick?.door;
+    const to = door?.stops ? door.stops.find(([, id]) => id === destination)?.[1] : door?.to;
+    if (to) travel(to);
+    else setFocus(pick, now);
   }
   function back() { setFocus(focus.pick?.back?.() ?? null); }
   function clearance(x0: number, x1: number) {
@@ -206,7 +322,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     for (const v of variants) { await warmStep(signal); await post.precompile([v]); }
   } : undefined);
   async function warmAhead() {
-    if (ahead || SKIP.has('warm')) return;
+    if (!Q.has('warm') || mobile || ahead || SKIP.has('warm')) return;
     const run = new AbortController(), { signal } = run;
     ahead = run;
     try {
@@ -215,7 +331,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         if (id !== (room && nextRooms(room)[0])) continue;
         const w = await warmer().catch(() => null);
         if (!w) break;
-        try { warmLog.push(await w.warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, view: () => [W, H], step: () => warmStep(signal), may: canWarm, signal, after: warmPost(signal, w) })); }
+        try { warmLog.push(await w.warmRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, software, view: () => [W, H], step: () => warmStep(signal), may: canWarm, signal, after: warmPost(signal, w) })); }
         catch (e) { if (signal.aborted) break; warmFailed.push(id + ': ' + String(e instanceof Error ? e.stack ?? e : e).slice(0, 600)); console.warn(id + ': the shaders were not built ahead', e); }
         known.add(id);
       }
@@ -223,16 +339,20 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   }
   const warmState = () => ({ rooms: warmLog.map((w) => w.id), bytes: warmLog.reduce((n, w) => n + w.bytes, 0), programs: warmLog.reduce((n, w) => n + w.programs, 0),
     ms: warmLog.reduce((n, w) => n + w.ms, 0), running: !!ahead, waiting: warmWait, parallel: renderer.extensions.has('KHR_parallel_shader_compile'), failed: [...warmFailed], each: warmLog.map((w) => ({ ...w })) });
-  async function enter(id: RoomId, { want }: { want?: string } = {}) {
+  async function enter(id: RoomId, { want, selectedModel }: EnterOptions = {}) {
     if (busy || !isRoom(id) || id === room?.id) return;
     const label = content.rooms[id].loading, change = !!room;
-    busy = true; ahead?.abort(); ahead = null; roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
+    busy = true; crop = pausedStudy = null;
+    renderTime = renderStart = steeringUntil = 0;
+    moving = steeringFrame = preview = requestedPreview = false;
+    queue.clear(); releaseProbe(); ahead?.abort(); ahead = null;
+    roomState.set({ id: room?.id ?? null, status: 'loading', progress: 0, label });
     setFocus(null); intro = 0;
-    if (room) { await sleep(500); setFocus(null); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); lighting?.setRoom(null, post); }
+    if (room) { if (!still) await sleep(245); setFocus(null); room.dispose(); room = null; seen = null; over = null; tour = null; byId.clear(); lighting?.setRoom(null, post); }
     roomState.set({ id: null, status: 'loading', progress: 0, label });
     let next: Room;
     try {
-      next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
+      next = await loadRoom(id, content.rooms[id], { renderer, camera, mirror, maxAniso, software, onProgress: (f: number) => roomState.set({ id: null, status: 'loading', progress: f, label }),
         clearance, words: content.reader, display: content.display, titleOf: (path: string) => titles.get(path) ?? null, view: () => [W, H], pointer: () => onScene,
         onShown: () => { if (room && !busy) host.onShown?.(); }, want, change });
     } catch (e) {
@@ -240,38 +360,54 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
       throw e;
     }
+    post.temporal?.reset();
     room = next; known.add(id); room.scene.userData.warm = warmState;
     room.scene.matrixWorldAutoUpdate = false; room.scene.matrixAutoUpdate = false;
     setFloors(room.floors);
-    savedRoom = null;
+    savedRoom = null; slowFrames = 0;
     const asked = { min: gov.min, max: gov.max, bake: room.scene.userData.stream?.bake?.() };
     const remembered = loadRoomMode(safeStorage(), id, asked) as Saved;
-    const startTier = TIER_PINNED ? PINNED_TIER : (remembered ? remembered.tier : 0);
-    const startScale = PINNED_SCALE != null ? PINNED_SCALE : (remembered ? remembered.scale : gov.max);
-    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
+    const startTier = !TIER_PINNED && remembered?.held ? remembered.tier : FIRST_TIER;
+    const startScale = PINNED_SCALE ?? remembered?.scale ?? (software ? .65 : gov.max);
+    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: !software && remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
     setTier(gov.tier);
     lighting?.setRoom(room.light, post);
-    const built = lighting ? Promise.all([post.precompile(lighting.variants()), lighting.precompile(renderer)]).catch((e: unknown) => { console.warn(id + ': the post and lighting builds failed', e); }) : null;
+    const built = lighting || software ? Promise.all([post.precompile(), lighting?.precompile(renderer), bloomBuild]).catch((e: unknown) => { console.warn(id + ': the post and lighting builds failed', e); }) : null;
     post.setExposure(room.exposure); resize();
-    if (change) { warming = true; intro = 0; try { await bounded(built, 5000, id + ': the post and lighting builds'); await warm(room); } finally { warming = false; } }
+    if (change || software) {
+      warming = true; intro = 0;
+      try {
+        await bounded(built, 5000, id + ': the post and lighting builds');
+        const preview = selectedModel?.();
+        await warm(room, preview?.model, preview?.study);
+      } finally {
+        if (observer.clear(roomFov)) pixelScale();
+        warming = false;
+      }
+    }
     timer.reset();
-    tour = null; view = viewTarget = Q.has('shot') ? SHOT : +!still; navTouched = PINNED; t0 = uTime.value;
+    tour = null; view = viewTarget = SHOT; t0 = uTime.value;
+    focus.f = 1; focus.arc = false;
+    focus.cur.pos.copy(view ? room.CLOSE : fromCrane() ? crane.pos : room.CAM);
+    focus.cur.tgt.copy(view ? room.CLOSE_TGT : fromCrane() ? crane.tgt : room.TGT);
+    gliding.poll();
+    smooth.set(0, 0); mouse.set(0, 0);
     busy = false;
     picks.poll(); view$.poll(); reader.poll(); contact.poll();
     roomState.set({ id, status: 'ready', progress: 1, label });
     void warmAhead();
   }
 
-  async function readAt(url: string, { fly = false }: { fly?: boolean } = {}) {
+  async function readAt(url: string, { fly = false, source }: { fly?: boolean; source?: string } = {}) {
     if (!room?.read) return false;
     if ((fly && room.terminal) || focus.pick?.reads) setFocus(room.terminal ?? null);
-    const here = room, pick = await room.read(url, fly);
+    const here = room, pick = await room.read(url, fly, source);
     if (pick && room === here) setFocus(pick);
     return !!pick;
   }
 
-  const CALM = num('calm', 0.15), LIFT = 0.8, clock = new THREE.Clock(), frames = new Set<(seconds: number) => void>();
-  let drawn = 0, wasCalm = false, seen: Pick | null = null, uploadsSeen = 0, uploadLast = false, raf = 0;
+  const CALM = num('calm', 0.15), LIFT = 0.12, clock = new THREE.Clock(), frames = new Set<(seconds: number) => void>();
+  let drawn = 0, wasCalm = false, seen: Pick | null = null, uploadsSeen = 0, uploadLast = false, raf = 0, started = false;
   const setCursor = (ph: ReturnType<typeof pickHit>) => {
     const c = !ph ? '' : ph.pick === focus.pick && ph.pick.cursor ? ph.pick.cursor(ph.hit.uv!) : 'pointer';
     if (canvas.style.cursor !== c) canvas.style.cursor = c;
@@ -281,65 +417,152 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     saveRoomMode(safeStorage(), r.id, { ...gov.savedMode(Date.now()), bake: r.scene.userData.stream?.bake?.() }, { min: gov.min, max: gov.max });
     savedRoom = r.id;
   }
+  function resume() {
+    if (!started || !active || hidden) return;
+    clock.getDelta();
+    readingChanged = true;
+    timer.reset();
+    gov.rest(500);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  let canPrepareFallback = !!lighting && automatic && !software;
+  function prepareFallback() {
+    if (!lighting) return;
+    canPrepareFallback = false;
+    const compile = () => {
+      if (!started || gl.isContextLost() || !gov.fx) return;
+      void post.precompile([lighting.fallbackVariant(!temporal)]).catch((e: unknown) => console.warn('The fallback shader was not built ahead', e));
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(compile, { timeout: 900 });
+    else setTimeout(compile, 60);
+  }
   function frame() {
+    raf = 0;
+    if (hidden || (!active && document.documentElement.classList.contains('browse'))) return;
     raf = requestAnimationFrame(frame);
-    const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), t = (uTime.value += dt), since = t - t0;
-    if (!room || !active || warming) { pointed.set(null); wideAtRest.set(false); return callFrames(t); }
+    if (quickRead && !repaint && !busy) queue.discard();
+    else if (!queue.ready()) return;
+    const rawDt = clock.getDelta();
+    if (pausedStudy && room && active && !busy && !repaint && !readingChanged &&
+      holdStudy(room.scene.userData.stream, pausedStudy, performance.now() - presentedAt)) return;
+    pausedStudy = null;
+    const dt = Math.min(rawDt, .18), t = (uTime.value += dt), since = t - t0;
+    if (!room || !active || warming || busy) { pointed.set(null); wideAtRest.set(false); return callFrames(t); }
+    if (probe) {
+      const black = probe.black();
+      if (black !== undefined) releaseProbe();
+      if (black && tier === 0) { setTier(1); gov.tier = 1; applyScale(); timer.reset(); }
+    }
+    if (quickRead && !repaint && !busy) {
+      if (readingChanged) { readingChanged = false; reader.poll(); callFrames(t); }
+      return;
+    }
+    repaint = false;
     const calm = focus.f >= 1 && !!focus.pick?.calm?.();
-    if (calm && t - drawn < CALM) return;
+    if (calm && wasCalm && !readingChanged) {
+      if (!Q.has('calm') && (still || mobile || delayed() || gov.scale < .74)) return;
+      if (t - drawn < CALM) return;
+    }
+    readingChanged = false;
+    if (automatic && !calm && !busy) slowFrames = THREE.MathUtils.clamp(slowFrames + (rawDt > .125 ? 1 : -1), 0, 5);
     if (calm !== wasCalm) { wasCalm = calm; timer.reset(); gov.rest(600); }
     drawn = t;
+    const motion = software && (requestedPreview || view !== viewTarget || focus.f < 1 || steeringFrame || performance.now() < steeringUntil || !!room.turn?.moving());
+    const interval = steeringFrame ? Math.max(renderTime, rawDt) : rawDt;
+    steeringFrame = false;
+    const change = moving !== motion || preview !== requestedPreview;
+    moving = motion;
+    preview = requestedPreview;
+    requestedPreview = false;
     const uploads = room.scene.userData.stream?.uploads?.() ?? 0, uploadNow = uploads !== uploadsSeen, uploadFrame = uploadNow || uploadLast;
     uploadsSeen = uploads; uploadLast = uploadNow;
     const gpuSamples = !calm ? timer.drain() : null;
-    if (!calm && gov.update(rawDt * 1000, gpuSamples, uploadFrame)) {
+    if (!calm && !busy && gov.update(rawDt * 1000, gpuSamples, uploadFrame)) {
       setTier(gov.tier);
       applyScale();
       timer.reset();
       if (!gov.scalePinned && !TIER_PINNED && room) saveMode(room);
-    } else if (!calm && room && savedRoom !== room.id && !gov.scalePinned && !TIER_PINNED && gov.warm <= 0 && gov.settledMs >= 2000) saveMode(room);
+    } else if (change) applyScale();
+    else if (!calm && !busy && room && savedRoom !== room.id && !gov.scalePinned && !TIER_PINNED && gov.warm <= 0 && gov.settledMs >= 2000) saveMode(room);
+    if (!calm && !busy) room.scene.userData.stream?.frame?.(rawDt * 1000, gpuSamples, gov.scale, gov.tier, gov.excluded);
     if (room.turn) {
       const by = focus.pick?.reads ? room.reader?.offeredBy() : focus.pick, at = by?.station ?? null;
       if (focus.pick !== seen) { seen = focus.pick; if (at !== null) room.turn.to(at); }
       else if (at !== null && by === focus.pick && room.turn.byHand() && room.turn.front() !== at) { setFocus(room.picks.find((p) => p.station === room!.turn!.front()) ?? null); seen = focus.pick; }
     }
-    const { CAM, TGT, CLOSE, CLOSE_TGT } = room;
-    if (since > HOLD && !navTouched) viewTarget = 0;
-    view += THREE.MathUtils.clamp(viewTarget - view, -dt / TRAVEL, dt / TRAVEL);
+    const { CLOSE, CLOSE_TGT } = room;
+    const above = fromCrane();
+    const CAM = above ? crane.pos : room.CAM, TGT = above ? crane.tgt : room.TGT;
+    const movement = Math.min(interval, delayed() ? .56 : .18);
+    view += THREE.MathUtils.clamp(viewTarget - view, -movement / TRAVEL, movement / TRAVEL);
     intro = Q.has('shot') ? 1 : Math.max(intro, 1 - view);
     const e = view * view * view * (view * (view * 6 - 15) + 10), par = 1 - 0.75 * e;
     smooth.lerp(mouse, 1 - Math.exp(-dt * 2.5));
-    _hero.set(CAM.x + smooth.x * 1.0 * par + Math.sin(t * 0.17) * 0.12, CAM.y - smooth.y * 0.22 * par + Math.sin(t * 0.23) * 0.04, CAM.z);
-    _close.set(CLOSE.x + smooth.x * 0.5 + Math.sin(t * 0.17) * 0.06, CLOSE.y - smooth.y * 0.15 + Math.sin(t * 0.23) * 0.03, CLOSE.z - Math.min(since, 8) * 0.06);
-    camera.position.lerpVectors(_hero, _close, e);
-    camera.position.y += Math.sin(Math.PI * e) * room.arc;
-    _look.set(TGT.x + smooth.x * 0.8, TGT.y - smooth.y * 0.55, TGT.z).lerp(_p.set(CLOSE_TGT.x + smooth.x * 0.6, CLOSE_TGT.y - smooth.y * 0.4, CLOSE_TGT.z), e);
-    focus.f = Math.min(1, focus.f + dt / 1.4);
+    const drift = still ? 0 : since;
+    const sway = Math.sin(drift * .17), bob = Math.sin(drift * .23);
+    _hero.set(CAM.x + smooth.x * (above ? .17 : .62) * par + sway * .12, CAM.y - smooth.y * (above ? .04 : .22) * par + bob * .04, CAM.z);
+    _close.set(CLOSE.x + smooth.x * .5 + sway * .06, CLOSE.y - smooth.y * .15 + bob * .03, CLOSE.z - Math.min(drift, 8) * .06);
+    _look.set(TGT.x + smooth.x * (above ? .24 : .8), TGT.y - smooth.y * (above ? .2 : .55), TGT.z);
+    _p.set(CLOSE_TGT.x + smooth.x * 0.6, CLOSE_TGT.y - smooth.y * 0.4, CLOSE_TGT.z);
+    if (room.id === 'projects') flyby(camera.position, _look, _hero, _look, _close, _p, e);
+    else {
+      camera.position.lerpVectors(_hero, _close, e);
+      camera.position.y += Math.sin(Math.PI * e) * room.arc;
+      _look.lerp(_p, e);
+    }
+    if (focus.f < 1) {
+      const trip = focus.arc ? .88 + Math.min(.57, focus.from.pos.distanceTo(focus.to?.pos ?? camera.position) * .032) : 0;
+      const travelTime = trip || (focus.pick?.reads ? (W <= 720 || H <= 525 ? .58 : .7) : focus.to ? .98 : .86);
+      focus.f = Math.min(1, focus.f + movement / (delayed() ? (trip ? .6 : .46) : travelTime));
+    }
     const glide = smooth01(focus.f);
     if (focus.to) {
-      focus.dest.copy(focus.to.pos); if (!focus.pick!.steady) { focus.dest.x += smooth.x * 0.1; focus.dest.y -= smooth.y * 0.06; }
-      camera.position.lerpVectors(focus.from.pos, focus.dest, glide); _look.lerpVectors(focus.from.tgt, focus.to.tgt, glide);
-    } else if (focus.f < 1) { camera.position.lerpVectors(focus.from.pos, camera.position, glide); _look.lerpVectors(focus.from.tgt, _look, glide); }
+      const inspection = focus.pick?.inspection;
+      if (inspection) inspection.place(focus.dest, still ? 1 : 1 - Math.exp(-movement * 15));
+      else focus.dest.copy(focus.to.pos);
+      if (!focus.pick!.steady && !inspection) { focus.dest.x += smooth.x * 0.1; focus.dest.y -= smooth.y * 0.06; }
+      if (focus.arc) flyby(camera.position, _look, focus.from.pos, focus.from.tgt, focus.dest, focus.to.tgt, glide, focus.to.pos);
+      else { camera.position.lerpVectors(focus.from.pos, focus.dest, glide); _look.lerpVectors(focus.from.tgt, focus.to.tgt, glide); }
+    } else if (focus.f < 1) {
+      if (focus.arc) flyby(camera.position, _look, focus.from.pos, focus.from.tgt, camera.position, _look, glide, 'overview');
+      else { camera.position.lerpVectors(focus.from.pos, camera.position, glide); _look.lerpVectors(focus.from.tgt, _look, glide); }
+    }
+    const shotStep = software ? interval : movement;
+    if (observer.place(_look, roomFov, W, H, shotStep)) pixelScale();
+    if (instrument.place(_look, roomFov, W, H, shotStep)) pixelScale();
     focus.cur.pos.copy(camera.position); focus.cur.tgt.copy(_look);
     camera.lookAt(_look); camera.updateMatrixWorld();
 
     room.update(t);
+    if (software) renderStart = performance.now();
     const q = timer.begin(!calm && !gov.allPinned);
     try {
       draw(t);
     } finally {
       timer.end(q, gov.excluded);
     }
-    if (!pointer) over = null; else if (aim || t - aimed > 0.15) { const ph = pickHit(room.picks, camera, pointer.x, pointer.y, W, H); over = ph?.pick ?? null; aim = false; aimed = t; setCursor(ph); }
+    const staticLounge = still && room.id === 'about' && (focus.pick?.surface === 'model' || (!focus.pick && since > LIFT));
+    if (software && !moving && (staticLounge || focus.pick?.inspection?.settled()) && observer.settled() && instrument.settled()) {
+      const stream = room.scene.userData.stream;
+      pausedStudy = { uploads: stream.uploads(), complete: stream.settled() };
+    }
+    queue.finish();
+    if (first) {
+      first = false;
+      if (tier === 0 && !TIER_PINNED) probe = firstFrame(gl);
+    }
+    if (room.eyepiece?.iris.value) { over = null; setCursor(null); }
+    else if (!pointer) over = null; else if (aim || t - aimed > 0.15) { const ph = pickHit(room.picks, crop ?? camera, pointer.x, pointer.y, W, H); over = ph?.pick ?? null; aim = false; aimed = t; setCursor(ph); }
     if (room.turn?.byHand()) hintTurnDone.set(true);
     picks.poll(); focused.poll(); gliding.poll(); view$.poll(); reader.poll(); contact.poll();
     pointed.set(over ? idOf(over) : null);
     wideAtRest.set(!busy && !focus.pick && focus.f >= 1 && view === 0 && since > LIFT);
-    callFrames(t);
+    if (!software) callFrames(t);
+    if (canPrepareFallback && tier === 1 && !busy && gov.fx) prepareFallback();
     if (Q.has('debug')) { series.push(Math.round(brightness(7))); if (series.length > 400) series.shift(); }
   }
 
-  canvas.addEventListener('webglcontextlost', () => { timer.lost(); });
+  canvas.addEventListener('webglcontextlost', () => { queue.lost(); timer.lost(); });
 
   const turnApi = (): TurnApi | null => {
     const t = room?.turn; if (!t) return null;
@@ -351,26 +574,26 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
 
   const station: Station = {
     start() {
-      const r = room; if (!r) return;
-      camera.position.copy(r.CAM); camera.lookAt(r.TGT); camera.updateMatrixWorld(); r.update(0); draw(0);
-      if (tier === 0 && !TIER_PINNED && brightness(8) < 2) { setTier(1); gov.tier = 1; applyScale(); }
+      if (!room || started) return;
+      started = true;
       if (Q.has('focus')) setTimeout(() => setFocus(room?.picks[num('focus', 0)] ?? null), 300);
       frame();
     },
-    dispose() { ahead?.abort(); cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
+    dispose() { started = false; queue.clear(); releaseProbe(); ahead?.abort(); cancelAnimationFrame(raf); if (leaving) clearTimeout(leaving); room?.dispose(); room = null; lighting?.dispose(); post.dispose(); mirror.rt.dispose(); programsOf(renderer).dispose(); renderer.dispose(); },
     enter,
     room: roomState,
     reads: (url) => !!room?.reads(url),
     get volumesCount() { return room?.volumes?.length ?? 0; },
-    focus(id, { travel: go = true } = {}) {
+    focus(id, { travel: go = true, destination, now } = {}) {
       if (busy) return;
-      const p = pickOf(id); setFocus(p);
-      if (go && p?.door && !p.door.stops) travel(p.door.to, 1500);
+      const p = pickOf(id);
+      if (go) visit(p, destination, now);
+      else setFocus(p, now);
     },
     back,
     step,
     focused,
-    choose(i) { focus.pick?.options?.[i]?.[1](); },
+    choose(i) { focus.pick?.options?.[i]?.[1](); focused.poll(); },
     travel: (to) => travel(to),
     read(id) {
       if (busy) return false;
@@ -378,12 +601,29 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         const p = pickOf(id); if (!p) return false;
         if (p !== focus.pick) { if (!p.enter?.()) return false; setFocus(p); }
       }
-      const r = focus.pick?.enter?.(); if (!r) return false;
+      const r = focus.pick?.enter?.();
+      if (!r) {
+        const book = room && focus.pick === room.terminal ? room.volumes[focus.pick?.current?.() ?? -1] : null;
+        if (!book) return false;
+        void readAt(book.url);
+        return true;
+      }
       setFocus(r); return true;
     },
     picks,
     pointed,
-    rectOf(id) { const p = pickOf(id); return p ? rectOfPick(p, camera, W, H) : null; },
+    rectOf(id) { const p = pickOf(id); return p ? rectOfPick(p, crop ?? camera, W, H) : null; },
+    soundPoint(id) {
+      const mesh = pickOf(id)?.mesh;
+      const source = id === null ? room?.drone : mesh;
+      if (!source?.visible) return null;
+      const point = V();
+      if (mesh) {
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        if (mesh.geometry.boundingSphere) point.copy(mesh.geometry.boundingSphere.center);
+      }
+      return point.applyMatrix4(source.matrixWorld).applyMatrix4((crop ?? camera).matrixWorldInverse).toArray();
+    },
     gliding,
     wideAtRest,
     hintTurnDone,
@@ -393,40 +633,78 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     jump() { },
     readerScrollTo() { },
     frameOf: () => room?.reader?.frame() ?? null,
-    setReaderContentReady(ready, headHeight) { room?.reader?.content(ready, headHeight); },
+    routeCard() {
+      const i = focus.pick?.station;
+      return !busy && !leaving && i != null ? room?.routeCard?.(i) ?? null : null;
+    },
+    setReaderContentReady(ready, headHeight) { readingChanged = true; room?.reader?.content(ready, headHeight); },
     contact,
+    contactField() {
+      const f = focus.f >= 1 ? room?.comms?.field() : null;
+      return f ? { image: f[0], rect: toRect(f[1] * W, f[2] * H, f[3] * W, f[4] * H) } : null;
+    },
     contactLinkRect(i) { const r = room?.comms?.linkRect(i); return r ? toRect(r[0] * W, r[1] * H, r[2] * W, r[3] * H) : null; },
     setContactLinkState(i, state) { room?.comms?.setLinkState(i, state); },
     setCovered(_region, rect) { covered = rect; },
     view: view$,
     setView(v, how) {
-      navTouched = true; viewTarget = v === 'close' ? 1 : 0;
-      if (how?.now) { view = viewTarget; t0 = uTime.value; }
+      pausedStudy = null;
+      viewTarget = v === 'close' ? 1 : 0;
+      if (still || how?.now) { view = viewTarget; t0 = uTime.value; }
       view$.poll();
     },
     get turn() { return turnApi(); },
     onFrame(fn) { frames.add(fn); return () => { frames.delete(fn); }; },
     pointer(x, y, type, how: PointerHow = {}) {
-      if (how.steer !== false) mouse.set((x / W) * 2 - 1, (y / H) * 2 - 1);
-      pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true; onScene = pointer && [x, y];
+      if (!still && how.steer !== false) mouse.set((x / W) * 2 - 1, (y / H) * 2 - 1);
+      pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true; onScene = pointer || (room?.eyepiece?.iris.value && how.scene) ? [x, y] : null;
       const at = how.at ?? performance.now();
-      if (room && active && at - hovered > 60) {
-        hovered = at; setCursor(pickHit(room.picks, camera, x, y, W, H));
+      if (room && !room.eyepiece?.iris.value && active && at - hovered > 60) {
+        hovered = at; setCursor(pickHit(room.picks, crop ?? camera, x, y, W, H));
       }
     },
     pointerGone() { pointer = null; onScene = null; },
-    tilt(gamma, beta) { mouse.set(THREE.MathUtils.clamp(gamma / 30, -1, 1), THREE.MathUtils.clamp((beta - 45) / 30, -1, 1)); },
-    tap(x, y) {
-      if (!room || busy) return;
-      const ph = pickHit(room.picks, camera, x, y, W, H), pick = ph?.pick ?? null;
-      if (ph && ph.pick === focus.pick && ph.pick.click) { const href = ph.pick.click(ph.hit.uv!); if (href) host.onLink(href); return; }
-      if (!pick && focus.pick?.steady) return;
-      setFocus(pick);
-      if (pick?.door && !pick.door.stops) travel(pick.door.to, 1500);
+    observeClock(value, animate) {
+      if (value === null) displayedClock = null;
+      steering(animate ? 1180 : 470);
+      if (!busy && !leaving && focus.pick?.inspection?.key === 'clock') observer.set(value, animate);
     },
-    setActive(on) { active = on; },
-    resize(width, height, dpr) { W = width; H = height; DPR = dpr; resize(); reader.poll(); },
-    setHidden(now) { hidden = now; if (!now) { timer.reset(); gov.rest(500); } else { wake?.(); void warmAhead(); } },
+    clockView: () => software ? displayedClock : observer.read(W, H),
+    demonstrate(model, rect) {
+      if (model && (busy || leaving || model.key !== focus.pick?.inspection?.key)) return;
+      steering(700);
+      instrument.show(model, rect);
+    },
+    annotations: () => instrument.read(W, H),
+    orbit(dx, dy) { steering(420); if (!busy && !leaving) focus.pick?.inspection?.move(dx, dy); },
+    tilt(gamma, beta) { if (!still) mouse.set(THREE.MathUtils.clamp(gamma / 30, -1, 1), THREE.MathUtils.clamp((beta - 45) / 30, -1, 1)); },
+    tap(x, y) {
+      if (!room || busy || room.eyepiece?.iris.value) return;
+      const ph = pickHit(room.picks, crop ?? camera, x, y, W, H), pick = ph?.pick ?? null;
+      if (ph && ph.pick === focus.pick && ph.pick.click) { const href = ph.pick.click(ph.hit.uv!); if (href) host.onLink(href); return; }
+      if (pick?.surface === 'model' && pick === focus.pick && focus.f >= 1) {
+        if (!pick.inspection) {
+          const box = rectOfPick(pick, crop ?? camera, W, H);
+          if (!box || x < box.left || x > box.right || y < box.top || y > box.bottom) return;
+        }
+        const reading = pick.enter?.();
+        if (reading) setFocus(reading);
+        return;
+      }
+      if (!pick && focus.pick?.steady) return;
+      const marked = room.id === 'lobby' && host.labels?.();
+      visit(pick, marked ? doorDestination(pick?.door?.stops?.map(([, id]) => id)) : undefined);
+    },
+    setActive(on) { if (on === active) return; active = on; if (on) resume(); },
+    resize(width, height, dpr) {
+      const changed = W !== width || H !== height;
+      W = width; H = height; DPR = dpr; resize(); reader.poll();
+      if (displayed && changed && room && active && !busy && W && H && canvas.width && canvas.height) {
+        crop = coverView(displayed, canvas.width / canvas.height, W / H);
+        callFrames(uTime.value);
+      }
+    },
+    setHidden(now) { if (now === hidden) return; hidden = now; if (!now) resume(); else { wake?.(); void warmAhead(); } },
     debug: {
       renderer, camera, post, gov, series,
       get room() { return room; },

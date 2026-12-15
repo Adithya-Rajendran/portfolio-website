@@ -1,0 +1,41 @@
+// Tests for the room labels on the arrival pictures.
+import { expect, test } from 'vitest';
+import { sign } from '../app/components/points.ts';
+import { previewLabels, previewPoint } from './guidance.ts';
+import { roomMargins } from './labels.ts';
+import { roomCodes } from '../content/locations.ts';
+
+test('the station entrance offers the lab, the library and the station design', () => {
+  const names = previewLabels('lobby', 1366, 768).map(({ pick }) => sign(pick));
+  expect(names).toEqual(['Writing', 'Projects', 'Station design']);
+  expect(previewPoint('lobby', 'STATION DESIGN').path).toBe('/station/');
+  expect(previewPoint('projects', 'robot-scene-memory').path).toBe('/portfolio/robot-scene-memory/');
+  expect(sign(previewPoint('writing', 'CATALOGUE'))).toBe('All notes');
+  expect(sign(previewPoint('comms', 'CONTACT'))).toBe('Get in touch');
+});
+
+for (const [w, h] of [[320, 568], [320, 880], [390, 844], [568, 320], [844, 390], [1024, 768], [1366, 768], [1920, 1080], [3440, 1440]]) {
+  test('arrival labels fit and stay separated at ' + w + ' × ' + h, () => {
+    for (const room of Object.keys(roomCodes)) {
+      const { pinW, pinH, foot, top } = roomMargins(room, w, h);
+      const pins = previewLabels(room, w, h);
+      expect(pins.length, room).toBeGreaterThan(0);
+      if (room === 'projects' && h > 500) expect(pins.length).toBe(5);
+      for (const [i, { spot, pick, x, box }] of pins.entries()) {
+        expect(sign(pick).length).toBeGreaterThan(2);
+        if (pick.kind === 'contact') {
+          expect(x).toBeCloseTo(box.x - box.width / 2);
+          expect(spot.x + pinW / 2 + 12).toBeLessThanOrEqual(x);
+        }
+        expect(spot.x).toBeGreaterThanOrEqual(pinW / 2);
+        expect(spot.x).toBeLessThanOrEqual(w - pinW / 2);
+        expect(spot.y).toBeGreaterThanOrEqual(top + pinH / 2);
+        expect(spot.y).toBeLessThanOrEqual(h - foot - pinH / 2);
+        for (const prev of pins.slice(0, i)) {
+          const dx = Math.abs(spot.x - prev.spot.x), dy = Math.abs(spot.y - prev.spot.y);
+          expect(dx >= pinW || dy >= pinH, room + ' ' + pick.name + ' with ' + prev.pick.name).toBe(true);
+        }
+      }
+    }
+  });
+}

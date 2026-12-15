@@ -17,12 +17,12 @@ const MARKUP = '<img src=x onerror="window.__xss=1"><b>bold</b>';
 
 function words(): Content {
   return {
-    brand: 'ARK AURORA',
+    brand: 'ARCADIA STATION',
     credit: 'Earth imagery: test',
     reader: {},
     display: { hint: { pointer: 'POINT AT A THING', touch: 'TAP A THING' } },
     rooms: {
-      lobby: { path: '/', title: 'Atrium', nav: 'ATRIUM', kicker: 'WELCOME ABOARD', headline: ['ARK', 'AURORA'], sub: ['DEPARTS IN {tminus}'], facts: [['DECK', 'ONE'], ['SHELF', '{count} VOLUMES']], close: 'THE OCULUS', loading: 'LOADING', cta: 'LOOK AROUND', credit: true },
+      lobby: { path: '/', title: 'Atrium', nav: 'ATRIUM', kicker: 'WELCOME ABOARD', headline: ['ARCADIA', 'STATION'], sub: ['EARTH TIME {utc}'], facts: [['DECK', 'ONE'], ['SHELF', '{count} VOLUMES']], close: 'THE OCULUS', loading: 'LOADING', cta: 'LOOK AROUND', credit: true },
       experience: { path: '/experience/', title: 'Navigation', nav: 'EXPERIENCE' + MARKUP, kicker: 'ROUTE' + MARKUP, headline: ['THE MAP' + MARKUP], sub: [], facts: [['STOPS', 'SIX' + MARKUP]], close: 'THE MAP', loading: 'LOADING', cta: 'READ IT', ctaReads: '/experience/', hint: { until: 'turn', pointer: 'DRAG THE MAP', touch: 'SWIPE THE MAP' } },
     },
   } as unknown as Content;
@@ -61,12 +61,12 @@ describe('Hud', () => {
     values.room.set({ id: 'lobby', status: 'ready', progress: 1, label: '' } as RoomStatus);
     await ready();
     expect(hud().classList.contains('hidden')).toBe(false);
-    expect(document.getElementById('brand')!.textContent).toBe('ARK AURORA');
+    expect(document.getElementById('brand')!.textContent).toBe('ARCADIA STATION');
     expect(document.querySelector('.kicker')!.textContent).toBe('WELCOME ABOARD');
     const head = document.querySelector('.headline')!;
     expect(head.getAttribute('role')).toBe('heading');
     expect(head.getAttribute('aria-level')).toBe('1');
-    expect(head.innerHTML).toBe('ARK<br>AURORA');
+    expect(head.innerHTML).toBe('ARCADIA<br>STATION');
     values.room.set({ id: null, status: 'loading', progress: 0, label: '' } as RoomStatus);
     await settle();
     flush();
@@ -144,7 +144,9 @@ describe('Hud', () => {
   it('writes the data as text, never as markup', async () => {
     show('experience');
     await ready();
-    expect(document.querySelectorAll('#hud img, #hud b:not(footer b)').length).toBe(0);
+    expect([...document.querySelectorAll('#hud img')].map((el) => el.getAttribute('src'))).toEqual(['/arcadia.svg']);
+    expect(document.querySelectorAll('#hud b:not(footer b, .selection button > b, .selection a > b)').length).toBe(0);
+    expect(document.querySelector('#hud [onerror]')).toBeNull();
     expect(document.querySelector('.kicker')!.textContent).toBe('ROUTE' + MARKUP);
     expect(document.querySelector('.headline')!.textContent).toBe('THE MAP' + MARKUP);
     expect(document.querySelector('#hud nav a[data-room="experience"]')!.textContent).toBe('EXPERIENCE' + MARKUP);
@@ -157,8 +159,8 @@ describe('Hud', () => {
     await ready();
     const sub = document.querySelector<HTMLElement>('.sub')!;
     expect(sub.hidden).toBe(false);
-    const live = sub.querySelector<HTMLElement>('span[data-live="tminus"]')!;
-    expect(sub.textContent!.startsWith('DEPARTS IN ')).toBe(true);
+    const live = sub.querySelector<HTMLElement>('span[data-live="utc"]')!;
+    expect(sub.textContent!.startsWith('EARTH TIME ')).toBe(true);
     expect(live.textContent).toMatch(/^\d\d:\d\d:\d\d$/);
     values.room.set({ id: 'experience', status: 'ready', progress: 1, label: '' } as RoomStatus);
     await ready();
@@ -224,6 +226,26 @@ describe('Hud', () => {
     await ready();
     expect(how()).toBe('');
     expect(hud().classList.contains('inspecting')).toBe(false);
+  });
+
+  it('keeps a room-specific hint until the linked object is selected in that room', async () => {
+    const { values, page } = show();
+    const path = '/portfolio/robot-scene-memory/';
+    const how = () => document.querySelector('#hud .hint .how')!.textContent;
+    await ready();
+    page.content.rooms.experience.hint = { until: path, pointer: 'FIND THE CLOCK', touch: 'FIND THE CLOCK' };
+    values.picks.set([{ ...values.picks.get()[0], path }]);
+    values.focused.set({ pick: 'p1' } as unknown as Focused);
+    flush();
+    values.focused.set(null);
+    values.room.set({ id: 'experience', status: 'ready', progress: 1, label: '' } as RoomStatus);
+    await ready();
+    expect(how()).toBe('FIND THE CLOCK');
+    values.focused.set({ pick: 'p1' } as unknown as Focused);
+    flush();
+    values.focused.set(null);
+    flush();
+    expect(how()).toBe('');
   });
 
   it('makes no Solid diagnostics and no silent holds', async () => {

@@ -1,6 +1,6 @@
 // Photographs of exact camera poses through the real render path of the site
 import { chromium } from 'playwright';
-import { ROOM_PATH } from './roompath.mjs';
+import { ROOM_PATH, roomURL } from './roompath.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { streamAbort } from './reqfail.mjs';
@@ -17,7 +17,7 @@ try {
   u.pathname = ROOM_PATH[room];
   for (const [k, v] of new URLSearchParams(extra)) q.set(k, v);
   u.search = `${q}`;
-  await p.goto(u.href); await p.waitForFunction((r) => window.__lobby?.mode().room === r && document.querySelector('#loader.done'), room, { timeout: 180000 });
+  await p.goto(roomURL(u.href)); await p.waitForFunction((r) => window.__lobby?.mode().room === r && document.querySelector('#loader.done'), room, { timeout: 180000 });
   for (const spec of specs) {
     const [name, eye, tgt, t = '0'] = spec.split(':');
     const png = await p.evaluate(([e, a, t]) => { const l = window.__lobby; l.lightFrame(e, a, t); l.lightFrame(e, a, t);

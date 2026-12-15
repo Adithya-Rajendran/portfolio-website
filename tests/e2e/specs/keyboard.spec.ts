@@ -1,4 +1,5 @@
 // End-to-end spec of the keyboard-only walk: every room in one go in Chromium, four rooms from their own links in WebKit, two in Firefox
+import { viewPath } from '../helpers/browser.ts';
 import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
@@ -130,6 +131,7 @@ async function things(page: Page, id: string): Promise<void> {
   expect(next === thing || !(await onThing(page)), `${id}: Tab from a thing goes on to the next stop of the page, never to another thing (${thing} -> ${next})`).toBe(true);
   expect(await page.evaluate(() => (window as any).__tabPrevented), `${id}: nothing on the page stops Tab`).toBe(false);
   await page.keyboard.press('Shift+Tab');
+  if (next.startsWith('button#leave:') && await active(page) === 'body') await page.keyboard.press('Shift+Tab');
   if (next !== thing) expect(await active(page), `${id}: Shift+Tab comes back to the thing`).toBe(thing);
   else {
     expect(await onThing(page), `${id}: Shift+Tab leaves the things`).toBe(false);
@@ -174,6 +176,9 @@ async function library(page: Page): Promise<void> {
 }
 
 async function contact(page: Page, context: BrowserContext): Promise<void> {
+  const origin = new URL(page.url()).origin;
+  await context.route((url) => url.origin !== origin, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Contact</title>' }));
   const popups: Page[] = [];
   const opened = (p: Page) => popups.push(p);
   context.on('page', opened);
@@ -189,7 +194,13 @@ async function contact(page: Page, context: BrowserContext): Promise<void> {
   }
   expect(order, 'Contact: Tab goes through three links').toHaveLength(3);
   await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Enter');
+  const target = page.locator('#comms a:focus');
+  await expect(target).toHaveAttribute('target', '_blank');
+  const href = await target.evaluate((link: HTMLAnchorElement) => link.href);
+  await Promise.all([
+    context.waitForEvent('request', { predicate: (r) => r.url() === href && r.isNavigationRequest(), timeout: 10_000 }),
+    page.keyboard.press('Enter'),
+  ]);
   await expect.poll(() => popups.length, { message: 'Contact: Enter on a link opens a new tab', timeout: 10_000 }).toBeGreaterThan(0);
   context.off('page', opened);
   for (const p of popups) await p.close().catch(() => {});
@@ -203,7 +214,7 @@ const paths = async (page: Page): Promise<Record<string, string>> =>
   Object.fromEntries(Object.entries(((await (await page.request.get('/content.json')).json()) as { rooms: Record<string, { path: string }> }).rooms).map(([id, room]) => [id, room.path]));
 
 async function open(page: Page, path: string, lite: string, id: string): Promise<void> {
-  await page.goto(path + lite);
+  await page.goto(viewPath(path + lite));
   expect(await ready(page, id), `${id}: the room loads from ${path} and the HUD shows`).toBe(true);
   await rest(page, `${id}: the arrival`);
   await page.evaluate(() => addEventListener('keydown', (e) => { if (e.key === 'Tab') (window as any).__tabPrevented = e.defaultPrevented; }));

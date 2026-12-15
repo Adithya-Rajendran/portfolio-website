@@ -7,6 +7,7 @@ export interface PageCalls {
   enter(id: RoomId): void;
   readPost(url: string): void;
   urlFor(id: RoomId): string;
+  takeStudy?(model: string): boolean;
   fail(message: string): void;
 }
 

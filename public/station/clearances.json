@@ -1,0 +1,157 @@
+{
+  "scope": "The check uses rigid parts at nominal dimensions. Cylinders give the limits of each pressure module and spoke. The gaps exclude thermal expansion, assembly tolerances, motion and hull thickness.",
+  "bodies": 1620,
+  "utilityStandoffM": 31.5,
+  "roomFit": {
+    "lobby": {
+      "id": "A01",
+      "positions": 463984,
+      "radialGapM": 2.54195392,
+      "axialGapM": 0.4799994659,
+      "deckBoundsM": [
+        [
+          -10.03700066,
+          10.03700066
+        ],
+        [
+          -7.191999912,
+          29.44000053
+        ],
+        [
+          -0.01700000092,
+          12.49856758
+        ]
+      ],
+      "worldFeatureM": [
+        38.38,
+        1.359113018e-14,
+        221.96
+      ]
+    },
+    "projects": {
+      "id": "A02",
+      "positions": 609854,
+      "radialGapM": 3.234755289,
+      "axialGapM": 2.345000076,
+      "deckBoundsM": [
+        [
+          -8.015000343,
+          8.255000114
+        ],
+        [
+          -7.454999924,
+          25.03800011
+        ],
+        [
+          -0.02300000004,
+          8.600000381
+        ]
+      ],
+      "worldFeatureM": [
+        52.0,
+        -191.3050117,
+        -110.45
+      ]
+    },
+    "writing": {
+      "id": "A03",
+      "positions": 460216,
+      "radialGapM": 4.420372719,
+      "axialGapM": 8.845000076,
+      "deckBoundsM": [
+        [
+          -6.934999943,
+          6.5
+        ],
+        [
+          -5.454999924,
+          14.0
+        ],
+        [
+          -0.004999999888,
+          8.640000343
+        ]
+      ],
+      "worldFeatureM": [
+        40.1,
+        193.087292,
+        -111.479
+      ]
+    },
+    "about": {
+      "id": "B01",
+      "positions": 228283,
+      "radialGapM": 4.983315639,
+      "axialGapM": 10.97299986,
+      "deckBoundsM": [
+        [
+          -7.051760674,
+          7.434999943
+        ],
+        [
+          -6.327000141,
+          9.0
+        ],
+        [
+          -0.007093071938,
+          6.611999989
+        ]
+      ],
+      "worldFeatureM": [
+        -41.83,
+        193.7116777,
+        111.4815321
+      ]
+    },
+    "experience": {
+      "id": "B02",
+      "positions": 233565,
+      "radialGapM": 3.037570577,
+      "axialGapM": 9.3,
+      "deckBoundsM": [
+        [
+          -9.5,
+          9.5
+        ],
+        [
+          -9.5,
+          9.5
+        ],
+        [
+          -0.00800000038,
+          8.449999809
+        ]
+      ],
+      "worldFeatureM": [
+        -42.0,
+        -193.4527547,
+        111.69
+      ]
+    },
+    "comms": {
+      "id": "B03",
+      "positions": 144371,
+      "radialGapM": 4.048059647,
+      "axialGapM": 9.345000076,
+      "deckBoundsM": [
+        [
+          -8.43500042,
+          8.25
+        ],
+        [
+          -6.454999924,
+          12.01099968
+        ],
+        [
+          -0.03200000152,
+          7.449999809
+        ]
+      ],
+      "worldFeatureM": [
+        -44.0,
+        1.6,
+        -222.38
+      ]
+    }
+  }
+}

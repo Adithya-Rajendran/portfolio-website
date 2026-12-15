@@ -1,4 +1,5 @@
 // Regression snapshots of the page and its wall screen canvases
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import fs from 'fs';
 const prefix = process.argv[2], origin = (process.env.ORIGIN || 'http://127.0.0.1:8080').replace(/\/$/, ''), jobs = fs.readFileSync(`/out/${prefix}.jobs`, 'utf8').split('\n').filter(Boolean);
@@ -8,7 +9,7 @@ for (const job of jobs) {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   p.on('pageerror', (e) => console.log(`[${name}] pageerror`, e.message));
   p.on('console', (m) => { if (m.type() === 'error') console.log(`[${name}] error`, m.text().slice(0, 300)); });
-  await p.goto(`${origin}/${url.replace(/^\//, '')}`);
+  await p.goto(roomURL(`${origin}/${url.replace(/^\//, '')}`));
   await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 120000 });
   await p.waitForTimeout(4000);
   await p.evaluate(() => { const h = document.getElementById('hud'); if (h) h.style.display = 'none'; });

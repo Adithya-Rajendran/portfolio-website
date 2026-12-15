@@ -5,7 +5,7 @@ import { ReaderPage, StationPage, sleep } from '../pages/station.ts';
 
 export { sleep };
 export const ORIGIN = (process.env.ORIGIN || `http://127.0.0.1:${process.env.PORT || '8080'}`).replace(/\/$/, '');
-export const GPU_ARGS = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
+export { GPU_ARGS } from './browser.ts';
 export const streamAbort = (r) => r.failure()?.errorText === 'net::ERR_ABORTED' && /^\/assets\/[^/]+\/tex\/[^/]+\.ktx2$/.test(new URL(r.url()).pathname);
 export const json = async (path) => (await fetch(`${ORIGIN}${path}`)).json();
 export async function load() {

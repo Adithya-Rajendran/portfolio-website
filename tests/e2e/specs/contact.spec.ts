@@ -1,4 +1,5 @@
 // End-to-end spec of Contact: the words of the field, its three links, the targets, the keyboard, the new tabs and the contrast
+import { viewPath } from '../helpers/browser.ts';
 import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
@@ -32,7 +33,7 @@ async function settled(p: Page, tries = 200) {
 async function openPage(ctx: BrowserContext, errs: string[], query = '') {
   const p = await ctx.newPage();
   attachErrorCollector(p, errs);
-  await p.goto(`/contact/?shot=hero${query ? '&' + query : ''}`);
+  await p.goto(viewPath(`/contact/?shot=hero${query ? '&' + query : ''}`));
   await p.waitForFunction(() => (window as any).__lobby?.mode().room === 'comms' && !!document.querySelector('#loader.done'), undefined, { timeout: 400_000, polling: 250 });
   await p.waitForFunction(() => getComputedStyle(document.querySelector('#hud')!).opacity === '1', undefined, { timeout: 120_000, polling: 250 });
   await p.waitForFunction(() => !!document.querySelector('section#comms'), undefined, { timeout: 30_000, polling: 100 });
@@ -83,7 +84,7 @@ const hideWords = (p: Page, on: boolean | 'all') => p.evaluate((how) => {
   let s = document.querySelector('#tmp-hide');
   if (!s) { s = document.createElement('style'); s.id = 'tmp-hide'; document.head.append(s); }
   s.textContent = how === 'all' ? '#hud, #inspectbar, #lock { display: none !important; }'
-    : how ? '#hud, #hud *, #inspectbar * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; } #hud .ring, #hud .cta, #hud nav a, #hud nav [data-view], #hud nav .sep { border-color: transparent !important; box-shadow: none !important; background-color: transparent !important; }' : '';
+    : how ? '#hud, #hud *, #inspectbar, #inspectbar * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' : '';
 }, on);
 
 async function sky(p: Page, deg: number, period = 120) {
@@ -145,8 +146,14 @@ test.describe('Contact', () => {
     check(pick[0] === 'CONTACT' && pick[1] === content.display.open && pick[2] === true, 'the display calls the field CONTACT, its verb is OPEN, and it holds the view still', pick);
     const cta = await p.evaluate(() => document.querySelector('.hero .cta')?.textContent);
     check(cta === (content.rooms as any).comms.cta, 'the button under the headline says the words of the room', cta);
-    const stand = await drawn();
-    check(stand.length >= 2 && stand.length <= 3 && has(stand, C.standby.kicker) && !has(stand, 'CLICK') && !has(stand, 'TAP'), 'standby says a kicker and an invitation, and gives no instructions', stand);
+    const marker = p.locator('.picks .pick[data-pin="name"] .signal[data-kind="contact"]');
+    await expect(marker.locator('.point-name')).toBeVisible({ timeout: 20_000 });
+    expect(await fieldTexts(p)).toEqual([]);
+    const parts = await marker.locator('.leader, .reticle, .point-name').evaluateAll(nodes => nodes.map(node => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return { name: node.className, left, right, top, bottom };
+    }));
+    expect(parts).toHaveLength(3);
     check(await p.evaluate(() => document.querySelector<HTMLElement>('#comms')!.inert), 'nothing of the field takes the keyboard while it is in standby');
     check(await p.evaluate(() => document.querySelector<HTMLElement>('#comms')!.dataset.mode === 'links'), 'section#comms has data-mode="links"');
     check(await p.evaluate(() => document.querySelector('#comms')!.getAttribute('aria-label')) === C.title, 'section#comms has the title of the field as its name');
@@ -247,7 +254,8 @@ async function openAt(ctx: BrowserContext, errs: string[], m: (typeof MODES)[num
 
 for (const m of MODES) {
   test(`the page's words and the field's words keep their contrast over the bright room at ${m.name}`, async ({ context, profile }) => {
-    test.skip(profile.name !== 'desktop', 'the contrast is measured on the desktop');
+    const phone = profile.phone && m.tier === 1 && m.scale === 0.5 && m.fx === 'cheap';
+    test.skip(profile.name !== 'desktop' && !phone, 'the full matrix runs on desktop and the half-resolution case also runs on a phone');
     test.setTimeout(600_000);
     const errs: string[] = [];
     await context.addInitScript(spy);
@@ -255,6 +263,7 @@ for (const m of MODES) {
     const mode = await p.evaluate(() => (window as any).__lobby.mode());
     check(mode.tier === m.tier && Math.abs(mode.scale - m.scale) < 1e-3 && (mode.fx === m.fx || (!mode.hdr && m.fx !== 'off')), `the station runs at ${m.name}`, mode);
     const b64 = (buf: Buffer) => buf.toString('base64');
+    const screenshot = () => p.screenshot({ scale: 'css' });
     const worst = (rows: Measured[]) => rows.filter((r) => !r.off && Number.isFinite(r.worst)).sort((x, y) => x.worst! - y.worst!)[0];
     const say = (what: string, rows: [number, Measured | undefined][]) => console.log(`contrast | ${m.name} | ${what} | ${rows.map(([a, w]) => `${a}: ${w?.worst?.toFixed(2)} ${w?.core === undefined ? '' : `(${w.core.toFixed(3)} on ${w.bg!.toFixed(3)}) `}${w?.text}`).join(' | ')}`);
     const low: [number, Measured | undefined][] = [];
@@ -262,7 +271,7 @@ for (const m of MODES) {
       await sky(p, a); await hideWords(p, false);
       const words = await hudWords(p);
       await hideWords(p, true); await sky(p, a);
-      const B = await p.screenshot();
+      const B = await screenshot();
       await hideWords(p, false);
       low.push([a, worst(await measure(null, b64(B), words.map((w) => ({ kind: 'dom' as const, ...w }))))]);
     }
@@ -273,9 +282,9 @@ for (const m of MODES) {
       for (const a of ANG) {
         await hideWords(p, 'all'); await sky(p, a);
         await p.waitForFunction(() => (window as any).__lobby.scene?.userData.stream?.settled?.() !== false, null, { timeout: 120_000, polling: 100 });
-        const texts = await fieldTexts(p), A = await p.screenshot();
+        const texts = await fieldTexts(p), A = await screenshot();
         await wipeField(p); await sky(p, a);
-        const B = await p.screenshot();
+        const B = await screenshot();
         await p.evaluate((st) => { const pk = (window as any).__lobby.picks.find((q: any) => q.cta); pk.onFocus(!st); pk.onFocus(st); }, state === 'open');
         if (state === 'open') await p.waitForTimeout(1100);
         await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
@@ -286,12 +295,11 @@ for (const m of MODES) {
       say(state, rows);
       return rows;
     };
-    let rows = await fieldAt('standby');
-    check(rows.every(([, w]) => w && w.worst! >= MIN), `the field's words in standby: worst contrast at least ${MIN}:1`, rows.map(([a, w]) => [a, w?.text, w?.worst?.toFixed(2)]));
+    expect(await fieldTexts(p)).toEqual([]);
     await p.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((q: any) => q.cta)); });
     await p.waitForTimeout(2500); await settled(p);
     await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
-    rows = await fieldAt('open');
+    const rows = await fieldAt('open');
     check(rows.every(([, w]) => w && w.worst! >= MIN), `the field's words, open: worst contrast at least ${MIN}:1`, rows.map(([a, w]) => [a, w?.text, w?.worst?.toFixed(2)]));
     const after = await p.evaluate(() => (window as any).__lobby.mode());
     check(after.tier === mode.tier && after.scale === mode.scale && after.fx === mode.fx, 'the mode held while it was measured', { mode, after });

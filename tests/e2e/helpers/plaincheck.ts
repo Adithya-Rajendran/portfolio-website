@@ -1,7 +1,7 @@
 // Checks of a plain page for scroll, contrast, headings and images
 import type { Page } from '@playwright/test';
 
-export type PlainPageKind = 'post' | 'list';
+export type PlainPageKind = 'post' | 'list' | 'home';
 
 export interface PlainCheckFindings {
   scroll: string[];
@@ -127,9 +127,11 @@ export async function plainChecks(p: Page, kind: PlainPageKind): Promise<PlainCh
     }
     if (hs.length && hs[0].tagName !== 'H1') R.levels.push(`the first heading is ${hs[0].tagName.toLowerCase()}, not h1`);
     if (k === 'post' && !root.querySelector('article.post h1')) R.h1.push('the h1 is not in the article');
+    if (k === 'home' && !root.querySelector('.approach h1')) R.h1.push('the exterior misses the author heading');
     if (k === 'list' && !root.querySelector('.post-list h1')) R.h1.push('the h1 is not in the list');
 
     for (const i of document.images) {
+      if (i.matches('#pagenav .ship img[alt=""]') && i.closest('a')?.textContent?.trim()) continue;
       if (!(i.getAttribute('alt') || '').trim()) R.alt.push(`img ${i.getAttribute('src')} has alt ${JSON.stringify(i.getAttribute('alt'))}`);
     }
     for (const a of document.querySelectorAll('a')) {

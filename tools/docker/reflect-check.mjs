@@ -1,4 +1,5 @@
 // Check of live reflections on an ordinary baked surface through the real render path
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -10,7 +11,7 @@ try {
   p.on('pageerror', (e) => errors.push(e.message)); p.on('requestfailed', (r) => streamAbort(r) || errors.push(r.url()));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const u = new URL(base); u.pathname = '/'; u.search = 'lightcheck=1&shot=hero&tier=1&scale=1&rollat=0&chand=0&grain=0&bloom=0&vig=0&skip=dust';
-  await p.goto(u.href); await p.waitForFunction(() => window.__lobby?.mode().room === 'lobby' && document.querySelector('#loader.done'), null, { timeout: 180000 });
+  await p.goto(roomURL(u.href)); await p.waitForFunction(() => window.__lobby?.mode().room === 'lobby' && document.querySelector('#loader.done'), null, { timeout: 180000 });
   const r = await p.evaluate(async (wantImages) => {
     const T = window.__modules.THREE, l = window.__lobby, gl = l.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
     const X = 6.75, target = [X, 0.7, -5.0], eyes = [[4.1, 1.0, -2.2], [4.0, 1.0, -7.9]];

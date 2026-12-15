@@ -34,7 +34,7 @@ See [the browser scripts](browser-scripts.md) for the scripts that are in `tools
 | `contact.mjs desktop`, `contact.mjs phone`, `contact.mjs reduced` | `tests/e2e/specs/contact.spec.ts` |
 | `history.mjs` and `writing-alias.mjs` | `tests/e2e/specs/history.spec.ts` |
 | All items of `hud.mjs all` | `tests/e2e/specs/hud.glyph.spec.ts` (`@timing`). `hud.spec.ts` and `picks.spec.ts` also hold the items 4 and 7, and the lock. |
-| `cue.mjs all`, parts `C` and `D` | `tests/e2e/specs/cue.spec.ts` (`@timing`). `picks.spec.ts` also holds part `C`. |
+| `cue.mjs all`, parts `C` and `D` | `tests/e2e/specs/cue.spec.ts` (`@timing`). The checks include the name and marker of the Library terminal in place of a second cue. `picks.spec.ts` also holds part `C`. |
 | `library.mjs all` | `tests/e2e/specs/library.spec.ts` |
 | `rooms.read.mjs all` | `tests/e2e/specs/rooms.read.spec.ts` |
 | `rooms.cross.mjs`, for `desktop` and `phone` | `tests/e2e/specs/rooms.cross.spec.ts` |
@@ -45,6 +45,6 @@ See [the browser scripts](browser-scripts.md) for the scripts that are in `tools
 | `devgate.mjs` | `tests/e2e/specs/devgate.spec.ts`, in the project `desktop` |
 | `ringline.mjs`, `door.mjs`, `tour.mjs` | `tests/e2e/specs/doors.spec.ts`, in the project `desktop`. The scripts only wrote the result, and the spec checks it. |
 
-- Each spec of a script in this map keeps the words of each check of that script. The spec fails when a check fails, and it gives the words of each check that failed.
+- When a check fails, the spec gives the name of the check and the result.
 - `tests/e2e/helpers/kit.ts` holds the list of checks and the functions of `rooms.kit.mjs` and `r2.kit.mjs` that these specs use. It calls `StationPage` and `ReaderPage`.
 - In the other Playwright specs, `tests/e2e/fixtures/site.ts`, `tests/e2e/pages/station.ts` and `tests/e2e/serve.mjs` replace `rooms.kit.mjs`, `r2.kit.mjs` and `serve.mjs` of `tools/docker/`.

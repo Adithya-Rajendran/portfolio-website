@@ -3,7 +3,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#04060a">
 <base href="/">
 <title>Arcadia Station</title>
 <!--site:head-->
@@ -11,24 +13,138 @@
 <link rel="stylesheet" href="/src/styles/base.css">
 <link rel="stylesheet" href="/src/styles/cover.css">
 <link rel="stylesheet" href="/src/styles/post.css">
+<link rel="icon" href="/arcadia.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/styles/reader-nav.css">
 <link rel="stylesheet" href="/src/styles/page.css">
-<script>document.documentElement.className = /^\/(blog|portfolio)\/[^/]+\/?$/.test(location.pathname) ? 'reading' : 'station';
-window.stationPlain=function(why){var l=document.getElementById('loader'),n=document.getElementById('nogl');if(!l||!n){document.addEventListener('DOMContentLoaded',function(){window.stationPlain(why)},{once:true});return}if(l.dataset.failed)return;document.documentElement.className='';l.dataset.failed='true';n.querySelectorAll('[data-why]').forEach(function(p){p.hidden=p.getAttribute('data-why')!==why});var g=document.getElementById('page');if(g)g.prepend(n);n.hidden=false};document.addEventListener('DOMContentLoaded',function(){if(!window.stationStarted)window.stationPlain('load')});setTimeout(function(){if(!window.stationStarted)window.stationPlain('load')},15000);</script>
+<link rel="stylesheet" href="/src/styles/home.css">
+<script>
+{
+  const html = document.documentElement;
+  const search = new URLSearchParams(location.search), view = search.get('view');
+  const small = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1100px)').matches;
+  html.toggleAttribute('data-handheld', small);
+  const detail = /^\/(blog|portfolio)\/[^/]+\/?$/.test(location.pathname);
+  const home = location.pathname === '/' || location.pathname === '/index.html';
+  const crawler = /bot\b|crawler|spider|slurp|GPT-User|ChatGPT-User|Claude-User|Perplexity-User|Google-InspectionTool/i.test(navigator.userAgent);
+  const capable = typeof WebGL2RenderingContext === 'function' && !crawler;
+  if ((home || detail || /^\/portfolio(?:\/index\.html|\/)?$/.test(location.pathname)) && !search.has('failed3d') && capable) html.toggleAttribute('data-inspect', true);
+  const key = 'arcadia:view';
+  const stores = ['localStorage', 'sessionStorage'];
+  const prefersReading = () => stores.some(name => {
+    try { return window[name].getItem(key) === 'read'; } catch { return false; }
+  });
+  const exterior = home && view === 'orbit';
+  const saved = prefersReading();
+  const plain = saved || view === 'read' || crawler || (!capable && view !== '3d');
+  html.toggleAttribute('data-exterior', exterior && !plain);
+  html.className = plain || exterior ? 'browse' : 'station';
+  addEventListener('pageshow', (event) => {
+    if (event.persisted && html.matches('.station, [data-exterior]') && prefersReading()) location.reload();
+  });
+  if (html.classList.contains('browse')) {
+    for (const link of document.querySelectorAll('link[data-cover]')) link.media = link.dataset.cover;
+    if (saved) {
+      const enter = event => {
+        if (window.stationStarted || event.button > 1) return;
+        const link = event.target.closest('a[href]');
+        if (link?.origin !== location.origin || !['3d', 'orbit'].includes(new URLSearchParams(link.search).get('view'))) return;
+        for (const name of stores) {
+          try { window[name].removeItem(key); } catch {}
+        }
+      };
+      document.addEventListener('click', enter, true);
+      document.addEventListener('auxclick', enter, true);
+    }
+  } else {
+    const options = document.getElementById('arrival-set')?.content;
+    let frame;
+    if (options && capable) {
+      const model = view === '3d' ? search.get('model') : '';
+      const picture = Array.from(options.querySelectorAll('picture')).find((p) => p.dataset.model === model) || options.querySelector('picture');
+      if (navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || '')) {
+        for (const source of picture.querySelectorAll('source')) source.srcset = source.srcset.split(',')[0];
+      }
+      html.toggleAttribute('data-exhibit', !!picture.dataset.model);
+      frame = document.importNode(picture, true);
+    }
+    if (capable) {
+      const insert = new MutationObserver(() => {
+        const exit = document.getElementById('leave');
+        if (!exit) return;
+        insert.disconnect();
+        if (frame) {
+          const deck = document.getElementById('transit');
+          deck.append(frame);
+          const bio = options.querySelector('.arrival-bio');
+          if (bio) deck.append(document.importNode(bio, true));
+        }
+        exit.hidden = false;
+        exit.addEventListener('click', () => {
+          if (window.stationStarted) return;
+          for (const name of stores) {
+            try { window[name].setItem(key, 'read'); break; } catch {}
+          }
+          const page = new URL(location.href);
+          if (frame?.dataset.model) page.pathname = '/portfolio/' + frame.dataset.model + '/';
+          page.searchParams.delete('model');
+          page.searchParams.delete('try');
+          page.searchParams.set('view', 'read');
+          location.replace(page);
+        }, { once: true });
+      });
+      insert.observe(html, { childList: true, subtree: true });
+    }
+  }
+  window.stationPlain = function(why) {
+    const loader = document.getElementById('loader'), note = document.getElementById('nogl');
+    if (!loader || !note) {
+      document.addEventListener('DOMContentLoaded', () => window.stationPlain(why), { once: true });
+      return;
+    }
+    if (loader.dataset.failed) return;
+    if (view === '3d') {
+      const model = new URLSearchParams(location.search).get('model');
+      const target = model && Array.from(document.querySelectorAll('#page .post-list a')).find((a) => a.pathname === '/portfolio/' + model + '/');
+      if (target) {
+        const failure = window.stationStarted ? '&failed3d=' + (why === 'gl' ? 'gl' : 'load') : '';
+        location.replace(target.pathname + '?view=read' + failure);
+        return;
+      }
+    }
+    const active = document.activeElement?.closest('#leave, #transit, #app');
+    html.className = '';
+    html.removeAttribute('data-inspect');
+    document.getElementById('transit')?.remove();
+    document.getElementById('leave')?.remove();
+    loader.dataset.failed = 'true';
+    note.querySelectorAll('[data-why]').forEach(p => p.hidden = p.dataset.why !== why);
+    document.getElementById('page')?.prepend(note);
+    note.hidden = false;
+    if (active) {
+      note.tabIndex = -1;
+      note.focus({ preventScroll: true });
+    }
+  };
+  const check = () => { if (!window.stationStarted) window.stationPlain('load'); };
+  document.addEventListener('DOMContentLoaded', check, { once: true });
+  setTimeout(check, 15000);
+}
+</script>
 </head>
 <body>
-<canvas id="scene"></canvas>
-<noscript><p style="position:fixed;left:0;right:0;bottom:0;padding:18px 22px;font:14px/1.6 sans-serif;color:#a9c0cd;background:#04060a">Arcadia Station is drawn in 3D and needs JavaScript. Everything it says can be read without it: <a href="/about/" style="color:#7fe3ff">about</a>, <a href="/portfolio/" style="color:#7fe3ff">projects</a>, <a href="/experience/" style="color:#7fe3ff">experience</a>, <a href="/blog/" style="color:#7fe3ff">writing</a>, <a href="/contact/" style="color:#7fe3ff">contact</a>.</p></noscript>
-<nav id="pagenav" aria-label="Site"><a href="/">ARK AURORA</a><a href="/about/">ABOUT</a><a href="/portfolio/">PROJECTS</a><a href="/experience/">EXPERIENCE</a><a href="/blog/">WRITING</a><a href="/contact/">CONTACT</a></nav>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="transit" aria-hidden="true"></div>
+<button id="leave" type="button" title="Open the standard page" hidden>Exit 3D</button>
 <!--site:page-->
 <section id="nogl" aria-label="Station notice" hidden><span data-why="gl">This browser cannot show the 3D station, which needs WebGL2.</span><span data-why="load" hidden>The 3D station did not load.</span> You can still read everything on these pages: <a href="/about/">about</a>, <a href="/portfolio/">projects</a>, <a href="/experience/">experience</a>, <a href="/blog/">writing</a>, <a href="/contact/">contact</a>.</section>
 
 <div id="loader">
-  <div class="mark">◯</div>
+  <div class="mark" aria-hidden="true"></div>
   <div class="bar"><i id="progress"></i></div>
-  <div class="label"><span id="what" role="status"></span> <span class="percentage" aria-hidden="true"><span id="pct">0</span>%</span></div>
+  <div class="label"><span id="what" role="status">Preparing room</span> <span class="percentage" aria-hidden="true"><span id="pct">0</span>%</span></div>
 </div>
 
-<div id="app"></div>
+<div id="app" role="main" aria-label="Arcadia Station"></div>
 <div id="lock" aria-hidden="true" hidden><div class="lock-box"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div><div class="lock-tag"><span class="lock-name"></span><span class="lock-verb"></span></div></div>
 
 <script type="module" src="/src/main.js"></script>

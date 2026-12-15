@@ -116,6 +116,19 @@ def a_orrery(M=I4, grp='archC', *, stem_rise=4.2):
         axis = Vector((math.cos(math.radians(az)), math.sin(math.radians(az)), 0))
         Mr = M @ Matrix.Rotation(math.radians(tilt), 4, axis)
         a_gimbal_ring(Mr, tag, radius=rr, index=i, a0=math.radians(70 * i), lit_arc=math.radians(arc))
+        height = 2.79 - i * .391
+        lathe('rotary_feed', [(.062, -.061), (.148, -.061), (.179, -.036), (.179, .036), (.148, .061), (.062, .061)],
+              'brass', tag, segs=24, M=M @ T((0, 0, height)))
+        rotation = Matrix.Rotation(math.radians(tilt), 4, axis)
+        for j in range(3):
+            phase = 2 * pi * j / 3 + math.radians(az + 5)
+            foot = rotation @ Vector((rr * math.cos(phase), rr * math.sin(phase), .078))
+            neck = Vector((foot.x, foot.y, height))
+            start = Vector((0, 0, height)) + Vector((foot.x, foot.y, 0)).normalized() * .136
+            rod('spider', start, neck, .016, 'titanium', tag, M=M)
+            rod('suspender', foot, neck, .008, 'chrome', tag, M=M, n=6)
+            rod('adjuster', neck, neck - Vector((0, 0, .117)), .035, 'brass', tag, M=M)
+            rod('lug', foot, foot + Vector((0, 0, .069)), .03, 'titanium', tag, M=M)
 
 
 def a_wall_seat(M=I4, grp='props', *, index=0):
@@ -123,9 +136,9 @@ def a_wall_seat(M=I4, grp='props', *, index=0):
     rbox(f'seatbase{index}', (0.5, 2.5, 0.42), M @ T((-0.32, 0, 0.24)), 'wall2', grp)
 
 
-def a_dome_rib(M=I4, grp='archR', *, azimuth=0.0, radius=9.0, wall_h=3.6, apex=8.4, oculus=1.7, index=0):
+def a_dome_rib(M=I4, grp='archR', *, azimuth=0.0, radius=9.0, wall_h=3.6, apex=8.4, oculus=1.7, index=0, sill=0):
     def rib_path(off):
-        pts = [(radius - off, 0.0), (radius - off, wall_h)]
+        pts = [(radius - off, sill), (radius - off, wall_h)]
         for t in range(1, 25):
             a = t * pi / 2 / 24
             r0 = oculus + (radius - oculus) * math.cos(a); z0 = wall_h + (apex - wall_h) * math.sin(a)

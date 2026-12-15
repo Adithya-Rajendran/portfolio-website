@@ -1,5 +1,6 @@
 // The facts that the pages and the JSON files share: dates, periods, the project listing, the profile JSON and its version
 import { createHash } from 'node:crypto';
+import { exhibit, modelPath, study } from '../../content/locations.ts';
 import { SITE } from './paths.ts';
 import { dumps } from './py.ts';
 
@@ -53,6 +54,29 @@ export function listing(projects: Iterable<Rec>): [Rec[], Rec[]] {
 
 export function ordered(projects: Iterable<Rec>): Rec[] {
   return listing(projects).flat();
+}
+
+const stories = new Map<string, [string, string, string]>([
+  ['driving-detection-evaluation', ['Driving perception', 'A sensor rover in the fabrication bay.',
+    'I enabled multi-label NMS on 3,769 KITTI frames. YOLO26m rose from 26.2 to 27.8 AP, overtaking its NMS-free head at 26.9.']],
+  ['robot-scene-memory', ['Object memory', 'A robot arm beside a chess clock and books.',
+    'I built a Raspberry Pi camera rig. My verifier twice mistook a hidden object for a missing one. I fixed both cases on the same 12 images.']],
+  ['local-coding-agent-benchmarks', ['Local AI', 'The GB10 compute exhibit.',
+    'I ran the same 18 tasks on one ASUS GX10. Seven setups fixed 8 to 13 bugs each. I published timings and GPU energy readings.']],
+]);
+
+export function homeSelection(projects: Rec[], posts: Rec[]) {
+  const [selected] = listing(projects);
+  const featured = selected.map(({ slug, title, summary }) => {
+    const [name, alt, result] = stories.get(slug) ?? ['Project', 'The fabrication bay.', summary];
+    const model = exhibit(slug);
+    return { title, name, alt, result, image: model ?? 'projects', url: '/portfolio/' + slug + '/',
+      inspect: modelPath(slug) };
+  });
+  const focus = projects.find((project) => project.slug === 'robot-scene-memory');
+  const trial = study(focus?.slug);
+  const pilot = focus && trial ? { ...trial, path: '/portfolio/' + focus.slug + '/' } : null;
+  return { featured, recent: posts.slice(0, 4), pilot };
 }
 
 export function contactLinks(profile: Rec): Rec[] {

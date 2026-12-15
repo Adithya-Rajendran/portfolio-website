@@ -1,11 +1,12 @@
 // Frame time benchmark on the real GPU
+import { roomURL } from './roompath.mjs';
 import { chromium } from 'playwright';
 const [url, w = 1920, h = 1080, secs = 8, dpr = 1] = process.argv.slice(2);
 const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 const p = await b.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr });
 p.on('pageerror', (e) => console.log('[pageerror]', e.message));
 p.on('console', (m) => { if (m.type() === 'error') console.log('[error]', m.text().slice(0, 300)); });
-await p.goto(url);
+await p.goto(roomURL(url));
 await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 300000 });
 if (process.env.UNTIL) await p.waitForFunction(process.env.UNTIL, null, { timeout: 120000 });
 await p.waitForTimeout(1500);

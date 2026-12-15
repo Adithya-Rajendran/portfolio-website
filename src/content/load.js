@@ -6,4 +6,5 @@ export async function loadSite() {
   return { posts: blog?.posts ?? [], projects: portfolio?.projects ?? [], profile: profile?.timeline && profile.contact ? profile : null };
 }
 
-export const loadData = () => Promise.all([fetch('content.json').then((r) => r.json()), loadSite()]);
+export const loadRooms = () => fetch('/content.json').then((r) => r.json());
+export const loadData = (rooms = loadRooms()) => Promise.all([rooms, loadSite()]);

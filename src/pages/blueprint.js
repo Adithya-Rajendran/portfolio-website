@@ -37,7 +37,7 @@ const ROOMS = [
     text: 'The signal room at the bow, vaulted on the hull frames, with a field of light to write on. Built; drawn here as an outline until its model is added to this plan.' },
 ];
 const BULKHEADS = [-57, -36.5, -1.5, 33, 45, 61, 79, 93];
-const STOPS = [['NAVIGATION', -47], ['FABRICATION', -19], ['ATRIUM', 16], ['SPOKE', 39], ['LOUNGE', 53], ['LIBRARY', 70], ['COMMS', 86]];
+const STOPS = { NAVIGATION: -47, FABRICATION: -19, ATRIUM: 16, SPOKE: 39, LOUNGE: 53, LIBRARY: 70, COMMS: 86 };
 
 const deck = new THREE.Group(); scene.add(deck);
 const roofs = [], shell = []; let showRoof = false;
@@ -51,7 +51,8 @@ async function addRoom(r) {
   const { v } = await (await fetch(r.glb.replace('room.glb', 'scene.json'), { cache: 'no-cache' })).json();
   const gltf = await loader.loadAsync(`${r.glb}?v=${v}`); gltf.scene.updateMatrixWorld(true); const box = new THREE.Box3();
   gltf.scene.traverse((o) => {
-    if (!o.isMesh) return; const u = o.userData = { ...o.parent.userData, ...o.userData }, grp = u.grp || '';
+    if (!(o instanceof THREE.Mesh)) return;
+    const u = o.userData = { ...o.parent.userData, ...o.userData }, grp = u.grp || '';
     if (u.em || u.fx === 'glass') return;
     const key = u.fx === 'screen' ? 'screen' : grp.startsWith('chand') ? 'chand' : grp === 'archC' ? 'roof' : grp.startsWith('arch') || grp === 'back' ? 'arch' : grp.startsWith('floor') ? 'floor' : grp;
     const [color, opacity] = key === 'screen' ? [AM, 0.9] : STYLE[key] || [CY, 0.5];
@@ -77,9 +78,9 @@ deck.add(poly([V(X0, LINE_Y, -0.8), V(X1, LINE_Y, -0.8)], line(AM, 0.9)), poly([
 for (let x = X0; x <= X1; x += 2) deck.add(poly([V(x, LINE_Y, -0.8), V(x, LINE_Y, 0.8)], line(AM, 0.35)));
 for (const z of [-4.4, 4.4]) for (let x = X0 + 3; x < X1 - 8; x += 13) { const t = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1.6, 1.6, 10, 12).rotateZ(Math.PI / 2), 30), line(CY, 0.3)); t.position.set(x + 5, -5.4, z); deck.add(t); }
 tag('WATER TANKS · RADIATION SHIELD + BALLAST', V(-58, -8.5, 8), 'far', 'deck'); tag('RING LINE · TRAM + WALKWAY', V(96, LINE_Y, 0), 'door', 'deck');
-for (const [name, x] of STOPS) { const p = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 2.6), new THREE.MeshBasicMaterial({ color: AM, transparent: true, opacity: 0.5 })); p.position.set(x, LINE_Y, 3); deck.add(p);
+for (const x of Object.values(STOPS)) { const p = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 2.6), new THREE.MeshBasicMaterial({ color: AM, transparent: true, opacity: 0.5 })); p.position.set(x, LINE_Y, 3); deck.add(p);
   deck.add(poly([V(x, LINE_Y, 3), V(x, 0.1, 6.5)], dashed(AM, 0.9, 0.5))); }
-for (const [name, z] of [['LIFTS · LOUNGE', 8.2], ['↓ RING LINE', -8.2]]) {
+for (const [name, z] of Object.entries({ 'LIFTS · LOUNGE': 8.2, '↓ RING LINE': -8.2 })) {
   const d = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.2, 2.6), new THREE.MeshBasicMaterial({ color: AM, transparent: true, opacity: 0.6 })); d.position.set(33, 2.0, z); deck.add(d);
   if (z < 0) deck.add(poly([V(33, 0.4, z), V(36, LINE_Y, -3)], dashed(AM, 0.9, 0.5)));
   tag(name, V(33, 5.0, z), 'door', 'deck'); }
@@ -101,14 +102,15 @@ for (const r of ROOMS) tag(`<b>${r.name}</b><small>${r.page}</small>`, V(...r.la
 const station = new THREE.Group(); scene.add(station);
 const R = 224 + HULL_Y;
 function hoop(z, r, mat, n = 160) { const l = poly(ring(r, n), mat, true); l.position.set(0, R, z); station.add(l); return l; }
-[[0, true, '04'], [70, false, '03'], [150, false, '02'], [220, false, '01']].forEach(([z, here, no]) => {
+for (const [no, z] of Object.entries({ '04': 0, '03': 70, '02': 150, '01': 220 })) {
+  const here = z === 0;
   const m = line(here ? AM : CY, here ? 0.9 : 0.45);
   for (const dz of [-HULL_R, HULL_R]) hoop(z + dz, R, m); hoop(z, R + HULL_R, m); hoop(z, R - HULL_R, m);
   for (let k = 0; k < 48; k++) { const a = k / 48 * 6.2832, c = Math.cos(a), s = Math.sin(a); const f = poly(ring(HULL_R, 20), line(here ? AM : CY, 0.22), true);
     f.position.set(c * R, R + s * R, z); f.rotation.set(0, 0, a); f.rotateY(Math.PI / 2); f.rotateX(Math.PI / 2); station.add(f); }
   for (let k = 0; k < 4; k++) { const a = k / 4 * 6.2832 - 1.5708 + 39 / R, c = Math.cos(a), s = Math.sin(a); for (const d of [-5, 5]) station.add(poly([V(c * 24, R + s * 24, z + d), V(c * (R - HULL_R), R + s * (R - HULL_R), z + d)], line(here && k === 0 ? AM : CY, 0.6))); }
   tag(`RING ${no}${here ? ' · THE DECK IS ITS LOWEST ARC' : ''}`, V(0, 2 * R + 30, z), here ? 'door' : 'far', 'station');
-});
+}
 tag('RINGS 01 + 02 TURN ONE WAY, 03 + 04 THE OTHER:<br>THEIR SPIN CANCELS, SO THE STATION CAN BE STEERED', V(-R - 150, R + 140, 110), 'far', 'station');
 for (const z of [-70, 290]) hoop(z, 24, line(CY, 0.7), 48);
 for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832; station.add(poly([V(Math.cos(a) * 24, R + Math.sin(a) * 24, -70), V(Math.cos(a) * 24, R + Math.sin(a) * 24, 290)], line(CY, 0.45))); }
@@ -135,18 +137,39 @@ const BLURB = {
   station: '<b>Arcadia Station</b>, 717 km up. Four habitat rings spin for gravity; the hub on the axis does not spin, so that is where ships dock, where the solar arrays and radiators sit, and where the telescope that feeds the Oculus points at Earth. <b>Ark Aurora</b> is docked nose-on to the hub. Everything on the website happens on the amber arc of Ring 04.',
   deck: 'That arc, straightened out. The ring is a pressure tube with a flat deck across it. The rooms are <b>compartments in a row</b>, each sealed from the next by a bulkhead (amber rings). You come down the <b>spoke</b> by lift into its core and step through into the Atrium. Light from the hub comes down the same spoke: the <b>periscope</b>. Under the deck runs the <b>Ring Line</b>, a tram and walkway that reaches every room.',
 };
-let mode = 'deck', fly = null;
-const DECK_VIEW = [[-4, 120, 150], [18, -4, 0]], STATION_VIEW = [[1900, 1100, 900], [0, R, -480]];
-function go(pos, tgt, m) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: V(...pos), t1: V(...tgt), k: 0 }; if (m) setMode(m); }
-function setMode(m) { mode = m; document.querySelectorAll('.views button').forEach((b) => b.classList.toggle('on', b.dataset.v === m)); document.getElementById('blurb').innerHTML = BLURB[m];
-  controls.maxDistance = m === 'station' ? 6000 : 330; deck.visible = true; }
-document.querySelectorAll('.views button').forEach((b) => b.addEventListener('click', () => { select(null); b.dataset.v === 'station' ? go(...STATION_VIEW, 'station') : go(...DECK_VIEW, 'deck'); }));
-const list = document.getElementById('rooms');
-function select(r) { document.querySelectorAll('.room').forEach((e) => e.classList.toggle('on', !!r && e.dataset.id === r.id)); if (r) go(r.view[0], r.view[1], 'deck'); }
+let fly = null;
+const VIEWS = { deck: [[-4, 120, 150], [18, -4, 0]], station: [[1900, 1100, 900], [0, R, -480]] };
+const buttons = document.querySelectorAll('.views button');
+const list = document.getElementById('rooms'), roof = document.getElementById('roof');
+function go([pos, tgt], mode) {
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: V(...pos), t1: V(...tgt), k: 0 };
+  setMode(mode);
+}
+function setMode(mode) {
+  for (const button of buttons) button.classList.toggle('on', button.getAttribute('data-v') === mode);
+  document.getElementById('blurb').innerHTML = BLURB[mode];
+  controls.maxDistance = mode === 'station' ? 6000 : 330;
+  deck.visible = true;
+}
+for (const button of buttons) button.addEventListener('click', () => {
+  select(null);
+  const mode = button.getAttribute('data-v');
+  go(VIEWS[mode], mode);
+});
+function select(r) {
+  for (const el of list.querySelectorAll('.room')) el.classList.toggle('on', !!r && el.getAttribute('data-id') === r.id);
+  if (r) go(r.view, 'deck');
+}
 for (const r of ROOMS) { const el = document.createElement('div'); el.className = 'room'; el.dataset.id = r.id;
   el.innerHTML = `${r.img ? `<img src="${r.img}" alt="">` : `<div class="ph">${r.href ? 'PLAN VIEW TO COME' : 'PLANNED'}</div>`}<div><h3>${r.name}</h3><div class="pg">${r.page}${r.href ? ` · <a href="${r.href}" style="color:inherit">OPEN</a>` : ''}</div><span>${r.text}</span></div>`;
-  el.addEventListener('click', (e) => { if (e.target.tagName !== 'A') select(r); }); list.appendChild(el); }
-document.getElementById('roof').addEventListener('click', (e) => { showRoof = !showRoof; roofs.forEach((o) => (o.visible = showRoof)); shell.forEach((o) => (o.visible = showRoof)); e.target.textContent = showRoof ? 'HIDE HULL + ROOFS' : 'SHOW HULL + ROOFS'; e.target.classList.toggle('on', showRoof); });
+  el.addEventListener('click', (e) => { if (!(e.target instanceof HTMLAnchorElement)) select(r); }); list.appendChild(el); }
+roof.addEventListener('click', () => {
+  showRoof = !showRoof;
+  for (const o of roofs) o.visible = showRoof;
+  for (const o of shell) o.visible = showRoof;
+  roof.textContent = showRoof ? 'HIDE HULL + ROOFS' : 'SHOW HULL + ROOFS';
+  roof.classList.toggle('on', showRoof);
+});
 const ray = new THREE.Raycaster(); let down = null;
 canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener('click', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
@@ -154,10 +177,12 @@ canvas.addEventListener('click', (e) => { if (down && Math.hypot(e.clientX - dow
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth + SIDE, innerHeight, 0, 0, innerWidth, innerHeight); camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-camera.position.set(...DECK_VIEW[0]); controls.target.set(...DECK_VIEW[1]); setMode('deck');
 const q = params();
-if (q.get('view') === 'station') { camera.position.set(...STATION_VIEW[0]); controls.target.set(...STATION_VIEW[1]); setMode('station'); }
-if (q.has('roof')) document.getElementById('roof').click();
+const start = q.get('view') === 'station' ? 'station' : 'deck';
+camera.position.fromArray(VIEWS[start][0]);
+controls.target.fromArray(VIEWS[start][1]);
+setMode(start);
+if (q.has('roof')) roof.click();
 
 const v = V(0, 0, 0);
 function frame() {
@@ -169,5 +194,11 @@ function frame() {
     t.el.style.display = show ? '' : 'none'; if (show) { t.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; t.el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; } }
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
-for (const r of ROOMS) r.glb ? addRoom(r).then(() => location.hash.slice(1) === r.id && select(r)) : addPlanned(r);
+async function loadRoom(r) {
+  if (r.glb) await addRoom(r);
+  else addPlanned(r);
+  const id = location.hash.slice(1);
+  if (id === r.id || id === r.page.toLowerCase()) select(r);
+}
+for (const r of ROOMS) loadRoom(r);
 frame(); window.__bp = { ready: () => picks.length >= ROOMS.length };
