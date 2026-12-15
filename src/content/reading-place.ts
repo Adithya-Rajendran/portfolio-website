@@ -1,8 +1,58 @@
-// The passage in view when a reader switches from the station to a standard page.
+// Reading positions and keyboard focus on standard pages.
+import { replaceLocation, savedReading, saveReading } from '../app/routes/history.ts';
+
 const key = 'arcadia:passage';
 const blocks = 'h1, h2, h3, h4, p, li, pre, blockquote, figure, dt, dd, tr';
 const views = (article: Element) => [...article.querySelectorAll<HTMLDetailsElement>('.shelf-switch > details')];
 const line = () => Math.round(innerHeight * .36);
+const links = () => [...document.querySelectorAll<HTMLAnchorElement>('#page a[href], .story-entry a[href]')];
+
+function untilInput() {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
+    addEventListener(type, stop, { passive: true, once: true, signal: controller.signal });
+  }
+  return controller;
+}
+
+export function keepPageLink(event: MouseEvent, link: HTMLAnchorElement, entering: boolean) {
+  if (event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+      (link.target && link.target !== '_self') || link.hasAttribute('download') ||
+      !document.documentElement.matches('html.browse:not([data-exterior])')) return;
+  if (entering) {
+    const page = new URL(location.href);
+    if (page.searchParams.get('view') !== 'read') {
+      page.searchParams.set('view', 'read');
+      replaceLocation(page);
+    }
+  }
+  const keyboard = link === document.activeElement && (!event.detail || link.matches(':focus-visible'));
+  const index = keyboard ? links().indexOf(link) : -1;
+  if (index >= 0) {
+    saveReading({ url: location.href, link: index, top: link.getBoundingClientRect().top, source: link.getAttribute('href')! });
+  } else if (savedReading(location.href)) saveReading(null);
+}
+
+export function resumePageLink() {
+  const place = savedReading(location.href);
+  if (!place || (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type !== 'back_forward') return;
+  const controller = untilInput();
+  const resume = () => requestAnimationFrame(() => {
+    if (controller.signal.aborted) return;
+    controller.abort();
+    const link = links()[place.link];
+    if (location.href !== place.url || !link || link.getAttribute('href') !== place.source ||
+        document.activeElement !== document.body || !link.getClientRects().length) return;
+    const rect = link.getBoundingClientRect();
+    if (place.top >= 0 && place.top + rect.height <= innerHeight) {
+      scrollBy({ top: rect.top - place.top, behavior: 'instant' });
+    }
+    link.focus();
+  });
+  if (document.readyState === 'complete') resume();
+  else addEventListener('pageshow', resume, { once: true, signal: controller.signal });
+}
 
 export function keepPassage() {
   const pane = document.querySelector<HTMLElement>('#reader.open:not([hidden]) .reader-scroll, .first-article .reader-scroll');
@@ -41,12 +91,8 @@ export function resumePassage() {
   if (saved.start) return;
   const item = article.querySelectorAll(blocks)[saved.index];
   if (!item) return;
-  const controller = new AbortController();
-  const done = () => controller.abort();
+  const controller = untilInput();
   const { signal } = controller;
-  for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart']) {
-    addEventListener(type, done, { passive: true, once: true, signal });
-  }
   const resume = () => {
     if (signal.aborted || document.documentElement.classList.contains('station')) return;
     const { top, height } = item.getBoundingClientRect();
@@ -57,5 +103,5 @@ export function resumePassage() {
   requestAnimationFrame(resume);
   addEventListener('pageshow', () => requestAnimationFrame(resume), { signal, once: true });
   void document.fonts.ready.then(resume);
-  setTimeout(done, 2500);
+  setTimeout(() => controller.abort(), 2500);
 }

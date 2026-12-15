@@ -18,6 +18,9 @@ This reference gives the controls for orbit, the rooms and the drawings.
 - `Find the clock in 3D` opens [the camera and the clock](#the-clock-in-fabrication).
 - On the home page, `Inspect in 3D` on a project gives the focus to its exhibit in Fabrication.
 - The title of the same project opens its article.
+- After an example in 3D, the browser control `Back` opens the same list of projects.
+- If you used `Enter` to open the example, the same link has the focus.
+- A link to an article on the standard page opens the article on the standard page.
 
 ## From orbit
 

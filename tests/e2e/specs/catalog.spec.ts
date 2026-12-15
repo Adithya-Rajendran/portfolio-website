@@ -49,7 +49,7 @@ for (const station of [false, true]) {
       await expect(page).toHaveURL(list);
       await expect(launch).toBeVisible(long);
       await expect(launch).toBeInViewport({ ratio: 1, ...long });
-      if (station) await expect(launch).toBeFocused(long);
+      if (station || !profile.phone) await expect(launch).toBeFocused(long);
       await expect.poll(top, long).toBeCloseTo(before, 0);
     }
     expect(errors).toEqual([]);

@@ -1,11 +1,12 @@
 // The compact site menu and the read-only portfolio bridge.
 import { loadRooms } from './load.js';
+import { keepPageLink, resumePageLink } from './reading-place.ts';
 
 const stores = ['localStorage', 'sessionStorage'];
 
-function withoutStorage() {
+function needsReadingQuery() {
   return stores.every(name => {
-    try { window[name].getItem('arcadia:view'); return false; } catch { return true; }
+    try { return window[name].getItem('arcadia:view') !== 'read'; } catch { return true; }
   });
 }
 
@@ -18,8 +19,10 @@ function chooseView(event) {
     if (control.origin !== location.origin) return;
     const view = new URLSearchParams(control.search).get('view');
     read = view === 'read' && control.matches('.orbit-exit');
-    if (!read && view !== '3d' && view !== 'orbit') {
-      if (!control.search && control.pathname.endsWith('/') && new URLSearchParams(location.search).get('view') === 'read' && withoutStorage()) control.search = '?view=read';
+    const entering = view === '3d' || view === 'orbit';
+    keepPageLink(event, control, entering);
+    if (!read && !entering) {
+      if (!control.search && control.pathname.endsWith('/') && new URLSearchParams(location.search).get('view') === 'read' && needsReadingQuery()) control.search = '?view=read';
       return;
     }
   } else if (event.button !== 0) return;
@@ -32,6 +35,7 @@ function chooseView(event) {
 }
 
 export function navigation() {
+  resumePageLink();
   document.addEventListener('click', chooseView, true);
   document.addEventListener('auxclick', chooseView, true);
   const nav = document.getElementById('pagenav');

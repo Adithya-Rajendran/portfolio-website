@@ -88,6 +88,37 @@ for (const restricted of ['full', 'blocked']) {
   });
 }
 
+test('Back from a 3D example keeps the standard list and the next article in reading view', async ({ page, profile }) => {
+  await page.goto('/');
+  await page.locator('#leave').click();
+  await standard(page);
+  await page.locator('.shelf-title a[href="/portfolio/"]').click();
+  await standard(page);
+  await expect(page).toHaveURL('/portfolio/');
+  const list = page.locator('#page .post-list');
+  const launch = list.getByRole('link', { name: 'Compare runs in 3D' });
+  await launch.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  const before = await launch.evaluate((el) => el.getBoundingClientRect().top);
+  if (profile.phone) await launch.tap(); else await launch.press('Enter');
+  await expect(page.locator('#experiment[open]')).toBeVisible(long);
+  await page.goBack();
+  await standard(page);
+  await expect(page).toHaveURL('/portfolio/?view=read');
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  const next = list.locator('#more + ol > li > a').first();
+  if (!profile.phone) {
+    await expect(launch).toBeFocused();
+    await expect.poll(() => launch.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(before, 0);
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+  }
+  const destination = await next.getAttribute('href');
+  if (profile.phone) await next.tap(); else await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(destination + '?view=read');
+  await standard(page);
+  expect(await choice(page)).toBeNull();
+});
+
 test('the article opens inside the station with a clear Exit and Back respects the choice', async ({ page, siteData }) => {
   const article = siteData.projects.find((project) => project.slug === 'robot-scene-memory')!;
   await page.goto('/?view=3d');
