@@ -1,7 +1,7 @@
-// End-to-end spec of the Library: the catalogue, a chosen volume, the reader, the keys, Back and Forward, and reduced motion
+// Library catalogue, volume selection, reader, keyboard controls, Back, Forward and reduced motion.
 // @ts-nocheck
 import { viewPath } from '../helpers/browser.ts';
-import { test } from '../fixtures/site.ts';
+import { expect, test } from '../fixtures/site.ts';
 import { ORIGIN, checklist, profileOf, sleep, streamAbort } from '../helpers/kit.ts';
 
 async function open(ctx, path, P) {
@@ -65,7 +65,10 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
   };
 
   const p = await open(ctx, '/blog/', P);
-  const A = posts[0], B = posts[Math.min(2, posts.length - 1)];
+  const A = posts.find((post) => post.slug === 'dgx-spark-unified-memory-oom-hardening');
+  const B = posts.find((post) => post.slug === 'my-homelab');
+  expect(A).toBeDefined();
+  expect(B).toBeDefined();
   const TERMINAL = () => window.__lobby.setFocus(window.__lobby.picks.find((q) => q.options));
   let opened = false;
 
@@ -89,7 +92,7 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
     const inOrder = await p.evaluate(() => { const o = [...document.querySelectorAll('#ways [data-option]')]; return o.map((x) => x.dataset.option).join() === o.map((_, i) => i).join(); });
     chk(2, inOrder, 'the buttons are in shelf order');
 
-    const got = await pickVolume(p, 0);
+    const got = await pickVolume(p, posts.indexOf(A));
     chk(3, got === true, `choosing "${A.title}": held() becomes its slug`, got === true ? '' : got);
     await shot(p, '2-held');
     const live = await until(p, () => { const q = window.__lobby.picks.find((x) => x.reads); return q.live() && q.mesh.parent.visible; }, null, 20000);
@@ -102,7 +105,7 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
     chk(3, r.onTop === 'canvas#scene', 'nothing but the canvas lies over the READ glyph', r.onTop);
 
     if (live) {
-      const read = await readNow(p, 0); opened = read.ok;
+      const read = await readNow(p, posts.indexOf(A)); opened = read.ok;
       await shot(p, '3-open');
       if (read.hook) chk(4, read.ok, 'the article opens when READ is asked for through the hook instead');
       const states = (await log(p)).map((e) => e.state).filter((s, i, a) => s !== a[i - 1]);
@@ -139,7 +142,15 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
         const st = () => p.evaluate(() => [document.querySelector('.reader-scroll').scrollTop, scrollY, document.body.scrollTop]);
         const p0 = await prog(), s0 = await st();
         if (phone) { const cdp = await ctx.newCDPSession(p), x = Math.min(c[0], W - 20), t = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-          await t('touchStart', c[1] + 250); for (let i = 1; i <= 12; i++) { await t('touchMove', c[1] + 250 - 500 * i / 12); await sleep(16); } await t('touchEnd'); await cdp.detach(); }
+          await t('touchStart', c[1] + 250);
+          for (let i = 1; i <= 12; i++) {
+            const progress = 1 - (1 - i / 12) ** 3;
+            await t('touchMove', c[1] + 250 - 500 * progress);
+            await sleep(16);
+          }
+          await t('touchEnd');
+          await cdp.detach();
+        }
         else { await p.mouse.move(c[0], c[1]); await p.mouse.wheel(0, 800); }
         const sc = await until(p, (t) => document.querySelector('.reader-scroll').scrollTop > t + 100, s0[0], 8000); await p.waitForTimeout(400);
         const s1 = await st(), p1 = await prog();
@@ -147,7 +158,7 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
         chk(5, s1[1] === 0 && s1[2] === 0, 'the page itself does not scroll', s1);
         chk(5, p1 > p0, 'the progress bar moves', `${p0} -> ${p1}`);
         await shot(p, '4-scrolled');
-        const secs = A && index.posts[0].sections.filter((x) => x.level === 2);
+        const secs = A.sections.filter((x) => x.level === 2);
         const rail = await p.evaluate(() => ({ links: [...document.querySelectorAll('.reader-rail a')].map((a) => a.getAttribute('href')), shown: getComputedStyle(document.querySelector('.reader-rail')).display !== 'none',
           h2: [...document.querySelectorAll('#reader .post-body h2')].map((h) => h.id), allH2: document.querySelectorAll('#reader article h2').length }));
         if (!phone) {
@@ -191,7 +202,8 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
           chk(5, geo.onTop && geo.inside, 'a copy button is visible and clickable', geo);
           chk(5, !geo.overlapsCode, 'the copy button does not lie over the code', geo);
           await shot(p, '6-copy');
-          const done = await poke(p, '#reader button.copy'); await p.waitForTimeout(300);
+          const done = await poke(p, '#reader button.copy');
+          await until(p, () => document.querySelector('#reader button.copy')?.textContent === 'COPIED', null, 2000);
           const clip = await p.evaluate(async () => { try { return [await navigator.clipboard.readText(), document.querySelector('#reader button.copy').textContent, document.querySelector('#reader button.copy').nextElementSibling.textContent]; } catch (e) { return ['!' + e.message]; } });
           chk(5, done === true && clip[0] === clip[2] && clip[1] === 'COPIED', 'clicking copy puts the code on the clipboard and says COPIED', done === true ? { label: clip[1], clipboardOk: clip[0] === clip[2], got: String(clip[0]).slice(0, 60) } : done);
         }
@@ -220,7 +232,7 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
       chk(6, s.path === '/blog/', 'the address is /blog/', s.path);
       chk(6, s.title === 'Writing — Library', "the tab title is the room's again", s.title);
       chk(6, !s.readerShown && s.slug === null, 'the reader is hidden and reader.slug() is null', { shown: s.readerShown, slug: s.slug });
-      chk(6, s.listShown === vols.length && s.current === 0, 'the list is shown with the chosen volume marked aria-current', { list: s.listShown, current: s.current });
+      chk(6, s.listShown === vols.length && s.current === posts.indexOf(A), 'the list is shown with the chosen volume marked aria-current', { list: s.listShown, current: s.current });
       chk(6, s.held === A.slug, 'the book is still the one held', s.held);
       await shot(p, '7-closed');
       if (phone) {

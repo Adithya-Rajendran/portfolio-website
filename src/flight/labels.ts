@@ -22,6 +22,10 @@ export function roomMargins(room: string, w: number, h: number) {
 
 export function placeLabels(room: string, w: number, h: number, wide: boolean, main: Target[]) {
   const { top, pinW, pinH, usable, small, flat } = roomMargins(room, w, h);
+  if (room === 'writing' && wide && !small && main.length === 1) {
+    const y = Math.min(h * 2 / 3, h / 2 + w / 12, top + usable - pinH / 2);
+    return [{ x: w / 2, y }];
+  }
   if (room === 'lobby' && main.some((p) => p.weight === 6)) {
     const doors = main.filter((p) => p.weight === 6);
     const beside = w >= (flat ? 520 : 550) && w >= h * (small ? .85 : .7);

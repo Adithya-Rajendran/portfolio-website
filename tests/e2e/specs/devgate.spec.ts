@@ -20,7 +20,7 @@ test('devgate: the switches of the address work only off a public host', async (
       const { post, gov, mode } = window.__lobby;
       return {
         host: location.hostname, search: location.search, room: mode().room, uBloom: post.mFinal.uniforms.uBloom.value,
-        fxaa: !!post.fxaa, msaa: post.msaa, tier: gov.tier, tierPinned: gov.tierPinned, scalePinned: gov.scalePinned,
+        fxaa: !!post.fxaa, temporal: !!post.temporal, msaa: post.msaa, tier: gov.tier, tierPinned: gov.tierPinned, scalePinned: gov.scalePinned,
       };
     });
     await p.close(); return r;
@@ -31,11 +31,11 @@ test('devgate: the switches of the address work only off a public host', async (
     check('public host: the path opens its room', prod.room === 'about', prod);
     check('public host: ?bloom=0 ignored (authored 0.0375)', prod.uBloom === 0.0375, prod);
     check('public host: the tier and scale stay automatic', prod.tierPinned === false && prod.scalePinned === false, prod);
-    check('public host: the renderer follows the automatic tier', prod.tier === 0 ? !prod.fxaa && prod.msaa === 4 : prod.tier === 1 && prod.fxaa && prod.msaa === 0, prod);
+    check('public host: the renderer follows the automatic tier', prod.tier === 0 ? !prod.fxaa && prod.msaa === 4 : prod.tier === 1 && prod.fxaa !== prod.temporal && prod.msaa === 0, prod);
     check('localhost: the path opens its room', local.room === 'about', local);
     check('localhost: ?bloom=0 honoured', local.uBloom === 0, local);
     check('localhost: the tier and scale are pinned', local.tierPinned === true && local.scalePinned === true, local);
-    check('localhost: ?tier=1 honoured', local.tier === 1 && local.fxaa === true && local.msaa === 0, local);
+    check('localhost: ?tier=1 honoured', local.tier === 1 && local.fxaa !== local.temporal && local.msaa === 0, local);
     const gone = `?${new URLSearchParams([['view', '3d'], ['room', 'about'], ['shot', 'hero'], ['scale', '1']])}`;
     for (const host of [PUBLIC_HOST, '127.0.0.1']) {
       const r = await look(host, '/', gone);

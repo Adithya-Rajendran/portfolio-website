@@ -138,6 +138,7 @@ export function Contact(): JSX.Element {
         {links().map((link, i) => (
           <a
             href={link.url}
+            tabindex="0"
             target="_blank"
             rel="noopener"
             aria-label={words()!.opens ? `${link.label}, ${words()!.opens}` : undefined}

@@ -13,7 +13,7 @@ ROOM = s['lobby'].get('room', 'lobby')
 OUTD = os.path.join(HERE, '..', 'assets-src', ROOM); os.makedirs(os.path.join(OUTD, 'tex'), exist_ok=True)
 HAS_CHAND = 'chand' in s['lobby'].keys()
 RES = {'floorN': 2048, 'floorF': 2048, 'center': 4096, 'archL': 4096, 'archR': 4096, 'archC': 4096, 'props': 4096, 'people': 4096, 'back': 1024, 'chandA': 1024, 'chandB': 1024}
-RES['folio'] = 2048
+RES['folio'] = RES['archive'] = 2048
 RES['polish'] = 2048
 RES['foliage'] = 2048
 FULL = {'foliage'}
@@ -88,6 +88,8 @@ for o in meshes:
         group = o['grp']; m = o.data.materials[0] if len(o.data.materials) == 1 else None
         if m and m.name.rsplit('.', 1)[0] in polished and not group.startswith('chand'):
             group = 'polish'; o['grp'] = group
+        elif m and m.name == 'archive_paper':
+            group = 'archive'; o['grp'] = group
         elif m and m.name.rsplit('.', 1)[0] in ('leaf', 'leaf_sage', 'leaf_deep', 'leaf_stem'):
             group = 'foliage'; o['grp'] = group
         byg.setdefault(group, []).append(o)
@@ -96,10 +98,34 @@ for o in meshes:
         if not moving:
             rgb = [v / EM_RANGE for v in display_radiance(key)]
             ca = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
-            ca.data.foreach_set('color', np.tile(np.array(rgb + [1.0], np.float32), len(o.data.loops)))
+            colors = np.tile(np.array(rgb + [1.0], np.float32), (len(o.data.loops), 1))
+            gain = o.data.attributes.get('LampGain')
+            if gain is not None:
+                colors[:, :3] *= np.array([gain.data[loop.vertex_index].value for loop in o.data.loops], np.float32)[:, None]
+            ca.data.foreach_set('color', colors.ravel())
             o.data.color_attributes.active_color = ca; o.data.color_attributes.render_color_index = 0
             o['em'] = 'static'
         bye.setdefault(key if moving else 'static', []).append(o)
+def place_labels(cards):
+    if not cards: return
+    columns = math.ceil(math.sqrt(len(cards) / 2.4))
+    rows = math.ceil(len(cards) / columns)
+    side = RES['archive']
+    cell = np.array([side // (4 * n) * 4 for n in (columns, rows)])
+    inset = 6
+    if cell.min() < 2 * inset + 16:
+        raise ValueError('Too many labels for the archive texture')
+    for index, card in enumerate(cards):
+        data = card.data
+        uv = data.uv_layers.new(name='UVMap')
+        coords = data.attributes['archive_uv']
+        offsets = np.array([coords.data[loop.vertex_index].vector[:2] for loop in data.loops])
+        local = (offsets - offsets.min(0)) / np.ptp(offsets, axis=0)
+        start = cell * (index % columns, index // columns)
+        cells = (start + inset + (cell - 2 * inset) * local) / side
+        uv.data.foreach_set('uv', cells.astype(np.float32).ravel())
+
+place_labels(byg.get('archive', []))
 groups = {k: join(v, k) for k, v in sorted(byg.items())}
 ems = {k: join(v, 'EM_' + k) for k, v in sorted(bye.items())}
 print('GROUPS', {k: len(v.data.polygons) for k, v in groups.items()}, 'EM', {k: len(v.data.polygons) for k, v in ems.items()})
@@ -107,6 +133,7 @@ print('GROUPS', {k: len(v.data.polygons) for k, v in groups.items()}, 'EM', {k: 
 for key, ob in groups.items():
     res = int(RES[key] * SCALE)
     me = ob.data
+    if key == 'archive': continue
     while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
     me.uv_layers.new(name='UVMap')
     if key.startswith('floor'):
@@ -118,9 +145,23 @@ for key, ob in groups.items():
             uv[l.index].uv = (pad + (1 - 2 * pad) * (c.x - x0) / (x1 - x0), pad + (1 - 2 * pad) * (c.y - y0) / (y1 - y0))
     else:
         activate(ob)
+        margin = 11.0 if len(me.polygons) < 6000 else 2.5
+        veins = me.attributes.get('venation')
+        if veins:
+            points = np.empty((len(me.vertices), 3), np.float32)
+            me.vertices.foreach_get('co', points.ravel())
+            enlarged = np.empty_like(points)
+            veins.data.foreach_get('vector', enlarged.ravel())
+            weight, margin = (5.5, .39) if ROOM == 'lobby' else (3.1, 1.1)
+            enlarged[:] = points * np.where(enlarged[:, 2:] > .5, weight, 1.0)
+            me.vertices.foreach_set('co', enlarged.ravel())
+            me.update()
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=(11.0 if len(me.polygons) < 6000 else 2.5) / res, area_weight=0.0, correct_aspect=True, scale_to_bounds=(key == 'folio' and ROOM == 'about'))
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin / res, area_weight=0.0, correct_aspect=True, scale_to_bounds=(key == 'folio' and ROOM == 'about'))
         bpy.ops.object.mode_set(mode='OBJECT')
+        if veins:
+            me.vertices.foreach_set('co', points.ravel())
+            me.update()
 
 def principled(m):
     if m and m.node_tree:
@@ -179,7 +220,7 @@ def other_light(on, outside=None):
     inside_light(on); sun_light(outside); sky_light(outside)
 
 def print_layer(key):
-    return ROOM == 'about' and key == 'folio' and bool(SPIN)
+    return bool(SPIN) and (key == 'archive' or ROOM == 'about' and key == 'folio')
 
 def bake_px(key, ob, res, margin, kind='COMBINED', direct=True):
     img = bpy.data.images.new('bake_tmp', res, res, float_buffer=True, alpha=False)
@@ -323,7 +364,8 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUTD, 'room.glb'), export_format
 info = s['lobby'].to_dict()
 info['room'] = ROOM; info['v'] = int(time.time()); info['groups'] = list(groups.keys()); info['hdr_range'] = HDR_RANGE; info['em_range'] = EM_RANGE
 info.pop('probe', None)
-if print_layer('folio') and 'folio' in groups: info['irradiance'] = ['folio']
+printed = [key for key in static if print_layer(key)]
+if printed: info['irradiance'] = printed
 info['finish'] = {'groups': FINISHED, 'view': 'above surface', 'glossy': 'live', 'ao_distance': AO_DISTANCE}
 info['lights'] = LIGHTS
 if SPIN: info['spin'] = dict(SPIN, phases=SKY_PHASES, layered=static)

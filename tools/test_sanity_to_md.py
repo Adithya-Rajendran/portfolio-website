@@ -601,7 +601,7 @@ class Overwrite(unittest.TestCase):
         rc, out = self.run_main()
         self.assertEqual(rc, 1)
         reports = [line.split(': ', 1)[0] for line in out.splitlines() if line.startswith('DIFFERS')]
-        edited = [os.path.join('data', rel) for rel, spec in BASELINE.items() if 'edits' in spec]
+        edited = [str(Path('data') / rel) for rel, spec in BASELINE.items() if 'edits' in spec]
         self.assertCountEqual(reports, ['DIFFERS    ' + rel for rel in edited])
         for rel in BASELINE:
             self.assertEqual((Path(conv.DATA) / rel).read_bytes(), (Path(DATA) / rel).read_bytes(), rel)
@@ -618,7 +618,7 @@ class Overwrite(unittest.TestCase):
                 f.write('\n')
             rc, out = self.run_main()
             self.assertEqual(rc, 1, rel)
-            self.assertIn('DIFFERS    ' + os.path.join('data', rel), out)
+            self.assertIn('DIFFERS    ' + str(Path('data') / rel), out)
             self.assertNotEqual(read(path, 'rb'), good)
             self.assertEqual(self.run_main('--force')[0], 0)
             self.assertEqual(read(path, 'rb'), good, rel)

@@ -32,13 +32,7 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     expect(tl.every((e) => stations.filter((q) => q.url === e.url).length === 1)).toBe(true);
     expect(cards.length).toBe(0);
     expect(await p.evaluate(() => (window as any).__lobby.picks.every((q: any) => q.mesh.userData?.screen === undefined))).toBe(true);
-    const all = flat(await st.canvasTexts());
-    const wallN = C.rooms.experience.screens.list.length;
-    for (const e of [...tl].reverse().slice(-wallN)) {
-      const want = [up(e.org_short), e.current ? C.rooms.experience.now : up(e.kind), e.year, norm(e.title).slice(0, 20), up(e.period)];
-      expect(want.filter((w) => !all.includes(w)), 'the wall card of ' + e.id).toEqual([]);
-    }
-    expect(tl.filter((e) => !(all.includes(up(e.org_short)) && all.includes(up(e.period)) && all.toLowerCase().includes(norm(e.title).slice(0, 12).toLowerCase()))).map((e) => e.id)).toEqual([]);
+    expect(C.rooms.experience.screens.list).toEqual([]);
     for (const [n, q] of stations.entries()) {
       const e = tl.find((x) => x.url === q.url);
       const tag = 'station ' + e.id;
@@ -46,6 +40,23 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
       await p.waitForTimeout(700);
       await st.focus(q.i);
       await expectReadAction(p, phone);
+      const role = e.title.length > 44 ? e.title.split(' (')[0] : e.title;
+      const fields = [role, e.organization, up(e.period), up(e.location || e.kind)];
+      const card = () => p.evaluate((index) => {
+        const item = (window as any).__station.debug.room.routeCard(index);
+        if (!item) return null;
+        const { left, right, top, bottom } = item.rect;
+        return {
+          label: item.label,
+          text: item.image.__t ?? [],
+          visible: left >= 0 && top >= 0 && right > left && bottom > top && right <= innerWidth && bottom <= innerHeight,
+        };
+      }, n);
+      await expect.poll(async () => (await card())?.label, { timeout: 15_000 }).toBe(fields.join(' · '));
+      const shown = await card();
+      expect(shown?.visible, tag).toBe(true);
+      const text = flat([{ t: shown!.text }]);
+      for (const field of fields) expect(text, tag).toContain(norm(field));
       const before = await st.reader.snap();
       const r = await st.readNow(phone, 'button');
       expect(r.ok, tag + ': READ opens the article').toBe(true);
@@ -87,7 +98,7 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     expect(errs).toEqual([]);
   });
 
-  test("the Lounge: the wall says who this is, and the hero's button reads the page about", async ({ context, profile, siteData }) => {
+  test("the Lounge: the introduction and the profile opened from the hero", async ({ context, profile, siteData }) => {
     test.setTimeout(600_000);
     const phone = profile.phone;
     const P = siteData.profile as any;
@@ -96,10 +107,9 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     const st = await StationPage.open(context, '/about/', 'about', errs);
     const p = st.page;
     await expect.poll(() => p.evaluate(() => document.querySelector('.hero .cta')?.textContent ?? null), { timeout: 30_000 }).toBe(C.rooms.about.cta);
-    const all = flat(await st.canvasTexts());
-    expect(all.includes(P.name)).toBe(true);
-    expect(all.includes(norm(P.tagline).slice(0, 25))).toBe(true);
-    if (P.curiosities[0]) expect(all.includes(norm(P.curiosities[0].title).slice(0, 25))).toBe(true);
+    await expect(p.locator('.hero .headline')).toHaveText(C.rooms.about.headline.join(''));
+    await expect(p.locator('.hero .sub')).toContainText(P.headline);
+    await expect(p.locator('.hero .sub')).toContainText(P.location);
     expect(await st.poke('.hero .cta', phone)).toBe(true);
     expect(await st.until(() => (window as any).__lobby.reader.state() === 'open')).toBe(true);
     await p.waitForTimeout(1500);
@@ -109,6 +119,7 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     const text = norm(await p.evaluate(() => document.querySelector('#reader article')!.textContent!));
     expect(text.includes(P.name) && text.includes(norm(P.introduction))).toBe(true);
     expect([P.headline, P.location, P.tagline].filter((x: string) => !text.includes(norm(x)))).toEqual([]);
+    for (const item of P.curiosities) expect(text).toContain(norm(item.title));
     expect(P.focus.every((x: string) => text.includes(x)) && P.links.every((l: any) => text.includes(l.label))).toBe(true);
     for (const [ok, what, detail] of await st.reader.frameChecks(profile.width, profile.height)) expect(ok, `${what} ${JSON.stringify(detail)}`).toBe(true);
     const ok = await st.leave(phone);

@@ -20,7 +20,7 @@ test('only the files in docs/reference/engine-dom.md use the page, with the coun
   const found: Record<string, number> = {};
   for (const path of sources(join(ROOT, 'src/engine'))) {
     const n = readFileSync(path, 'utf8').split('\n').filter((line) => PATTERN.test(line)).length;
-    if (n) found[relative(ROOT, path)] = n;
+    if (n) found[relative(ROOT, path).replaceAll('\\', '/')] = n;
   }
   const allowed: Record<string, number> = {};
   for (const m of DOC.matchAll(/^\| `(src\/engine\/[^`]+)` \| (\d+) \|/gm)) allowed[m[1]] = Number(m[2]);

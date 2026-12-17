@@ -1,5 +1,6 @@
 # Tests for room models, visibility bounds, texture packs and the KTX2 prefix decoder.
 import importlib.util, os, unittest
+from pathlib import Path
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('pack', os.path.join(TOOLS, 'pack.py'))
@@ -386,7 +387,7 @@ console.log(JSON.stringify(out));
         import json, shutil, subprocess
         if not shutil.which('node'): self.skipTest('no node')
         js = os.path.join(TOOLS, '..', 'src', 'engine', 'ktx2small.js')
-        r = subprocess.run(['node', '--input-type=module', '-e', self.JS.replace('FILE', 'file://' + os.path.abspath(js))], capture_output=True, text=True)
+        r = subprocess.run(['node', '--input-type=module', '-e', self.JS.replace('FILE', Path(js).resolve().as_uri())], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         zstd, basis = json.loads(r.stdout)
         self.assertEqual((zstd['w'], zstd['h'], zstd['levels'], zstd['level'], zstd['sgd']), (16, 8, 1, True, None))
@@ -402,7 +403,8 @@ class SmallKTX2RealFiles(unittest.TestCase):
         root = os.path.abspath(os.path.join(TOOLS, '..'))
         fix = os.path.join(TOOLS, 'testdata', 'ktx2')
         cuts = [[n, pack.small_bytes(os.path.join(fix, n))] for n in ('uastc.ktx2', 'uastc-zstd.ktx2', 'etc1s.ktx2')]
-        js = self.JS.replace('@SMALL@', 'file://' + os.path.join(root, 'src', 'engine', 'ktx2small.js')).replace('@BASIS@', os.path.join(root, 'public', 'vendor', 'basis')).replace('@FIX@', fix)
+        js = self.JS.replace('@SMALL@', Path(root, 'src', 'engine', 'ktx2small.js').as_uri())
+        js = js.replace('@BASIS@', Path(root, 'public', 'vendor', 'basis').as_posix()).replace('@FIX@', Path(fix).as_posix())
         r = subprocess.run(['node', '--input-type=module', '-e', js, json.dumps(cuts)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         out = json.loads(r.stdout)

@@ -24,7 +24,7 @@ const goRoom = async (st: StationPage, id: string) => {
 };
 
 test.describe('room captions and props', () => {
-  test('only the Library uses book surfaces and no room has wall screens', async ({ context, profile, siteData }) => {
+  test('the Library catalogue offers every volume and no room has wall screens', async ({ context, profile, siteData }) => {
     test.setTimeout(900_000);
     const R = siteData.content.rooms as any;
     const P = siteData.profile as any;
@@ -48,8 +48,15 @@ test.describe('room captions and props', () => {
       expect(norm(h.sub), id + ': authored lines and profile values').toBe(norm(words));
       expect(h.hidden).toBe(false);
       expect(h.live).toBe(0);
-      expect(h.takes, id + ': keep the introduction on phones and show study links in Projects').toBe(id === 'lobby' || (id !== 'projects' && !phone));
-      if (id === 'projects') await expect(p.locator('#hud .study-links a:visible')).toHaveCount(2);
+      const shortcuts = id === 'projects' || id === 'writing';
+      expect(h.takes, id + ': introduction and shortcuts').toBe(id === 'lobby' || (!shortcuts && !phone));
+      if (shortcuts) {
+        const links = p.locator('#hud .study-links a:visible');
+        await expect(links).toHaveCount(2);
+        const paths = await links.evaluateAll((list) => list.map((a) => (a as HTMLAnchorElement).pathname));
+        expect(new Set(paths).size).toBe(2);
+        expect(paths.every((path) => path.startsWith(R[id].path) && path.length > R[id].path.length)).toBe(true);
+      }
       expect(h.kids.filter((k) => !/^(kicker|headline|sub|cta|study-links)$/.test(k)), id + ': the hero holds only its words').toEqual([]);
       const props = await p.evaluate(() => {
         const room = (window as any).__lobby;
@@ -59,12 +66,16 @@ test.describe('room captions and props', () => {
         });
         return {
           covers: covers.sort(),
+          books: room.picks.filter((q: any) => q.mesh.userData.screen !== undefined).flatMap((q: any) => q.options.map(([name]: string[]) => name)),
+          titles: room.volumes().map((v: any) => v.title),
           picks: room.picks.filter((q: any) => q.mesh.userData.screen !== undefined).map((q: any) => q.mesh.userData.screen).sort(),
         };
       });
-      const expected = id === 'writing' ? [0, 1, 2, 3, 4] : [];
-      expect(props.covers, id + ' has only the expected covers').toEqual(expected);
-      expect(props.picks, id + ' only lets visitors choose a cover in the Library').toEqual(expected);
+      const expected = id === 'writing' ? [0] : [];
+      if (id === 'writing') expect(props.titles.length).toBeGreaterThan(0);
+      expect(props.books).toEqual(id === 'writing' ? props.titles : []);
+      expect(props.covers, id + ' has only the expected screens').toEqual(expected);
+      expect(props.picks, id + ' only has a catalogue in the Library').toEqual(expected);
     }
     expect(errs).toEqual([]);
   });

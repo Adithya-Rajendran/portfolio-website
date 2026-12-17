@@ -11,7 +11,100 @@ def a_ladder(M=I4, grp='props', h=3.4):
         p = top * (k / n); rod('ladder_rung', p + Vector((0, -0.22, 0)), p + Vector((0, 0.22, 0)), 0.014, 'wood_l', grp, M=M)
 
 
-def a_bay(M=I4, grp='props', s=1, tier=0, shelves=True, L=3.0, rows=6, ends=(False, False)):
+_TITLES = ('ARC', 'SOL', 'EVA', 'GEO', 'LAB', 'LOG', 'OPS', 'ICE')
+_PRINTS = [f'{i:02}' for i in range(1, 37)]
+_PRINTS += [f'{wing}{bay}{row}{part}' for wing in 'EW' for bay in range(1, 6) for row in range(1, 6) for part in range(1, 5)]
+_PRINTS += [f'{wing}{post}' for wing in 'EW' for post in range(1, 7)]
+_PRINTS += list(_TITLES)
+
+
+def _archive_type():
+    import blf, imbuf, tempfile
+    import numpy as np
+    from pathlib import Path
+    canvas = imbuf.new((2048, 512))
+    with blf.bind_imbuf(0, canvas):
+        blf.color(0, 1., 1., 1., 1.)
+        for i, code in enumerate(_PRINTS):
+            blf.size(0, 28 if len(code) == 4 else 30)
+            width, height = blf.dimensions(0, code)
+            x = 128 * (i % 16) + (128 - width) // 2
+            y = 32 * (i // 16) + (32 - height) // 2
+            for shift in (-1, 0, 1):
+                blf.position(0, x + shift, y, 0)
+                blf.draw_buffer(0, code)
+    with tempfile.TemporaryDirectory() as folder:
+        path = str(Path(folder) / 'type.png')
+        imbuf.write(canvas, filepath=path)
+        canvas.free()
+        mask = bpy.data.images.load(path, check_existing=False)
+        pixels = np.empty(512 * 2048 * 4, dtype=np.float32)
+        mask.pixels.foreach_get(pixels)
+        bpy.data.images.remove(mask)
+    return pixels.reshape(512, 2048, 4)[:, :, 3]
+
+
+def _archive_paper():
+    import numpy as np
+    glyphs = _archive_type()
+    cream, ink = (.83, .74, .56), (.013, .026, .044)
+    ochre, teal = (.82, .33, .062), (.025, .157, .164)
+    pixels = np.ones((512, 2048, 4), dtype=np.float32)
+    for i, code in enumerate(_PRINTS):
+        x, y = 128 * (i % 16), 32 * (i // 16)
+        tile = pixels[y:y+32, x:x+128, :3]
+        ground, color = cream, ink
+        if code in _TITLES:
+            ground, color = ((ink, cream), (teal, cream), (cream, ink), (ochre, ink))[i % 4]
+        elif code[0] in 'EW' and len(code) == 2:
+            ground, color = ink, cream
+        scale = {2: 1.56, 3: 1.24, 4: 1.05}[len(code)]
+        column = (np.arange(128) - 63.5) / scale + 63.5
+        a = column.astype(int)
+        t = column - a
+        text = glyphs[y:y+32, x:x+128]
+        coverage = ((1 - t) * text[:, a] + t * text[:, a+1])[:, :, None]
+        tile[:] = ground * (1 - coverage) + color * coverage
+        tile[:, 6:13] = ochre if ground != ochre else ink
+        tile[:, 115:119] = color
+    sheet = bpy.data.images.new('archive_print', 2048, 512, alpha=False)
+    sheet.colorspace_settings.name = 'Non-Color'
+    sheet.pixels.foreach_set(pixels.ravel())
+    sheet.update()
+    sheet.pack()
+    paper = mat('archive_paper', cream, .77)
+    g = NT(paper.node_tree)
+    uv = g.node('ShaderNodeAttribute', attribute_name='archive_uv')
+    tex = g.node('ShaderNodeTexImage', image=sheet)
+    g._set(tex.inputs['Vector'], uv.outputs['Vector'])
+    g._set(g.nt.nodes['Principled BSDF'].inputs['Base Color'], tex.outputs['Color'])
+
+
+def _archive_label(M, s, depth, y, z, width, height, code, *, radius=0):
+    if 'archive_paper' not in MAT:
+        _archive_paper()
+    tile = _PRINTS.index(code)
+    bm = bmesh.new()
+    coords = bm.verts.layers.float_vector.new('archive_uv')
+    last = None
+    for v in ((0, .225, .775, 1) if radius else (0, 1)):
+        edge = []
+        for u in (0, 1):
+            if radius:
+                d = depth - radius * max(0, (abs(v - .5) - .275) / .35)
+                point = (-s*d, y - s*height*(v-.5), z - width*(u-.5))
+            else:
+                point = (-s*depth, y - s*width*(u-.5), z + height*(v-.5))
+            p = bm.verts.new(point)
+            p[coords] = ((tile % 16 + .01 + .98*u) / 16, (tile // 16 + .02 + .96*v) / 16, 0)
+            edge.append(p)
+        if last:
+            bm.faces.new((last[0], last[1], edge[1], edge[0])).smooth = bool(radius)
+        last = edge
+    finish('archive_label', bm, 'archive_paper', 'props', M=M, keep_normals=True)
+
+
+def a_bay(M=I4, grp='props', s=1, tier=0, shelves=True, L=3.0, rows=6, ends=(False, False), code=None):
     X = lambda a: -s * a; z0 = 0.14 if tier == 0 else 0.12; top = z0 + (rows - 1) * 0.62 + 0.2
     def bx(n, a, b, y0, y1, zz0, zz1, m, **kw): box(n, X(a), X(b), y0, y1, zz0, zz1, m, grp, M=M, **kw)
     out = lambda k: (-k * PROUD * ends[0], L + k * PROUD * ends[1])
@@ -22,26 +115,34 @@ def a_bay(M=I4, grp='props', s=1, tier=0, shelves=True, L=3.0, rows=6, ends=(Fal
             z = z0 + k * 0.62
             bx('bay_shelf', 0, 0.42, 0.1, L - 0.1, z, z + 0.04, 'wood'); bx('bay_nosing', 0.42, 0.435, 0.1, L - 0.1, z + 0.004, z + 0.036, 'wood_l')
             if k == rows - 1: break
-            bx('bay_labelrail', 0.435, 0.439, 0.2, L - 0.2, z + 0.012, z + 0.03, 'brass')
-            for j in range(int(L / 0.7)): bx('bay_label', 0.439, 0.441, 0.4 + j * 0.62, 0.56 + j * 0.62, z + 0.014, z + 0.028, 'paper')
+            if code:
+                bx('bay_labelrail', .435, .439, .2, L - .2, z + .005, z + .035, 'brass')
+                for j in range(4):
+                    section = j + 1 if s < 0 else 4 - j
+                    _archive_label(M, s, .441, .48 + j*.62, z + .02, .123, .027, f'{code}{k+1}{section}')
+            else:
+                bx('bay_labelrail', 0.435, 0.439, 0.2, L - 0.2, z + 0.012, z + 0.03, 'brass')
+                for j in range(int(L / 0.7)): bx('bay_label', 0.439, 0.441, 0.4 + j * 0.62, 0.56 + j * 0.62, z + 0.014, z + 0.028, 'paper')
             if k % 2: box('shelflight', X(0.36), X(0.4), 0.25, L - 0.25, z + 0.57, z + 0.58, em='shelf', M=M)
-            _books(M, grp, s, 0.13, L - 0.13, z + 0.04)
+            print_rng = random.Random(f'{code}-{k}') if code and 1 <= k <= 3 else None
+            _books(M, grp, s, 0.13, L - 0.13, z + 0.04, print_rng=print_rng)
+    upright = .39 if tier else .5
     for y in (0, L):
         y0, y1 = (y, y + 0.11) if y == 0 else (y - 0.11, y)
-        bx('bay_upright', 0, 0.5, y0, y1, z0, top, 'wood')
+        bx('bay_upright', 0, upright, y0, y1, z0, top, 'wood')
         for f in range(2):
             yy = y0 + 0.03 + f * 0.05 if y == 0 else y1 - 0.03 - f * 0.05
-            bx('bay_flute', 0.5, 0.506, yy - 0.012, yy + 0.012, z0 + 0.25, top - 0.3, 'wood_d')
+            bx('bay_flute', upright, upright + .006, yy - 0.012, yy + 0.012, z0 + 0.25, top - 0.3, 'wood_d')
         c0, c1 = (y0 - PROUD * ends[0], y1 + PROUD) if y == 0 else (y0 - PROUD, y1 + PROUD * ends[1])
-        bx('bay_capital', 0, 0.55, c0, c1, top - 0.2, top - 0.12, 'wood_l', bevel=0.008); bx('bay_base', 0, 0.54, c0, c1, z0, z0 + 0.16, 'wood_l', bevel=0.008)
+        bx('bay_capital', 0, .55, c0, c1, top - (.214 if tier else .2), top - .12, 'wood_l', bevel=.008)
+        bx('bay_base', 0, upright + .04, c0, c1, z0, z0 + .16, 'wood_l', bevel=.008)
     bx('bay_frieze', 0, 0.46, *out(1), top - 0.12, top + 0.06, 'wood'); bx('bay_plaque', 0.46, 0.466, L / 2 - 0.3, L / 2 + 0.3, top - 0.09, top + 0.02, 'brass', bevel=0.003)
     moulding('bay_cornice', [(X(0), top + 0.06), (X(0.6), top + 0.06), (X(0.62), top + 0.1), (X(0.56), top + 0.13), (X(0.6), top + 0.17), (X(0), top + 0.17)], *out(2), 'wood', grp, M=M)
     for k in range(int(L / 0.25)): bx('bay_dentil', 0.46, 0.5, 0.06 + k * 0.25, 0.19 + k * 0.25, top + 0.0, top + 0.055, 'wood_l')
 
 
 def a_shelf_volume(M=I4, grp='props', *, s=1, depth=0.27, thickness=0.05, height=0.45,
-                   material='book0', bands=True):
-
+                   material='book0', bands=True, laid=False, top=True):
     tag = 'shelf_edges_' + material
     if tag not in MAT:
         cover = MAT[material].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:]
@@ -62,9 +163,19 @@ def a_shelf_volume(M=I4, grp='props', *, s=1, depth=0.27, thickness=0.05, height
         rows.append(row)
         bm.faces.new([row[i] for i in (0,1,4,5)]).material_index=1
         bm.faces.new(row[1:5])
+    panels = []
     for i in range(6):
-        j=(i+1)%6; f=bm.faces.new((rows[0][i],rows[0][j],rows[1][j],rows[1][i])); f.material_index=int(i==5)
-    ob=finish('book',bm,material,grp,M=M); ob.data.materials.append(MAT[tag])
+        j = (i + 1) % 6
+        face = bm.faces.new((rows[0][i], rows[0][j], rows[1][j], rows[1][i]))
+        face.material_index = int(i == 5)
+        panels.append(face)
+    if laid:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.faces.remove(panels[0])
+        if not top:
+            bm.faces.remove(panels[4])
+    ob = finish('flat_volume' if laid else 'book', bm, material, grp, M=M, keep_normals=laid)
+    ob.data.materials.append(MAT[tag])
     if bands:
         for z in (.07,height-.09):
             bm=bmesh.new(); bandsides=[]
@@ -83,7 +194,32 @@ def a_bookend(M=I4, grp='props', *, s=1):
     box('bookend_f', -s * PROUD, -s * (0.18 - PROUD), PROUD, 0.1, 0, 0.008, 'brass', grp, M=M)
 
 
-def _books(M, grp, s, y0, y1, z, deep=0.3):
+def _shelf_pile(M, grp, s, y, end, z, materials, print_rng):
+    length = min(.42, end - y - .012)
+    if length < .235:
+        a_bookend(M @ T((-s*.08, y, z)), grp, s=s)
+        return
+    depth = min(.28, length * .79)
+    for b, material in enumerate(materials):
+        t = (.058, .049, .062, .046)[b]
+        pose = M @ T((-s * (.34 - depth), y + length, z), (pi / 2, 0, 0))
+        a_shelf_volume(pose, grp, s=s, depth=depth, thickness=t, height=length,
+                       material=material, bands=b % 2 == 0, laid=True, top=b+1 == len(materials))
+        if print_rng and length > .28:
+            _archive_label(M, s, .3415, y + length/2, z + t/2, .071, .40*t, print_rng.choice(_TITLES))
+        z += t
+
+
+def _shelf_globe(M, grp, s, y, end, z, material):
+    r = min(.15, (end - y - .018) / 2)
+    center = min(.18, end - y - r - .008)
+    seat = M @ T((-s*.22, y + center, z))
+    profile = [(0,0), (.66,0), (.66,.05), (.49,.084), (.46,.18), (.32,.18), (.27,.092), (0,.092)]
+    lathe('shelf_rest', [(r*u, r*v) for u, v in profile], 'brass', grp, segs=16, closed=False, M=seat)
+    blob('keepsake', seat @ Vector((0, 0, r * 1.09)), r, material, grp)
+
+
+def _books(M, grp, s, y0, y1, z, deep=0.3, *, print_rng=None):
     X = lambda a: -s * a; y = y0 + 0.02
     while y < y1 - 0.1:
         r = random.random()
@@ -96,17 +232,26 @@ def _books(M, grp, s, y0, y1, z, deep=0.3):
                 bands = set_ or random.random() < 0.3
                 a_shelf_volume(M @ T((X(0.05), y, z)), grp, s=s, depth=d, thickness=t, height=hh,
                                material=material, bands=bands)
+                if print_rng and (set_ or print_rng.random() < .62):
+                    sequence = b + 1 if s < 0 else n - b
+                    code = f'{sequence:02}' if set_ else print_rng.choice(_TITLES)
+                    length = min(t * (1.32 if set_ else 2.28), hh - .19)
+                    center = .57 * hh if set_ else print_rng.uniform(.43, .54) * hh
+                    center = max(.085 + length/2, min(center, hh - .097 - length/2))
+                    _archive_label(M, s, .0515 + d, y + t/2, z + center, length, .8*t, code, radius=min(.0045, t*.11))
                 y += t + 0.004
             y += random.uniform(0.01, 0.12)
         elif r < 0.93:
-            for b in range(random.randint(2, 4)):
-                box('bookflat', X(0.06), X(0.34), y, y + 0.42, z + b * 0.06, z + 0.055 + b * 0.06, random.choice(BOOKS), grp, M=M)
+            materials = [random.choice(BOOKS) for _ in range(random.randint(2, 4))]
+            _shelf_pile(M, grp, s, y, y1, z, materials, print_rng)
             y += 0.5
         else:
             if random.random() < 0.5:
                 a_bookend(M @ T((X(0.08), y, z)), grp, s=s)
                 y += 0.16
-            else: blob('keepsake', M @ Vector((X(0.22), y + 0.18, z + 0.16)), 0.15, random.choice(('brass', 'chrome', 'copper', 'white', 'marble')), grp); y += 0.42
+            else:
+                _shelf_globe(M, grp, s, y, y1, z, random.choice(('brass', 'chrome', 'copper', 'white', 'marble')))
+                y += .42
 
 
 def _reading_loft(bm, sections, *, smooth=False, material_index=0, gilt_sections=()):

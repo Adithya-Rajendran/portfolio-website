@@ -1,4 +1,4 @@
-// The catalogue stays usable while its index and the live Library download separately.
+// Library catalogue, index loading, viewport changes and article navigation.
 import { expect, test } from '../fixtures/site.ts';
 import { expectClearTargets, pressMarker, viewPath } from '../helpers/browser.ts';
 
@@ -33,7 +33,10 @@ test('the catalogue fills in on the first picture and opens a note without waiti
     await expect(marker).toBeFocused();
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      });
       await expectClearTargets(pins.locator('.point-name'));
       if (height > 500) {
         const shortcuts = pins.locator('.study-links a');

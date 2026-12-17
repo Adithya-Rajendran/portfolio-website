@@ -9,6 +9,7 @@ with open(os.path.join(HERE, 'inspection.json'), encoding='utf-8') as spec:
 
 mat('logic', (.019, .113, .113), .31, .52, var=.08)
 mat('bookcloth', (.082, .172, .24), .93, var=.15)
+MAQUETTE_SCALE = 100
 
 
 def a_perception(M, i=0):
@@ -27,12 +28,13 @@ def a_perception(M, i=0):
     for j in range(3):
         x = -.45 + .118 * j
         box('vision', x, x + .072, -.458, -.405, .623, .69, 'graphite', 'props', M=rig, bevel=.003)
-    box('fiducial', -.518, .518, -.167, -.089, .011, .898, 'graphite', 'props', M=M @ T((0, .995, 0)), bevel=.042)
+    board = M @ Matrix.Rotation(math.radians(62), 4, 'Z') @ T((0, .115, -.011))
+    box('fiducial', -.518, .518, .828, .906, .011, .898, 'graphite', 'props', M=board, bevel=.042)
     for y in range(6):
         for x in range(7):
             if (x + y) % 2 == 0:
                 box('fiducial_mark', x * .132 - .462, x * .132 - .33, .823, .835, y * .132 + .07, y * .132 + .202,
-                    'ceramic', 'props', M=M)
+                    'ceramic', 'props', M=board)
 
 
 def a_reacquire(M, i=1):
@@ -184,9 +186,24 @@ def a_compute(M, i=2):
 
 def a_cloud(M, i=3):
     rack = M @ T((0, 0, 0), (0, 0, math.radians(-21)))
+    def grille(face, width, rows):
+        half = width / 2
+        height = rows * .033 + .014
+        box('air_return', -half, half, -height, height, -.005, .01, 'seal', 'props', M=face, bevel=.007, seg=1)
+        for k in range(rows):
+            blade = face @ T((0, (k - (rows - 1) / 2) * .066, .015), (.37, 0, 0))
+            rbox('louvre', (width - .05, .024, .021), blade, 'titanium', 'props')
     for side in (-1, 1):
         x = side * .69
         box('stile', x - .048, x + .048, -.433, .421, -.008, 2.1, 'titanium', 'props', M=rack, bevel=.027)
+        cover = rack @ wall_M(-side, side * .738, 0, 0)
+        grille(cover @ T((0, 1.592, 0)), .624, 8)
+        grille(cover @ T((0, .418, 0)), .624, 4)
+        box('pull_recess', -.157, .157, 1.009, 1.104, -.004, .01, 'graphite', 'props', M=cover, bevel=.006, seg=1)
+        box('pull_lip', -.131, .131, 1.063, 1.091, .006, .026, 'satin', 'props', M=cover)
+        for z in (.408, 1.773):
+            box('panel_catch', -.393, -.35, z - .061, z + .061, -.005, .019, 'graphite', 'props', M=cover)
+            box('lock_tab', -.382, -.36, z - .036, z + .036, .014, .024, 'signal', 'props', M=cover)
         for y in (-.417, .407):
             rod('stud', (x, y, .171), (x, y, 1.933), .018, 'signal', 'props', M=rack)
         for j in range(4):
@@ -214,6 +231,20 @@ def a_cloud(M, i=3):
     for side in (-1, 1):
         box('rail', side * .631, side * .568, -.384, .397, .093, 2.01, 'steel', 'props', M=rack)
     box('backplane', -.583, .583, .294, .383, .112, 2.026, 'wall2', 'props', M=rack)
+    rear = rack @ T((0, .383, 0), (pi / 2, 0, pi))
+    grille(rear @ T((0, 1.592, 0)), .99, 8)
+    grille(rear @ T((0, .482, 0)), .99, 6)
+    box('patch_panel', -.495, .495, .827, 1.18, -.01, .034, 'graphite', 'props', M=rear, bevel=.016, seg=1)
+    for d in (-1, 1):
+        optic('coupling', rear @ T((d * .387, 1.012, .025)), (0, 0, 0), .071, .044, 'satin', 'props', 8)
+        optic('socket', rear @ T((d * .387, 1.012, .064)), (0, 0, 0), .044, .012, 'seal', 'props', 10)
+        for j in range(3):
+            port = rear @ T((d * (.049 + .094 * j), .972, .032))
+            box('shield', -.046, .046, -.049, .049, -.005, .027, 'titanium', 'props', M=port)
+            box('jack', -.033, .033, -.025, .032, .019, .032, 'seal', 'props', M=port)
+            box('contacts', -.023, .023, -.021, -.011, .029, .035, 'brass', 'props', M=port)
+            box('link', -.017, .017, .087, .101, -.003, .009, em='ice' if d > 0 else 'mark', M=port)
+        grille(rack @ T((d * .352, 0, 2.124)), .58, 6)
     for j in range(8):
         z = .146 + .23 * j
         box('tray', -.625, .625, -.197, .375, z, z + .023, 'titanium', 'props', M=rack)
@@ -222,26 +253,27 @@ def a_cloud(M, i=3):
 def a_maquette(M=I4):
     cfg = LAB['structure']
     wheels = LAB['spin']
-    axis = (wheels['radius'] - cfg['deckOffset']) / 100
+    scale = MAQUETTE_SCALE
+    axis = (wheels['radius'] - cfg['deckOffset']) / scale
     transverse = (0, pi / 2, 0)
-    radius = cfg['spineRadius'] / 100
-    end = cfg['spineLength'] / 200
+    radius = cfg['spineRadius'] / scale
+    end = cfg['spineLength'] / (2 * scale)
     rod('spine', (-end, 0, 0), (end, 0, 0), radius, 'ceramic', 'center', M=M, n=16)
     for d in (-1, 1):
         for j in (0, .78, .95, 1.35, 1.75, 1.86):
             if not j and d < 0:
                 continue
             rod('node', (d * j - .035, 0, 0), (d * j + .035, 0, 0), radius * 1.44, 'graphite', 'center', M=M, n=12)
-        tip = d * (end + cfg['portLength'] / 100)
-        rod('dock', (d * (end - .02), 0, 0), (tip, 0, 0), cfg['portRadius'] / 100, 'titanium', 'center', M=M)
+        tip = d * (end + cfg['portLength'] / scale)
+        rod('dock', (d * (end - .02), 0, 0), (tip, 0, 0), cfg['portRadius'] / scale, 'titanium', 'center', M=M)
         torus('docking_light', .042, .009, M @ T((tip, 0, 0), transverse), em='ice', segs=16)
     for tech, roll, material in (('solar', 0, 'solar'), ('thermal', pi / 2, 'ceramic')):
         panel = LAB[tech]
-        chord, span = panel['chord'] / 200, panel['span'] / 100
-        base = panel['root'] / 100
+        chord, span = panel['chord'] / (2 * scale), panel['span'] / scale
+        base = panel['root'] / scale
         for x in panel['stations']:
             for side in (0, pi):
-                wing = M @ T((x / 100, 0, 0), (roll + side, 0, 0))
+                wing = M @ T((x / scale, 0, 0), (roll + side, 0, 0))
                 rod('hinge', (0, radius * .96, 0), (0, base + .033, 0), .023, 'brass', 'center', M=wing)
                 box('panel', -chord, chord, base, base + span, -.009, .009, material, 'center', M=wing)
                 for d in (-1, 1):
@@ -253,14 +285,14 @@ def a_maquette(M=I4):
     for item in wheels['rotors']:
         a = item['sign']
         color = 'cool' if a == 1 else 'amber'
-        x = cfg['plane'] / 100 * a
+        x = cfg['plane'] / scale * a
         hub = M @ T((x, 0, 0), transverse)
-        half = cfg['hubSpan'] / 200
-        outer = cfg['hubOuter'] / 100
+        half = cfg['hubSpan'] / (2 * scale)
+        outer = cfg['hubOuter'] / scale
         lathe('hub', [(.08, -half), (outer, -half), (outer, half), (.08, half)], 'titanium', 'center', segs=32, M=hub)
         for side in (-1, 1):
             torus('clamp', outer, .019, M @ T((x + side * (half - .013), 0, 0), transverse), 'signal', 'center', segs=24)
-        rin, rout, depth = cfg['rimInner'] / 100, cfg['rimOuter'] / 100, cfg['rimAxial'] / 100
+        rin, rout, depth = cfg['rimInner'] / scale, cfg['rimOuter'] / scale, cfg['rimAxial'] / scale
         lathe('rim_web', [(rin, -depth), (rout, -depth), (rout, depth), (rin, depth)],
               'graphite', 'center', segs=cfg['bays'], M=hub)
         for side in (-1, 1):
@@ -274,15 +306,15 @@ def a_maquette(M=I4):
         for j, room in enumerate(item['locations']):
             theta = math.radians(item['phase'] + 360 * j / len(item['locations']))
             arm = M @ T((x, 0, 0), (theta, 0, 0))
-            length = cfg['barrel'] / 200
-            r = cfg['moduleRadius'] / 100
-            cap = cfg['head'] / 100
+            length = cfg['barrel'] / (2 * scale)
+            r = cfg['moduleRadius'] / scale
+            cap = cfg['head'] / scale
             lathe('pressure_module', [(0, -length - cap), (.103, -length - .039), (r, -length), (r, length),
                                       (.103, length + .039), (0, length + cap)],
                   'white', 'center', segs=20, closed=False, M=arm @ T((0, axis, 0), transverse))
             for d in (-1, 1):
-                dx = cfg['liftAxis'] * d / 100
-                rod('lift', (dx, .172, 0), (dx, axis - r * .91, 0), cfg['liftRadius'] / 100, 'white', 'center', M=arm, n=10)
+                dx = cfg['liftAxis'] * d / scale
+                rod('lift', (dx, .172, 0), (dx, axis - r * .91, 0), cfg['liftRadius'] / scale, 'white', 'center', M=arm, n=10)
                 for frac in (.24, .65, 1.07, 1.5, 2.01):
                     rod('hoop', (dx, frac, 0), (dx, frac + .021, 0), .034, 'copper', 'center', M=arm)
                 rod('pylon', (.113 * d, axis + .091, 0), (.113 * d, rin + .013, 0), .021, 'signal', 'center', M=arm)

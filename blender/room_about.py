@@ -11,7 +11,7 @@ WIN_Z0, WIN_Z1, WIN_W = 0.55, 5.9, 6.2
 _lobby_el = math.atan2(5.65 - 1.65, 26.0 + 4.2)
 PORTAL_C = Vector((0, Y1, CAM_POS.z + (Y1 - CAM_POS.y) * math.tan(_lobby_el)))
 CAM_TGT = Vector((0, Y1, PORTAL_C.z - 0.35))
-CLOSE_POS = Vector((1.55, 5.2, 1.6)); CLOSE_TGT = Vector((1.5, Y1 + 4, 3.3))
+CLOSE_POS = Vector((1.55, 6.83, 1.6)); CLOSE_TGT = Vector((1.5, Y1 + 4, 2.945))
 FLOOR_ROUGH = (.304, .382); FLOOR_IOR = 1.55
 
 mat('wood', (0.2, 0.1, 0.045), 0.42, 0.0, 1.5, 0.25, var=0.1, seams=(0.24, 0, 0))

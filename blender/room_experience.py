@@ -10,7 +10,7 @@ CAM_POS = Vector((0, -7.3, 1.7)); CAM_TGT = Vector((0, 0.4, 2.75))
 CLOSE_POS = Vector((2.9, -3.6, 1.75)); CLOSE_TGT = Vector((-0.2, 0.3, 2.6))
 TABLE_R, TABLE_H = 3.1, 0.62
 FLOOR_ROUGH = (.23, .29); FLOOR_IOR = 1.6
-EM.update({'riblight': ((1, .811, .548), .989), 'gold': ((1.0, 0.66, 0.26), 4.0), 'cool': ((0.45, 0.8, 1.0), 2.4), 'core': ((0.2, 0.8, 1.0), 5.0), 'sky': ((0.35, 0.55, 1.0), 0.9)})
+EM.update({'riblight': ((1, .811, .548), .989), 'gold': ((1.0, 0.66, 0.26), 4.0), 'cool': ((0.45, 0.8, 1.0), 2.4), 'core': ((0.2, 0.8, 1.0), 5.0), 'sky': ((0.458, 0.662, 1.0), 1.12)})
 for k in ('riblight', 'gold', 'cool', 'core', 'sky'):
     mat('EM_' + k, (0, 0, 0), 0.5, emis=EM[k][0], estr=EM[k][1])
 mat('navy', (.017, .041, .083), 0.5, var=0.08)

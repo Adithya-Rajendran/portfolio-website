@@ -40,7 +40,7 @@ def irrigator(M, r, h, height, seed, group='props', tree=False):
         canopy(root, height, seed)
         planting(root, .467, seed+37, 8)
     else:
-        planting(root, height, seed, 13, True)
+        planting(root, height, seed, 13, plumes=True)
 
 
 def canopy(base, height, seed):

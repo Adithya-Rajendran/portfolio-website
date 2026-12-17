@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { markerLabel, sign, spokenSign } from '../app/components/points.ts';
 import { previewLabels, previewPoint } from './guidance.ts';
-import { roomMargins } from './labels.ts';
+import { placeLabels, roomMargins } from './labels.ts';
 import { doorRoutes, roomCodes } from '../content/locations.ts';
 
 test('the two doors offer every room once beside the station design', () => {
@@ -14,6 +14,16 @@ test('the two doors offer every room once beside the station design', () => {
   expect(previewPoint('projects', 'robot-scene-memory').path).toBe('/portfolio/robot-scene-memory/');
   expect(sign(previewPoint('writing', 'CATALOGUE'))).toBe('All notes');
   expect(sign(previewPoint('comms', 'CONTACT'))).toBe('Get in touch');
+});
+
+test('the Library catalogue keeps its click target as the camera follows the pointer', () => {
+  const [entry] = previewLabels('writing', 1536, 864);
+  const projected = [[649, 734], [768, 683], [870, 634]];
+  for (const [x, y] of projected) {
+    const [tag] = placeLabels('writing', 1536, 864, true, [{ ...entry!, x: x!, y: y! }]);
+    expect(tag).toEqual(entry!.spot);
+    expect(tag!.y + 22).toBeLessThan(y!);
+  }
 });
 
 test('the same name and result identify a marker on the picture and in the live room', () => {

@@ -127,6 +127,7 @@
    "archC",
    "archL",
    "archR",
+   "archive",
    "back",
    "center",
    "floorF",
@@ -362,11 +363,12 @@
    "strength": 1.3797894736842105
   }
  },
- "v": 1797316415,
+ "v": 1797407634,
  "groups": [
   "archC",
   "archL",
   "archR",
+  "archive",
   "back",
   "center",
   "floorF",
@@ -378,11 +380,15 @@
  ],
  "hdr_range": 8.0,
  "em_range": 32.0,
+ "irradiance": [
+  "archive"
+ ],
  "finish": {
   "groups": [
    "archC",
    "archL",
    "archR",
+   "archive",
    "back",
    "center",
    "foliage",

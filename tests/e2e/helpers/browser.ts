@@ -9,7 +9,7 @@ export const GPU_ARGS = software
   ? ['--disable-gpu-compositing', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   : process.env.VULKAN === '1'
     ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface']
-    : ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
+    : [process.platform === 'win32' ? '--use-angle=d3d11' : '--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
 
 export function viewPath(path: string, { pin = false, animation = false, view = '3d' }: { pin?: boolean; animation?: boolean; view?: '3d' | 'read' | 'default' } = {}): string {
   const [address, fragment] = path.split('#', 2);

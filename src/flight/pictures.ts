@@ -2,7 +2,7 @@
 import { exhibit, exhibits } from '../content/locations.ts';
 
 const rooms = new Set(['lobby', 'projects', 'experience', 'about', 'comms', 'writing', ...Object.values(exhibits)]);
-export const roomVersion = (name: string) => rooms.has(name) ? '?v=20261215a' : '';
+export const roomVersion = (name: string) => rooms.has(name) ? '?v=20261216a' : '';
 
 type Crop = [string, string, string, number[]];
 

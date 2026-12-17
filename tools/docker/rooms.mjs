@@ -22,7 +22,19 @@ async function throughDoor(label, to) {
   let x, y; const i = await p.evaluate((l) => window.__lobby.picks.findIndex((q) => q.door?.label === l), label);
   assert(i >= 0, `Missing the ${label} door`);
   for (let n = 0; n < 4; n++) {
-    [x, y] = await p.evaluate((k) => { const L = window.__lobby, m = L.picks[k].mesh, v = m.getWorldPosition(m.position.clone()).project(L.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, i);
+    [x, y] = await p.evaluate((k) => {
+      const l = window.__lobby, door = l.picks[k], [a, b, c, d] = door.bounds();
+      const ray = new window.__modules.THREE.Raycaster();
+      const meshes = l.picks.filter((q) => !q.live || q.live()).map((q) => q.mesh);
+      for (const row of [.5, .25, .75, .1, .9]) for (const col of [.5, .25, .75, .1, .9]) {
+        const pt = a.clone().lerp(b, col).lerp(c.clone().lerp(d, col), row).project(l.camera);
+        const x = (pt.x + 1) * innerWidth / 2, y = (1 - pt.y) * innerHeight / 2;
+        if (pt.z > 1 || document.elementFromPoint(x, y)?.id !== 'scene') continue;
+        ray.setFromCamera(pt, l.camera);
+        if (ray.intersectObjects(meshes, false)[0]?.object === door.mesh) return [x, y];
+      }
+      throw new Error('No visible point on the ' + door.name + ' door');
+    }, i);
     await p.mouse.move(x, y); await p.waitForTimeout(1200);
   }
   await p.mouse.click(x, y); await p.waitForTimeout(1300);
@@ -42,7 +54,7 @@ await arrive('projects');
 await p.locator('.label-toggle').click();
 await throughDoor('ATRIUM', 'lobby');
 await p.click('nav a[data-room="writing"]'); await arrive('writing'); await throughDoor('ATRIUM','lobby');
-for (let round = 1; round <= 3; round++) for (const id of ['about', 'experience', 'projects', 'writing', 'lobby']) {
+for (let round = 1; round <= 3; round++) for (const id of ['about', 'experience', 'projects', 'writing', 'comms', 'lobby']) {
   await p.evaluate((r) => window.__lobby.enter(r), id); await arrive(id);
   const s = await state(); console.log(`round ${round} ${id.padEnd(10)}`, JSON.stringify({ geo: s.geo, tex: s.tex, programs: s.programs, heapMB: s.heapMB, same: s.same }));
 }

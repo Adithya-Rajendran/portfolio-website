@@ -71,6 +71,7 @@ describe('ContactRegion', () => {
     expect(box.style.pointerEvents).toBe('none');
     expect(links().map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.getAttribute('aria-label')])).toEqual(
       LINKS.map((l) => [l.label, l.url, '_blank', 'noopener', `${l.label}, opens in a new tab`]));
+    expect(links().map((a) => a.getAttribute('tabindex'))).toEqual(['0', '0', '0']);
     expect(links().map((a) => a.getAttribute('aria-description'))).toEqual(['Write to me', null, null]);
   });
 

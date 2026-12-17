@@ -146,7 +146,10 @@ def a_catalogue(M=I4, grp='props'):
         for c in range(6):
             y, z = -0.55 + c * 0.22, 0.585 + r * 0.142
             box('cat_drawer', 0.24, 0.252, y - 0.098, y + 0.098, z - 0.058, z + 0.058, 'wood_l', grp, bevel=0.004, M=M)
-            box('cat_label', 0.252, 0.256, y - 0.045, y + 0.045, z + 0.004, z + 0.04, 'brass', grp, M=M); box('cat_card', 0.256, 0.258, y - 0.037, y + 0.037, z + 0.01, z + 0.034, 'paper', grp, M=M)
+            box('cat_label', 0.252, 0.256, y - 0.045, y + 0.045, z + 0.004, z + 0.04, 'brass', grp, M=M)
+            column = 5 - c
+            number = 6 * column + (6 - r if column % 2 else r + 1)
+            _archive_label(M, -1, .258, y, z + .022, .081, .029, f'{number:02}')
             lathe('cat_pull', [(0, 0.016), (0.011, 0.016), (0.013, 0.01), (0.005, 0.005), (0.005, 0), (0, 0)], 'brass', grp, segs=8, closed=False, M=M @ T((0.252, y, z - 0.028), (0, pi / 2, 0)))
 
 def a_cart(M=I4, grp='props'):
@@ -162,7 +165,7 @@ def a_cart(M=I4, grp='props'):
             t = random.uniform(0.03, 0.06); hh = random.uniform(0.2, 0.3)
             box('cart_book', x, x + t, -0.17, 0.08, z + 0.02, z + 0.02 + hh, random.choice(BOOKS), grp, M=M); x += t + 0.004
     for b in range(3):
-        a_closed_book(M @ T((0.1, 0, 0.99 + b * 0.041), (0, 0, random.uniform(-0.3, 0.3))), grp,
+        a_closed_book(M @ T((0.1, 0, 0.99 + b * 0.04), (0, 0, random.uniform(-0.3, 0.3))), grp,
                       size=(0.2, 0.27, 0.04), material=random.choice(BOOKS),
                       cover_name='cart_flat', bevel=0.001, pages_name=None)
     box('cart_top', -0.4, 0.4, -0.21, 0.21, 0.95, 0.97, 'wood', grp, bevel=0.005, M=M)
@@ -188,7 +191,7 @@ def a_floorlamp(M=I4, grp='props', key=0):
 def a_gallery(M=I4, grp='props', s=1, L=3.0, access=False):
     X = lambda a: -s * a
     def bx(n, a, b, y0, y1, zz0, zz1, m, **kw): box(n, X(a), X(b), y0, y1, zz0, zz1, m, grp, M=M, **kw)
-    bx('gal_deck', 0, 1.3, 0, L, -0.12, 0, 'ceramic'); bx('gal_boards', 0.5, 1.28, 0, L, 0, 0.012, 'wood_l')
+    bx('gal_deck', 0, 1.3, 0, L, -0.12, 0, 'ceramic'); bx('gal_boards', .36, 1.28, 0, L, 0, 0.012, 'wood_l')
     bx('gallery_edge', 1.283, 1.389, 0, L, -.296, .036, 'ceramic', bevel=.019)
     bx('guide_bar', 1.374, 1.406, .033, L-.033, -.221, -.155, 'marine')
     box('gal_light', X(1.2), X(1.26), 0.1, L - 0.1, -0.135, -0.12, em='shelf', M=M)
@@ -302,8 +305,15 @@ for k, y in enumerate(EDGES):
         block = T((x, y, H-.538))
         rbox('junction', (.408, .327, .211), block, 'marine', 'archC', .033)
         rbox('lock', (.275, .108, .094), block @ T((0, 0, -.102)), 'signal', 'archC', .014)
-        box('library_frame', side*(WD-.629), side*(WD-.507), y-.04, y+.04, GAL_Z+.032, H-.512, 'ceramic', 'archL' if side < 0 else 'archR', bevel=.015)
-        box('index_mount', side*(WD-.673), side*(WD-.559), y-.077, y+.077, GAL_Z+1.34, GAL_Z+1.572, 'titanium', 'archL' if side < 0 else 'archR', bevel=.013)
+        group = 'archL' if side < 0 else 'archR'
+        for low, high in ((GAL_Z + .007, GAL_Z + 1.334), (GAL_Z + 1.578, H - .512)):
+            box('library_frame', side*(WD-.435), side*(WD-.32), y-.057, y+.057, low, high, 'ceramic', group, bevel=.01)
+        box('index_mount', side*(WD-.423), side*(WD-.341), y-.054, y+.054, GAL_Z+1.321, GAL_Z+1.591, 'titanium', group, bevel=.008)
+        wing = 'E' if side > 0 else 'W'
+        _archive_label(T((side*WD, y, GAL_Z)), side, .425, 0, 1.456, .092, .046, f'{wing}{k+1}')
+        for z in (1.367, 1.545):
+            pin = T((side*(WD-.422), y, GAL_Z+z), (0, -side*pi/2, 0))
+            optic('index_fastener', pin, (0, 0, 0), .012, .008, 'seal', group, 8)
     box(f'beamlight{k}', -GAL_X + 0.2, GAL_X - 0.2, y - 0.2, y - 0.17, H - 0.08, H - 0.06, em=em_ramp('step', k, y, 1.2, 0.5, 1.0))
 for x in (-2.2, 2.2):
     box('beam_long', x - 0.14, x + 0.14, Y0, Y1, H - .34, H-.016, 'marine', 'archC', bevel=.021)
@@ -319,7 +329,9 @@ for s in (1, -1):
     g = 'archR' if s > 0 else 'archL'; SX = s * WD
     for bi, (y0, y1) in enumerate(BAYS):
         ends = (bi == 0, bi == len(BAYS) - 1)
-        a_bay(T((SX, y0, 0)), g, s, 0, shelves=not (s < 0 and bi == DOOR_BAY), ends=ends); a_bay(T((SX, y0, GAL_Z)), g, s, 1, ends=ends)
+        a_bay(T((SX, y0, 0)), g, s, 0, shelves=not (s < 0 and bi == DOOR_BAY), ends=ends)
+        wing = 'E' if s > 0 else 'W'
+        a_bay(T((SX, y0, GAL_Z)), g, s, 1, ends=ends, code=f'{wing}{bi+1}')
         a_gallery(T((SX, y0, GAL_Z)), g, s)
     a_gallery(T((SX, Y0, GAL_Z)), g, s, L=BAYS[0][0] - Y0, access=True)
     a_gallery(T((SX, BAYS[-1][1], GAL_Z)), g, s, L=Y1 - .5 - BAYS[-1][1])

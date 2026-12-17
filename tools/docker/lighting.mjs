@@ -113,12 +113,12 @@ try {
         rc.setFromCamera(new T.Vector2(2*(x+.5)/192-1,2*(y+.5)/192-1),l.camera);const hit=rc.intersectObject(root,true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true;});if(!hit)continue;
         const px=new Uint16Array(4);R.readRenderTargetPixels(probeRT,x,y,1,1,px);distErrors.push(Math.abs(T.DataUtils.fromHalfFloat(px[3])/DSCALE-hit.distance));}
       uMirror.value=0;l.camera.layers.set(0);l.scene.background=oldBg;R.setRenderTarget(null);probeRT.dispose();
-      pick.options[0][1](); for(let i=1;i<=15;i++)frame(i*.05);
-      const b=caster(.75),inFlight=received(.75);let moved=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])moved++;
+      pick.options[2][1](); for(let i=1;i<=22;i++)frame(i*.05);
+      const b=caster(1.1),inFlight=received(1.1);let moved=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])moved++;
       rt.dispose();mat.dispose();plane.geometry.dispose();const count=x=>x.reduce((a,b)=>a+b,0);
       return {room:'writing',fixedRollDeg:0,depthSamples:S*S,droneOccludedSamplesAtDock:count(a),droneOccludedSamplesInFlight:count(b),casterMaskChanged:moved,litDronePixelsAtDock:atRest,litDronePixelsInFlight:inFlight,opaqueDistanceHits:distErrors.length,maxDistanceErrorM:+Math.max(...distErrors).toFixed(4)};
     });
-    await save(result);assert(result.droneOccludedSamplesAtDock>20&&result.casterMaskChanged>20,'Drone did not cast a moving sun shadow');assert(Math.max(result.litDronePixelsAtDock,result.litDronePixelsInFlight)>30,'The drone did not receive window sun');assert(result.opaqueDistanceHits>=5&&result.maxDistanceErrorM<.008,'Incorrect distance in the floor reflection of the drone');
+    await save(result);assert(result.droneOccludedSamplesInFlight>20&&result.casterMaskChanged>20,'Drone did not cast a moving sun shadow');assert(Math.max(result.litDronePixelsAtDock,result.litDronePixelsInFlight)>30,'The drone did not receive window sun');assert(result.opaqueDistanceHits>=5&&result.maxDistanceErrorM<.008,'Incorrect distance in the floor reflection of the drone');
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close();}

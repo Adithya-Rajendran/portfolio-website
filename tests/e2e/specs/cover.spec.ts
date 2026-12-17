@@ -1,4 +1,4 @@
-// End-to-end spec of the cover, the offer and the failures: the progress, saving data, a scrolled visitor, no WebGL, and the end of each failure.
+// Loading cover, 3D entry, data saving, scroll position, WebGL and reading fallbacks.
 import { ENTRY, expectArrival, viewPath } from '../helpers/browser.ts';
 import type { Locator, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test, type SiteData } from '../fixtures/site.ts';
@@ -412,7 +412,7 @@ test.describe('failures', () => {
     await expect(title).toHaveText(project.title);
     await disableWebGL(page);
     if (profile.phone) await title.tap(); else await title.click();
-    await expect(page).toHaveURL(project.url);
+    await expect(page).toHaveURL(project.url + '?view=read');
     await expect(page.locator('html')).toHaveClass('browse', LONG);
     await expect(page.locator('#nogl')).toBeHidden();
     await expect(page.locator('#page article h1')).toBeVisible();
@@ -504,10 +504,14 @@ test.describe('failures', () => {
     await page.goto(viewPath('/portfolio/'));
     await page.waitForFunction(() => (window as any).__lobby?.mode().room === 'projects' && !!document.querySelector('#loader.done'), undefined, LONG);
     await page.route(chunk('Reader'), (r) => r.abort());
-    await page.evaluate((u) => (window as any).__lobby.reader.read(u), exhibited(siteData).url);
+    const project = exhibited(siteData);
+    await page.evaluate((u) => (window as any).__lobby.reader.read(u), project.url);
+    await expect(page).toHaveURL(viewPath(project.url, { view: 'read' }));
     await failed(page);
     expect(await mode(page)).toBe('');
     await expect(page.locator('#page')).toBeVisible();
+    await expect(page.locator('#page article h1')).toHaveText(project.title);
+    await expect(page.locator('#nogl [data-why="load"]')).toBeVisible();
     expect(errors).toEqual([]);
   });
 

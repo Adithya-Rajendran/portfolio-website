@@ -1,4 +1,4 @@
-// Cloudflare Workers, static assets only: `npx wrangler deploy` uploads dist/, the output of `pnpm build` (no Worker code).
+// Cloudflare Workers static assets, routing and observability.
 {
   "name": "portfolio-v2",
   "compatibility_date": "2026-11-01",

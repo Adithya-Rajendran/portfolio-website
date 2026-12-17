@@ -7,6 +7,7 @@ import type { Pose } from '../types.ts';
 
 const vector = ([x, y, z]: number[]) => new Vector3(x, z, -y);
 export const crane = { pos: vector(lenses.crane.eye), tgt: vector(lenses.crane.aim), fov: lenses.crane.angle };
+const landscapeWheel = { halfHeight: 3.864612676, drop: .467570423, far: 7.2 };
 const limits = {
   rover: [69, 68, 1.24, 2.52, 3.42],
   clock: [78, 30, 1.28, 2.25, 2.31],
@@ -56,9 +57,11 @@ export class Inspection {
   pose(): Pose {
     const [, , width, near, far] = this.limits;
     const visible = tanHalf(this.camera.fov) * Math.min(1, this.camera.aspect / width);
-    this.radius = MathUtils.clamp(1.25 * this.span / visible, near, far);
+    const landscape = this.key === 'wheel' ? MathUtils.smoothstep(this.camera.aspect, 1, 1.4) : 0;
+    const halfHeight = MathUtils.lerp(1.25 * this.span, landscapeWheel.halfHeight, landscape);
+    this.radius = MathUtils.clamp(halfHeight / visible, near, MathUtils.lerp(far, landscapeWheel.far, landscape));
     const tgt = this.target.clone();
-    tgt.y -= this.span * .105;
+    tgt.y -= MathUtils.lerp(this.span * .105, landscapeWheel.drop, landscape);
     return { pos: this.place(new Vector3(), 1), tgt };
   }
 

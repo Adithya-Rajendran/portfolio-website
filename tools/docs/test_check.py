@@ -50,7 +50,7 @@ def fm(kind, title, depends=""):
 
 def index_for(paths):
     paths = ["glossary.md"] + sorted(paths)
-    body = "".join("- [%s](%s)\n" % (os.path.basename(p)[:-3], os.path.relpath(p, "docs")) for p in paths)
+    body = "".join("- [%s](%s)\n" % (os.path.basename(p)[:-3], os.path.relpath(p, "docs").replace(os.sep, "/")) for p in paths)
     return fm("index", "Index", ", ".join(paths)) + "This index gives the pages.\n\n" + body
 
 

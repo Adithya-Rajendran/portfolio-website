@@ -4,6 +4,14 @@ This file gives the rules for work in this repository.
 Only this file states these rules.
 Other files can link to a section of this file.
 
+## Site purpose
+
+Arcadia Station is the main project in this portfolio.
+Keep a direct path to the other projects, the posts and the work experience.
+
+Read the code to find how the site works.
+Do not use the documentation or the code comments for this check.
+
 ## Program work
 
 Read the program plan and your task card before you change a file.

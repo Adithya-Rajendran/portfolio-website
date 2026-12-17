@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
 import type { Rec } from './data.ts';
 import { humanDate, listing, portfolioJson, profileJson, versioned } from './data.ts';
 import { ContentError, Exit } from './errors.ts';
@@ -171,8 +171,9 @@ export function build(postsDir: string, out: string, projectsDir: string | null 
 }
 
 export function realpath(p: string): string {
-  const parts = (isAbsolute(p) ? p : join(process.cwd(), p)).split('/');
-  let cur = '/';
+  const absolute = isAbsolute(p) ? p : join(process.cwd(), p);
+  let cur = parse(absolute).root;
+  const parts = absolute.slice(cur.length).split(sep === '\\' ? /[\\/]/ : sep);
   for (const name of parts) {
     if (!name || name === '.') continue;
     if (name === '..') {

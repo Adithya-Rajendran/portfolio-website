@@ -35,7 +35,7 @@ const active = (page: Page): Promise<string> =>
     return tag + ':' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24);
   });
 
-const onThing = (page: Page): Promise<boolean> => page.evaluate((sel) => !!document.activeElement?.closest(sel), GROUP);
+const onThing = (page: Page): Promise<boolean> => page.evaluate((sel) => !!document.activeElement?.matches(sel), GROUP + ' button[data-pick]');
 
 async function tabTo(page: Page, test: () => boolean, max = 60): Promise<number> {
   let key = 'Tab';
@@ -78,7 +78,7 @@ async function docked(page: Page, id: string): Promise<void> {
   await page.keyboard.press('v');
   expect(await until(page, () => (window as any).__station.view.get() === 'close' && !(window as any).__station.picks.get().some((p: { id: string }) => (window as any).__station.rectOf(p.id) !== null), undefined, 90_000), `${id}: the close view shows no thing of the room`).toBe(true);
   expect(await oneStop(page), `${id}: with no thing on the screen the first thing holds the Tab stop ${JSON.stringify(await stops(page))}`).toBe(true);
-  const t = await tabTo(page, () => !!document.activeElement?.closest('[data-slot="scene-picks"]'), 60);
+  const t = await tabTo(page, () => !!document.activeElement?.matches('[data-slot="scene-picks"] button[data-pick]'), 60);
   expect(t, `${id}: Tab reaches a thing that is not on the screen`).toBeGreaterThanOrEqual(0);
   expect(await until(page, () => {
     const el = document.activeElement as HTMLElement, r = el.getBoundingClientRect(), s = getComputedStyle(el);
@@ -123,7 +123,7 @@ async function tour(page: Page, id: string): Promise<void> {
 async function things(page: Page, id: string): Promise<void> {
   expect(await oneStop(page), `${id}: one thing of the room holds the Tab stop ${JSON.stringify(await stops(page))}`).toBe(true);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  const t = await tabTo(page, () => !!document.activeElement?.closest('[data-slot="scene-picks"]'), 60);
+  const t = await tabTo(page, () => !!document.activeElement?.matches('[data-slot="scene-picks"] button[data-pick]'), 60);
   expect(t, `${id}: Tab reaches a thing of the room (${await active(page)}, ${JSON.stringify(await stops(page))})`).toBeGreaterThanOrEqual(0);
   const thing = await active(page);
   await page.keyboard.press('Tab');

@@ -68,6 +68,24 @@ for (const [slug, key] of exhibits) {
   });
 }
 
+test('the live station model lines up with the four rendered arrival views', () => {
+  const camera = new PerspectiveCamera();
+  const model = study('/portfolio/personal-website/', camera)!;
+  const span = Math.tan(MathUtils.degToRad(56.5 / 2)) * 16 / 9;
+  for (const [aspect, x, y, z, aim] of [
+    [16 / 9, 2.6627534, 12.3187620, 3.1765317, 2.6724296],
+    [1.56, 2.3365661, 13.1372137, 3.1720565, 2.6724296],
+    [1, 2.1583707, 13.5843321, 3.1696118, 2.8332453],
+    [390 / 844, 2.2107600, 13.4528796, 3.1703305, 2.8332453],
+  ]) {
+    camera.aspect = aspect;
+    camera.fov = Math.min(aspect <= .75 ? crane.fov : 96, MathUtils.radToDeg(2 * Math.atan(span / aspect)));
+    const { pos, tgt } = model.pose();
+    expect(pos.distanceTo(fromBlender([x, y, z]))).toBeLessThan(.000001);
+    expect(tgt.distanceTo(fromBlender([0, 19, aim]))).toBeLessThan(.000001);
+  }
+});
+
 test('portrait crane starts inside the bay, above the exhibits, and points down the aisle', () => {
   expect(crane.pos.toArray()).toEqual([0, 5.25, 6.35]);
   expect(crane.tgt.toArray()).toEqual([0, 1.25, -8.2]);

@@ -9,6 +9,7 @@ blender/textures_dl/night_full.jpg
 .env
 .env.*
 .dev.vars
+.dev.vars.*
 .wrangler/
 test-results/
 playwright-report/

@@ -116,6 +116,7 @@ export function land(room: string) {
 
 export function prepare(id: string, slug?: string): void {
   if (!Object.hasOwn(rooms, id) || (preview?.dataset.room === id && preview.dataset.model === slug)) return;
+  preview?.replaceChildren();
   preview = poster(id, slug);
 }
 

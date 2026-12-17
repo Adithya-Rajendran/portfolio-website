@@ -138,12 +138,40 @@ lathe('pad', [(0, 0.16), (3.0, 0.16), (3.0, 0.1), (2.86, 0.1), (2.86, 0)], 'plat
 lathe('pad_led', [(2.88, 0.085), (2.97, 0.085), (2.97, 0.095), (2.88, 0.095)], em='stair', segs=128, M=MPD)
 lathe('pad_ring', [(2.5, 0.16), (2.66, 0.16), (2.66, 0.163), (2.5, 0.163)], 'hazard_y', 'center', segs=128, M=MPD)
 lathe('pad_floor_ring', [(3.6, 0.0), (3.7, 0.0), (3.7, 0.003), (3.6, 0.003)], 'hazard_y', 'center', segs=128, M=MPD)
-for a in range(3):
-    ang = math.radians(200 + a * 70); p = PAD + Vector((2.0 * math.cos(ang), 2.0 * math.sin(ang), 0.16))
-    lathe(f'stand{a}', [(0, 1.15), (0.05, 1.15), (0.05, 0.05), (0.3, 0.03), (0.3, 0), (0, 0)], 'steel', 'center', segs=16, closed=False, M=T(p))
-    top = T(p + Vector((0, 0, 1.16)), (0.5, 0, ang + pi / 2))
-    if a == 1: a_exhibition_id(top, 4)
-    else: rbox(f'standtop{a}', (0.5, 0.36, 0.03), top, 'dark', 'center', bevel=0.008)
+
+def model_key(face, side):
+    rbox('key_frame', (.60, .256, .034), face, 'titanium', 'center', bevel=.01, seg=1)
+    rbox('key_enamel', (.574, .23, .014), face @ T((0, 0, .014)), 'graphite', 'center', bevel=.005, seg=1)
+    if side < 0:
+        text3d('scale', f'1 : {MAQUETTE_SCALE}', .134, face @ T((0, -.025, .026)), 'mark', 1.06, 0)
+        box('rule', -.20, .20, -.078, -.071, .018, .026, em='ice', M=face)
+        for i in range(-4, 5):
+            x = i * .05
+            box('graduation', x - .004, x + .004, -.071, -.059 if i % 2 else -.045, .018, .026, em='ice', M=face)
+    else:
+        for rotor in LAB['spin']['rotors']:
+            d = rotor['sign']
+            dial = face @ T((-.134 * d, 0, .026))
+            tone = 'ice' if d > 0 else 'amber'
+            start = 1.12 if d > 0 else pi
+            lathe('direction', [(.091, 0), (.074, 0)], em=tone, segs=20, a0=start, a1=start + math.tau - 1.12,
+                  closed=False, keep_normals=True, M=dial)
+            prism('arrow', [(.054 * d, -.001), (.111 * d, -.001), (.082 * d, .048)], 'Y', -.001, .005,
+                  em=tone, M=dial @ T((0, 0, 0), (-pi / 2, 0, 0)))
+            text3d('rotor_id', rotor['id'], .104, dial @ T((0, -.036, 0)), 'mark', 1, 0)
+
+for a, side in enumerate((-1, 0, 1)):
+    ang = math.radians(270 + side * 66)
+    radius, height = (2.16, 1.16) if side else (2.25, .93)
+    foot = 2.46 - radius
+    p = PAD + Vector((radius * math.cos(ang), radius * math.sin(ang), .16))
+    lathe(f'stand{a}', [(0, height - .01), (.05, height - .01), (.05, .05), (foot, .03), (foot, 0), (0, 0)],
+          'steel', 'center', segs=16, closed=False, M=T(p))
+    top = p + Vector((0, 0, height))
+    if side:
+        model_key(T(top, (.935, 0, math.radians(side * 24))), side)
+    else:
+        a_exhibition_id(T(top, (.5, 0, 0)), 4)
 spot('key_sat', (3.0, BY - 4.2, 7.0), SAT, 2650, 42)
 spot('key_sat2', (-3.4, BY - 3.6, 7.0), SAT, 1430, 46)
 spot('rim_sat', (-3.2, BY + 2.6, 7.0), SAT, 3200, 42, color=(0.6, 0.82, 1.0))

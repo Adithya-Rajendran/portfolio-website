@@ -67,6 +67,11 @@ test('the catalogue marker tracks the screen, accepts a press and retrieves the 
     await expect(label).toHaveCSS('cursor', 'pointer');
     await p.mouse.move(profile.width - 6, profile.height / 2, { steps: 3 });
     chk('C', await until(p, () => !window.__lobby.display.state().lock, null, 30000), 'the pointer lock clears when the pointer leaves');
+    await sleep(1000);
+    const target = await markerCenter(label);
+    await p.mouse.move(target.x, target.y, { steps: 18 });
+    await sleep(350);
+    expect(await label.evaluate((el, at) => el.contains(document.elementFromPoint(at.x, at.y)), target)).toBe(true);
   }
   await pressMarker(label, phone);
   chk('C', await showingCatalogue(), 'the label opens and names the catalogue');
