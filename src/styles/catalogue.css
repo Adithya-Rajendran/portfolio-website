@@ -158,7 +158,9 @@
   color: white;
   box-shadow: none;
 }
-#ways.list.chosen [data-option][aria-current]::after { transform: rotate(225deg); border-color: var(--cy); right: 6px; }
+#ways.list.chosen [data-option][aria-current]::after { transform: rotate(-45deg); border-color: var(--cy); right: 6px; }
+#ways.list.chosen [data-option][aria-current]:is(:hover, :focus-visible) { color: var(--cy); }
+#ways.list.chosen [data-option][aria-current]:is(:hover, :focus-visible)::after { translate: 0 -2px; }
 #ways.list.chosen .delivery { grid-column: 1; min-height: 0; margin: 1px 0 7px 3px; font-size: .73rem; }
 #ways.list.chosen #enter { grid-row: 1 / 3; grid-column: 2; }
 @media (width <= 520px) {

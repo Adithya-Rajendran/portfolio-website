@@ -28,7 +28,13 @@ test("drone: the Library's drone brings a volume, changes it and docks", async (
   const t0 = await now();
   for (const s of [1.0, 2.0]) await p.waitForFunction(async ([t0, s]) => window.__modules.kit.uTime.value - t0 >= s, [t0, s], { timeout: 90000, polling: 100 });
   await delivered(1); console.log('Presented 02', ((await now()) - t0).toFixed(2), 's of the station', await p.evaluate(() => window.__volumeState()));
-  await p.click('#ways [data-option="3"]'); await delivered(3); console.log('Replaced with 04', await p.evaluate(() => window.__volumeState()));
+  const selected = p.locator('#ways.chosen [data-option="1"][aria-current]');
+  await expect(selected).toBeVisible();
+  await selected.click();
+  const replacement = p.locator('#ways [data-option="3"]');
+  await expect(replacement).toBeVisible();
+  await replacement.click();
+  await delivered(3); console.log('Replaced with 04', await p.evaluate(() => window.__volumeState()));
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => { const s = window.__volumeState(); return s.count === 0 && s.dockError < 0.006 && document.querySelector('#inspectbar').hidden; }, null, { timeout: 90000 });
   console.log('Back at cradle', await p.evaluate(() => window.__volumeState()));

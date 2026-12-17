@@ -125,7 +125,7 @@
 #hud.projecting { background: linear-gradient(180deg, #010914a6, transparent 82px); }
 @media (prefers-reduced-motion: no-preference) {
   .hologram { animation: projection-rise .48s var(--rise) both; }
-  .holo-light[data-edge=base]::after { animation: projection-pulse 4.2s ease-in-out infinite alternate; }
+  .holo-light[data-edge=base]::after { animation: projection-pulse 1.2s ease-in-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hologram :is(button, a, [role=option]) { transition: none; }
@@ -135,7 +135,4 @@
   42% { opacity: .96; }
   to { opacity: 1; translate: 0 0; scale: 1; }
 }
-@keyframes projection-pulse {
-  from { opacity: .68; }
-  to { opacity: 1; }
-}
+@keyframes projection-pulse { 50% { opacity: .68; } }
