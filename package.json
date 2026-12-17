@@ -9,6 +9,8 @@
     "pages": "vite build --mode pages && node node_modules/.cache/pages/cli.js",
     "preview": "vite preview",
     "test:e2e": "node tests/e2e/run.mjs",
+    "qa:360": "node tools/qa360/run.mjs",
+    "test:360": "node --test tools/qa360/checks.test.mjs",
     "typecheck": "node tools/ci/ratchet.mjs typecheck",
     "lint": "node tools/ci/ratchet.mjs lint",
     "test": "vitest run",

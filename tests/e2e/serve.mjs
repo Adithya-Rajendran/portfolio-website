@@ -73,7 +73,7 @@ function missing(req, res) {
   } else res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
 }
 
-createServer((req, res) => {
+export const server = createServer((req, res) => {
   let url;
   let path;
   try {
@@ -138,5 +138,6 @@ createServer((req, res) => {
   });
   createReadStream(target).pipe(res);
 }).listen(port, '127.0.0.1', () => {
-  console.error(`serving ${siteDir}${assetsDir && assetsDir !== localAssetsDir ? ` (assets: ${assetsDir})` : ''} on 127.0.0.1:${port}`);
+  const { address, port } = server.address();
+  console.error(`serving ${siteDir}${assetsDir && assetsDir !== localAssetsDir ? ` (assets: ${assetsDir})` : ''} on ${address}:${port}`);
 });

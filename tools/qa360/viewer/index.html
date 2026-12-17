@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- Arcadia Station panoramas, scene films, snapshots and camera checks. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arcadia Station • Room review</title>
+<link rel="stylesheet" href="viewer.css">
+<link rel="icon" href="data:,">
+<script defer src="results.js"></script>
+<script defer src="viewer.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+  <symbol id="i-pan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.6" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 5v6h6M4 10a8.5 8.5 0 1 1 1.6 8"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-sub" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M4 9c3-3 13-3 16 0s1 8-11 8m3-3-4 3 4 3M3 12h.1"/></symbol>
+</svg>
+<header class="mast wrap">
+  <a href="#viewer" class="brand"><svg><use href="#i-pan"/></svg>Arcadia Station</a>
+  <span class="mono issue">Room review</span>
+  <a class="report-link" id="tour" href="Arcadia-360.mp4" target="_blank" rel="noopener">Room tour <svg><use href="#i-open"/></svg></a>
+</header>
+<main class="wrap">
+  <section id="viewer" aria-label="Room viewer">
+    <div class="room-head">
+      <div class="room-name"><span id="deck" class="mono">A01</span><h1 id="name" aria-live="polite"></h1></div>
+      <div class="switch" role="group" aria-label="View">
+        <button id="pan" aria-pressed="true"><svg><use href="#i-pan"/></svg><span class="explore">Explore </span>360°</button>
+        <button id="play" aria-pressed="false"><svg><use href="#i-play"/></svg>Turn</button>
+        <button id="orbit" aria-pressed="false"><svg><use href="#i-turn"/></svg>Orbit</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div id="lens" tabindex="0" role="region" aria-label="Room panorama" aria-describedby="help"><div id="world"></div></div>
+      <video id="movie" hidden controls playsinline muted loop preload="none"></video>
+      <span id="busy" role="status">Loading panorama…</span>
+      <button id="prev" class="step" aria-label="Previous room" title="Previous room"><svg><use href="#i-left"/></svg></button>
+      <button id="next" class="step" aria-label="Next room" title="Next room"><svg><use href="#i-right"/></svg></button>
+      <div class="bearing" id="bearing" aria-hidden="true"><span class="dial"><i id="needle"></i></span><span id="degrees" class="mono">000°</span></div>
+    </div>
+    <div class="controls">
+      <p id="help">Drag to look around <span>or use the arrow keys</span></p>
+      <a id="film-link" class="inline" target="_blank" rel="noopener" hidden>Open MP4 <svg><use href="#i-open"/></svg></a>
+      <div class="tools">
+        <button id="rotate" aria-label="Auto rotation" aria-pressed="false" title="Toggle slow rotation"><svg><use href="#i-turn"/></svg></button>
+        <button id="minus" aria-label="Zoom out" title="Zoom out"><svg><use href="#i-sub"/></svg></button>
+        <button id="plus" aria-label="Zoom in" title="Zoom in"><svg><use href="#i-add"/></svg></button>
+        <button id="reset" aria-label="Return to the opening view" title="Reset view"><svg><use href="#i-reset"/></svg></button>
+        <button id="full" aria-label="Full screen" aria-pressed="false" title="Toggle full screen"><svg><use href="#i-full"/></svg></button>
+      </div>
+    </div>
+    <nav id="rooms" aria-label="Select a room"></nav>
+  </section>
+  <section class="detail" aria-labelledby="room-detail">
+    <div>
+      <div class="eyebrow mono">Camera checks</div>
+      <h2 id="room-detail">Capture details</h2>
+      <p id="description"></p>
+      <div class="downloads">
+        <a id="clip" class="inline" target="_blank" rel="noopener">Fixed turn <svg><use href="#i-open"/></svg></a>
+        <a id="orbit-clip" class="inline" target="_blank" rel="noopener">Camera orbit <svg><use href="#i-open"/></svg></a>
+      </div>
+    </div>
+    <dl id="numbers"></dl>
+  </section>
+  <nav id="stills" aria-label="Turn and orbit snapshots"></nav>
+  <footer><span>Arcadia Station</span><a class="inline" href="results.json" target="_blank" rel="noopener">Open results <svg><use href="#i-open"/></svg></a></footer>
+</main>
+</body>
+</html>
