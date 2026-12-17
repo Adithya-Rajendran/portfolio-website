@@ -1,5 +1,6 @@
 // The room directory, interactive object list and rendering controls.
 import type { JSX } from '@solidjs/web';
+import { closeOnBackdrop } from '../../tap.ts';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import { doorLabel, doorRoutes, roomCodes } from '../../content/locations.ts';
 import { getTextureQuality, setTextureQuality, type TextureQuality } from '../../engine/room/streaming.ts';
@@ -78,6 +79,10 @@ export function Directory(): JSX.Element {
     else page.enter(id);
   }
   createEffect(() => state.room().status, (s) => { if (s !== 'ready') close(); });
+  function connect(el: HTMLDialogElement) {
+    sheet = el;
+    closeOnBackdrop(el);
+  }
   onCleanup(close);
   onCleanup(audio.dispose);
 
@@ -102,8 +107,7 @@ export function Directory(): JSX.Element {
       <button type="button" class="configure" aria-label="Station settings" title="Station settings" aria-haspopup="dialog"
         aria-controls="directory" onClick={() => reveal('Settings')}>{icon('tune')}</button>
     </div>
-    <dialog id="directory" ref={(el) => { sheet = el; }} aria-labelledby="directory-title"
-      onClick={(e) => { if (e.target === sheet) close(); }}>
+    <dialog id="directory" ref={connect} aria-labelledby="directory-title">
       <div class="directory-content">
         <div class="directory-heading">
           <div>

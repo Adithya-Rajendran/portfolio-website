@@ -11,8 +11,14 @@ export interface Hit {
   hit: THREE.Intersection;
 }
 
-export function pickHit(picks: Pick[], camera: THREE.Camera, x: number, y: number, W: number, H: number): Hit | null {
+export function pickHit(picks: Pick[], camera: THREE.Camera, x: number, y: number, W: number, H: number, focus?: Pick | null): Hit | null {
   aimRay(ray, camera, x, y, W, H);
+  const target = focus?.enterTarget?.();
+  if (target?.visible) {
+    const pick = focus?.enter?.();
+    const hit = pick && ray.intersectObject(target, true)[0];
+    if (pick && hit) return { pick, hit };
+  }
   const live = picks.filter((p) => !p.live || p.live()), of = (h: THREE.Intersection) => live.find((p) => p.mesh === h.object)!;
   const hits = ray.intersectObjects(live.map((p) => p.mesh), false), hit = hits.find((h) => of(h).reads) ?? hits[0];
   return hit ? { pick: of(hit), hit } : null;

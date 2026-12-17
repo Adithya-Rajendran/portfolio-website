@@ -145,7 +145,7 @@ export function drawings() {
   });
 
   const pointers = new Map<number, { x: number; y: number }>();
-  let dragged = false;
+  let dragged = false, onPaper = false;
   const centre = () => {
     const [a, b] = [...pointers.values()];
     const box = frame.getBoundingClientRect();
@@ -157,8 +157,10 @@ export function drawings() {
   frame.style.touchAction = 'none';
   frame.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    if (!pointers.size) dragged = false;
-    else dragged = true;
+    if (!pointers.size) {
+      dragged = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+      onPaper = event.target === paper;
+    } else dragged = true;
     frame.setPointerCapture(event.pointerId);
     point(event);
   });
@@ -177,7 +179,13 @@ export function drawings() {
     if (!pointers.has(event.pointerId)) return;
     if (event.type === 'pointerup' && !dragged && pointers.size === 1) {
       const { x, y } = centre();
-      size(level > 1 ? 1 : 3, x, y);
+      const start = pointers.get(event.pointerId)!;
+      const dx = event.clientX - start.x, dy = event.clientY - start.y;
+      if (Math.hypot(dx, dy) < 4 && x < frame.clientWidth && y < frame.clientHeight) {
+        const end = document.elementFromPoint(event.clientX, event.clientY);
+        if (onPaper && end === paper) size(level > 1 ? 1 : 3, x, y);
+        else if (!onPaper && end === frame) modal.close();
+      }
     }
     pointers.delete(event.pointerId);
     if (!pointers.size) frame.removeAttribute('data-moving');

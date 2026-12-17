@@ -114,6 +114,10 @@ test('the reading table opens one catalogue with every available article and req
   rp.terminal!.onFocus!(true);
   rp.terminal!.options![1][1]();
   expect(drone.fetch).toHaveBeenLastCalledWith(1);
+  expect(rp.terminal!.enterTarget!()).toBeNull();
+  drone.bring(1);
+  expect(rp.terminal!.enterTarget!()).toBe(drone.book());
+  expect(rp.terminal!.enter!()).toBe(rp.reading);
   rp.terminal!.onFocus!(false);
   expect(drone.fetch).toHaveBeenLastCalledWith(null);
 });

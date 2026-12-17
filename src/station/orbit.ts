@@ -3,6 +3,7 @@ import {
   ACESFilmicToneMapping, Box3, MathUtils, Mesh, PerspectiveCamera, Raycaster, Scene, Spherical, Vector2, Vector3, WebGLRenderer,
   type Object3D, type Material,
 } from 'three';
+import { onTap } from '../tap.ts';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -284,20 +285,15 @@ export async function orbit(modal: HTMLDialogElement, assembly: HTMLSelectElemen
     event.preventDefault();
   }, { signal });
 
-  let pointer: Vector2 | undefined;
-  canvas.addEventListener('pointerdown', (event) => {
-    pointer = event.isPrimary && event.button === 0 ? new Vector2(event.clientX, event.clientY) : undefined;
-  }, { signal });
-  canvas.addEventListener('pointerup', (event) => {
-    if (!pointer || Math.hypot(pointer.x - event.clientX, pointer.y - event.clientY) > 5) return;
+  onTap(canvas, (event) => {
     const rect = canvas.getBoundingClientRect();
-    pointer.set((pointer.x - rect.left) * 2 / rect.width - 1, 1 - (pointer.y - rect.top) * 2 / rect.height);
+    const pointer = new Vector2((event.clientX - rect.left) * 2 / rect.width - 1, 1 - (event.clientY - rect.top) * 2 / rect.height);
     const pick = new Raycaster();
     pick.setFromCamera(pointer, camera);
     const hit = pick.intersectObjects(scene.children, true)[0];
     if (hit) select(hit.object.userData.assembly as string);
-    pointer = undefined;
-  }, { signal });
+    else modal.close();
+  }, signal);
 
   document.addEventListener('visibilitychange', () => {
     heldPointer = undefined;

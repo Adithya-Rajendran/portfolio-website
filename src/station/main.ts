@@ -1,11 +1,32 @@
 // The station controls, calculations and on-demand exterior model.
 import { navigation, photographs, readingTools } from '../content/reader.js';
+import { onTap } from '../tap.ts';
 import { drawings } from './drawings.ts';
 import type { Assumptions } from './figures.ts';
 import { assessment, balances, fixed, metrics, rotation, signed } from './figures.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => el<HTMLInputElement>(id);
+
+function returnToRoom() {
+  if (!document.referrer) return;
+  const from = new URL(document.referrer);
+  if (from.origin !== location.origin || from.searchParams.get('view') === 'read') return;
+  if (!['/', '/portfolio/', '/portfolio/personal-website/'].includes(from.pathname)) return;
+  const guide = el('guide');
+  guide.dataset.return = '';
+  onTap(document.body, (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || !target.matches('body, #guide, .approach, .orbit-picture, .orbit-picture img, .mission, .specs')) return;
+    const { left, right } = el('transfer').getBoundingClientRect();
+    if (event.clientX >= left && event.clientX < right) return;
+    if (target === document.body) {
+      const bounds = guide.getBoundingClientRect();
+      if (event.clientY < bounds.top || event.clientY >= bounds.bottom) return;
+    }
+    location.assign(from.href);
+  });
+}
 
 function instruments() {
   const systems = el('systems');
@@ -82,6 +103,9 @@ function inspection() {
   };
   open.hidden = false;
   close.addEventListener('click', () => modal.close());
+  onTap(modal, (event) => {
+    if (event.target === modal || (!modal.hasAttribute('data-ready') && event.target === el('model'))) modal.close();
+  });
   modal.addEventListener('close', () => {
     if (modal.open) return;
     controller?.abort();
@@ -127,6 +151,7 @@ function inspection() {
 }
 
 navigation();
+returnToRoom();
 photographs();
 readingTools();
 instruments();

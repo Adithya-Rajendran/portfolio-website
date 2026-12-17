@@ -1,5 +1,6 @@
 // Project experiments, the instrument camera controls and the model annotations.
 import { Dynamic, type JSX } from '@solidjs/web';
+import { closeOnBackdrop } from '../../tap.ts';
 import { createEffect, createMemo, createSignal, flush, For, onCleanup, Show } from 'solid-js';
 import type { ExhibitCamera, OverlayPoints, WheelDrive } from '../../engine/types.ts';
 import { displays, intervals } from '../../engine/room/displays.ts';
@@ -104,10 +105,14 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
     setOpened(false);
     setMarks([]);
   }
+  function connect(el: HTMLDialogElement) {
+    panel = el;
+    closeOnBackdrop(el, '.instrument-body');
+  }
   onCleanup(finish);
   return <>
     <StudyButton model={props.model} start={start} />
-    <dialog id="experiment" ref={(el) => { panel = el; }} aria-labelledby="study-title" data-model={props.model}
+    <dialog id="experiment" ref={connect} aria-labelledby="study-title" data-model={props.model}
       onClose={() => { if (!panel.open) finish(); }} onCancel={(e) => { e.preventDefault(); finish(); }}>
       <TrialHeader title={instrument().title} close={finish} />
       <div class="instrument-body">

@@ -1,4 +1,4 @@
-// A narrow-field Cycles render replaces the corresponding window rays once the telescope focuses.
+// Telescope view, aperture, magnification and pointer tracking.
 import * as THREE from 'three';
 import type { TexUniform } from './textures.ts';
 import type { RoomOptions } from './info.ts';
@@ -71,6 +71,11 @@ export function createEyepiece(sky: TexUniform, version: number, { view, pointer
       }, undefined, () => { request?.dispose(); request = undefined; });
     }
   }
+  const radius = () => Math.min(size.x * .475, size.y * .369);
+  function contains(x: number, y: number) {
+    const r = radius(), offset = THREE.MathUtils.clamp((size.x / size.y - 1.3) * .04, -.018, .04);
+    return Math.hypot(x - size.x / 2, y - size.y / 2 + r * offset) <= r;
+  }
   function update(t: number) {
     if (!active) {
       if (mesh.visible) {
@@ -82,8 +87,7 @@ export function createEyepiece(sky: TexUniform, version: number, { view, pointer
     size.set(...view());
     const cursor = pointer();
     if (cursor && power > 1) {
-      const radius = Math.min(size.x * .475, size.y * .369);
-      const limit = (d: number) => THREE.MathUtils.clamp(d / radius, -1, 1);
+      const limit = (d: number) => THREE.MathUtils.clamp(d / radius(), -1, 1);
       target.set(.291 * limit(cursor[0] - size.x / 2), .272 * limit(size.y / 2 - cursor[1]));
     }
     else target.set(0, 0);
@@ -95,5 +99,5 @@ export function createEyepiece(sky: TexUniform, version: number, { view, pointer
     angle.value = still ? power : THREE.MathUtils.damp(angle.value, power, 8, Math.max(0, t - last));
     last = t;
   }
-  return { mesh, iris, observe, update, dispose() { closed = true; request?.dispose(); field.value = null; } };
+  return { mesh, iris, contains, observe, update, dispose() { closed = true; request?.dispose(); field.value = null; } };
 }

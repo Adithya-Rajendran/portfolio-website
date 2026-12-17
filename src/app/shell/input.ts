@@ -1,8 +1,7 @@
 // The input of the visitor for the Station: the pointer, a tap, the tilt of a phone, the window size, a hidden page, and the turn of the route map.
 import type { Station, TurnApi } from '../../engine/types.ts';
 import { reducedMotion } from '../../engine/kit/motion.ts';
-
-const CLICK = 6;
+import { onTap, TAP_SLOP } from '../../tap.ts';
 
 export interface Input {
   size(): void;
@@ -10,7 +9,6 @@ export interface Input {
 }
 
 export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { tap(): boolean; plain(): boolean }): Input {
-  let downAt: [number, number] | null = null;
   let hand: { id: number; x: number; y: number; on: boolean; held: boolean; a0: number; per: number; trail: Array<[number, number]> } | null = null;
   let swept = false;
   const still = reducedMotion();
@@ -40,7 +38,7 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
       if (!e.buttons || !turnable(turn)) return letGo(e);
       const dx = e.clientX - hand.x, dy = e.clientY - hand.y;
       if (!hand.on) {
-        if (Math.hypot(dx, dy) <= CLICK) return;
+        if (Math.hypot(dx, dy) <= TAP_SLOP) return;
         if (Math.abs(dx) < Math.abs(dy) * TURN.SLOPE) return letGo(e);
         hand.on = swept = true;
         const a = turn.angle();
@@ -94,7 +92,7 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
     if (!e.buttons || !can.tap()) return endOrbit();
     const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
     if (!orbit.moved) {
-      if (Math.hypot(dx, dy) <= CLICK) return;
+      if (Math.hypot(dx, dy) <= TAP_SLOP) return;
       orbit.moved = true;
       try { canvas.setPointerCapture(e.pointerId); } catch {}
       canvas.classList.add('revolving');
@@ -108,7 +106,10 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
   }
   const size = () => station.resize(innerWidth, innerHeight, devicePixelRatio);
   addEventListener('resize', size);
-  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; if (!hand && !orbit) swept = false; station.pointerGone(); });
+  addEventListener('pointerdown', () => {
+    if (!hand && !orbit) swept = false;
+    station.pointerGone();
+  });
   addEventListener('pointerout', (e) => { if (!e.relatedTarget) station.pointerGone(); });
   addEventListener('blur', () => { endOrbit(); station.pointerGone(); });
   document.addEventListener('visibilitychange', () => { station.setHidden(document.hidden); });
@@ -120,10 +121,8 @@ export function wireInput(station: Station, canvas: HTMLCanvasElement, can: { ta
   addEventListener('deviceorientation', (e) => {
     if (e.gamma != null && e.beta != null && !hand?.on) station.tilt(e.gamma, e.beta);
   });
-  addEventListener('click', (e) => {
-    if (!can.tap() || !(e.target instanceof Element) || !e.target.isConnected || e.target.closest('#hud nav, dialog, #inspectbar, #reader, a, button')) return;
-    if (swept || (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > CLICK)) return;
-    station.tap(e.clientX, e.clientY);
+  onTap(canvas, (event) => {
+    if (can.tap() && !swept) station.tap(event.clientX, event.clientY);
   });
   return { size, turning };
 }

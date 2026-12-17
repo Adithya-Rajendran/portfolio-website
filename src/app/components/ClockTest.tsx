@@ -1,5 +1,6 @@
 // Controls for the two-view scene memory demonstration.
 import { Dynamic, type JSX } from '@solidjs/web';
+import { closeOnBackdrop } from '../../tap.ts';
 import { createSignal, flush, onCleanup, Show } from 'solid-js';
 import { TrialHeader } from './TrialHeader.tsx';
 import type { ClockEvidence } from './ClockEvidence.tsx';
@@ -84,13 +85,18 @@ export function ClockTest(): JSX.Element {
     station.observeClock?.(next, true);
     setReturning(next === 1);
   }
+  function dismiss() { if (reviewing()) camera(); else finish(); }
+  function connect(el: HTMLDialogElement) {
+    panel = el;
+    closeOnBackdrop(el);
+  }
   onCleanup(finish);
   const visible = () => (percent() ?? 0) > 0;
   return <>
     <StudyButton model="clock" start={start} />
-    <dialog id="clock-test" ref={(el) => { panel = el; }} aria-labelledby={reviewing() ? 'case-title' : 'clock-question'}
+    <dialog id="clock-test" ref={connect} aria-labelledby={reviewing() ? 'case-title' : 'clock-question'}
       aria-describedby={reviewing() ? undefined : 'clock-note'} data-review={reviewing() ? '' : undefined}
-      onClose={() => { if (!panel.open) finish(); }} onCancel={(e) => { e.preventDefault(); if (reviewing()) camera(); else finish(); }}>
+      onClose={() => { if (!panel.open) finish(); }} onCancel={(e) => { e.preventDefault(); dismiss(); }}>
       <TrialHeader title={reviewing() ? 'Object memory' : 'Simulation'} close={finish} />
       <div class="tracked" ref={(el) => { frame = el; }} aria-hidden="true" hidden data-found={visible() ? '' : undefined}>
         <i /><i /><i /><i />

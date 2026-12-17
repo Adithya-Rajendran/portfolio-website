@@ -1,5 +1,6 @@
 // Interactive targets on the room picture before the first live frame.
 import { anticipate } from './transit.ts';
+import { onTap } from '../tap.ts';
 import { destination, importance, sign, finding, result, markerLabel } from '../app/components/points.ts';
 import { doorLabel, doorRoutes, lobbyDoors, noteShortcuts, roomCodes, roomLink, studyShortcuts } from '../content/locations.ts';
 import { siteIndex } from '../content/load.js';
@@ -216,6 +217,9 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
   deck.append(nav, detail);
   if (selected) inspect(previewPoint(room, selected));
   const { signal } = controls;
+  onTap(detail, (event) => {
+    if (!deck.hasAttribute('data-reading') && event.target instanceof Element && !event.target.closest('.arrival-caption')) close();
+  }, signal);
   addEventListener('resize', draw, { signal });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented && !deck.hasAttribute('data-reading') && !detail.hidden) { e.preventDefault(); close(); }

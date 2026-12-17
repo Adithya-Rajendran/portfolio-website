@@ -7,6 +7,8 @@ body, h1, h2, h3, p, dl, dd, figure, ul, ol { margin: 0; padding: 0; }
 body { color: var(--fg); font: 400 clamp(16px, 1.18vw, 19px)/1.6 var(--text); text-rendering: optimizeLegibility; }
 body:has(dialog[open]) { overflow: hidden; }
 body > :is(main, footer) { width: var(--page); margin-inline: auto; }
+#guide[data-return] { cursor: pointer; }
+#guide[data-return] > * { cursor: auto; }
 [hidden] { display: none !important; }
 ::selection { background: #96ddf2; color: #001427; }
 :focus-visible { outline: 3px solid var(--cy); outline-offset: 4px; }

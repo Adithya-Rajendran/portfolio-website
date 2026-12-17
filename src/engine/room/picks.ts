@@ -157,6 +157,7 @@ function terminalPick(rp: RoomPicks, o: THREE.Mesh) {
       const at = B(deliver), k = THREE.MathUtils.clamp(camera.aspect / 1.1, 0.5, 1);
       return { pos: at.clone().lerp(B(terminal.pos), k), tgt: B(terminal.tgt).lerp(at.clone().setY(at.y - 0.3), 1 - k) };
     },
+    enterTarget: () => rp.book()?.sheet.parent ?? null,
     options: volumes.map((v, i): [string, () => void, string] => [v.title, () => rp.call(i), `${v.date}  ·  ${v.minutes} min`]), current: () => shelf?.selected ?? -1,
     left: () => rp.call(null), onFocus: (on, next) => on || next?.reads || rp.call(null) }, rp.book, words?.backToCatalogue));
   return true;

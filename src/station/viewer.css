@@ -12,7 +12,8 @@
 [data-step="-1"] svg { transform: rotate(180deg); }
 #reader-title { font: 500 16px/1 var(--mono); color: var(--cy); }
 .paper { overflow: auto; display: flex; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; background: #01060a;
-  scrollbar-color: #476784 #091622; cursor: zoom-in; }
+  scrollbar-color: #476784 #091622; cursor: pointer; }
+.paper:not([data-large]) img { cursor: zoom-in; }
 .paper:focus-visible { outline-offset: -2px; }
 .paper[data-large] { cursor: grab; }
 .paper[data-moving] { cursor: grabbing; }

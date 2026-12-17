@@ -213,6 +213,7 @@ export interface Pick {
   current?(): number;
   list?: boolean;
   enter?(): Pick | null;
+  enterTarget?(): THREE.Object3D | null;
   enterLabel?: string;
   onFocus?(on: boolean, next?: Pick | null): void;
   source?(): Source | null;
@@ -358,7 +359,7 @@ export interface Room {
   reader: RawReader | null;
   routeCard?(index: number): { image: HTMLCanvasElement; rect: Rect; label: string } | null;
   projectionCover?: THREE.IUniform<number>;
-  eyepiece?: { mesh: THREE.Mesh; iris: THREE.IUniform<number> } | null;
+  eyepiece?: { mesh: THREE.Mesh; iris: THREE.IUniform<number>; contains(x: number, y: number): boolean } | null;
   comms: RawContact | null;
   drone?: THREE.Object3D;
   terminal: Pick | null;

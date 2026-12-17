@@ -422,6 +422,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
 
   const CALM = num('calm', 0.15), LIFT = 0.12, clock = new THREE.Clock(), frames = new Set<(seconds: number) => void>();
   let drawn = 0, wasCalm = false, seen: Pick | null = null, uploadsSeen = 0, uploadLast = false, raf = 0, started = false;
+  const hitAt = (picks: Pick[], x: number, y: number) => pickHit(picks, crop ?? camera, x, y, W, H, focus.pick);
   const setCursor = (ph: ReturnType<typeof pickHit>) => {
     const c = !ph ? '' : ph.pick === focus.pick && ph.pick.cursor ? ph.pick.cursor(ph.hit.uv!) : 'pointer';
     if (canvas.style.cursor !== c) canvas.style.cursor = c;
@@ -566,7 +567,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       if (tier === 0 && !TIER_PINNED) probe = firstFrame(gl);
     }
     if (room.eyepiece?.iris.value) { over = null; setCursor(null); }
-    else if (!pointer) over = null; else if (aim || t - aimed > 0.15) { const ph = pickHit(room.picks, crop ?? camera, pointer.x, pointer.y, W, H); over = ph?.pick ?? null; aim = false; aimed = t; setCursor(ph); }
+    else if (!pointer) over = null; else if (aim || t - aimed > 0.15) { const ph = hitAt(room.picks, pointer.x, pointer.y); over = ph?.pick ?? null; aim = false; aimed = t; setCursor(ph); }
     if (room.turn?.byHand()) hintTurnDone.set(true);
     picks.poll(); focused.poll(); gliding.poll(); view$.poll(); reader.poll(); contact.poll();
     pointed.set(over ? idOf(over) : null);
@@ -690,7 +691,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
       pointer = type !== 'touch' && how.scene ? { x, y } : null; aim = true; onScene = pointer || (room?.eyepiece?.iris.value && how.scene) ? [x, y] : null;
       const at = how.at ?? performance.now();
       if (room && !room.eyepiece?.iris.value && active && at - hovered > 60) {
-        hovered = at; setCursor(pickHit(room.picks, crop ?? camera, x, y, W, H));
+        hovered = at; setCursor(hitAt(room.picks, x, y));
       }
     },
     pointerGone() { pointer = null; onScene = null; },
@@ -709,8 +710,13 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     orbit(dx, dy) { steering(420); if (!busy && !leaving) focus.pick?.inspection?.move(dx, dy); },
     tilt(gamma, beta) { if (!still) mouse.set(THREE.MathUtils.clamp(gamma / 30, -1, 1), THREE.MathUtils.clamp((beta - 45) / 30, -1, 1)); },
     tap(x, y) {
-      if (!room || busy || room.eyepiece?.iris.value) return;
-      const ph = pickHit(room.picks, crop ?? camera, x, y, W, H), pick = ph?.pick ?? null;
+      if (!room || busy || leaving) return;
+      if (focus.pick?.reads) { back(); return; }
+      if (room.eyepiece?.iris.value) {
+        if (!room.eyepiece.contains(x, y)) back();
+        return;
+      }
+      const ph = hitAt(room.picks, x, y), pick = ph?.pick ?? null;
       if (ph && ph.pick === focus.pick && ph.pick.click) { const href = ph.pick.click(ph.hit.uv!); if (href) host.onLink(href); return; }
       if (pick?.surface === 'model' && pick === focus.pick && focus.f >= 1) {
         if (!pick.inspection) {
@@ -721,7 +727,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         if (reading) setFocus(reading);
         return;
       }
-      if (!pick && focus.pick?.steady) return;
+      if (!pick) { back(); return; }
       const marked = room.id === 'lobby' && host.labels?.();
       visit(pick, marked ? doorDestination(pick?.door?.stops?.map(([, id]) => id)) : undefined);
     },
