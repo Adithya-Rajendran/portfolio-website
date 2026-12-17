@@ -100,6 +100,13 @@ test('a paper tap zooms and a margin tap closes the drawing without changing she
   await expect(viewer).toBeHidden();
   await expect(page).toHaveURL('/station/#ar-202');
   await expect(page.locator('#draft')).toHaveAttribute('src', /ar-202\.svg$/);
+  await expect(page.locator('#preview')).toBeFocused();
+  const enlarge = page.getByRole('button', { name: 'Enlarge', exact: true });
+  await enlarge.click();
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(enlarge).toBeFocused();
 });
 
 test('dragging empty space rotates the exterior and a tap there closes it', async ({ page, profile }) => {

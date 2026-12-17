@@ -1,5 +1,6 @@
 // Drawing selection, deep links and the zoomable A2 sheet viewer.
 import { replaceLocation } from '../app/routes/history.ts';
+import { onTap, openDialog } from '../tap.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -11,7 +12,8 @@ export function drawings() {
   const print = el<HTMLAnchorElement>('print-sheet');
   const pdf = el<HTMLAnchorElement>('drawing-pdf');
   const modal = el<HTMLDialogElement>('reader');
-  el('expand').hidden = typeof modal.showModal !== 'function';
+  const expand = el('expand');
+  expand.hidden = typeof modal.showModal !== 'function';
   const paper = el<HTMLImageElement>('paper');
   const frame = paper.parentElement!;
   let selected = 1, level = 1;
@@ -119,13 +121,16 @@ export function drawings() {
 
   if (typeof modal.showModal !== 'function') return;
   preview.setAttribute('aria-haspopup', 'dialog');
-  el('expand').addEventListener('click', () => preview.click());
+  function enlarge(source: HTMLElement) {
+    openDialog(modal, source);
+    current();
+    frame.focus();
+  }
+  expand.addEventListener('click', () => enlarge(expand));
   preview.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
     event.preventDefault();
-    modal.showModal();
-    current();
-    frame.focus();
+    enlarge(preview);
   });
   modal.querySelector('.close')!.addEventListener('click', () => modal.close());
   el('fit').addEventListener('click', () => size(1));
@@ -182,9 +187,7 @@ export function drawings() {
       const start = pointers.get(event.pointerId)!;
       const dx = event.clientX - start.x, dy = event.clientY - start.y;
       if (Math.hypot(dx, dy) < 4 && x < frame.clientWidth && y < frame.clientHeight) {
-        const end = document.elementFromPoint(event.clientX, event.clientY);
-        if (onPaper && end === paper) size(level > 1 ? 1 : 3, x, y);
-        else if (!onPaper && end === frame) modal.close();
+        if (onPaper && document.elementFromPoint(event.clientX, event.clientY) === paper) size(level > 1 ? 1 : 3, x, y);
       }
     }
     pointers.delete(event.pointerId);
@@ -193,6 +196,9 @@ export function drawings() {
   frame.addEventListener('pointerup', release);
   frame.addEventListener('pointercancel', release);
   frame.addEventListener('lostpointercapture', release);
+  onTap(frame, (event) => {
+    if (!dragged && event.target === frame && document.elementFromPoint(event.clientX, event.clientY) === frame) modal.close();
+  });
   frame.addEventListener('wheel', (event) => {
     if (event.metaKey || event.ctrlKey) return;
     event.preventDefault();

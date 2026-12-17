@@ -10,6 +10,7 @@ const origin = process.env.ORIGIN || `http://127.0.0.1:${port}`;
 const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(ROOT, 'test-results');
 const reportDir = process.env.PLAYWRIGHT_HTML_REPORT || path.join(ROOT, 'playwright-report');
 
+const ENGINE_SPECS = /.*(holograms|interactions|keyboard|view)\.spec\.ts/;
 const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|keyboard|page|plaincheck|plainpage|view)\.spec\.ts/;
 
 export default defineConfig({
@@ -34,20 +35,20 @@ export default defineConfig({
   projects: [
     {
       name: 'smoke-firefox',
-      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      testMatch: ENGINE_SPECS,
       use: {
         browserName: 'firefox',
         launchOptions: process.env.FIREFOX_WEBGL === '1' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {},
-        viewport: { width: 960, height: 540 },
+        viewport: { width: 1280, height: 720 },
         headless: !process.env.DISPLAY,
       },
     },
     {
       name: 'smoke-webkit',
-      testMatch: /.*(keyboard|view)\.spec\.ts/,
+      testMatch: ENGINE_SPECS,
       use: {
         browserName: 'webkit',
-        viewport: { width: 960, height: 540 },
+        viewport: { width: 1280, height: 720 },
       },
     },
     {

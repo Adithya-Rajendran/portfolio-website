@@ -1,6 +1,6 @@
 // The station controls, calculations and on-demand exterior model.
 import { navigation, photographs, readingTools } from '../content/reader.js';
-import { onTap } from '../tap.ts';
+import { onTap, openDialog } from '../tap.ts';
 import { drawings } from './drawings.ts';
 import type { Assumptions } from './figures.ts';
 import { assessment, balances, fixed, metrics, rotation, signed } from './figures.ts';
@@ -127,7 +127,7 @@ function inspection() {
     el('part-detail').textContent = assembly.selectedOptions[0]!.dataset.story!;
     el('part-room').hidden = true;
     el<HTMLAnchorElement>('part-plan').href = '#drawings';
-    modal.showModal();
+    openDialog(modal, open);
     try {
       const [engine, bytes] = await Promise.all([
         import('./orbit.ts'),

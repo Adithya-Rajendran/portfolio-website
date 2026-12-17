@@ -1,6 +1,6 @@
 // Project experiments, the instrument camera controls and the model annotations.
 import { Dynamic, type JSX } from '@solidjs/web';
-import { closeOnBackdrop } from '../../tap.ts';
+import { closeOnBackdrop, openDialog } from '../../tap.ts';
 import { createEffect, createMemo, createSignal, flush, For, onCleanup, Show } from 'solid-js';
 import type { ExhibitCamera, OverlayPoints, WheelDrive } from '../../engine/types.ts';
 import { displays, intervals } from '../../engine/room/displays.ts';
@@ -67,7 +67,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
     setFold(drive.fold);
     fit();
   }
-  function start() {
+  function start(opener: HTMLButtonElement) {
     if (panel.open) return;
     model = displays[props.model];
     if (model.key === 'wheel') {
@@ -78,7 +78,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
     }
     setOpened(true);
     flush();
-    panel.showModal();
+    openDialog(panel, opener);
     panel.scrollTop = 0;
     fit();
     const resize = new ResizeObserver(fit);

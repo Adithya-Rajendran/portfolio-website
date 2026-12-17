@@ -231,5 +231,13 @@ test('the directory keeps key navigation and scrolling within the projection', a
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(opener).toBeFocused();
+  for (const name of ['Explore room', 'Station settings']) {
+    const button = page.getByRole('button', { name, exact: true });
+    if (profile.phone) await button.tap(); else await button.click();
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: 'Close directory' }).click();
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  }
   expect(errors).toEqual([]);
 });

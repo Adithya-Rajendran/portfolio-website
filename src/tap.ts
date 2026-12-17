@@ -1,4 +1,4 @@
-// Primary pointer taps without drags, pinch gestures or modified clicks.
+// Primary pointer taps, dialog launch controls and backdrop dismissal.
 export const TAP_SLOP = 6;
 
 export function onTap(element: HTMLElement, tap: (event: MouseEvent) => void, signal?: AbortSignal) {
@@ -18,6 +18,11 @@ export function onTap(element: HTMLElement, tap: (event: MouseEvent) => void, si
     start = undefined;
     if (valid && !event.defaultPrevented) tap(event);
   }, options);
+}
+
+export function openDialog(dialog: HTMLDialogElement, opener: HTMLElement) {
+  opener.focus({ preventScroll: true });
+  dialog.showModal();
 }
 
 export function closeOnBackdrop(dialog: HTMLDialogElement, background?: string) {

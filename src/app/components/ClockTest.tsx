@@ -1,6 +1,6 @@
 // Controls for the two-view scene memory demonstration.
 import { Dynamic, type JSX } from '@solidjs/web';
-import { closeOnBackdrop } from '../../tap.ts';
+import { closeOnBackdrop, openDialog } from '../../tap.ts';
 import { createSignal, flush, onCleanup, Show } from 'solid-js';
 import { TrialHeader } from './TrialHeader.tsx';
 import type { ClockEvidence } from './ClockEvidence.tsx';
@@ -36,7 +36,7 @@ export function ClockTest(): JSX.Element {
     range.setAttribute('aria-valuetext', range.value + '% along the arc, about ' + shot.percent + '% of the clock visible');
     setPercent(shot.percent);
   }
-  function start() {
+  function start(opener: HTMLButtonElement) {
     if (panel.open) return;
     last = null;
     frame.hidden = true;
@@ -47,7 +47,7 @@ export function ClockTest(): JSX.Element {
     setReviewing(false);
     station.observeClock?.(0);
     stop = station.onFrame(paint);
-    panel.showModal();
+    openDialog(panel, opener);
     paint();
     resume.focus({ preventScroll: true });
   }

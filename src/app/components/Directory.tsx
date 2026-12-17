@@ -1,6 +1,6 @@
 // The room directory, interactive object list and rendering controls.
 import type { JSX } from '@solidjs/web';
-import { closeOnBackdrop } from '../../tap.ts';
+import { closeOnBackdrop, openDialog } from '../../tap.ts';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import { doorLabel, doorRoutes, roomCodes } from '../../content/locations.ts';
 import { getTextureQuality, setTextureQuality, type TextureQuality } from '../../engine/room/streaming.ts';
@@ -61,11 +61,11 @@ export function Directory(): JSX.Element {
   const entries = Object.keys(roomCodes).filter((key) => Object.hasOwn(page.content.rooms, key));
   let sheet!: HTMLDialogElement, list!: HTMLDivElement;
   const close = () => { if (sheet?.open) sheet.close(); };
-  function reveal(next: Tab) {
+  function reveal(next: Tab, opener: HTMLButtonElement) {
     setTab(next);
     if (!sheet.open) {
       sheet.dataset.origin = next === 'All rooms' ? 'top' : 'bottom';
-      sheet.showModal();
+      openDialog(sheet, opener);
     }
     list.scrollTop = 0;
   }
@@ -91,11 +91,11 @@ export function Directory(): JSX.Element {
   onCleanup(audio.dispose);
 
   return <>
-    <button class="room-toggle" type="button" aria-haspopup="dialog" aria-controls="directory" onClick={() => reveal('All rooms')}>
+    <button class="room-toggle" type="button" aria-haspopup="dialog" aria-controls="directory" onClick={(e) => reveal('All rooms', e.currentTarget)}>
       {icon('rooms')} Rooms
     </button>
     <div class="instruments" role="group" aria-label="Explore the station">
-      <button class="open-points" type="button" aria-haspopup="dialog" aria-controls="directory" onClick={() => reveal('This room')}>
+      <button class="open-points" type="button" aria-haspopup="dialog" aria-controls="directory" onClick={(e) => reveal('This room', e.currentTarget)}>
         {icon('list')}<span>Explore room</span>
       </button>
       <button type="button" class="label-toggle" onClick={toggle} aria-label="Object labels"
@@ -109,7 +109,7 @@ export function Directory(): JSX.Element {
         </button>
       </Show>
       <button type="button" class="configure" aria-label="Station settings" title="Station settings" aria-haspopup="dialog"
-        aria-controls="directory" onClick={() => reveal('Settings')}>{icon('tune')}</button>
+        aria-controls="directory" onClick={(e) => reveal('Settings', e.currentTarget)}>{icon('tune')}</button>
     </div>
     <dialog id="directory" class="hologram" ref={connect} aria-labelledby="directory-title">
       <Hologram edge="frame" />
@@ -125,7 +125,7 @@ export function Directory(): JSX.Element {
         <div class="directory-tabs" role="group" aria-label="Directory sections" onKeyDown={(event) => navigateItems(event, list)}>
           <For each={tabs}>
             {(section) => <button type="button" aria-pressed={tab() === section ? 'true' : 'false'}
-              onClick={() => reveal(section)}>{section}</button>}
+              onClick={(e) => reveal(section, e.currentTarget)}>{section}</button>}
           </For>
         </div>
         <div class="directory-track holo-track">
