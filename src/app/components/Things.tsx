@@ -11,7 +11,7 @@ import { ScenePick, ScenePicks } from '../ui/ScenePicks.tsx';
 
 export const THINGS_LABEL = 'Room things';
 
-const COVERS = '#hud:not(.hidden) :is(.brand, nav, .room-toggle, .instruments, .hero > *, footer > *), #leave, #inspectbar:not([hidden])';
+const COVERS = '#hud:not(.hidden) :is(header, .instruments, .hero > *), #leave, #inspectbar:not([hidden])';
 
 export const covers = () => [...document.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
 

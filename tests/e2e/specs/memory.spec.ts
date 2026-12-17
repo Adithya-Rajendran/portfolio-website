@@ -1,7 +1,9 @@
 // End-to-end spec of memory across room changes: the heap, the DOM nodes and the GPU objects over six rounds of the six rooms
-import { viewPath } from '../helpers/browser.ts';
+import { chooseRoom, viewPath } from '../helpers/browser.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
+
+test.use({ trace: 'off' });
 
 const ROOMS = ['about', 'projects', 'experience', 'writing', 'comms'];
 const ROUNDS = 6;
@@ -34,7 +36,7 @@ const settled = (page: Page, id: string) =>
   );
 
 async function go(page: Page, id: string): Promise<void> {
-  await page.click(`#hud nav a[data-room="${id}"]`);
+  await chooseRoom(page, id);
   await settled(page, id);
 }
 

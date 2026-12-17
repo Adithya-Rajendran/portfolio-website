@@ -122,13 +122,16 @@ describe('ContactRegion', () => {
     await ready();
     frame();
     const field = document.querySelector<HTMLElement>('.comms-ink')!;
-    expect(field.firstElementChild).toBe(image);
+    expect(field.querySelector('canvas')).toBe(image);
+    expect(field.hidden).toBe(false);
+    expect(field.querySelector('button')?.getAttribute('aria-label')).toBe('Close contact');
     expect(field.style.width).toBe('360px');
     expect(image.width).toBe(1000);
-    expect(field.getAttribute('aria-hidden')).toBe('true');
+    expect(image.parentElement?.getAttribute('aria-hidden')).toBe('true');
     values.contact.set({ open: false, links: LINKS });
     await ready();
     expect(image.isConnected).toBe(false);
+    expect(field.hidden).toBe(true);
   });
 
   it('opened from the keyboard, gives the first link the focus, and gives it back to the opener when the field closes', async () => {

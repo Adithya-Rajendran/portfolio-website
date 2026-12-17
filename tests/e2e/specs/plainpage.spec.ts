@@ -348,10 +348,10 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
         const nav = page.getByRole('navigation', { name: 'Site' });
         const summary = nav.locator('summary');
-        if (phone) await summary.tap();
+        if (phone) await summary.tap(); else await summary.press('Enter');
         const paths = await nav.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href')).sort());
         expect(paths).toEqual([...Object.values(siteData.content.rooms).map((room) => room.path), '/station/'].sort());
-        if (phone) await summary.tap();
+        if (phone) await summary.tap(); else await summary.press('Enter');
         const links = page.locator('#page ol a');
         expect(await links.evaluateAll((nodes) => nodes.map((el) => el.getAttribute('href')))).toEqual(['/', '/portfolio/', '/blog/']);
         const recover = links.filter({ hasText: 'Projects' });

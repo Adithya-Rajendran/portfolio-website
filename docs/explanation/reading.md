@@ -21,7 +21,8 @@ A pick that gives a text to read has the function `source()`, and `ReadSource` i
 
 For each way, the reader goes through the states `closed`, `scanning` and `open`, in this sequence.
 The bar gives the control to read an article when its thing goes into focus.
-For the books in the Library, the reader also gives READ under the book.
+
+In the Library a marker shows on the open book. A click on either page or the button opens the current note.
 Then `picks.find(p => p.reads).live()` is true, and the page shows `ReadGlyph`.
 For a model or a pick with `surface: 'projection'`, the bar gives the control without a second button under the thing.
 For a model in focus in Fabrication or the Lounge, a second press on the model opens the article.

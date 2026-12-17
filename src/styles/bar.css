@@ -1,74 +1,84 @@
-/* Close-up captions, inspection controls, destinations and reading choices. */
-#inspectbar, #angles {
-  --base: max(env(safe-area-inset-bottom), clamp(18px, 4vh, 42px));
-  position: fixed; z-index: 3; bottom: var(--base);
-  color: var(--fg); font: 550 .95rem/1.28 var(--display);
-  display: flex; align-items: center; gap: 9px;
-}
+/* Inspection projection, model controls, room stops, destinations and reading actions. */
 #inspectbar {
+  --base: max(env(safe-area-inset-bottom) + 9px, clamp(14px, 3.1vh, 38px));
   --left: max(var(--edge), env(safe-area-inset-left));
-  --span: calc(100vw - var(--left) - max(var(--edge), env(safe-area-inset-right)));
-  flex-wrap: wrap; width: min(735px, var(--span)); left: var(--left); pointer-events: none;
+  --span: calc(100vw - var(--left) - var(--console-end));
+  position: fixed; z-index: 3; bottom: var(--base); left: var(--left);
+  color: var(--fg); font: 550 .95rem/1.28 var(--display);
 }
 #inspectbar[hidden] { display: none; }
-#inspectbar:not(.aside)::before {
-  content: ""; position: absolute; left: calc(-1 * var(--left)); bottom: calc(-1 * var(--base));
-  height: calc(100% + var(--base) + 92px); width: 100vw; z-index: -1;
-  background: linear-gradient(0deg, #010a14fa, #020d1ac4 48%, transparent);
+#inspectbar.detail {
+  --pad: clamp(10px, 1.1vw, 20px);
+  width: min(var(--span), clamp(380px, 31vw, 516px));
+  padding: var(--pad); gap: 8px; display: flex; align-items: center; flex-wrap: wrap;
+  container-type: inline-size;
+  background: var(--projection-glass), #03101c88;
 }
-#inspectbar .tools { display: flex; align-items: center; gap: 7px; }
+#inspectbar .tools { display: flex; align-items: center; gap: 0; }
 #inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]), #angles > button {
   font: inherit; color: var(--fg); text-decoration: none; cursor: pointer;
-  border: 1px solid #93c4e17a; border-radius: 5px; background: #071727eb;
-  min-width: 44px; min-height: 44px; padding: 8px 15px; pointer-events: auto;
+  border: 1px solid var(--filament); border-radius: 4px; background: #6bc9ff0b;
+  min-width: 44px; min-height: 44px; padding: 7px 14px; pointer-events: auto;
 }
-#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):hover, #angles > button:hover { color: var(--cy); border-color: var(--cy); background: #113448; }
-#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):focus-visible, #angles > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-#inspectbar #prev, #inspectbar #next { font-size: 26px; line-height: 1; padding: 1px 0 5px; }
-#inspectbar.aside :is(#prev, #next, .room-stop), #named:empty { display: none; }
-.room-stop { display: grid; gap: 4px; text-align: center; font: 500 11px/1 var(--display); color: var(--soft); }
-#count { min-width: 50px; font: 500 .8rem/1 var(--mono); color: #d7edf8; text-align: center; }
-#named { flex-basis: 100%; min-width: 0; color: white; text-shadow: 0 2px 8px #000, 0 0 12px #010814; }
+#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):hover, #angles > button:hover {
+  color: var(--cy); border-color: var(--cy); background: #113448;
+}
+#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):focus-visible, #angles > button:focus-visible {
+  outline: 2px solid white; outline-offset: -2px;
+}
+#inspectbar .tools button, #angles > button {
+  display: grid; place-items: center; padding: 0; color: var(--cy); border-color: transparent; background: transparent;
+}
+#inspectbar .tools #back {
+  margin-right: 6px; color: var(--fg); border-color: var(--filament); background: #07182766;
+}
+#inspectbar .tools #back:hover { background: #193f51; border-color: var(--cy); }
+@media (height > 500px) {
+  #inspectbar.detail .tools #back {
+    position: absolute; inset: max(2px, var(--pad) - 9px) max(2px, var(--pad) - 9px) auto auto;
+    width: 44px; height: 44px; padding: 0; margin: 0; border-color: transparent; background: transparent;
+  }
+  #inspectbar.detail .tools #back:hover { background: #6adeff1c; border-color: var(--filament); }
+  #inspectbar.detail #named { min-height: 41px; }
+  #inspectbar.detail:not(.route) #named > span { max-width: calc(100% - 40px); }
+  #inspectbar.detail.route #named, #inspectbar.detail #named:has(.field-study) { padding-right: 42px; }
+  #inspectbar.detail #named:has(.field-study) > span { max-width: none; }
+  #inspectbar .tools {
+    background: #5ed1f208; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--filament);
+  }
+}
+#named:empty { display: none; }
+.stop-label, .route #named > span { position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; }
+#count { display: block; min-width: 38px; font: 500 .8rem/1 var(--mono); color: var(--ink); text-align: center; }
+#named { flex-basis: 100%; min-width: 0; color: white; }
 #named > span {
-  display: block; max-width: 100%; font-size: clamp(22px, 2.4vw, 36px);
-  font-weight: 550; letter-spacing: -.042em; line-height: 1.12; text-wrap: balance;
+  display: block; max-width: 100%; font-size: clamp(20px, 1.65vw, 26px);
+  font-weight: 550; letter-spacing: -.032em; line-height: 1.15; text-wrap: balance;
 }
-#ways .magnification { display: flex; align-items: center; gap: 4px; }
-#ways .magnification button { min-width: 44px; padding-inline: 6px; font-variant-numeric: tabular-nums; }
-#ways .magnification [aria-pressed="true"] { background: var(--cy); color: #06151e; }
-#named small { display: block; margin: 6px 0 8px; color: #e6f4fd; font: 400 clamp(.95rem, 1.2vw, 1.1rem)/1.42 var(--text); }
-#named:has(.project-link) { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; }
-#named:has(.project-link) small { flex: 0 0 100%; margin-top: 2px; }
-#inspectbar #named .project-link {
-  display: inline-flex; align-items: center; color: var(--cy); font: 550 14px/1.2 var(--display);
-  padding: 5px 11px; border-color: #74deed88;
+.detail #named {
+  display: flex; align-items: center; flex-wrap: wrap; padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--filament); gap: 0 10px;
 }
+#named small {
+  display: block; flex: 1 0 100%; order: 1; color: #def1fc;
+  font: 400 clamp(.94rem, 1.1vw, 1.05rem)/1.45 var(--text); margin-top: 7px;
+}
+.route #named small { margin-top: 0; }
+#inspectbar #named :is(.project-link, .field-study) {
+  order: 2; display: inline-flex; align-items: center; color: var(--cy); font: 550 .93rem/1.2 var(--display);
+  padding: 4px 0; border-color: transparent; background: none; margin-bottom: -6px;
+}
+#inspectbar #named :is(.project-link, .field-study):hover { color: white; text-decoration: underline; text-underline-offset: 4px; }
 #named .project-link span {
-  display: inline-block; margin-right: 9px; padding-right: 9px; border-right: 1px solid #75c5d999; white-space: nowrap;
-  color: #e1f2fa; font: 500 11px/1.25 var(--mono); letter-spacing: .04em; text-transform: uppercase;
+  display: inline-block; margin-right: 9px; padding-right: 9px; border-right: 1px solid var(--filament); white-space: nowrap;
+  color: var(--soft); font: 500 .68rem/1.25 var(--mono); letter-spacing: .04em; text-transform: uppercase;
 }
-@media (max-width: 440px) {
-  #inspectbar #named .project-link { font-size: 13px; padding-inline: 8px; }
-  #named .project-link span { font-size: 10px; margin-right: 7px; padding-right: 7px; }
+#inspectbar #named .field-study { color: var(--am); margin-left: auto; margin-bottom: 0; }
+#angles {
+  display: flex; align-items: center; gap: 0; flex: 1 0 100%; justify-content: flex-end;
+  min-width: 0; font: inherit;
 }
-@media (max-height: 500px) { #inspectbar #named .project-link { display: none; } }
-#named:has(.field-study) { display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(9px, 3vw, 22px); }
-#named:has(.field-study) small { flex: 0 0 100%; margin-top: 3px; }
-#named:has(.field-study) > span { max-width: calc(100% - 157px); overflow-wrap: anywhere; }
-@media (max-width: 360px) {
-  #named:has(.field-study) > span { max-width: calc(100% - 132px); }
-}
-#inspectbar #named .field-study {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 650 14px/1.25 var(--display); padding: 8px 11px;
-  color: #291504; background: #ffbd82; border-color: #ffc996; text-shadow: none;
-}
-#inspectbar #named .field-study:is(:hover, :focus-visible) { background: #ffe1c6; border-color: white; }
-@media (max-width: 360px) {
-  #inspectbar #named .field-study { padding-inline: 7px; font-size: 13px; gap: 3px; }
-}
-#angles { right: max(var(--edge), env(safe-area-inset-right)); gap: 0; background: #081625df; border-radius: 6px; }
-#angles > span { font-size: .845rem; padding: 0 9px; pointer-events: none; }
-#angles > button { display: grid; place-items: center; padding: 0; color: var(--cy); background: transparent; border: 0; }
+#angles > span { font-size: .825rem; padding-inline: 4px; color: var(--ink); pointer-events: none; }
 #ways { display: contents; }
 #ways button:disabled { opacity: .58; cursor: default; }
 #ways #enter, #ways button[data-to], #ways button.stops {
@@ -76,7 +86,12 @@
 }
 #ways #enter:hover, #ways button[data-to]:hover, #ways button.stops:hover { background: #d0f6ff; }
 #ways #enter b { font-weight: 500; margin-left: 8px; }
-#ways a.plans { display: block; color: var(--cy); padding-block: 11px; text-transform: capitalize; }
+#ways a.plans { display: inline-flex; align-items: center; color: var(--cy); white-space: pre; text-transform: capitalize; }
+.detail #ways :is(#enter, button[data-to], button.stops) { flex: 1; white-space: nowrap; }
+.detail #ways .plans span, .detail #ways:has(.plans) #enter span { display: none; }
+#ways .magnification { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+#ways .magnification button { min-width: 44px; padding-inline: 6px; font-variant-numeric: tabular-nums; }
+#ways .magnification [aria-pressed="true"] { background: var(--cy); color: #06151e; }
 #ways .stops-wrap { display: contents; }
 #ways .stops-menu {
   margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 3px;
@@ -85,50 +100,62 @@
 #ways .stop { font-size: 14px; padding: 12px 18px; min-height: 44px; color: var(--fg); cursor: pointer; }
 #ways .stop:is([data-highlighted], :hover) { color: var(--cy); background: #10304a; }
 #ways .stop[data-disabled] { opacity: .5; cursor: default; }
-@media (max-width: 900px) {
-  #angles { bottom: auto; top: max(76px, calc(67px + env(safe-area-inset-top))); }
+@container (width < 370px) {
+  #angles > span { font-size: .77rem; padding-inline: 1px; }
+  #angles > button:is(.try-clock, .try-study) { font-size: .85rem; padding-inline: 9px; }
+  #inspectbar :where(.tools, #ways) :is(button, a.plans) { padding-inline: 7px; font-size: .86rem; }
+  #count { font-size: .73rem; min-width: 35px; }
+  #inspectbar .tools #back { margin-right: 0; }
+  #named small { font-size: .91rem; }
 }
-@media (max-width: 720px), (max-height: 500px) {
-  #inspectbar { gap: 7px; font-size: .875rem; --base: max(13px, env(safe-area-inset-bottom)); }
-  #inspectbar .tools { gap: 4px; }
-  #inspectbar :where(.tools, #ways) :is(button, a.plans) { padding-inline: 11px; }
-  #count { min-width: 42px; font-size: 11px; }
-  #named > span { font-size: clamp(20px, 5.3vw, 25px); }
-  #named small { margin: 4px 0 6px; font-size: .89rem; }
-  #angles { top: max(64px, calc(59px + env(safe-area-inset-top))); bottom: auto; }
-  #angles > span { font-size: .8rem; }
-  #ways:not(.list) :is(button[data-to], .stops) { flex: 1 0 auto; }
+@container (width < 345px) {
+  #angles > span, #ways:has(.plans) #enter b { display: none; }
+  #named > span { font-size: 1.15rem; }
+  #inspectbar #named :is(.project-link, .field-study) { font-size: .82rem; }
+  #inspectbar :where(#ways) :is(button, a.plans) { padding-inline: 6px; }
 }
-@media (max-width: 565px) {
-  #ways:has(.plans) #enter span, #ways .plans span { display: none; }
-  #ways:not(.list) #enter { flex: 1; white-space: nowrap; }
+@container (width < 323px) {
+  #ways:not(.list) #enter span, #count { display: none; }
 }
-@media (max-width: 440px) {
-  #ways:has(.plans) #enter b { display: none; }
-  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 9px; }
+@container (width < 281px) {
+  #inspectbar :where(#ways) :is(button, a.plans) { padding-inline: 4px; font-size: .81rem; }
+  #ways .magnification { gap: 0; }
+  #angles > button:is(.try-clock, .try-study) { font-size: .82rem; }
 }
-@media (max-width: 388px) {
-  #inspectbar { gap: 5px; }
-  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 6px; }
-  #count { min-width: 36px; }
+@media (width <= 820px) {
+  #inspectbar.detail { width: min(452px, var(--span)); font-size: .9rem; gap: 6px; }
+  #inspectbar.detail #named { padding-bottom: 7px; }
 }
-@media (max-width: 370px) {
-  #ways:not(.list) #enter span { display: none; }
+@media (width < 360px) {
+  #inspectbar.detail { gap: 3px; --pad: 6px; }
 }
-@media (max-width: 355px) {
-  .room-stop { display: none; }
+@media (height < 740px) and (width <= 495px) {
+  #inspectbar.detail:has(#angles) #named small { display: none; }
 }
-@media (max-width: 320px) {
-  #inspectbar { --edge: 8px; gap: 3px; }
-  #inspectbar .tools { gap: 3px; }
-  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 4px; font-size: 13px; }
+@media (height < 660px) {
+  #inspectbar.detail { --base: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
+  #inspectbar.detail #named { padding-block: 1px 4px; }
+  #named small { font-size: .865rem; line-height: 1.3; }
+  #inspectbar.detail:has(#angles) #named small { display: none; }
 }
-@media (max-height: 500px) {
-  #angles { display: flex; top: auto; bottom: var(--base); }
+@media (height <= 500px) {
+  #inspectbar.detail {
+    width: min(var(--span), 354px); --pad: 6px; font-size: .86rem; gap: 3px;
+  }
+  #inspectbar.detail #named > span { font-size: 1.05rem; }
+  #inspectbar.detail #named :is(.project-link, small), #inspectbar.route #named { display: none; }
   #angles > span { display: none; }
-  #named small { display: none; }
-  #named > span { font-size: 19px; }
 }
-@media (max-height: 500px) and (max-width: 708px) {
-  #angles { top: max(62px, env(safe-area-inset-top)); bottom: auto; }
+@media (height <= 480px) and (width > 535px) {
+  #inspectbar.detail:has(#angles) {
+    width: min(800px, var(--span)); gap: 0 5px; justify-content: flex-start;
+  }
+  #inspectbar.detail:has(#angles) #named { padding-bottom: 6px; margin-bottom: 3px; }
+  #inspectbar.detail #angles { order: 4; flex: 0 0 auto; margin-left: auto; }
+  #inspectbar.detail #angles :is(.try-study, .try-clock) { font-size: .81rem; padding-inline: 8px; margin: 0; }
+  #inspectbar.detail #ways #enter { flex: 0 0 auto; }
+}
+@media (height <= 480px) and (width < 670px) {
+  #inspectbar.detail:has(#angles) :is(#count, #enter b, #enter span) { display: none; }
+  #inspectbar.detail #ways :is(a.plans, button) { padding-inline: 5px; }
 }

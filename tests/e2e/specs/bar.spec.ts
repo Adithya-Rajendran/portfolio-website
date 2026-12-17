@@ -13,7 +13,7 @@ async function terminal(station: StationPage) {
   await station.page.evaluate(() => { const l = (window as any).__lobby; l.setFocus(l.picks.find((p: any) => p.options)); });
   const n = await station.page.evaluate(() => (window as any).__lobby.volumes().length);
   expect(await station.until((k) => document.querySelectorAll('#ways.list [role="listbox"] [data-option]').length === k, n, 30_000), 'the terminal lists its books in a list box').toBe(true);
-  await expect(station.page.locator('#named > span')).toHaveText('All field notes');
+  await expect(station.page.locator('#named > span')).toHaveText('Catalogue');
   await expect(station.page.locator('#ways').getByRole('status')).toHaveText('Choose a note for the drone to bring.');
   return n;
 }
@@ -78,11 +78,11 @@ test('the Library list: Up and Down move through the books, Enter calls one, a s
   await page.keyboard.press('Enter');
   expect(await station.until(() => (window as any).__lobby.reader.state() !== 'closed', undefined, 30_000), 'a second Enter reads the book').toBe(true);
   expect(await station.until(() => (window as any).__lobby.reader.state() === 'open', undefined, 60_000)).toBe(true);
-  await expect(page.locator('#back')).toHaveText('← All notes');
-  await expect(page.locator('#back')).toBeVisible();
+  await expect(page.locator('#back')).toBeHidden();
+  await expect(page.locator('#reader.open .reader-close')).toBeVisible();
   await page.keyboard.press('Escape');
   expect(await station.until(() => (window as any).__lobby.reader.state() === 'closed', undefined, 20_000), 'Escape closes the reading').toBe(true);
-  await expect(page.locator('#named > span')).toHaveText('All field notes');
+  await expect(page.locator('#named > span')).toHaveText('Catalogue');
   expect(await station.until(() => document.activeElement === document.querySelector('#ways [aria-current]'), undefined, 5_000), 'the focus comes back to the book it came from').toBe(true);
   expect(errors).toEqual([]);
 });
@@ -164,7 +164,7 @@ test('on a phone the Library list folds to the chosen book and opens again as a 
   await expect(page.locator('#reader.open article h1')).toBeVisible();
   await expect(page.locator('#back')).toBeHidden();
   await page.locator('.reader-close').tap();
-  await expect(page.locator('#named > span')).toHaveText('All field notes');
+  await expect(page.locator('#named > span')).toHaveText('Catalogue');
   await expect(page.locator('#ways.chosen [data-option][aria-current]')).toBeVisible();
   expect(await shown(), 'closing the reader restores the same book').toEqual(['0']);
   await page.locator('#ways [data-option][aria-current]').tap();
@@ -212,6 +212,8 @@ test('in the inspect state the page reads no layout in its frames', async ({ con
   expect(errors).toEqual([]);
 });
 
+type GlyphFrame = { above: number; below: number; gap: number; spine: number };
+
 async function watchGlyph(page: Page) {
   await page.evaluate(() => {
     const w = window as any, s = w.__station, THREE = w.__modules.THREE;
@@ -226,15 +228,22 @@ async function watchGlyph(page: Page) {
         l.camera.updateMatrixWorld(true);
         glyph.updateWorldMatrix(true, false);
         const g = glyph.geometry.parameters;
-        let bottom = -Infinity, left = Infinity, right = -Infinity;
+        let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
         for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
           const v = new THREE.Vector3((x * g.width) / 2, (y * g.height) / 2, 0).applyMatrix4(glyph.matrixWorld).project(l.camera);
           const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight;
-          bottom = Math.max(bottom, py); left = Math.min(left, px); right = Math.max(right, px);
+          top = Math.min(top, py); bottom = Math.max(bottom, py); left = Math.min(left, px); right = Math.max(right, px);
         }
-        const seen = [...document.querySelectorAll('#inspectbar button:not([hidden]), #inspectbar #named, #ways [data-option]')].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height && r.right > left && r.left < right);
-        const dom = seen.length ? Math.min(...seen.map((r) => r.top)) : Infinity;
-        if (right > c.left && left < c.right) w.__glyph.push({ bottom, top: c.top, dom });
+        if (right > c.left && left < c.right) {
+          const panel = document.getElementById('inspectbar')!.getBoundingClientRect();
+          const book = s.debug.room.terminal.enterTarget();
+          const mid = (top + bottom) / 2;
+          const spine = book && new THREE.Vector3(0, .026, 0).applyMatrix4(book.matrixWorld).project(l.camera);
+          const offset = spine ? Math.max(Math.abs((spine.x + 1) * innerWidth - left - right) / 12,
+            Math.abs((1 - spine.y) * innerHeight - 2 * mid) / (.14 * innerHeight)) : Infinity;
+          const gap = (bar: DOMRect) => Math.max(bar.top - Math.max(bottom, mid + 22), Math.min(top, mid - 22) - bar.bottom);
+          w.__glyph.push({ above: panel.top - bottom, below: top - panel.bottom, gap: Math.min(gap(c), gap(panel)), spine: offset });
+        }
       }
       requestAnimationFrame(tick);
     };
@@ -242,14 +251,15 @@ async function watchGlyph(page: Page) {
   });
 }
 
-const frames = (page: Page) => page.evaluate(() => (window as any).__glyph.splice(0) as Array<{ bottom: number; top: number; dom: number }>);
+const frames = (page: Page) => page.evaluate(() => (window as any).__glyph.splice(0) as GlyphFrame[]);
 
-function above(list: Array<{ bottom: number; top: number; dom: number }>, what: string) {
-  const under = list.filter((f) => f.bottom > f.top + 0.5 || f.bottom > f.dom + 0.5);
-  expect(under, `${what}: on each frame the READ glyph is above the bar (${list.length} frames)`).toEqual([]);
+function clearOfPanel(list: GlyphFrame[], what: string) {
+  expect(list.length, what + ' has visible frames').toBeGreaterThan(0);
+  expect(list.filter((frame) => frame.gap < -.5), what + ' keeps the marker and touch area clear of both panel bounds').toEqual([]);
+  return list.at(-1)!;
 }
 
-test('the READ glyph stays above the bar on each frame when READ shows, and when the phone list opens and folds', async ({ context }, testInfo) => {
+test('the delivered book marker clears the controls and stays on the spine as the catalogue opens and folds', async ({ context }, testInfo) => {
   test.skip(testInfo.project.name === 'reduced', 'the desktop and phone runs cover it');
   test.setTimeout(300_000);
   const phone = testInfo.project.name === 'phone';
@@ -264,21 +274,18 @@ test('the READ glyph stays above the bar on each frame when READ shows, and when
   expect(await station.until(() => { const q = (window as any).__lobby.picks.find((x: any) => x.reads); return !!q?.live() && q.mesh.parent.visible; }, undefined, 60_000), 'the READ glyph shows').toBe(true);
   expect(await station.camStill(), 'the camera settles').toBe(true);
   await sleep(800);
-  above(await frames(page), 'READ shows');
-  if (!phone) return;
-  const rest = async () => { await sleep(800); const list = await frames(page); return list.length ? list[list.length - 1] : null; };
-  const folded = await rest();
-  expect(folded, 'the glyph is over the bar of the folded list').not.toBeNull();
-  expect(Math.abs(folded!.top - folded!.bottom - 34), `the glyph rests 34 px above the folded list (${folded!.top - folded!.bottom})`).toBeLessThan(1.5);
-  await page.locator('#ways [data-option][aria-current]').tap();
-  const open = await page.evaluate(() => (window as any).__glyph.slice());
-  const opened = await rest();
-  above([...open, ...(opened ? [opened] : [])], 'the list opens');
-  expect(opened, 'the glyph is over the open list').not.toBeNull();
-  expect(Math.abs(opened!.top - opened!.bottom - 34), `the glyph rests 34 px above the open list (${opened!.top - opened!.bottom})`).toBeLessThan(1.5);
-  await page.locator('#ways [data-option][aria-current]').tap();
-  await sleep(800);
-  above(await frames(page), 'the list folds');
+  const initial = clearOfPanel(await frames(page), 'delivery');
+  expect(initial.above, 'the marker clears the folded list by at least 34 px').toBeGreaterThanOrEqual(33.5);
+  const current = page.locator('#ways [data-option][aria-current]');
+  for (const state of ['open', 'folded', 'open', 'folded']) {
+    if (phone) await current.tap(); else await current.click();
+    await expect(page.locator('#ways.chosen')).toHaveCount(state === 'folded' ? 1 : 0);
+    await sleep(660);
+    const samples = await frames(page);
+    const end = clearOfPanel(samples, state);
+    expect(samples.filter((frame) => frame.spine > 1), 'the marker stays within 6 px of the spine and 7% of screen height of the book center').toEqual([]);
+    expect(state === 'folded' ? end.above : end.below, state + ' leaves at least 34 px between the panel and marker').toBeGreaterThanOrEqual(33.5);
+  }
   expect(errors).toEqual([]);
 });
 

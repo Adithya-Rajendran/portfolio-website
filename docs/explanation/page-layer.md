@@ -53,17 +53,22 @@ The components receive the `Station` and the accessors from `StationContext`.
 
 ## The head-up display
 
-`Hud` in `src/app/components/Hud.tsx` draws `#hud` with the name of the station, the nav, the hero, the facts and the hint.
+`Hud` in `src/app/components/Hud.tsx` shows the name of the current room, the mark of the station and the room controls.
 `#hud` has the class `hidden` while a room loads, and the class `inspecting` while a thing is in focus.
 
-- `Nav` draws a link to each room. The link of the current room has the class `here` and `aria-current="page"`.
-- `Nav` also draws two buttons for the camera view: `WIDE` and the close view of the room. The button of the current view has `aria-pressed="true"`.
-- `Directory` draws the dialog `#directory` with a list of rooms, the picks of this room and controls for the view.
-- On a small screen, the button `Rooms` opens the dialog in place of the nav.
-- The dialog gives access to all picks, also when a pick is too small for a marker.
-- `Hero` draws the words of the room, the headline, the lines with live values and the button of the room.
-- `Facts` draws the facts of the room, and `Hint` draws the hint.
-- The components write text for the words of the rooms.
+- `Directory` gives the control for sound and the button `Rooms`.
+- `Rooms` opens the dialog `#directory` at `All rooms` on each size of screen.
+- `Nav` gives the links to the six rooms. The current link has the class `here` and `aria-current="page"`.
+- `This room` gives the picks of the room, also when a pick is too small for a marker.
+- `Facts` gives the live values, the hint and the source of the images in this tab.
+- `Settings` gives the camera views, the switch for the markers and the texture quality.
+- `Hero` gives the name and the type of work in the Atrium.
+- In the Library, the Lounge and Comms, the button of the room shows when the marker for that action does not show.
+
+`Hologram` gives the light and position of a panel.
+`HologramClose` gives its close button.
+`src/content/scroll.ts` controls the motion of a list and the buttons that move it.
+The list of notes on the first image uses the same controls as the list in the room.
 
 ## The room's things
 
@@ -97,20 +102,21 @@ If no pick has the keys or the focus, `Tab` goes to the first pick on the next v
 
 `src/app/components/Bar.tsx` draws the region `bar`: `#inspectbar`, and `#named` with the name of the pick in focus.
 The region loads the controls in `src/app/components/InspectBar.tsx` while the first room loads.
-The tour in Fabrication uses the numbers on the five exhibits, with the door to the Atrium at stop 6.
+The tour in Fabrication has five stops, one for each exhibit. A different marker gives the door to the Atrium.
+The reader and the contact links each have a close button. The bar does not show while either is open.
 
-- BACK, the two buttons of the tour and the count are a toolbar of UI SDK. The left and right arrow keys move between its buttons.
+- The close button, the two buttons of the tour and the count are a toolbar of UI SDK. The left and right arrow keys move between its buttons.
 - A door with one way has one button. A door with more stops has a menu of UI SDK in `src/app/components/Stops.tsx`, which loads only for that door.
 - The books of the Library terminal are a list box of UI SDK. The up and down arrow keys move between the books.
-- `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` on the current book opens it in the reader.
+- `Enter`, `Space` or a click on a book makes it the current book. A second `Enter` opens it in the reader. A click on either page of the open book has the same effect.
 - In a window of 720 px or less, the list shows only the current book. A click on that book opens the full list again, which moves up from the bar.
 - The status of [the Library](../reference/visitor-controls.md#the-library) and the button to read a note have one row after the list.
 - On large screens, the row keeps its height when the status and the button change, so the titles above it do not move.
 - The bar keeps `Enter` and the left and right arrow keys of the toolbar. `src/app/shell/keys.ts` does not receive these keys.
 - In an open menu, `Escape` and the left and right arrow keys close the menu and put the focus on its button. A second `Escape` goes back to the room. `Tab` closes the menu and moves the focus to the next button.
 - When the reader closes, the focus goes back to the bar. It goes to the current book, READ, the first book, the button of the hero or BACK, in that sequence.
-- When the bar shows, hides or changes, it gives the `Rect` that it covers to `setCovered('bar', rect)` of the `Station` at once. The engine keeps the READ glyph above that `Rect`, so the page does not measure the bar in each frame.
-- The `Rect` has the place of READ also when READ does not show, so the glyph does not move when READ shows. The bar measures the layout without the transform that moves the list up, so the `Rect` is correct while the list moves up.
+- When the bar changes, it gives its `Rect` to `setCovered('bar', rect)` of the `Station`.
+- The engine keeps the book marker clear of that area. It does not measure the bar in each frame.
 
 ## The reader region
 
@@ -119,7 +125,8 @@ For a path other than the first path, it also requests the article components an
 With `Save-Data`, the region waits for a request to open the article.
 The page keeps the frame out of view until the reader opens.
 
-The frame has the title, CLOSE, the contents, the article and a COPY button above each code block.
+The frame has a close button, the contents, the article and a COPY button above each code block.
+The title shows in the frame after the first heading moves out of view.
 A bar under the article shows the part of the article above the view.
 
 `articleFor()` in `src/app/reader/article.ts` gives the article for a path.
@@ -147,7 +154,8 @@ The first request for an article does not include this code.
 `src/app/contact/region.tsx` loads `src/app/contact/Contact.tsx` after a room with the links of Comms loads.
 That component makes `section#comms` with one HTML link for each link in the value `contact` of the `Station`.
 The engine draws the field of Comms and the image of each link, and each HTML link is on its image.
-The HTML links are not visible, so the field looks the same as before the page layer.
+
+The field shows the link names. The HTML links give the controls for the pointer and the keys.
 In each call of `onFrame`, each link moves to the `Rect` that `contactLinkRect` gives.
 Until the field is open and does not move, the links are out of the window and the section does not receive the pointer.
 

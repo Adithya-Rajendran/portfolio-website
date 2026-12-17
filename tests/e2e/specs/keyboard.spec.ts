@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const GROUP = '[data-slot="scene-picks"]';
-const ROOMS = ['lobby', 'about', 'projects', 'experience', 'writing', 'comms'];
+const ROOMS = ['lobby', 'projects', 'writing', 'about', 'experience', 'comms'];
 const SHORT = ['lobby', 'about', 'writing', 'comms'];
 const LITE = '?tier=1&scale=0.5';
 const FIREFOX = ['about', 'comms'];
@@ -63,8 +63,12 @@ const stops = (page: Page) =>
   page.evaluate((sel) => [...document.querySelectorAll<HTMLElement>(`${sel} button`)].map((b) => [b.dataset.pick, b.getAttribute('tabindex'), (window as any).__station.rectOf(b.dataset.pick) !== null]), GROUP);
 
 async function travel(page: Page, id: string): Promise<void> {
-  const n = await tabTo(page, () => !!document.activeElement?.matches('#hud nav a[data-room]'));
-  expect(n, `Tab reaches the room nav (${await active(page)})`).toBeGreaterThanOrEqual(0);
+  const n = await tabTo(page, () => !!document.activeElement?.matches('#hud .room-toggle'));
+  expect(n, 'Tab reaches Rooms').toBeGreaterThanOrEqual(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'All rooms' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#hud nav a[data-room]').first()).toBeFocused();
   for (let k = 0; k < 8 && (await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room)) !== id; k++) await page.keyboard.press('ArrowDown');
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.room), `Down moves through the nav to ${id}`).toBe(id);
   await page.keyboard.press('Enter');
@@ -182,8 +186,11 @@ async function contact(page: Page, context: BrowserContext): Promise<void> {
   const popups: Page[] = [];
   const opened = (p: Page) => popups.push(p);
   context.on('page', opened);
-  const n = await tabTo(page, () => !!document.activeElement?.matches('.hero .cta'), 40);
-  expect(n, `Contact: Tab reaches the room button (${await active(page)})`).toBeGreaterThanOrEqual(0);
+  const n = await tabTo(page, () => !!document.activeElement?.matches('.picks [data-pick]'), 40);
+  expect(n, 'Tab reaches the contact room objects').toBeGreaterThanOrEqual(0);
+  const marker = page.locator('.picks [data-pick]:has([data-kind=contact])');
+  if (!await marker.evaluate((el) => el === document.activeElement)) await page.keyboard.press('ArrowRight');
+  await expect(marker).toBeFocused();
   await page.keyboard.press('Enter');
   expect(await until(page, () => !(document.querySelector('#comms') as HTMLElement | null)?.inert && !!document.activeElement?.closest('#comms'), undefined, 20_000), `Contact: Enter opens the field and the first link has the keyboard (${await active(page)})`).toBe(true);
   const order = [await active(page)];
@@ -207,7 +214,7 @@ async function contact(page: Page, context: BrowserContext): Promise<void> {
   await page.bringToFront();
   await page.keyboard.press('Escape');
   expect(await until(page, () => (document.querySelector('#comms') as HTMLElement | null)?.inert === true, undefined, 20_000), 'Contact: Escape closes the field').toBe(true);
-  expect(await until(page, () => !!document.activeElement?.matches('.hero .cta'), undefined, 5_000), `Contact: focus returns to the room button (${await active(page)})`).toBe(true);
+  expect(await until(page, () => !!document.activeElement?.matches('.picks [data-pick]:has([data-kind=contact])'), undefined, 5_000), `Contact: focus returns to the room button (${await active(page)})`).toBe(true);
 }
 
 const paths = async (page: Page): Promise<Record<string, string>> =>

@@ -62,7 +62,13 @@ export function Bar(): JSX.Element {
   const panel = createMemo(() => projectionOf(state));
   const projection = () => panel() === 'station';
   const field = () => state.room().id === 'about' && selected()?.name === 'FIELD BOOK';
-  const related = () => selected()?.surface === 'model' ? projectLink(selected()?.path?.split('/')[2]) : undefined;
+  const related = () => {
+    const item = selected();
+    const link = item?.surface === 'model' ? projectLink(item.path?.split('/')[2]) : undefined;
+    return link?.url.startsWith('/blog/') ? link : undefined;
+  };
+  const contact = () => selected()?.kind === 'contact';
+  const detail = () => !!state.focused() && !state.focused()?.reads && !panel() && !contact();
   const followLink = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     if (readerPort.follow(event.currentTarget.getAttribute('href')!, event.currentTarget) !== false) event.preventDefault();
@@ -106,7 +112,9 @@ export function Bar(): JSX.Element {
     <>
       <Show when={state.room().id === 'experience' && selected()?.surface === 'projection'}><RouteCard /></Show>
       <Show when={projection()}><StationDirectory /></Show>
-      <div id="inspectbar" ref={(el) => { root = el; }} hidden={!state.focused()} class={{ aside: !!state.focused()?.aside, hologram: !!panel(), catalogue: panel() === 'catalogue', 'station-panel': projection() }}>
+      <div id="inspectbar" ref={(el) => { root = el; }} hidden={!state.focused() || !!state.focused()?.reads || contact()}
+        class={{ aside: !!state.focused()?.aside, hologram: !!panel() || detail(), detail: detail(), catalogue: panel() === 'catalogue', 'station-panel': projection(), route: selected()?.kind === 'station' }}>
+        <Show when={detail()}><Hologram edge="frame" /></Show>
         <Show when={panel() === 'catalogue'}><Hologram edge="base" anchor={.34} entries="[data-option]" /></Show>
         <Show when={projection()}><Hologram edge="right" /><StationFacts /></Show>
         <span id="named" aria-live="polite" title={title()}>
@@ -122,31 +130,31 @@ export function Bar(): JSX.Element {
             </Show>
             <Show when={related()}>{(item) => (
               <a class="project-link" href={item().url} onClick={followLink}>
-                <Show when={item().url.startsWith('/blog/')}><span>Field note</span></Show>
+                <span>Field note</span>
                 {item().short} →
               </a>
             )}</Show>
             <Show when={finding(selected())}>{(text) => <small>{text()}</small>}</Show>
           </Show>
         </span>
+        <Show when={state.focused()?.rotatable}>
+          <div id="angles" role="group" aria-label="Inspect model">
+            <Show when={experiment()} keyed>{(model) => <Experiment model={model} />}</Show>
+            <button type="button" aria-label="Rotate view left" onClick={() => station.orbit?.(-.38, 0)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M8 4 4 8l4 4M4 8h8a4 4 0 0 1 0 8H9" />
+              </svg>
+            </button>
+            <span>Drag to rotate</span>
+            <button type="button" aria-label="Rotate view right" onClick={() => station.orbit?.(.38, 0)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="m12 4 4 4-4 4m4-4H8a4 4 0 0 0 0 8h3" />
+              </svg>
+            </button>
+          </div>
+        </Show>
         {controls() ? <Dynamic component={controls()} root={() => root!} projection={projection()} /> : null}
       </div>
-      <Show when={state.focused()?.rotatable}>
-        <div id="angles" role="group" aria-label="Inspect model">
-          <Show when={experiment()} keyed>{(model) => <Experiment model={model} />}</Show>
-          <button type="button" aria-label="Rotate view left" onClick={() => station.orbit?.(-.38, 0)}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path d="M8 4 4 8l4 4M4 8h8a4 4 0 0 1 0 8H9" />
-            </svg>
-          </button>
-          <span>Drag to rotate</span>
-          <button type="button" aria-label="Rotate view right" onClick={() => station.orbit?.(.38, 0)}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
-              <path d="m12 4 4 4-4 4m4-4H8a4 4 0 0 0 0 8h3" />
-            </svg>
-          </button>
-        </div>
-      </Show>
     </>
   );
 }

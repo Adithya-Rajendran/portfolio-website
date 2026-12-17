@@ -134,9 +134,6 @@ function project(v: ProjectView): El {
 
 function portfolio(v: PortfolioView): El {
   const parts: El[] = [['  ', <h1 id={projectListAnchor}>Projects</h1>], ['  ', <p class="post-lede">{v.intro}</p>]];
-  if (v.resources?.length) parts.push(['  ', <nav class="project-resources" aria-label="From the projects">
-    {v.resources.map((link) => <a href={link.url}>{link.label} <span aria-hidden="true">→</span></a>)}
-  </nav>]);
   for (const g of v.groups) {
     const items = g.items.map((p) => ['    ', <li class={p.quiet ? 'quiet' : undefined}>
       <a href={'/portfolio/' + p.slug + '/'}>{p.title}</a>{' '}<p>{p.summary}</p>{'\n        '}
@@ -150,6 +147,9 @@ function portfolio(v: PortfolioView): El {
     </li>]);
     parts.push(['  ', <h2 id={g.id}>{g.title}</h2>], ['  ', nested((c) => <ol>{c}</ol>, '  ', items)]);
   }
+  if (v.resources?.length) parts.push(['  ', <nav class="project-resources" aria-label="From the projects">
+    {v.resources.map((link) => <a href={link.url}>{link.label} <span aria-hidden="true">→</span></a>)}
+  </nav>]);
   return nested((c) => <section class="post-list">{c}</section>, '', parts);
 }
 

@@ -1,4 +1,4 @@
-// The reader in the scene: the READ glyph, the frame panel, its beam and the ways it opens, and the place of the page's reader on the screen.
+// The book marker, scanning glyph, beam, projected reader and opening transitions.
 import * as THREE from 'three';
 import { GLOW, CY, V, VERT_UV, uTime } from './kit/index.ts';
 import { SANS, canvas2d, canvasTexture, spacing } from './kit/canvas.ts';
@@ -54,8 +54,9 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     return u.value;
   }
 
+  const uBook = { value: 0 };
   const uShow = { value: 0 }, uWord = { value: 0 }, uHover = { value: 0 }, uProgress = { value: 0 }, words = new Map<string, THREE.CanvasTexture>(), word = (w: string): THREE.CanvasTexture => { let t = words.get(w); if (!t) { t = glyphTex(w); words.set(w, t); } return t; }, tA = { value: word(text.read) }, tB = { value: word(text.scanning) };
-  const glyph = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), light(`uniform sampler2D tA, tB; uniform float uShow, uWord, uHover, uProgress; varying vec2 vUv;
+  const glyph = new THREE.Mesh(new THREE.PlaneGeometry(3, 1), light(`uniform sampler2D tA, tB; uniform float uShow, uWord, uHover, uProgress, uBook; varying vec2 vUv;
     void main(){
       float open = smoothstep(0.0, 1.0, uShow), w = abs(vUv.x - 0.5)*2.0;
       if (w > open) discard;
@@ -66,8 +67,17 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
       float lead = exp(-pow((open - w)*30.0, 2.0))*(1.0 - open);
       vec3 c = vec3(0.62, 0.93, 1.0)*(ink.r*(1.15 + 0.45*uHover) + bar*1.7 + lead*1.5)
              + ${CY}*(ink.g*(1.05 + 1.2*uHover) + ink.b*(0.24 + 0.56*uHover)*(1.0 - bar));
-      gl_FragColor = vec4(vec3(0.0022, 0.006, 0.0095)*plate + c, plate*0.88*open);
-    }`, { tA, tB, uShow, uWord, uHover, uProgress }, { ...VEIL, depthTest: false }));
+      vec4 label = vec4(vec3(0.0022, 0.006, 0.0095)*plate + c, plate*0.88*open);
+      float r = length(p - vec2(384.0, 128.0)) / (1.0 + 0.14*uHover);
+      float edge = max(fwidth(r), 1.0);
+      float ring = 1.0 - smoothstep(3.5, 3.5 + edge, abs(r - 51.0));
+      float dotLight = 1.0 - smoothstep(14.0, 14.0 + edge, r);
+      float halo = exp(-abs(r - 51.0)*0.055);
+      float fill = 1.0 - smoothstep(51.0, 53.0 + edge, r);
+      vec3 glow = ${CY} * (0.55*ring + dotLight + halo*0.28)*(1.0 + uHover);
+      vec4 marker = vec4(glow, 0.83*fill + halo*0.17)*open;
+      gl_FragColor = mix(label, marker, uBook*(1.0 - smoothstep(0.0, 0.45, uWord)));
+    }`, { tA, tB, uShow, uWord, uHover, uProgress, uBook }, { ...VEIL, depthTest: false }));
   glyph.name = 'ReadGlyph'; glyph.renderOrder = 20; glyph.frustumCulled = false; root.add(glyph);
   const hit = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ visible: false })); glyph.add(hit);
   const ray = new THREE.Raycaster();
@@ -172,6 +182,8 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
     const w = way, hold = w.ACT[0] + 0.72 * (w.ACT[1] - w.ACT[0]);
     if (state === 'scanning' && w.waits && !ready && !immediate && (t - t0) * rate > hold) t0 = t - hold / rate;
     const T = (t - t0) * rate;
+    const book = offeredBy?.enterTarget?.();
+    uBook.value = book ? 1 : 0;
     const prompt = on ? T < w.ACT[1] && !w.quiet?.() : offeredBy?.surface !== 'model' && offeredBy?.surface !== 'projection';
     ease(uShow, can && w.asks && prompt ? 1 : 0, 0.14);
     glyph.visible = uShow.value > 0.01 && !!laid;
@@ -181,19 +193,26 @@ export function createReader({ scene, camera, text, onShown, clearance, titleOf,
       const tan = tanHalf(camera.fov), fwd = camera.getWorldDirection(_b), up = _a.copy(UP).applyQuaternion(camera.quaternion);
       const [W, H] = view(), scanning = on && w === scan;
       if (scanning) _v.copy(camera.position).addScaledVector(fwd, .6).addScaledVector(up, -.431 * tan);
-      else anchor.localToWorld(_v.set(0, -0.5, 0));
+      else anchor.localToWorld(_v.set(0, book ? -0.14 : -0.5, 0));
       _c.copy(_v).sub(camera.position);
       const depth = Math.max(0.3, _c.dot(fwd)), m = 2 * depth * tan / H;
       const gw = (scanning ? Math.min(clamp(W * .52, 148, 244), H * .39) : clamp(W * 0.2, 104, 168)) * m, h = gw / 3;
-      const x = (_v.clone().project(camera).x * 0.5 + 0.5) * W, half = gw / m / 2 + 28, taken = clearance?.(x - half, x + half) ?? 0;
-      const low = _c.dot(up) - (scanning ? 0 : 14 * m + h / 2), floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
-      glyph.position.copy(_v).addScaledVector(up, Math.max(low, floor) - _c.dot(up)); glyph.quaternion.copy(camera.quaternion); glyph.scale.setScalar(gw / 3);
+      const marker = book && !scanning;
+      const projected = _b.copy(_v).project(camera);
+      const x = (projected.x * .5 + .5) * W, half = marker ? 24 : gw / m / 2 + 28;
+      const markerTop = marker ? (.5 - projected.y * .5) * H - Math.max(22, h / (2 * m)) : undefined;
+      const taken = clearance?.(x - half, x + half, markerTop) ?? 0;
+      const vertical = _c.dot(up), low = vertical - (scanning || book ? 0 : 14 * m + h / 2);
+      const floor = -depth * tan + (taken ? taken + 34 : 10) * m + h / 2;
+      glyph.position.copy(_v).addScaledVector(up, Math.max(low, floor) - vertical); glyph.quaternion.copy(camera.quaternion); glyph.scale.setScalar(h);
+      if (marker) hit.scale.set(44 * m / (h * 3.2), 44 * m / (h * 1.3), 1);
+      else hit.scale.setScalar(1);
     }
     const pointer = pointed();
     if (!(glyph.visible && pointer && state === 'closed')) over = false;
     else if (t - asked > 0.08 || t < asked) {
       const [W, H] = view(); asked = t; aimRay(ray, camera, pointer[0], pointer[1], W, H); glyph.updateMatrixWorld(true);
-      over = ray.intersectObject(hit, false).length > 0;
+      over = ray.intersectObject(hit, false).length > 0 || !!book?.visible && ray.intersectObject(book, true).length > 0;
     }
     uHover.value = still ? +over : clamp(uHover.value + (over ? dt : -dt) / 0.18, 0, 1);
     for (const x of Object.values(ways)) x.update({ on: on && x === w, T, t, dt });

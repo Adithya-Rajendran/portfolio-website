@@ -93,17 +93,18 @@ it('sounds a turn only on a drag or wheel action the scene accepts', () => {
 it('respects disabled actions and responds to clicks on nested controls', () => {
   const { station } = fakeStation();
   const root = document.createElement('div');
-  root.innerHTML = '<button class="try-clock"><span>Move</span></button><button aria-disabled="true" class="try-study"></button><button class="label-toggle"></button><div id="angles"><div id="experiment"><header><button>Back</button></header><section><button class="read-study">Read</button></section></div></div>';
+  root.innerHTML = '<button class="try-clock"><span>Move</span></button><button aria-disabled="true" class="try-study"></button><button class="room-toggle"></button><button class="label-toggle"></button><div id="angles"><div id="experiment"><header><button>Back</button></header><section><button class="read-study">Read</button></section></div></div>';
   document.body.append(root);
   const played: Cue[] = [];
   const stop = listen(station, name => played.push(name), document);
   try {
     root.querySelector('span')!.click();
     root.querySelector<HTMLButtonElement>('.try-study')!.click();
+    root.querySelector<HTMLButtonElement>('.room-toggle')!.click();
     root.querySelector<HTMLButtonElement>('.label-toggle')!.click();
     root.querySelector<HTMLButtonElement>('.read-study')!.click();
     root.querySelector<HTMLButtonElement>('header button')!.click();
-    expect(played).toEqual(['camera', 'switch', 'back']);
+    expect(played).toEqual(['camera', 'switch', 'switch', 'back']);
   } finally { stop(); root.remove(); }
 });
 

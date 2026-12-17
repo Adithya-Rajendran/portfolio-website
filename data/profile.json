@@ -2,7 +2,7 @@
   "name": "Adithya Rajendran",
   "headline": "Multidisciplinary engineer",
   "tagline": "I build private clouds and teach robots when to take a second look.",
-  "introduction": "I study robot perception at San José State University. I want robots to know when they need a second look. Before SJSU, I led private cloud deployments for customers at Canonical.",
+  "introduction": "I study robot perception at San José State University. Before SJSU, I led private cloud deployments for customers at Canonical.",
   "bio": "There’s a chess clock on the shelf in my camera experiment. In one set of photos, my detector missed it every time it was in view. If a robot had to find that clock, what should it do next?\n\nThat’s one of the questions I’m working on during my M.S. in Engineering at San José State University. I built a Raspberry Pi camera rig to study how a robot can use an earlier view of a room. I also test how much a detector’s score changes when I change the way I evaluate it.\n\nAt Canonical, I led private cloud deployments with OpenStack, Kubernetes and Ceph. When a deployment stalled, I had to trace the problem across applications, Linux and the network, then explain to the customer what we could test next.\n\nI started out in the Slug Security Club at UC Santa Cruz. I still keep a lab at home where I can take a cloud apart, reproduce a failure and put it back together.\n\nI’d like to build robots that can keep track of the spaces they share with people. Space exploration interests me for the same reason. How does a robot decide where to look when nobody can walk over and point out what it missed?",
   "work_summary": "I’m a multidisciplinary engineer working across infrastructure and intelligent robotics. I led private cloud deployments at Canonical. At San José State, I study how robots remember objects they can no longer see.",
   "location": "San José, California",
@@ -10,7 +10,7 @@
   "writing_description": "I write about robot perception, GPU memory and running a private cloud at home. Each field note starts with something I couldn’t explain.",
   "projects_intro": "I build perception software for robots and the infrastructure to test it. Try an experiment, then dig into the measurements behind it.",
   "contact_intro": "What are you working on?",
-  "contact_invitation": "I’d like to hear from teams working on robot perception, object memory or reliable ML systems. I’m looking for a summer 2027 internship and full-time work in 2028.",
+  "contact_invitation": "I’d like to hear from teams working on robot perception, object memory or reliable ML systems.",
   "focus_areas": [
     "Robotic perception",
     "Spatial memory",

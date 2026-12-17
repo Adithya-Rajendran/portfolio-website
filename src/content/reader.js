@@ -1,4 +1,5 @@
 // The compact site menu and the read-only portfolio bridge.
+import { navigateItems } from './navigation.ts';
 import { loadRooms } from './load.js';
 import { keepPageLink, resumePageLink } from './reading-place.ts';
 
@@ -51,7 +52,7 @@ export function navigation() {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
       menu.querySelector('summary')?.focus();
-    }
+    } else navigateItems(event);
   });
 }
 

@@ -54,8 +54,9 @@ The cue does not show in these conditions:
 
 `display.hint` is the general hint, with the fields `pointer` and `touch`.
 A room can have a hint for that room, for example `rooms.experience.hint = { pointer, touch, until: 'turn' }`.
-The hint of the room shows in place of the general hint until the visitor does what `until` names.
-For Navigation, the visitor must turn the map by hand.
+The tab `This room` gives the hint. The hint of the room shows until the visitor does what `until` names.
+
+In Navigation the hint also shows with the map until the visitor turns it by hand.
 The page keeps this fact until the page closes.
 After the visitor selects a thing for the first time, the general hint goes away.
 

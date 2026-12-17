@@ -2,7 +2,7 @@
 import type { Locator } from '@playwright/test';
 import { exhibits } from '../../../src/content/locations.ts';
 import { roomVersion } from '../../../src/flight/pictures.ts';
-import { expectClearTargets, pressMarker, swipe, viewPath } from '../helpers/browser.ts';
+import { labelContrast, openDirectory, expectClearTargets, pressMarker, swipe, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const long = { timeout: 120_000 };
@@ -32,8 +32,9 @@ test('project results lead into the field note, back to the model and on to stat
   await expect(link).toBeFocused(long);
   await page.locator('#back').click();
   await pressMarker(labels.filter({ hasText: 'Arcadia' }), profile.phone);
-  await expect(link).toHaveAttribute('href', '/station/', long);
-  await link.click();
+  const plans = page.locator('#inspectbar a[href="/station/"]');
+  await expect(plans).toHaveCount(1, long);
+  await plans.click();
   await expect(page).toHaveURL('/station/');
   await expect(page.locator('h1')).toHaveText(/Arcadia\s*Station/);
   await page.waitForLoadState('load');
@@ -46,10 +47,11 @@ test('project results lead into the field note, back to the model and on to stat
 });
 
 for (const slug of ['driving-detection-evaluation', 'robot-scene-memory']) {
-  test('one choice opens ' + slug + ' and exit preserves the figure before the first heading', async ({ page, profile }) => {
+  test('the room directory opens ' + slug + ' and exit preserves the figure before the first heading', async ({ page, profile }) => {
     const path = '/portfolio/' + slug + '/';
     await page.goto('/portfolio/');
-    const shortcuts = page.locator('#hud .study-links');
+    const menu = await openDirectory(page, 'This room', profile.phone);
+    const shortcuts = menu.locator('.study-links');
     const detection = shortcuts.getByRole('link', { name: 'Read detector study' });
     const pilot = shortcuts.getByRole('link', { name: 'Read robot pilot' });
     await expect(detection).toBeVisible(long);
@@ -186,6 +188,12 @@ async function rover({ panel, activate, phone }: Study) {
   const scores = panel.getByRole('status').locator('strong');
   const lead = panel.locator('.rover-target strong');
   await expect(multi).toBeFocused();
+  if (!phone) {
+    await multi.press('ArrowLeft');
+    await expect(single).toBeFocused();
+    await single.press('ArrowRight');
+    await expect(multi).toBeFocused();
+  }
   await expect(single).toHaveAttribute('aria-pressed', 'true');
   await expect(scores).toHaveText(['26.20 AP', '26.90 AP']);
   await annotations(panel, '.rover-target, .rover-target strong', 2);
@@ -423,6 +431,7 @@ test('the numbered tour runs each 3D experiment and links the result to the sele
       await activate(launch);
       await expect(panel).toHaveAccessibleName(title);
       await expect(panel).toHaveAttribute('data-model', model);
+      expect(await panel.locator('.trial-head p').evaluate(labelContrast)).toBeGreaterThanOrEqual(4.5);
       await expectClearTargets(panel.locator('button, select, input, a'));
       await run({ panel, activate, phone, still });
       await info.attach(model + ' result', { body: await page.screenshot(), contentType: 'image/png' });
@@ -443,6 +452,12 @@ test('the numbered tour runs each 3D experiment and links the result to the sele
         await expect(name).toHaveText(project.title);
         await activate(launch);
         await expect(panel.locator('.rover-target strong')).toHaveText('−0.70 AP', long);
+        const backdrop = panel.locator('.instrument-window');
+        const corner = { position: { x: 12, y: 12 } };
+        if (phone) await backdrop.tap(corner); else await backdrop.click(corner);
+        await expect(panel).toBeHidden();
+        await expect(launch).toBeFocused();
+        await activate(launch);
       }
       await activate(panel.getByRole('button', { name: 'Read project' }));
       await expect(panel).toBeHidden();

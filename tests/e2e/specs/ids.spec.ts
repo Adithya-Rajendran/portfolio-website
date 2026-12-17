@@ -1,5 +1,5 @@
 // End-to-end spec of the ids that the page adds at run time, against RUNTIME_IDS and the reserved prefixes of the page generator.
-import { viewPath } from '../helpers/browser.ts';
+import { openDirectory, viewPath } from '../helpers/browser.ts';
 import { readdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { RESERVED_PREFIXES, RUNTIME_IDS } from '../../../src/pages/site/ids.ts';
@@ -46,7 +46,7 @@ test.describe('runtime ids', () => {
     await visit(viewPath(`/blog/${post}/`), (p) => p.waitForFunction(() => (window as any).__lobby?.reader.state() === 'open', undefined, LONG));
     await visit(viewPath('/portfolio/'), async (p) => {
       await p.waitForFunction(() => window.__lobby?.ready() === 1 && !!document.querySelector('#loader.done'), undefined, LONG);
-      await p.locator('.open-points').click(LONG);
+      await openDirectory(p, 'This room');
       await expect(p.locator('#directory-title')).toBeVisible();
       await p.locator('#directory [data-object]').filter({ hasText: 'Object memory' }).first().click();
       await expect(p.locator('#angles .try-clock')).toBeVisible(LONG);
@@ -61,7 +61,7 @@ test.describe('runtime ids', () => {
     });
     await visit(viewPath('/experience/'), async (p) => {
       await p.waitForFunction(() => window.__lobby?.ready() === 1 && !!document.querySelector('#loader.done'), undefined, LONG);
-      await p.locator('.open-points').click(LONG);
+      await openDirectory(p, 'This room');
       await p.locator('#directory [data-object]').filter({ hasText: /Canonical/i }).click(LONG);
       await expect(p.locator('#route-card canvas')).toBeVisible(LONG);
       await expect(p.locator('#route-card')).toHaveAccessibleName(/Canonical/i);

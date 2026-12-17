@@ -12,8 +12,6 @@ export function drawings() {
   const print = el<HTMLAnchorElement>('print-sheet');
   const pdf = el<HTMLAnchorElement>('drawing-pdf');
   const modal = el<HTMLDialogElement>('reader');
-  const expand = el('expand');
-  expand.hidden = typeof modal.showModal !== 'function';
   const paper = el<HTMLImageElement>('paper');
   const frame = paper.parentElement!;
   let selected = 1, level = 1;
@@ -72,7 +70,7 @@ export function drawings() {
     if (url) replaceLocation('#ar-' + code);
     const box = register.getBoundingClientRect();
     const row = target.getBoundingClientRect();
-    if (row.top < box.top + 36 || row.bottom > box.bottom) {
+    if (row.top < box.top || row.bottom > box.bottom) {
       register.scrollTop += row.top - box.top - register.clientHeight * .42;
     }
     if (modal.open) current();
@@ -121,16 +119,12 @@ export function drawings() {
 
   if (typeof modal.showModal !== 'function') return;
   preview.setAttribute('aria-haspopup', 'dialog');
-  function enlarge(source: HTMLElement) {
-    openDialog(modal, source);
-    current();
-    frame.focus();
-  }
-  expand.addEventListener('click', () => enlarge(expand));
   preview.addEventListener('click', (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
     event.preventDefault();
-    enlarge(preview);
+    openDialog(modal, preview);
+    current();
+    frame.focus();
   });
   modal.querySelector('.close')!.addEventListener('click', () => modal.close());
   el('fit').addEventListener('click', () => size(1));

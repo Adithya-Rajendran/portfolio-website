@@ -2,6 +2,7 @@
 import { Dynamic, type JSX } from '@solidjs/web';
 import { closeOnBackdrop, openDialog } from '../../tap.ts';
 import { createSignal, flush, onCleanup, Show } from 'solid-js';
+import { Hologram } from './Hologram.tsx';
 import { TrialHeader } from './TrialHeader.tsx';
 import type { ClockEvidence } from './ClockEvidence.tsx';
 import type { ClockView } from '../../engine/types.ts';
@@ -102,7 +103,8 @@ export function ClockTest(): JSX.Element {
         <i /><i /><i /><i />
         <div>{visible() ? 'Clock' : 'Last seen'} <strong>≈{percent() ?? 0}% visible</strong></div>
       </div>
-      <section>
+      <section class="hologram instrument">
+        <Hologram edge="frame" />
         <div class="question">
           <h2 id="clock-question">Is the clock gone?</h2>
           <p role="status">{visible()

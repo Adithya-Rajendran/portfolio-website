@@ -1,4 +1,4 @@
-// The station pictures, entry button and published portfolio overview.
+// Station pictures, room identifiers and 3D entry controls.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './paths.ts';
@@ -6,7 +6,7 @@ import { profileLines } from '../../content/site.js';
 import type { Rec } from './data.ts';
 import type { View } from '../../app/components/article/types.ts';
 import type { El } from './article.tsx';
-import { exhibits, study } from '../../content/locations.ts';
+import { exhibits, roomCodes, study } from '../../content/locations.ts';
 import { previewOf } from './approach.tsx';
 import { pictures, roomVersion } from '../../flight/pictures.ts';
 
@@ -31,7 +31,7 @@ export function arrivalRoom(view: View): Room | null {
 
 export const picturePath = (room: Room, width: number) => '/arrival/' + room + '-' + width + '.webp' + roomVersion(room);
 const portrait = '(max-width: 519px) and (min-height: 501px)';
-const sizes = '(min-width: 550px) and (max-height: 540px) 46vw, (min-width: 880px) and (pointer: coarse) and (orientation: landscape) min(46vw, 516px), (max-width: 760px) 100vw, 760px';
+const sizes = '(min-width: 940px) min(72vw, 1200px), (min-width: 550px) and (max-height: 540px) 55vw, (max-width: 760px) 100vw, 760px';
 const sources = (room: Room, format: 'avif' | 'webp', widths = [640, 960, 1440]) =>
   widths.map((w) => '/arrival/' + room + '-' + w + '.' + format + roomVersion(room) + ' ' + w + 'w').join(', ');
 const narrow = [480, 800, 1080];
@@ -95,7 +95,7 @@ export function arrival(room: Room | null, project?: string): El {
         sizes={sizes} loading="lazy" fetchpriority="high" />
     </picture>
     <div class="arrival-controls">
-      <span class="arrival-location">{rooms[room][0]}</span>
+      <span class="arrival-location"><b>{roomCodes[room][0]}</b>{rooms[room][0]}</span>
       {enter}
     </div>
   </header>;

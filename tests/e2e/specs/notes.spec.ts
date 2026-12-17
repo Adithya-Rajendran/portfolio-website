@@ -47,8 +47,27 @@ test('the catalogue fills in on the first picture and opens a note without waiti
       }
       if (profile.still) await marker.press('Enter'); else await pressMarker(marker.locator('.point-name'), phone);
       await expect(detail.locator('.arrival-subject')).toHaveText('All notes');
-      await expect(detail.getByRole('link', { name: /Reading list/ })).toHaveAttribute('href', viewPath('/blog/', { view: 'read' }));
-      await expectClearTargets(detail.locator('.arrival-actions > *'));
+      await expect(detail.getByRole('link')).toHaveCount(siteData.posts.length);
+      const panel = detail.locator('.hologram');
+      await panel.evaluate(async (el) => { await Promise.all(el.getAnimations().map((a) => a.finished)); });
+      await expectClearTargets(back);
+      await expect(back).toBeFocused();
+      const up = detail.getByRole('button', { name: 'Scroll up' });
+      const down = detail.getByRole('button', { name: 'Scroll down' });
+      if (await list.evaluate((el) => el.scrollHeight > el.clientHeight)) {
+        await expectClearTargets(detail.locator('.holo-scroll button'));
+        await expect(up).toBeDisabled();
+        await down.click();
+        await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
+        await up.click();
+        await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(0);
+        await back.focus();
+      } else await expect(down).toBeHidden();
+      await page.keyboard.press('ArrowDown');
+      await expect(list.getByRole('link').first()).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(list.getByRole('link').last()).toBeFocused();
+      await page.keyboard.press('Home');
       await expect(back).toBeFocused();
       for (const [i, post] of siteData.posts.entries()) {
         const link = list.getByRole('link').nth(i);
@@ -59,10 +78,10 @@ test('the catalogue fills in on the first picture and opens a note without waiti
         await expect(link).toBeInViewport({ ratio: .96 });
         expect(await link.evaluate((el) => {
           const box = el.getBoundingClientRect();
-          const top = document.querySelector('#leave')!.getBoundingClientRect().bottom;
-          const bottom = document.querySelector('.arrival-actions')!.getBoundingClientRect().top;
+          const top = document.querySelector('.arrival-head')!.getBoundingClientRect().bottom;
+          const bottom = document.querySelector('.arrival-list')!.getBoundingClientRect().bottom + 1;
           const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-          return box.height >= 44 && box.top >= top && box.bottom <= bottom && el.contains(at) && el.scrollWidth <= el.clientWidth + 1;
+          return box.height >= 44 && box.top >= top - 1 && box.bottom <= bottom && el.contains(at) && el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
         }), post.title + ' at ' + width + ' × ' + height).toBe(true);
       }
       await info.attach('Catalogue at ' + width + ' × ' + height, { body: await page.screenshot(), contentType: 'image/png' });
@@ -81,4 +100,20 @@ test('the catalogue fills in on the first picture and opens a note without waiti
     await expect(page.locator('#loader')).toHaveClass(/done/, { timeout: 120_000 });
     await expect(page.locator('#reader.open h1')).toHaveText(note.title);
   } finally { model.resolve(); index.resolve(); }
+});
+
+test('the Library fallback links to the reading list when the index is unavailable', async ({ page }) => {
+  const model = Promise.withResolvers<void>();
+  await page.route('**/assets/writing/**', async (route) => { await model.promise; await route.continue().catch(() => {}); });
+  await page.route('**/blog/index.json', (route) => route.fulfill({ status: 503 }));
+  try {
+    await page.goto(viewPath('/blog/'), { waitUntil: 'domcontentloaded' });
+    await page.locator('#transit').getByRole('button', { name: 'All notes' }).press('Enter');
+    const list = page.getByRole('navigation', { name: 'Field notes' });
+    await expect(list.getByRole('link')).toHaveCount(1);
+    const link = list.getByRole('link', { name: /Open reading list/ });
+    await expect(link).toHaveAttribute('href', viewPath('/blog/', { view: 'read' }));
+    await link.press('Enter');
+    await expect(page.locator('#page .post-list li').first()).toBeVisible();
+  } finally { model.resolve(); }
 });

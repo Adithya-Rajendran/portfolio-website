@@ -1,6 +1,6 @@
 // Verify that moving the camera reveals the clock and keeps the associated project within reach.
 import type { Locator } from '@playwright/test';
-import { swipe, viewPath } from '../helpers/browser.ts';
+import { labelContrast, openDirectory, swipe, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const long = { timeout: 120_000 };
@@ -39,7 +39,7 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   await page.waitForFunction(() => window.__lobby?.ready() === 1 && !!document.querySelector('#loader.done'), undefined, long);
   const activate = (button: Locator) => profile.phone ? button.tap() : button.click();
   const snapshot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
-  await activate(page.locator('.open-points'));
+  await openDirectory(page, 'This room', profile.phone);
   await activate(page.locator('#directory [data-object]').filter({ hasText: 'Object memory' }));
   const find = page.getByRole('button', { name: 'Find the clock' });
   const panel = page.getByRole('dialog', { name: 'Is the clock gone?' });
@@ -69,17 +69,7 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   const reset = panel.getByRole('button', { name: /Reset view/ });
   if (!profile.phone) {
     await reset.hover();
-    const contrast = await reset.evaluate((button) => {
-      const luminance = (rgb: string) => {
-        const [r, g, b] = rgb.match(/[\d.]+/g)!.slice(0, 3).map((n) => {
-          const v = Number(n) / 255;
-          return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
-        });
-        return .2126 * r + .7152 * g + .0722 * b;
-      };
-      const css = getComputedStyle(button), foreground = luminance(css.color), background = luminance(css.backgroundColor);
-      return (Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05);
-    });
+    const contrast = await reset.evaluate(labelContrast);
     expect(contrast, 'reset label contrast under the pointer').toBeGreaterThanOrEqual(4.5);
   }
   await snapshot('Clock in view');
@@ -88,6 +78,12 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
   await activate(study.locator('.see-evidence'));
   await expect(study).toHaveAccessibleName('What did the detector miss?');
   await expect(study.locator('[data-study="photos"]')).toBeFocused();
+  if (!profile.phone) {
+    await page.keyboard.press('ArrowRight');
+    await expect(study.locator('[data-study="twin"]')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(study.locator('[data-study="photos"]')).toBeFocused();
+  }
   const photo = study.locator('.shelf-shot img');
   await expect(photo).toBeVisible();
   await expect(photo).toHaveAttribute('src', cover.img.src);

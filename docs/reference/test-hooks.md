@@ -44,7 +44,7 @@ The hooks for the rooms start only in the 3D view, for example `/?view=3d` for t
 
 ## Meshes of the reader
 
-- `ReadGlyph`: the READ glyph, which is the `mesh.parent` of the pick that has `reads`. Its uniforms are `uShow`, `uWord`, `uHover` and `uProgress`, with no `uTime`.
+- `ReadGlyph` is the `mesh.parent` of the pick that has `reads`. Its uniforms are `uShow`, `uWord`, `uHover`, `uProgress` and `uBook`. `uBook` gives the marker on the book.
 - `ReadFrame`: the reader panel.
 - `ReadBeam`: the beam, with the uniforms `uK` and `uFlow`.
 - `ReadAnchor`: an `Object3D` on the thing that the visitor reads.

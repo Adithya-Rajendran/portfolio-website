@@ -114,7 +114,9 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   const links = kept.map((k, i): Link => {
     const u = new URL(k[1], location.href);
     const host = u.origin === location.origin ? (u.pathname.match(/\.(\w+)$/)?.[1] ?? '').toUpperCase() : u.hostname.replace(/^www\./, '');
-    return { label: k[0], url: k[1], strong: i === 0, sub: i === 0 && text.writeNote ? `${text.writeNote} · ${host}` : host };
+    const handle = k[0] === 'GitHub' && u.pathname.match(/^\/([\w-]+)\/?$/)?.[1];
+    const sub = i === 0 && text.writeNote ? text.writeNote : handle ? '@' + handle : host;
+    return { label: k[0], url: k[1], strong: i === 0, sub };
   });
   const zones = new Map<number, Rect>();
   let hover: number | null = null, ring: number | null = null;
@@ -142,7 +144,7 @@ export function createComms({ scene, center, facing, text, view }: CommsOptions)
   }
   function header() {
     const { m } = L, right = W - m, y = T.top;
-    caps(text.title, m, y, T.kick, INK.cy); if (text.name) caps(text.name, right, y, T.kick, INK.soft, 'right');
+    caps(text.name || text.title, m, y, T.kick, INK.cy);
     const g = c.createLinearGradient(m, 0, right, 0); g.addColorStop(0, INK.line); g.addColorStop(1, 'rgba(150,215,255,0.12)'); c.fillStyle = g; c.fillRect(m, y + 28, right - m, 2);
     return y + 30;
   }

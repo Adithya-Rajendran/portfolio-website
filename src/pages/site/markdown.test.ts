@@ -161,13 +161,13 @@ describe('Site', () => {
   test('test_heading_ids_avoid_the_pages_ids', () => {
     const post = '---\ntitle: "Ids"\ndescription: "Headings named like parts of the page."\npublished: 2026-03-01\n---\n\n'
       + '## Reader\n\n## Step in\n\n## Stepin\n\n## Page\n\n## Reader\n\n## Hud\n\n## Brand\n\n## Back\n\n## Ways\n\n## UI SDK popover reset\n\n'
-      + '## Route card\n\n## Experiment\n\n## Study title\n\n## Case title\n';
+      + '## Route card\n\n## Experiment\n\n## Study title\n\n## Case title\n\n## Arrival notes\n\n## Room tab 0\n\n## Room panel 2\n';
     const o = freshOut();
     generate(['--posts', postsDir({ ids: post }), '--out', o]);
     const sections = JSON.parse(readFileSync(join(o, 'blog', 'index.json'), 'utf8')).posts.find((p: { slug: string }) => p.slug === 'ids').sections;
     expect(sections.map((x: { id: string }) => x.id)).toEqual([
       'reader-2', 'step-in', 'stepin-2', 'page-2', 'reader-3', 'hud-2', 'brand-2', 'back-2', 'ways-2', 'h-ui-sdk-popover-reset',
-      'route-card-2', 'experiment-2', 'study-title-2', 'case-title-2',
+      'route-card-2', 'experiment-2', 'study-title-2', 'case-title-2', 'arrival-notes-2', 'h-room-tab-0', 'h-room-panel-2',
     ]);
     const t = new Tree(readFileSync(join(o, 'blog', 'ids', 'index.html'), 'utf8'));
     expect(new Set(t.ids).size).toBe(t.ids.length);
@@ -177,6 +177,7 @@ describe('Site', () => {
     for (const js of walk(join(ROOT, 'src')).filter((f) => /\.(js|ts|tsx)$/.test(f) && !f.includes('.test.') && !f.startsWith(join(ROOT, 'src', 'pages', 'site')))) {
       const text = readFileSync(js, 'utf8');
       if (js.endsWith('.tsx')) for (const m of text.matchAll(/<\w+(?: [^>]*?)? id="([a-z-]+)"/g)) made.add(m[1]!);
+      for (const m of text.matchAll(/\.id = '([a-z-]+)'/g)) made.add(m[1]!);
       for (const m of text.matchAll(/(?:createElement|cloneNode)\([^)]*\), \{ id: '([^']+)'/g)) made.add(m[1]!);
       for (const m of text.matchAll(/`<\w+ id="([a-z-]+)"/g)) made.add(m[1]!);
     }

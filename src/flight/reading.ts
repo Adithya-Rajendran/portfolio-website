@@ -21,12 +21,17 @@ export async function startArticle(status: HTMLElement, path: string, follow: (a
   back.textContent = projects ? '← Project room' : '← Writing';
   const title = document.createElement('span');
   title.className = 'reader-title';
-  title.textContent = article.querySelector('h1')?.textContent ?? '';
+  const heading = article.querySelector('h1');
+  title.textContent = heading?.textContent ?? '';
+  title.setAttribute('aria-hidden', 'true');
   head.append(back, title);
   const scroll = document.createElement('div');
   scroll.className = 'reader-scroll';
   scroll.tabIndex = 0;
   scroll.append(article);
+  if (heading) scroll.addEventListener('scroll', () => {
+    section.toggleAttribute('data-past-title', scroll.scrollTop >= heading.offsetTop + heading.offsetHeight);
+  }, { passive: true });
   const rail = document.createElement('nav');
   rail.className = 'reader-rail';
   rail.setAttribute('aria-label', 'Contents');

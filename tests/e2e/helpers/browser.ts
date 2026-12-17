@@ -36,7 +36,7 @@ export async function expectClearTargets(points: Locator) {
       const r = boxes[i];
       const label = node.textContent?.trim();
       if (r.width < 24 || r.height < 24 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
-        failures.push(label + ' outside the viewport or too small');
+        failures.push(label + ' outside the viewport or too small at ' + [r.x, r.y, r.width, r.height].map(Math.round).join(', '));
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || hit.closest('a,button') !== node.closest('a,button')) failures.push(label + ' has an obstructed hit target');
       if (boxes.slice(0, i).some((other) => r.bottom > other.top && r.top < other.bottom && r.right > other.left && r.left < other.right))
@@ -95,6 +95,44 @@ export async function swipe(page: Page, x: number, y: number, end: number | { x:
   }
 }
 
+export function bookMarkerIssue({ width, height }: { width: number; height: number }): string | null {
+  const { room, camera } = window.__station!.debug;
+  const book = room?.terminal?.enterTarget?.();
+  const marker = room?.scene.getObjectByName('ReadGlyph');
+  if (!book || !marker?.visible) return 'The delivered book or reading marker is missing';
+  if (innerWidth !== width || innerHeight !== height || Math.abs(camera.aspect - width / height) > .01) return 'Camera has not resized';
+  const spine = camera.position.clone().set(0, .026, 0).applyMatrix4(book.matrixWorld).project(camera);
+  const point = marker.getWorldPosition(camera.position.clone()).project(camera);
+  const dx = Math.abs(point.x - spine.x) * width / 2, dy = Math.abs(point.y - spine.y) * height / 2;
+  if (!(dx <= 6 && dy <= .07 * height)) return 'Reading marker off the spine by ' + Math.round(dx) + ' x ' + Math.round(dy) + ' px';
+  const x = (1 + point.x) * width / 2, y = (1 - point.y) * height / 2;
+  for (const left of [x - 21, x, x + 21]) {
+    for (const top of [y - 21, y, y + 21]) {
+      const target = document.elementFromPoint(left, top);
+      if (target?.id !== 'scene') return 'Reading marker covered by ' + (target?.id || target?.localName || 'viewport edge');
+    }
+  }
+  return null;
+}
+
+export function labelContrast(element: Element) {
+  const style = getComputedStyle(element);
+  const parse = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+  const ink = parse(style.color);
+  const [r, g, b, alpha = 1] = parse(style.backgroundColor);
+  const luminance = (rgb: number[]) => {
+    const [red, green, blue] = rgb.map((value) => {
+      const c = value / 255;
+      return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+    });
+    return .2126 * red + .7152 * green + .0722 * blue;
+  };
+  const fg = luminance(ink);
+  const [min, max] = [0, 255].map(base => luminance([r, g, b].map(value => value * alpha + base * (1 - alpha))));
+  const bg = Math.min(max, Math.max(min, fg));
+  return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+}
+
 export async function markerCenter(target: Locator) {
   await target.waitFor({ state: 'visible' });
   return target.evaluate((el) => {
@@ -114,17 +152,31 @@ export async function pressMarker(target: Locator, touch = false) {
   else await page.mouse.click(x, y);
 }
 
+export async function openDirectory(page: Page, section: 'All rooms' | 'This room' | 'Settings' = 'All rooms', touch = false) {
+  const menu = page.locator('#directory');
+  const press = (control: Locator) => touch ? control.tap() : control.click();
+  if (!await menu.isVisible()) await press(page.locator('.room-toggle'));
+  const tab = menu.getByRole('tab', { name: section, exact: true });
+  await tab.waitFor({ state: 'visible' });
+  if (await tab.getAttribute('aria-selected') !== 'true') await press(tab);
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  return menu;
+}
+
+export async function chooseRoom(page: Page, id: string, touch = false) {
+  const menu = await openDirectory(page, 'All rooms', touch);
+  const target = menu.locator('a[data-room="' + id + '"]');
+  if (touch) await target.tap(); else await target.click();
+  await expect(menu).toBeHidden();
+}
+
 export async function setLabels(page: Page, show: boolean) {
   const toggle = page.locator('.label-toggle');
   await toggle.waitFor({ state: 'attached' });
   if (await toggle.getAttribute('aria-pressed') !== String(show)) {
-    if (await toggle.isVisible()) await toggle.click();
-    else {
-      await page.getByRole('button', { name: 'Station settings' }).click();
-      const menu = page.locator('#directory');
-      await menu.getByRole('button', { name: /Object labels/ }).click();
-      await menu.getByRole('button', { name: 'Close directory' }).click();
-    }
+    const menu = await openDirectory(page, 'Settings');
+    await toggle.click();
+    await menu.getByRole('button', { name: 'Close directory' }).click();
   }
   await page.locator(`.label-toggle[aria-pressed="${show}"]`).waitFor({ state: 'attached' });
   await page.locator(show ? 'html:not([data-no-labels])' : 'html[data-no-labels]').waitFor();

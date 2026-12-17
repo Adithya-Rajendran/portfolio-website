@@ -107,6 +107,8 @@ describe('the published portfolio', () => {
     expect(paths.length).toBeGreaterThan(6);
     for (const path of paths) {
       const dir = path.slice(0, -'index.html'.length), tree = new Tree(read(path));
+      const nav = tree.root.list('nav').find(n => n.attrs.id === 'pagenav')!;
+      expect(nav.list('a').map(a => a.attrs.href).sort()).toEqual(['/', '/about/', '/blog/', '/contact/', '/experience/', '/portfolio/', '/station/']);
       const links = tree.root.list('link');
       const markdown = dir + 'index.md';
       expect(tree.errors, path).toEqual([]);

@@ -42,6 +42,7 @@ This reference gives the directories of the repository and the files that the si
 | `blender/remote/` | The scripts for the bake machines. See [the bake runners](bake-runners.md). |
 | `data/` | The content of the portfolio. See [the content sources](content-sources.md). |
 | `tools/` | The tools that pack the rooms, make the pages and run the checks. |
+| `tools/qa360/` | The checks of the six rooms and the images for local review. |
 | `tools/migrate/` | `f1-layout.sh`, which moved the files of the site from `public/` to `src/`, and `f1-map.txt`, the list of the paths before and after the move. |
 | `tests/e2e/` | The Playwright tests. |
 | `docs/` | The documentation pages and the data files that the review pages read. |
@@ -57,6 +58,7 @@ The Blender scripts make the `.blend` files.
 | `index.html`, `station/index.html` | The HTML for [the page generator](../explanation/page-generator.md). |
 | `src/pages/site/home.tsx` | The view from orbit, projects and posts of the home page. |
 | `src/pages/site/station.tsx` | The HTML and Markdown of the study. |
+| `src/pages/site/blueprint.tsx` | The first drawing of the station and its six links to the floor plans. |
 | `src/pages/site/arrival.tsx` | The AVIF and WebP files for each room and the button for 3D. |
 | `src/pages/site/reading.ts` | The text of the home page and articles in Markdown. |
 | `src/flight/main.ts` | The start of the 3D view from orbit and the change of quality from frame times. |
@@ -78,7 +80,9 @@ The Blender scripts make the `.blend` files.
 | `src/app/routes/address.ts` | The room and the article that an address names, and the address of a room. |
 | `src/app/components/Directory.tsx` | The dialog of the room with links to the picks, rooms and settings. |
 | `src/app/components/points.ts`, `src/app/components/pinboard.ts` | The names and positions of the markers on the picks. |
-| `src/app/components/Hud.tsx` | The head-up display: the name of the station, the nav, the hero, the facts and the hint, in `Nav.tsx`, `Hero.tsx`, `Facts.tsx` and `Hint.tsx`. |
+| `src/app/components/Hud.tsx` | The mark of the station, the name of the room, the room controls and the hero. |
+| `src/app/components/Hologram.tsx` | The position, light and close button of a hologram. |
+| `src/app/components/ScrollKeys.tsx` | The buttons that move a list in a hologram. |
 | `src/app/components/Bar.tsx` | The inspect bar: the bar and `#named`. The controls are in `InspectBar.tsx` and the menu of stops is in `Stops.tsx`. |
 | `src/app/components/StationCard.tsx` | The values and room links of [the hologram in the Atrium](visitor-controls.md#the-hologram-in-the-atrium). |
 | `src/app/components/ClockTest.tsx` | The controls of `Find the clock` in Fabrication. |
@@ -116,6 +120,7 @@ The Blender scripts make the `.blend` files.
 | `src/content/locations.ts` | The code, name and path of each cabin. |
 | `src/content/experiments.ts` | The results of the tests for `Detection` and `Local AI` and the sequence for `Homelab`. |
 | `src/content/reader.js` | The menu, the images and the check for WebMCP. |
+| `src/content/navigation.ts`, `src/content/scroll.ts` | The keys for the menu, tabs and controls, and the motion of the lists. |
 | `src/content/portfolio.ts` | [The tools for agents](agent-tools.md#webmcp) that read the public pages. |
 | `src/content/load.js` | The requests for `content.json` and for the posts, the projects and the profile. `src/main.js` sends them while the station code loads. |
 | `src/content/site.js` | The function that fills the rooms from the data: the placards, the route stops and the shelves of the Library. |

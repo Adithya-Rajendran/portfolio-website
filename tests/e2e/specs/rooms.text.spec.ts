@@ -1,4 +1,5 @@
 // End-to-end checks for the room captions and the Library covers.
+import { openDirectory } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 
@@ -6,7 +7,7 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 const hero = (st: StationPage) =>
   st.page.evaluate(() => {
-    const s = document.querySelector<HTMLElement>('#hud .hero .sub')!;
+    const s = document.querySelector<HTMLElement>('#hud .facts .sub')!;
     const shown = (e: Element) => !(e as HTMLElement).hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
     return {
       title: document.querySelector('#hud .headline')?.textContent,
@@ -42,6 +43,9 @@ test.describe('room captions and props', () => {
     for (const id of ['lobby', 'about', 'projects', 'experience', 'writing', 'comms']) {
       if (id !== 'lobby') expect(await goRoom(st, id), id + ' opens').toBe(true);
       await p.waitForTimeout(600);
+      const idle = await hero(st);
+      expect(idle.takes).toBe(false);
+      const menu = await openDirectory(p, 'This room', phone);
       const h = await hero(st);
       const words = R[id].sub.map((line: string) => line.replace(/\{(\w+)\}/g, (_, key) => P[key])).join('');
       expect(h.title, id + ': headline').toBe(R[id].headline.join(''));
@@ -49,7 +53,7 @@ test.describe('room captions and props', () => {
       expect(h.hidden).toBe(false);
       expect(h.live).toBe(0);
       const shortcuts = id === 'projects' || id === 'writing';
-      expect(h.takes, id + ': introduction and shortcuts').toBe(id === 'lobby' || (!shortcuts && !phone));
+      expect(h.takes, id + ': introduction in room details').toBe(true);
       if (shortcuts) {
         const links = p.locator('#hud .study-links a:visible');
         await expect(links).toHaveCount(2);
@@ -57,7 +61,8 @@ test.describe('room captions and props', () => {
         expect(new Set(paths).size).toBe(2);
         expect(paths.every((path) => path.startsWith(R[id].path) && path.length > R[id].path.length)).toBe(true);
       }
-      expect(h.kids.filter((k) => !/^(kicker|headline|sub|cta|study-links)$/.test(k)), id + ': the hero holds only its words').toEqual([]);
+      await menu.getByRole('button', { name: 'Close directory' }).click();
+      expect(idle.kids.filter((k) => !/^(headline|specialty|cta|hint)( |$)/.test(k)), id + ': only the contextual action or identity stays in the room').toEqual([]);
       const props = await p.evaluate(() => {
         const room = (window as any).__lobby;
         const covers: number[] = [];

@@ -212,7 +212,7 @@ test.describe('page layer', () => {
       await expect(page).toHaveURL(path);
       await expect(page.locator('html')).toHaveClass('station');
       await expect(page.locator('#hud a[aria-current="page"]')).toHaveAttribute('href', path);
-      await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button') && !!document.querySelector('#hud nav [data-view="1"]'), undefined, { timeout: 30_000 });
+      await page.waitForFunction(() => !!document.querySelector('[data-slot="scene-picks"] button') && !!document.querySelector('#directory [data-view="1"]'), undefined, { timeout: 30_000 });
       await page.waitForTimeout(1000);
       await page.waitForLoadState('networkidle');
       const before = [...new Set((await startedBeforeDone(page)).map(stem))];

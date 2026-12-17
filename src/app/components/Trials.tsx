@@ -1,4 +1,5 @@
 // Project experiments, the instrument camera controls and the model annotations.
+import { navigateItems } from '../../content/navigation.ts';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { closeOnBackdrop, openDialog } from '../../tap.ts';
 import { createEffect, createMemo, createSignal, flush, For, onCleanup, Show } from 'solid-js';
@@ -9,6 +10,7 @@ import { rotation } from '../../station/figures.ts';
 import design from '../../../station/design.json';
 import { readerPort } from '../reader/port.ts';
 import { projectLink } from '../../content/locations.ts';
+import { Hologram } from './Hologram.tsx';
 import { TrialHeader } from './TrialHeader.tsx';
 import { StudyButton } from './StudyButton.tsx';
 import { useStation } from '../state/station.ts';
@@ -107,7 +109,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
   }
   function connect(el: HTMLDialogElement) {
     panel = el;
-    closeOnBackdrop(el, '.instrument-body');
+    closeOnBackdrop(el, '.instrument-body, .instrument-window');
   }
   onCleanup(finish);
   return <>
@@ -119,7 +121,7 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
         <div class="instrument-window">
           <div class="instrument-view" aria-hidden="true" ref={(el) => { windowArea = el; }} />
           <Show when={props.model === 'wheel'}>
-            <div class="assembly-tools" role="group" aria-label="Arcadia model">
+            <div class="assembly-tools" onKeyDown={navigateItems} role="group" aria-label="Arcadia model">
               <button type="button" onClick={separate} aria-pressed={split() ? 'true' : 'false'}>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
                   <ellipse cx="6.5" cy="10" rx="3.5" ry="8" /><ellipse cx="13.5" cy="10" rx="3.5" ry="8" />
@@ -136,7 +138,8 @@ export function Trials(props: { model: ExhibitCamera['key'] }): JSX.Element {
             </div>
           </Show>
         </div>
-        <section>
+        <section class="hologram instrument">
+          <Hologram edge="frame" />
           <Show when={opened()}>
             <Dynamic component={instrument().view} marks={marks()} drive={drive} change={fit} />
           </Show>
@@ -164,15 +167,15 @@ function Detector(props: Meter): JSX.Element {
   });
   return <>
     <h2 id="study-title">Can one setting change the winner?</h2>
-    <p class="study-brief">Same YOLO26m weights. Same {detector.protocol.frames.toLocaleString('en-US')} KITTI frames. Change how many labels each box can keep.</p>
-    <div class="study-switch" role="group" aria-label="Non-maximum suppression">
+    <p class="study-brief">Change the labels per box. The YOLO26m weights and {detector.protocol.frames.toLocaleString('en-US')} KITTI frames stay fixed.</p>
+    <div class="study-switch" onKeyDown={navigateItems} role="group" aria-label="Non-maximum suppression">
       <button type="button" aria-pressed={!multi() ? 'true' : 'false'} onClick={() => setMulti(false)}>Single label</button>
       <button type="button" aria-pressed={multi() ? 'true' : 'false'} data-first="" onClick={() => setMulti(true)}>Multi-label</button>
     </div>
     <div class="detector-meter" role="status" aria-atomic="true" data-win={multi() ? 'true' : 'false'}>
       <div><span>With NMS</span><strong>{score().toFixed(2)} <em>AP</em></strong></div>
       <div><span>NMS-free</span><strong>{detector.reference.toFixed(2)} <em>AP</em></strong></div>
-      <p><b>{difference()} AP</b> {multi() ? 'Multi-label NMS pulls ahead.' : 'The NMS-free head leads.'}</p>
+      <p><b>{multi() ? 'Multi-label NMS' : 'The NMS-free head'}</b> leads.<span class="difference"> NMS minus NMS-free is {difference()} AP.</span></p>
       <div class="delta-line" aria-hidden="true"><i style={{ width: Math.abs(delta()) * 47 + '%' }} /></div>
     </div>
     <small>{multi()
@@ -201,8 +204,8 @@ function Compute(props: Meter): JSX.Element {
   function step(d: number) { select((index() + d + configurations.length) % configurations.length); }
   return <>
     <h2 id="study-title">Does faster fix more?</h2>
-    <p class="study-brief">Choose a priority for the same {benchmarkTasks} coding tasks on one GX10.</p>
-    <div class="study-switch priorities" role="group" aria-label="Best setup by priority">
+    <p class="study-brief">Rank seven setups on {benchmarkTasks} coding tasks on one GX10.</p>
+    <div class="study-switch priorities" onKeyDown={navigateItems} role="group" aria-label="Best setup by priority">
       <For each={priorities}>{(item) =>
         <button type="button" title={item.title} data-priority={item.key} aria-pressed={goal() === item.key ? 'true' : 'false'}
           onClick={() => select(configurations.indexOf(bestRun(item.key)), item.key)}>{item.label}</button>
@@ -210,11 +213,14 @@ function Compute(props: Meter): JSX.Element {
     </div>
     <div class="bench-select">
       <button type="button" aria-label="Previous setup" onClick={() => step(-1)}>‹</button>
-      <select aria-label="Model and server" value={index()} onChange={(e) => select(Number(e.currentTarget.value))}>
-        <For each={configurations}>
-          {(config, i) => <option value={i()}>{config.name} · {config.engine}</option>}
-        </For>
-      </select>
+      <div class="bench-run">
+        <select aria-label="Model and server" value={index()} onChange={(e) => select(Number(e.currentTarget.value))}>
+          <For each={configurations}>
+            {(config, i) => <option value={i()}>{config.name} · {config.engine}</option>}
+          </For>
+        </select>
+        <span aria-hidden="true">{row().name}<em>{row().engine}</em></span>
+      </div>
       <button type="button" aria-label="Next setup" data-first="" onClick={() => step(1)}>›</button>
     </div>
     <div class="bench" role="status" aria-atomic="true">
@@ -273,14 +279,14 @@ function Cloud(props: Meter): JSX.Element {
   }
   return <>
     <h2 id="study-title">{blocked() ? 'One machine won’t boot' : stack[step()].title}</h2>
-    <p class="study-brief">{blocked() ? 'Two cloud nodes came back after a reinstall. The third stalled. The Pis and Dell stayed online.' : 'Start seven machines in order. Each layer needs the one before it.'}</p>
+    <p class="study-brief">{blocked() ? 'Two cloud nodes came back after a reinstall. The third stalled. The Pis and Dell stayed online.' : 'Bring seven machines online, one layer at a time.'}</p>
     <Show when={!blocked()} fallback={
-      <div class="study-switch fault" role="group" aria-label="Trace the boot failure">
+      <div class="study-switch fault" onKeyDown={navigateItems} role="group" aria-label="Trace the boot failure">
         <button type="button" aria-pressed={rebuild() === 'controller' ? 'true' : 'false'} onClick={() => setRebuild('controller')}>Juju controller</button>
         <button type="button" onClick={() => rebuildLab('port')}>Switch port</button>
       </div>
     }>
-    <div class="study-switch chain" role="group" aria-label="Start a layer">
+    <div class="study-switch chain" onKeyDown={navigateItems} role="group" aria-label="Start a layer">
       <For each={bootLayers}>{(layer, i) =>
         <button type="button" data-first={i() === 0 ? '' : undefined} data-ready={step() === i() ? '' : undefined} aria-pressed={step() > i() ? 'true' : 'false'} aria-disabled={step() > i() ? 'true' : 'false'} onClick={() => boot(i())}>
           {step() > i() ? '✓ ' : ''}{layer.label}
@@ -297,7 +303,7 @@ function Cloud(props: Meter): JSX.Element {
       </div>
       <p role="status">{hint()}</p>
     </div>
-    <small>Simulated rebuild based on my lab. No live servers.</small>
+    <small>Simulation of my lab. No live servers.</small>
     <div class="slot-lights" aria-hidden="true">
       <For each={props.marks}>{(point, i) =>
         <i data-stuck={blocked() && i() === 6 ? '' : undefined} data-lit={i() < count() ? 'true' : 'false'} style={{ left: point.x + 'px', top: point.y + 'px' }} />}
@@ -344,7 +350,7 @@ function Wheel(props: Meter): JSX.Element {
       aria-valuetext={rpm().toFixed(2) + ' revolutions per minute'} onInput={(e) => setRpm(e.currentTarget.valueAsNumber)} />
       <span>{rpm().toFixed(2)} rpm</span>
     </label>
-    <div class="study-switch">
+    <div class="study-switch" onKeyDown={navigateItems}>
       <button type="button" onClick={() => setRpm(spin.rpm)}>Design speed</button>
       <button type="button" aria-pressed={running() ? 'true' : 'false'} onClick={() => setRunning((v) => !v)}>{running() ? 'Pause spin' : 'Resume spin'}</button>
     </div>

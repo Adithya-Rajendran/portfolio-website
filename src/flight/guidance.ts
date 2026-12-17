@@ -3,12 +3,18 @@ import { anticipate } from './transit.ts';
 import { onTap } from '../tap.ts';
 import { destination, importance, sign, finding, result, markerLabel } from '../app/components/points.ts';
 import { doorLabel, doorRoutes, lobbyDoors, noteShortcuts, roomCodes, roomLink, studyShortcuts } from '../content/locations.ts';
+import { bindScroll } from '../content/scroll.ts';
+import { navigateItems } from '../content/navigation.ts';
 import { siteIndex } from '../content/load.js';
 import type { StationPick, SiteData } from '../engine/types.ts';
-import { placeLabels, roomMargins } from './labels.ts';
+import { placeLabels, roomMargins, signalRay } from './labels.ts';
 import { arrivalTargets } from './targets.ts';
 import '../styles/signals.css';
+import '../styles/hologram.css';
 import '../styles/guidance.css';
+
+type Stop = { current: boolean; year: string; org_short: string; url: string; title: string };
+const index = () => siteIndex() as Promise<SiteData>;
 
 export function previewPoint(room: string, key: string): StationPick {
   const point: StationPick = { id: key, kind: 'exhibit', name: key, verb: '', canRead: false };
@@ -47,6 +53,7 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
   detail.hidden = true;
   const controls = new AbortController();
   let backTo = '';
+  let releaseScroll: (() => void) | undefined;
   let posts: SiteData['posts'] = [];
   const openHere = (link: HTMLAnchorElement) => {
     link.addEventListener('click', (event) => {
@@ -64,43 +71,75 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
   }
   function close() {
     if (detail.hidden) return;
+    releaseScroll?.();
+    releaseScroll = undefined;
     choose(null);
     detail.hidden = true;
     nav.hidden = false;
     detail.replaceChildren();
     nav.querySelector<HTMLElement>('[data-target="' + CSS.escape(backTo) + '"]')?.focus({ preventScroll: true });
   }
+  function align() {
+    const notes = detail.querySelector<HTMLElement>('.arrival-note');
+    if (!notes) return;
+    const target = arrivalTargets(room, innerWidth, innerHeight).find((p) => p.key === backTo);
+    if (!target) return;
+    notes.style.setProperty('--origin-x', target.x - innerWidth / 2 + 'px');
+    notes.style.setProperty('--origin-y', innerHeight - target.y + 'px');
+  }
   function inspect(point: StationPick) {
     backTo = point.id;
     const picture = choose(point.id);
-    const back = node('button', 'wait-back', '← Back');
-    back.type = 'button';
-    back.addEventListener('click', close);
-    const content = node('div', 'arrival-caption');
+    const catalogue = point.kind === 'terminal';
+    const panel = node('div', 'arrival-caption hologram ' + (catalogue ? 'arrival-note' : 'detail'));
+    const light = node('span', 'holo-light');
+    light.dataset.edge = catalogue ? 'base' : 'frame';
+    light.setAttribute('aria-hidden', 'true');
+    if (catalogue) light.append(node('span', 'holo-ray'), node('span', 'holo-origin'));
+    const head = node('div', 'arrival-head');
     const subject = node('strong', 'arrival-subject', sign(point));
-    content.append(subject);
+    const back = node('button', 'holo-key holo-close');
+    back.type = 'button';
+    back.title = 'Back to room';
+    back.setAttribute('aria-label', back.title);
+    back.addEventListener('click', close);
+    head.append(subject, back);
+    panel.append(light, head);
+    panel.addEventListener('keydown', (event) => navigateItems(event));
     if (picture && point.path) {
       const entry = document.querySelector('#page .post-list li > a[href="' + CSS.escape(point.path) + '"]');
       if (entry?.textContent) subject.textContent = entry.textContent.trim();
-      else void (siteIndex() as Promise<SiteData>).then(({ projects }) => {
+      else void index().then(({ projects }) => {
         const item = projects.find((project) => project.url === point.path);
         if (item) subject.textContent = item.title;
       });
       detail.append(picture);
-      content.append(node('span', 'arrival-finding', finding(point)));
+      panel.append(node('span', 'arrival-finding', finding(point)));
     }
     if (point.surface === 'projection') {
-      content.append(node('span', 'arrival-finding', 'Explore Arcadia’s twin rings, transfer hub and six rooms in the engineering drawings.'));
+      panel.append(node('span', 'arrival-finding', 'Explore the twin rings, transfer hub and six rooms in 30 drawings.'));
     }
-    const catalogue = room === 'writing' && point.kind === 'terminal';
+    if (point.name === 'TELESCOPE') panel.append(node('span', 'arrival-finding', 'The telescope will open when the room is ready.'));
     if (catalogue) {
-      content.classList.add('arrival-note');
+      const scroll = node('span', 'holo-scroll');
+      scroll.role = 'group';
+      scroll.hidden = true;
+      scroll.setAttribute('aria-label', 'Scroll field notes');
+      const up = node('button', 'holo-key'), down = node('button', 'holo-key');
+      up.type = down.type = 'button';
+      up.setAttribute('aria-label', 'Scroll up');
+      down.setAttribute('aria-label', 'Scroll down');
+      scroll.append(up, down);
+      back.before(scroll);
+      const track = node('div', 'arrival-track holo-track');
       const list = node('nav', 'arrival-list', 'Loading notes…');
+      list.id = 'arrival-notes';
       list.setAttribute('aria-label', 'Field notes');
       list.setAttribute('aria-busy', 'true');
-      content.append(list);
-      const showList = (items: SiteData['posts']) => {
-        if (controls.signal.aborted) return;
+      track.append(list);
+      panel.append(track);
+      void index().then(({ posts: items }) => {
+        if (controls.signal.aborted || !panel.isConnected) return;
         list.replaceChildren();
         for (const post of items) {
           const link = node('a', '', post.title);
@@ -109,30 +148,45 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
           openHere(link);
           list.append(link);
         }
-        if (!items.length) list.textContent = 'Open the reading list to browse all notes.';
+        if (!items.length) {
+          const link = node('a', '', 'Open reading list →');
+          link.href = '/blog/?view=read';
+          list.append(link);
+        }
         list.removeAttribute('aria-busy');
-      };
-      if (posts.length) showList(posts);
-      else void (siteIndex() as Promise<SiteData>).then((index) => showList(index.posts));
-    }
-    const actions = node('div', 'arrival-actions');
-    actions.append(back);
-    const path = point.path ?? (point.kind === 'terminal' ? '/blog/' : null);
-    if (path) {
-      const link = node('a', 'arrival-read', room === 'projects' ? 'Read project →' : room === 'writing' ? 'Reading list →' : 'Read now →');
+        releaseScroll = bindScroll(list, up, down);
+      });
+    } else if (point.path) {
+      const actions = node('div', 'arrival-actions');
+      const link = node('a', 'arrival-read', 'Read project →');
+      link.href = point.path + '?view=read';
+      if (picture) openHere(link);
       if (point.surface === 'projection') {
         link.textContent = 'Station plans ↗';
-        link.href = path;
-      } else {
-        link.href = path + '?view=read';
-        if (picture) openHere(link);
+        link.href = point.path;
+      }
+      if (point.kind === 'contact') link.textContent = 'Contact details →';
+      if (room === 'about') link.textContent = 'Read bio →';
+      if (point.kind === 'station') {
+        link.textContent = 'View timeline →';
+        void index().then(({ profile }) => {
+          const stops = profile?.timeline as Stop[] | undefined;
+          const stop = stops?.find((e) => (e.current ? 'NOW' : e.year) + ' · ' + e.org_short.toUpperCase() === point.name);
+          if (!stop) return;
+          const url = new URL(stop.url, location.href);
+          url.searchParams.set('view', 'read');
+          link.href = url.href;
+          link.textContent = 'Read entry →';
+          head.after(node('span', 'arrival-finding', finding({ ...point, path: stop.url }) ?? stop.title));
+        });
       }
       actions.append(link);
+      panel.append(actions);
     }
-    content.append(actions);
-    detail.append(content);
+    detail.append(panel);
     nav.hidden = true;
     detail.hidden = false;
+    align();
     back.focus({ preventScroll: true });
   }
   function draw() {
@@ -149,8 +203,9 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       button.style.top = y + 'px';
       button.style.setProperty('--mx', dx + 'px');
       button.style.setProperty('--my', dy + 'px');
-      button.style.setProperty('--arm', Math.hypot(dx, dy) + 'px');
-      button.style.setProperty('--slope', Math.atan2(dy, dx) + 'rad');
+      const ray = signalRay(dx, dy, Math.max(0, doorRoutes(pick.stops).length - 1), innerHeight <= 500);
+      button.style.setProperty('--arm', ray.arm + 'px');
+      button.style.setProperty('--slope', ray.slope + 'rad');
       const flag = node('span', 'signal');
       flag.dataset.kind = pick.kind;
       flag.setAttribute('aria-hidden', 'true');
@@ -186,7 +241,8 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     const clock = pins.some(({ slug }) => slug === 'robot-scene-memory');
     const tip = node('span', 'arrival-tip', verb + (clock ? ' Object memory to find the clock' : ' a marker to explore'));
     nav.replaceChildren(...next);
-    if (pins.length) nav.append(tip);
+    align();
+    if (pins.length && (room === 'lobby' || clock)) nav.append(tip);
     if (room === 'projects' || room === 'writing') {
       const studies = node('div', 'study-links');
       const writing = room === 'writing';
@@ -206,9 +262,9 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     else if (focus) next.find((button) => button.dataset.target === focus)?.focus({ preventScroll: true });
   }
   draw();
-  if (room === 'writing') void (siteIndex() as Promise<SiteData>).then((index) => {
+  if (room === 'writing') void index().then((site) => {
     if (controls.signal.aborted) return;
-    posts = index.posts;
+    posts = site.posts;
     draw();
   });
   deck.setAttribute('role', 'region');
@@ -226,6 +282,7 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
   }, { signal });
   return () => {
     controls.abort();
+    releaseScroll?.();
     if (detail.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       nav.querySelector('.arrival-tip')?.remove();
       nav.inert = true;

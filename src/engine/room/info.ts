@@ -73,7 +73,7 @@ export interface RoomOptions {
   maxAniso: number;
   onProgress(fraction: number): void;
   onShown?(): void;
-  clearance?(x0: number, x1: number): number;
+  clearance?(x0: number, x1: number, markerTop?: number): number;
   titleOf(path: string): string | null;
   view(): [number, number];
   pointer(): [number, number] | null;

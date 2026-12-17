@@ -1,0 +1,28 @@
+/* Projected buttons and close icons. */
+.holo-key {
+  flex: none;
+  cursor: pointer;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--cy);
+  background: transparent;
+  padding: 0;
+  border: 1px solid transparent;
+}
+.holo-key svg { pointer-events: none; }
+.holo-key.holo-close { color: #d3edf4; }
+.holo-key:disabled { color: #97c4db6b; cursor: default; }
+.holo-key:enabled:is(:hover, :focus-visible) {
+  background: #6adeff1c;
+  color: white;
+  border-color: var(--filament, var(--rule));
+}
+.holo-close::before, .holo-cross {
+  content: ""; display: block; pointer-events: none; width: 18px; height: 18px;
+  --bar: linear-gradient(currentColor, currentColor);
+  background: var(--bar) center / 100% 1.7px no-repeat, var(--bar) center / 1.7px 100% no-repeat;
+  transform: rotate(45deg);
+}

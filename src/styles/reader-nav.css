@@ -1,44 +1,64 @@
-/* Shared site navigation for the portfolio and the station guide. */
+/* Site navigation, contact shortcut and menu projection. */
 html:not(.station) #pagenav {
   --inset: clamp(18px, 5.75vw, 104px);
-  position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between;
-  gap: 0 12px; flex-wrap: wrap; margin: 0 auto; max-width: 1840px;
-  padding: clamp(9px, 1.05vw, 20px) var(--inset); font: 500 15px/1.35 var(--display);
+  position: relative; z-index: 4; display: flex; align-items: center;
+  gap: clamp(16px, 2.3vw, 36px); margin: 0 auto; width: 100%; max-width: 1840px;
+  padding: clamp(9px, 1.05vw, 20px) var(--inset); font: 550 15px/1.35 var(--display);
 }
-#pagenav :is(a, summary) { min-height: 44px; color: var(--ink); text-decoration: none; display: flex; align-items: center; }
-#pagenav .ship { gap: 10px; font-size: clamp(17px, 1.4vw, 22px); letter-spacing: -.042em; color: var(--fg); font-weight: 650; }
+#pagenav :is(a, summary) {
+  min-height: 44px; color: var(--ink); text-decoration: none; display: flex; align-items: center; transition: color .18s, background-color .18s;
+}
+#pagenav .ship { gap: 10px; margin-right: auto; font: 650 clamp(17px, 1.4vw, 22px)/1.15 var(--display); letter-spacing: -.042em; color: var(--fg); }
 #pagenav img { display: block; }
-#pagenav .wide-menu { display: flex; gap: clamp(15px, 2vw, 38px); }
-#pagenav .wide-menu a { position: relative; }
-#pagenav .wide-menu a[aria-current]::after { position: absolute; content: ""; bottom: 1px; left: 0; width: 100%; height: 2px; background: var(--cy); }
-#pagenav :is(a:hover, summary:hover, a[aria-current]:not(.ship)) { color: var(--cy); }
-#pagenav details { display: none; }
-#pagenav summary { list-style: none; cursor: pointer; padding-left: 8px; gap: 10px; }
+#pagenav .reach { gap: 9px; }
+#pagenav svg { color: var(--cy); flex-shrink: 0; }
+#pagenav :is(a:hover, summary:hover, [open] summary, a[aria-current]:not(.ship)) { color: var(--cy); }
+#pagenav summary {
+  list-style: none; cursor: pointer; padding: 0 14px; gap: 9px;
+  background: var(--control-glass); border: var(--control-edge); border-radius: 5px;
+}
 #pagenav summary::-webkit-details-marker { display: none; }
-#pagenav summary::after { content: ""; width: 17px; height: 5px; border-block: 1.5px solid var(--cy); }
-#pagenav [open] summary::after { transform: rotate(90deg); }
-#pagenav details div { position: absolute; top: 100%; right: var(--inset); width: min(260px, 88vw); background: #0b1926; padding: 5px 20px;
-  border: var(--ring); box-shadow: 0 18px 32px #0008; border-radius: 7px; }
-#pagenav details a { min-height: 48px; font-size: 16px; }
+#pagenav [open] summary { border-color: var(--cy); }
+#pagenav [open] summary::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
+  cursor: default; background: #02091669;
+}
+#pagenav details div {
+  position: absolute; top: calc(100% + 2px); right: var(--inset); width: min(320px, 100% - 2 * var(--inset));
+  max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--cy) transparent; padding: 10px;
+  background: var(--projection-glass), #04111cdd; border: 1px solid #7fe3ff78; border-top-color: var(--cy);
+  border-radius: 5px; box-shadow: 0 22px 52px #000a, inset 0 3px 24px #7fe3ff0d;
+}
+#pagenav details a { gap: 18px; min-height: 54px; padding: 5px 14px; font-size: 16px; }
 #pagenav details a + a { border-top: 1px solid var(--rule); }
+#pagenav details a[aria-current] { box-shadow: inset 2px 0 var(--cy); }
+#pagenav details a:is(:hover, :focus-visible, [aria-current]) { background-color: #63ceff14; }
+#pagenav details a b { color: var(--am); font: 500 12px/1.3 var(--mono); width: 3ch; }
+#pagenav details a svg { margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  #pagenav [open] div { animation: menu-on .28s var(--projection-ease) both; }
+  @keyframes menu-on { from { opacity: .4; clip-path: inset(0 0 100%); } to { opacity: 1; clip-path: none; } }
+  #pagenav summary svg { transition: transform .3s var(--projection-ease); }
+  #pagenav [open] summary svg { transform: rotate(45deg); }
+}
 @media (max-width: 940px) {
   html:not(.station):has(#page) { scroll-padding-top: calc(60px + env(safe-area-inset-top)); }
   html:not(.station) #pagenav:has(~ #page) {
     position: sticky; top: 0; padding-block: calc(7px + env(safe-area-inset-top)) 7px;
     background: linear-gradient(#06101c, #07111cf7); box-shadow: 0 1px var(--rule);
   }
-  #pagenav details div {
-    max-height: calc(100vh - 68px);
-    max-height: calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    overflow-y: auto; overscroll-behavior: contain;
-  }
-  #pagenav .wide-menu { display: none; }
-  #pagenav details { display: block; }
   #pagenav .ship { gap: 8px; }
   #pagenav img { width: 32px; height: 32px; }
 }
-@media (max-width: 358px) {
-  html:not(.station) #pagenav { padding-inline: 14px; gap: 8px; }
-  #pagenav .ship { font-size: 16px; }
-  #pagenav summary { font-size: 14px; }
+@media (max-width: 474px) {
+  html:not(.station) #pagenav { --inset: clamp(12px, 4vw, 18px); gap: 6px; }
+  #pagenav .reach { min-width: 44px; justify-content: center; }
+  #pagenav .reach span { display: none; }
+  #pagenav summary { font-size: 14px; gap: 7px; padding-inline: 10px; }
+}
+@media (max-width: 357px) {
+  #pagenav .ship { font-size: 15px; gap: 5px; }
+  #pagenav summary { padding-inline: 8px; }
+  #pagenav summary svg { display: none; }
 }

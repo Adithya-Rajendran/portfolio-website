@@ -1,7 +1,7 @@
 // End-to-end spec of the links between rooms: what each link opens, and Back and Forward after it
 // @ts-nocheck
 import { test } from '../fixtures/site.ts';
-import { expectReadAction } from '../helpers/browser.ts';
+import { openDirectory, expectReadAction } from '../helpers/browser.ts';
 import { ORIGIN, checklist, focus, load, open, poke, profileOf, readNow, sleep, snap, sources, spy, until } from '../helpers/kit.ts';
 
 const linksOf = async (path) => [...new Set([...(await (await fetch(ORIGIN + path)).text()).match(/<main id="page">[\s\S]*<\/main>/)[0].matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]))];
@@ -32,7 +32,15 @@ test('rooms.cross: links from one room to another, with Back and Forward', async
     await openSource(p, q);
     await p.waitForTimeout(1200); return p;
   }
-  async function openAbout() { const p = await open(ctx, '/about/', 'about', errs); await poke(p, '.hero .cta', phone); await until(p, () => window.__lobby.reader.state() === 'open', null, 60000); await p.waitForTimeout(1500); return p; }
+  async function openAbout() {
+    const p = await open(ctx, '/about/', 'about', errs);
+    const directory = await openDirectory(p, 'This room', phone);
+    const bio = directory.getByRole('link', { name: content.rooms.about.cta, exact: true });
+    if (phone) await bio.tap(); else await bio.click();
+    await until(p, () => window.__lobby.reader.state() === 'open', null, 60000);
+    await p.waitForTimeout(1500);
+    return p;
+  }
   const link = async (p, href) => { await p.evaluate((h) => document.querySelector(`#reader a[href="${h}"]`)?.scrollIntoView({ block: 'center' }), href); await p.waitForTimeout(500); return poke(p, `#reader a[href="${href}"]`, phone); };
   async function returned(p, tag, origin, href) {
     await p.goBack();

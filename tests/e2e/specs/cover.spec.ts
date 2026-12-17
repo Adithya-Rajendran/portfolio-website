@@ -183,14 +183,23 @@ test.describe('entry', () => {
       expect(await shot.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('/arrival/' + room + '-');
       await expect(page.getByRole('button', { name: 'Explore in 3D' })).toBeInViewport();
       const site = page.getByRole('navigation', { name: 'Site' });
-      if (profile.phone) await site.locator('summary').tap();
+      const summary = site.locator('summary');
+      if (profile.phone) await summary.tap(); else await summary.press('ArrowDown');
       await expect(site.locator('a[aria-current="page"]:visible')).toHaveAttribute('href', path);
-      await expect(site.locator('a[href="/station/"]:visible')).toHaveText('Station');
-      if (profile.phone) {
-        await page.keyboard.press('Escape');
-        await expect(site.locator('summary')).toBeFocused();
-        await expect(site.locator('details')).not.toHaveAttribute('open');
+      const plans = site.getByRole('link', { name: 'Station plans' });
+      await expect(plans).toHaveAttribute('href', '/station/');
+      if (!profile.phone) {
+        await expect(site.locator('details a').first()).toBeFocused();
+        await page.keyboard.press('ArrowUp');
+        await expect(plans).toBeFocused();
+        await page.keyboard.press('Home');
+        await expect(site.getByRole('link', { name: 'Projects' })).toBeFocused();
+        await page.keyboard.press('End');
+        await expect(plans).toBeFocused();
       }
+      await page.keyboard.press('Escape');
+      await expect(summary).toBeFocused();
+      await expect(site.locator('details')).not.toHaveAttribute('open');
     }
     expect(loaded).toEqual([]);
     expect(errors).toEqual([]);

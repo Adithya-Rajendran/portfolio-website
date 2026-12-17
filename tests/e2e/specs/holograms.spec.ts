@@ -1,7 +1,7 @@
 // Lectern hit targets, projected anchors, scrolling, room navigation and dismissal.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
-import { pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
+import { openDirectory, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
 
 async function anchored(page: Page) {
   await expect.poll(() => page.evaluate(() => {
@@ -35,7 +35,11 @@ test('the bare lectern projects the catalogue and a background press returns to 
   await setLabels(page, true);
   await expect(page.locator('.picks [data-pin="name"] .signal[data-kind="terminal"] .point-name')).toBeVisible();
   await expect(page.locator('.hero .cta')).toBeHidden();
-  await expect(page.locator('#hud .study-links a').first()).toBeVisible();
+  const studies = page.locator('#hud .study-links a');
+  await expect(studies.first()).toBeHidden();
+  const menu = await openDirectory(page, 'This room', profile.phone);
+  await expect(studies.first()).toBeVisible();
+  await menu.getByRole('button', { name: 'Close directory' }).click();
   await setLabels(page, false);
   await expect(page.locator('.hero .cta')).toBeVisible();
   const { x, y, id } = await page.evaluate(() => {
@@ -204,12 +208,14 @@ test('the directory keeps key navigation and scrolling within the projection', a
   const panel = page.locator('#directory.hologram');
   await expect(panel).toBeVisible();
   await expect(page.locator('.hero')).toBeHidden();
-  const rooms = panel.getByRole('button', { name: 'All rooms' });
-  const settings = panel.getByRole('button', { name: 'Settings' });
-  await rooms.focus();
+  const rooms = panel.getByRole('tab', { name: 'All rooms' });
+  const settings = panel.getByRole('tab', { name: 'Settings' });
+  await expect(rooms).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.getByRole('tab', { name: 'This room' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(settings).toBeFocused();
-  await expect(settings).toHaveAttribute('aria-pressed', 'true');
+  await expect(settings).toHaveAttribute('aria-selected', 'true');
   const down = panel.getByRole('button', { name: 'Scroll down' });
   await expect(down).toBeEnabled();
   if (profile.phone) await down.tap(); else await down.click();
@@ -217,6 +223,8 @@ test('the directory keeps key navigation and scrolling within the projection', a
   await expect.poll(distance).toBeGreaterThan(55);
   await settings.focus();
   await page.keyboard.press('ArrowLeft');
+  await expect(panel.getByRole('tab', { name: 'This room' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
   await expect(rooms).toBeFocused();
   await expect.poll(distance).toBe(0);
   const links = panel.locator('.selection a');
@@ -231,13 +239,12 @@ test('the directory keeps key navigation and scrolling within the projection', a
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(opener).toBeFocused();
-  for (const name of ['Explore room', 'Station settings']) {
-    const button = page.getByRole('button', { name, exact: true });
-    if (profile.phone) await button.tap(); else await button.click();
+  for (const name of ['This room', 'Settings'] as const) {
+    await openDirectory(page, name, profile.phone);
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'Close directory' }).click();
     await expect(panel).toBeHidden();
-    await expect(button).toBeFocused();
+    await expect(opener).toBeFocused();
   }
   expect(errors).toEqual([]);
 });

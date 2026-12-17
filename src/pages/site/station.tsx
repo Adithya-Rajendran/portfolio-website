@@ -4,7 +4,8 @@ import register from '../../../public/station/drawings.json';
 import habitat from '../../../public/station/habitat.json';
 import type { Assumptions } from '../../station/figures.ts';
 import { assessment, balances, controls, curve, fixed, metrics, rotation, signed } from '../../station/figures.ts';
-import { approach, approachAlt, approachPreload, arrow, cube, viewOf } from './approach.tsx';
+import { approachAlt, arrow, cube, viewOf } from './approach.tsx';
+import { blueprint } from './blueprint.tsx';
 import type { El } from './article.tsx';
 import { html, lines } from './article.tsx';
 import type { Rec } from './data.ts';
@@ -36,7 +37,7 @@ const travel = 'The route between lifts measures ' + fixed(habitat.rooms.lobby.r
   + ' m through the Atrium. On the crew deck, a straight passage shortens the trip to ' + fixed(crew.lengthToFaces) + ' m.';
 const scope = 'The drawings show proposed clearances. Moving a stretcher through the doors and into a lift still needs a full-scale test.';
 const art = (code: string) => (code.startsWith('4') ? '/station/habitat/' : '/station/drawings/') + 'ar-' + code + '.svg';
-const summary = 'I designed a lab with two wheels that turn in opposite directions. Each of the six rooms holds part of my portfolio.';
+const summary = 'I designed a robotics lab with two wheels that turn in opposite directions.';
 const line = 'The docking spine stays fixed. The floor moves around it at ' + fixed(study.rotation.speedMS) + ' m/s.';
 const transfer = 'A spacecraft docks at either end of the spine. The crew enters a pressurized car. The car matches the speed of the drum before it connects to the hatch. A radial lift takes the crew to the deck.';
 const deck = 'The floor is ' + design.radius + ' m from the axis and ' + (inputs.structure.rimOuter - design.radius)
@@ -110,17 +111,16 @@ function sheet(code: string, label: string): El {
 
 function adventure(): El {
   return <header class="approach">
-    {approach()}
     <div class="mission">
-      <div class="eyebrow">Orbital robotics lab <span>/</span> Concept</div>
+      <div class="eyebrow">Station plans <span>/</span> Concept study</div>
       <h1>Arcadia <br />Station</h1>
-      <p>{summary}</p>
+      <p>{summary} Select a room on the diagram to see its floor plan.</p>
       <div class="actions">
         <button class="primary" type="button" data-inspect="" hidden aria-haspopup="dialog">{cube()}Inspect in 3D</button>
-        <a href="#drawings" class="secondary">View drawings {arrow('down')}</a>
+        <a href="#drawings" class="secondary">All {allSheets.length} drawings {arrow('down')}</a>
       </div>
     </div>
-    <div class="figure-id" aria-hidden="true">AR–01 <i /> Approach</div>
+    {blueprint(rooms, art)}
   </header>;
 }
 
@@ -297,26 +297,25 @@ function papers(): El {
     <div class="eyebrow">04 <span>/</span> Drawing office</div>
     <div class="section-head">
       <h2>Station blueprints</h2>
-      <p>Browse all {allSheets.length} drawings, from the first assembly step to the crew quarters. Each plan and section uses the geometry of the 3D model.</p>
+      <p>Choose one of {allSheets.length} drawings to inspect its dimensions, open the vector file, or print a sheet.</p>
     </div>
     <div class="drawings">
       <div class="drawing-area">
-        <a href={art(initial.code)} class="drawing-preview" aria-label="Enlarge drawing" id="preview">
+        <a href={art(initial.code)} class="drawing-preview" aria-label="Enlarge drawing" aria-describedby="draft-title" id="preview">
           <img id="draft" src={art(initial.code)} width="1188" height="840" loading="lazy" alt={initial.title + '. ' + initial.detail} />
-
+          <span class="drawing-bar">
+            <span class="drawing-description" aria-live="polite">
+              <b id="draft-title">AR-{initial.code} · {initial.title}</b>
+              <span id="draft-detail">{initial.detail}</span>
+            </span>
+            <span class="enlarge">{arrow('out')} Enlarge</span>
+          </span>
         </a>
-        <div class="drawing-bar">
+        <div class="file-row">
           <div class="sheet-controls" hidden>
-            <button type="button" class="secondary" aria-haspopup="dialog" id="expand">{arrow('out')} Enlarge</button>
             <button class="icon" type="button" data-step="-1" aria-label="Previous drawing">{arrow()}</button>
             <button class="icon" type="button" data-step="1" aria-label="Next drawing">{arrow()}</button>
           </div>
-          <div class="drawing-description" aria-live="polite">
-            <b id="draft-title">AR-{initial.code} · {initial.title}</b>
-            <p id="draft-detail">{initial.detail}</p>
-          </div>
-        </div>
-        <div class="file-row">
           <a href={book + '#page=' + initial.sheet} id="print-sheet">Print sheet {arrow('out')}</a>
           <a href={art(initial.code)} id="open-svg">Open SVG {arrow('out')}</a>
           <a href={book} download id="drawing-pdf"><span>Main set (PDF)</span> {arrow('down')}</a>
@@ -335,23 +334,29 @@ function papers(): El {
   </section>;
 }
 
+function closeKey(label: string): El {
+  return <button class="close icon holo-key holo-close" type="button" aria-label={label} title={label} />;
+}
+
 function zoom(): El {
   return <dialog id="reader" class="viewer" aria-label="Drawing viewer">
     <div class="sheet-head">
-      <span id="reader-title">AR-{initial.code}</span>
-      <div class="tools">
+      <div class="tools" role="group" aria-label="Drawing controls">
         <button type="button" class="icon" data-step="-1" aria-label="Previous drawing">{arrow()}</button>
         <button type="button" class="icon" data-step="1" aria-label="Next drawing">{arrow()}</button>
         <button type="button" class="icon" data-adjust="-1" aria-label="Zoom out">−</button>
+        <button type="button" id="fit" title="Fit drawing (0)">Fit</button>
         <button type="button" class="icon" data-adjust="1" aria-label="Zoom in">+</button>
-        <button type="button" id="fit">Fit</button>
       </div>
-      <button type="button" class="close icon" aria-label="Close drawing">×</button>
+      {closeKey('Close drawing')}
     </div>
     <div class="paper" tabindex="0" role="region" aria-label="Drawing. Arrow keys pan and plus or minus changes zoom.">
       <img width="1782" height="1260" id="paper" alt="" draggable="false" />
     </div>
-    <p id="paper-description" role="status"></p>
+    <div class="sheet-caption" role="status">
+      <span id="reader-title">AR-{initial.code}</span>
+      <p id="paper-description"></p>
+    </div>
   </dialog>;
 }
 
@@ -368,9 +373,8 @@ const parts = [
 function inspector(): El {
   return <dialog id="inspector" class="viewer" aria-label="Arcadia Station in 3D">
     <div class="viewer-top">
-      <label for="assembly" class="eyebrow">Inspect</label>
       <select aria-label="Select an assembly" id="assembly" data-radius={geometry.moduleAxisRadius} data-rpm={rpm}>
-        <option value="" data-title="Arcadia Station" data-story="Drag to turn the view. Select a room or a part for details." data-code="101">Entire station</option>
+        <option value="" data-title="Arcadia Station" data-story="Drag to orbit. Select a room or part to inspect it." data-code="101">Entire station</option>
         <optgroup label="Rooms">{rooms.map((room) =>
           <option value={room.id} data-title={room.name} data-story={room.story} data-path={room.path} data-code={room.code}
             data-x={room.x} data-angle={room.angle}>{room.id} · {room.name}</option>)}
@@ -378,7 +382,7 @@ function inspector(): El {
         <optgroup label="Structure and utilities">{parts.map(([id, name, story, code]) =>
           <option value={id} data-title={name} data-story={story} data-code={code}>{id} · {name}</option>)}</optgroup>
       </select>
-      <button class="close icon" type="button" aria-label="Close 3D view">×</button>
+      {closeKey('Close 3D view')}
     </div>
     <div class="orbital-stage" id="orbit-stage">
       <canvas id="model" tabindex="0" aria-label="Exterior model. Drag or press arrow keys to orbit. Use plus and minus to zoom."></canvas>
@@ -393,7 +397,7 @@ function inspector(): El {
       </div>
       <p class="stage-message" role="status" id="progress">Loading exterior model…</p>
     </div>
-    <div class="viewer-toolbar" hidden>
+    <div class="viewer-toolbar" role="group" aria-label="Model controls" hidden>
       <button type="button" class="icon" data-distance="1" aria-label="Zoom out">−</button>
       <button type="button" class="icon" data-distance="-1" aria-label="Zoom in">+</button>
       <button type="button" data-spin="" aria-pressed="false">Spin</button>
@@ -402,8 +406,8 @@ function inspector(): El {
       <button type="button" data-reset="">Reset</button>
     </div>
     <div class="viewer-info">
-      <div aria-live="polite"><h2 id="part-name">Arcadia Station</h2>
-        <p id="part-detail">Drag to orbit. Select a room or part to examine it.</p></div>
+      <div aria-live="polite"><h2 class="spoken" id="part-name">Arcadia Station</h2>
+        <p id="part-detail">Drag to orbit. Select a room or part to inspect it.</p></div>
       <div class="actions">
         <a class="primary" id="part-room" hidden>Visit room {arrow()}</a>
         <a class="secondary" id="part-plan" href="#drawings">Drawing {arrow('out')}</a>
@@ -452,7 +456,7 @@ export function stationPage(shell: string, profile: Rec): string {
       contentUrl: SITE + art(s.code), description: s.detail,
     })),
   };
-  const head = html(() => approachPreload()) + '\n' + pageHead(profile, title, description, '/station/', ld, 'website', title, [image, 1440, 810, approachAlt])
+  const head = pageHead(profile, title, description, '/station/', ld, 'website', title, [image, 1440, 810, approachAlt])
     + '\n' + formats('/station/', '/station/model.json');
   const content = html(() => lines([
     readerNav(profile, '/station/'),

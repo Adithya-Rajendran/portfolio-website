@@ -299,8 +299,10 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     else setFocus(pick, now);
   }
   function back() { setFocus(focus.pick?.back?.() ?? null); }
-  function clearance(x0: number, x1: number) {
-    return covered && covered.right > x0 && covered.left < x1 ? H - covered.top : 0;
+  function clearance(x0: number, x1: number, markerTop?: number) {
+    if (!covered || covered.right <= x0 || covered.left >= x1) return 0;
+    if (markerTop !== undefined && covered.bottom <= markerTop) return 0;
+    return H - covered.top;
   }
 
   const isRoom = (id: RoomId) => typeof id === 'string' && Object.hasOwn(content.rooms, id);

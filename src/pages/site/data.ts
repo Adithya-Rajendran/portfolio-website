@@ -56,21 +56,21 @@ export function ordered(projects: Iterable<Rec>): Rec[] {
   return listing(projects).flat();
 }
 
-const stories = new Map<string, [string, string, string]>([
-  ['driving-detection-evaluation', ['Driving perception', 'A sensor rover in the fabrication bay.',
-    'I enabled multi-label NMS on 3,769 KITTI frames. YOLO26m rose from 26.2 to 27.8 AP, overtaking its NMS-free head at 26.9.']],
-  ['robot-scene-memory', ['Object memory', 'A simulated robot arm beside a chess clock and books.',
-    'I tested a detector and my verifier on the same 12 images. The detector missed all ten views of the clock. My verifier caught all ten. What about a hidden object?']],
-  ['local-coding-agent-benchmarks', ['Local AI', 'The GB10 compute exhibit.',
-    'I ran the same 18 tasks on one ASUS GX10. Seven setups fixed 8 to 13 bugs each. I published timings and GPU energy readings.']],
+const stories = new Map<string, [string, string]>([
+  ['driving-detection-evaluation', ['A sensor rover in the fabrication bay.',
+    'On 3,769 KITTI frames, multi-label NMS lifted YOLO26m from 26.2 to 27.8 AP, ahead of the NMS-free head at 26.9.']],
+  ['robot-scene-memory', ['A simulated robot arm beside a chess clock and books.',
+    'Given the same 12 images, my verifier found all ten views of the clock the detector missed. What about a hidden object?']],
+  ['local-coding-agent-benchmarks', ['The GB10 compute exhibit.',
+    'Seven setups fixed 8 to 13 of the same 18 bugs on my ASUS GX10. I measured time and GPU energy for each run.']],
 ]);
 
 export function homeSelection(projects: Rec[], posts: Rec[]) {
   const [selected] = listing(projects);
   const featured = selected.map(({ slug, title, summary }) => {
-    const [name, alt, result] = stories.get(slug) ?? ['Project', 'The fabrication bay.', summary];
+    const [alt, result] = stories.get(slug) ?? ['The fabrication bay.', summary];
     const model = exhibit(slug);
-    return { title, name, alt, result, image: model ?? 'projects', url: '/portfolio/' + slug + '/',
+    return { title, alt, result, image: model ?? 'projects', url: '/portfolio/' + slug + '/',
       inspect: modelPath(slug) };
   });
   const focus = projects.find((project) => project.slug === 'robot-scene-memory');

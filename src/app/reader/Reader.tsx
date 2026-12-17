@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, flush, getOwner, isD
 import { Dynamic, type JSX } from '@solidjs/web';
 import { projectListAnchor, study } from '../../content/locations.ts';
 import type { ReaderInfo } from '../../engine/types.ts';
+import { Hologram, HologramClose } from '../components/Hologram.tsx';
 import { useStation } from '../state/station.ts';
 import { useContent } from '../state/content.ts';
 import { ScrollArea } from '../ui/ScrollArea.tsx';
@@ -53,6 +54,7 @@ export function Reader(): JSX.Element {
   const trial = createMemo(() => study(project()));
   const mark = () => content.rooms[state.reader().opening ?? state.room().id ?? '']?.nav ?? '';
   let host!: HTMLDivElement, head!: HTMLDivElement, rail!: HTMLElement, scroll!: HTMLDivElement, body!: HTMLDivElement;
+  let heading: HTMLElement | null = null;
   let marks: HTMLElement[] = [], goTo: string | null = null;
   let endHeading = -1, atEnd = false;
   let pendingJump: string | null = null;
@@ -71,6 +73,7 @@ export function Reader(): JSX.Element {
   function progress(resized = false) {
     if (!scroll.clientHeight) return;
     const max = scroll.scrollHeight - scroll.clientHeight, top = Math.min(max, Math.max(0, scroll.scrollTop));
+    host.toggleAttribute('data-past-title', !!heading && top >= heading.offsetTop + heading.offsetHeight);
     if (atEnd && top < max - 1) endHeading = -1;
     atEnd = top >= max - 1;
     let now = -1;
@@ -94,7 +97,9 @@ export function Reader(): JSX.Element {
   function show(el: Element | null) {
     if (el) decorate(el);
     body.replaceChildren(el ?? Object.assign(document.createElement('p'), { className: 'reader-error', textContent: words.failed }));
-    const named = el?.querySelector('h1')?.textContent ?? '';
+    heading = el?.querySelector('h1') ?? null;
+    host.removeAttribute('data-past-title');
+    const named = heading?.textContent ?? '';
     const room = content.rooms[station.room.get().id ?? '']?.nav ?? '';
     marks = el ? [...el.querySelectorAll<HTMLElement>(HEADS)].map((h) => (h.id ? h : Object.assign(h, { id: `${h.parentElement?.id}-title` }))) : [];
     host.classList.toggle('plain', !marks.length);
@@ -257,6 +262,7 @@ export function Reader(): JSX.Element {
 
   return (
     <div id="reader" role="region" aria-label={words.label} hidden ref={(el) => { host = el; }} onClick={onClick}>
+      <Hologram edge="frame" />
       <div class="reader-head" ref={(el) => { head = el; }}>
         <Show when={projects()} fallback={<span class="reader-mark">{mark()}</span>}>
           <a class="reader-room" href="/portfolio/" aria-label="Project room" title="Return to the project room">
@@ -274,7 +280,7 @@ export function Reader(): JSX.Element {
             </a>
           </Show>
         </Show>
-        <span class="reader-title">{title()}</span>
+        <span class="reader-title" aria-hidden="true">{title()}</span>
         <Show when={heads().length}>
           <label class="reader-jump">
             <span>{current() < 0 ? 'Contents' : heads()[current()]?.text}</span>
@@ -291,7 +297,7 @@ export function Reader(): JSX.Element {
             <span>{demo().action}</span>
           </a>
         )}</Show>
-        <button class="reader-close" type="button" onClick={() => readerPort.follow(null)}>{words.back}</button>
+        <HologramClose class="reader-close" label={words.back} close={() => readerPort.follow(null)} />
       </div>
       <nav class="reader-rail" aria-label={words.contents} ref={(el) => { rail = el; }}>
         <p>{words.contents}</p>

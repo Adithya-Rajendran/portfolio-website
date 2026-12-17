@@ -41,7 +41,7 @@ export const commissioning = {
 } as const;
 
 export const stack = [
-  { label: '3 Pis', nodes: 3, title: 'Start the lab', hint: 'Start with the only machines I install by hand.' },
+  { label: '3 Pis', nodes: 3, title: 'Start the lab', hint: 'I set up the three Raspberry Pis by hand.' },
   { label: 'Juju', nodes: 4, title: 'Management online', hint: 'Three Pi 5s run MAAS and Landscape. MAAS can now provision the Dell controller over PXE.' },
   { label: 'OpenStack', nodes: 7, title: 'Controller online', hint: 'The Dell hosts Juju. Deploy the cloud on three MS-01s provisioned by MAAS.' },
   { label: 'Rebuild', nodes: 7, title: 'Cloud online', hint: 'OpenStack and Ceph are up. My NAS stays outside this rebuild and still needs its own backups.' },

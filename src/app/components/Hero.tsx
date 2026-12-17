@@ -1,24 +1,17 @@
-// The hero of the head-up display: the kicker, the headline, the lines with live values and the button of the room.
+// Lobby identity, room action, project shortcuts and field notes.
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo } from 'solid-js';
 import { noteShortcuts, studyShortcuts } from '../../content/locations.ts';
-import { fill, live } from '../../content/live.js';
 import type { RoomId, Volume } from '../../engine/types.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
 import { Button } from '../ui/Button.tsx';
+import { Hint } from './Hint.tsx';
 
-const pieces = (line: string): string[] => line.split(/\{(\w+)\}/);
-
-export function Hero(props: { room: RoomId | null }): JSX.Element {
-  const { station, state } = useStation();
+export function Shortcuts(props: { room: RoomId | null; close: () => void }): JSX.Element {
+  const { state } = useStation();
   const page = usePage();
-  const text = createMemo(() => (props.room ? page.content.rooms[props.room] : null));
-  const values = createMemo(() => {
-    state.now();
-    text();
-    return live() as Record<string, unknown>;
-  });
+  const text = () => (props.room ? page.content.rooms[props.room] : null);
   const studies = createMemo(() => {
     if (props.room === 'writing') {
       const notes = text()?.volumes as Volume[] | undefined;
@@ -30,8 +23,27 @@ export function Hero(props: { room: RoomId | null }): JSX.Element {
   const read = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
     if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
+    props.close();
     page.readPost(event.currentTarget.pathname + event.currentTarget.hash);
   };
+  return (
+    <Show when={studies().length || props.room === 'about' && text()?.ctaReads}>
+      <div class="study-links">
+        <Show when={props.room === 'about' && text()?.ctaReads}>
+          <a href={text()!.ctaReads} onClick={read}>{text()!.cta}<span aria-hidden="true">→</span></a>
+        </Show>
+        <For each={studies()}>{(item) => (
+          <a href={'url' in item ? item.url : text()!.path + item.slug + '/'} onClick={read}>{item.label}<span aria-hidden="true">→</span></a>
+        )}</For>
+      </div>
+    </Show>
+  );
+}
+
+export function Hero(props: { room: RoomId | null; hint: string }): JSX.Element {
+  const { station } = useStation();
+  const page = usePage();
+  const text = () => (props.room ? page.content.rooms[props.room] : null);
   const act = () => {
     const id = station.room.get().id;
     if (!id) return;
@@ -41,32 +53,23 @@ export function Hero(props: { room: RoomId | null }): JSX.Element {
   };
   return (
     <section class="hero" data-room={props.room ?? undefined}>
-      <p class="kicker">{text()?.kicker}</p>
-      <p class="headline" role="heading" aria-level="1">
-        <For each={text()?.headline ?? []}>
-          {(line, i) => <>{i() > 0 ? <br /> : null}{line}</>}
-        </For>
-      </p>
-      <p class="sub" hidden={!text()?.sub.length}>
-        <For each={text()?.sub ?? []}>
-          {(line, i) => (
-            <>
-              {i() > 0 ? <br /> : null}
-              {pieces(line).map((piece, j) => (j % 2 ? <span data-live={piece}>{fill(`{${piece}}`, values())}</span> : piece))}
-            </>
-          )}
-        </For>
-      </p>
-      <Show when={studies().length}>
-        <div class="study-links">
-          <For each={studies()}>{(item) => (
-            <a href={'url' in item ? item.url : text()!.path + item.slug + '/'} onClick={read}>{item.label}<span aria-hidden="true">→</span></a>
-          )}</For>
-        </div>
+      <Show when={props.room === 'lobby'}>
+        <p class="headline" role="heading" aria-level="1">
+          <For each={text()?.headline ?? []}>
+            {(line, i) => <>{i() > 0 ? <br /> : null}{line}</>}
+          </For>
+        </p>
+        <p class="specialty">{text()?.sub.at(-1)}</p>
       </Show>
       <Show when={text()?.cta}>
-        {(label) => <Button class="cta" onClick={act}>{label()}</Button>}
+        {(label) => <Button class="cta" onClick={act}>
+          {label()}
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M2 9h14m-6-6 6 6-6 6" />
+          </svg>
+        </Button>}
       </Show>
+      <Show when={props.hint && text()?.hint?.until === 'turn'}><Hint room={props.room} words={props.hint} /></Show>
     </section>
   );
 }

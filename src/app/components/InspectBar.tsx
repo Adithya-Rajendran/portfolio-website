@@ -150,10 +150,16 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     <>
       <Show when={f()?.list || props.projection} fallback={
         <Toolbar label={TOOLS_LABEL}>
-          <Tool id="back" onPress={() => station.back()}>{f()?.backLabel === '←  BACK' ? '←  Back' : f()?.backLabel ?? ''}</Tool>
-          <Tool id="prev" label="Previous room stop" onPress={() => station.step(-1)}>‹</Tool>
-          <span class="room-stop">Stop <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span></span>
-          <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>›</Tool>
+          <Tool id="back" label={f()?.backLabel && f()?.backLabel !== '←  BACK' ? f()?.backLabel : 'Back to room'} onPress={() => station.back()}>
+            <span class="holo-cross" aria-hidden="true" />
+          </Tool>
+          <Tool id="prev" label="Previous room stop" onPress={() => station.step(-1)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m11 3-6 6 6 6" /></svg>
+          </Tool>
+          <span class="room-stop"><span class="stop-label">Stop </span><span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span></span>
+          <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m7 3 6 6-6 6" /></svg>
+          </Tool>
         </Toolbar>
       }>
         <HologramClose id="back" label={f()?.list ? 'Back to library' : 'Back to Atrium'} close={() => station.back()} />

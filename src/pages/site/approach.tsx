@@ -14,10 +14,10 @@ const source = (id: string, format: string, widths: number[]) =>
 
 export const approachAlt = 'Two illuminated wheels and a central docking spine above Earth at sunrise.';
 
-export function approachPreload(conditional = false): El {
+export function approachPreload(): El {
   return <>
-    <link rel="preload" as="image" type="image/avif" media={conditional ? 'not all' : portrait} data-cover={conditional ? portrait : undefined} imagesrcset={source('zenith', 'avif', small)} imagesizes="100vw" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/avif" media={conditional ? 'not all' : '(min-width: 820px)'} data-cover={conditional ? '(min-width: 820px)' : undefined} imagesrcset={source('portal', 'avif', wide)} imagesizes={sizes} fetchpriority="high" />
+    <link rel="preload" as="image" type="image/avif" media="not all" data-cover={portrait} imagesrcset={source('zenith', 'avif', small)} imagesizes="100vw" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/avif" media="not all" data-cover="(min-width: 820px)" imagesrcset={source('portal', 'avif', wide)} imagesizes={sizes} fetchpriority="high" />
   </>;
 }
 
@@ -31,13 +31,13 @@ function firstFrame() {
   return portal && zenith ? `--portal:url(${portal});--zenith:url(${zenith})` : undefined;
 }
 
-export function approach(conditional = false): El {
-  return <picture class="orbit-picture" style={conditional ? firstFrame() : undefined}>
+export function approach(): El {
+  return <picture class="orbit-picture" style={firstFrame()}>
     <source media={portrait} type="image/avif" srcset={source('zenith', 'avif', small)} sizes="100vw" />
     <source media={portrait} type="image/webp" srcset={source('zenith', 'webp', small)} sizes="100vw" />
     <source type="image/avif" srcset={source('portal', 'avif', wide)} sizes={sizes} />
     <img src="/arrival/portal-1440.webp" srcset={source('portal', 'webp', wide)} sizes={sizes} width="1440" height="810"
-      fetchpriority="high" loading={conditional ? 'lazy' : undefined} alt={approachAlt} />
+      fetchpriority="high" loading="lazy" alt={approachAlt} />
   </picture>;
 }
 

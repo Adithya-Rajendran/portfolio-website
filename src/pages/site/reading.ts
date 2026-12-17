@@ -123,9 +123,10 @@ export function articleText(view: View, author: string): string {
       return join([title('Writing'), text(view.about), ...view.entries.map((e) =>
         join(['## ' + link(e.title, e.url), facts(e.published.iso, e.minutes + ' min read'), text(e.description)]))]) + '\n';
     case 'portfolio':
-      return join([title('Projects'), text(view.intro), view.resources && bullet(view.resources.map((r) => link(r.label, r.url))), ...view.groups.map((g) =>
+      return join([title('Projects'), text(view.intro), ...view.groups.map((g) =>
         join(['## ' + line(g.title), ...g.items.map((p) => join(['### ' + link(p.title, projectUrl(p.slug)), meta(p.meta), text(p.summary),
-          p.demo && link(p.demo.action + ' in 3D', p.demo.url)]))]))]) + '\n';
+          p.demo && link(p.demo.action + ' in 3D', p.demo.url)]))])),
+        view.resources && bullet(view.resources.map((r) => link(r.label, r.url)))]) + '\n';
     case 'page':
       return join([title(view.title), view.meta && line(view.meta), text(view.lede), ...view.body.map(part)]) + '\n';
     case 'project': {

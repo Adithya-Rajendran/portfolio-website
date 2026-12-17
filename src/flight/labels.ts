@@ -5,14 +5,9 @@ type Target = Point & { slug: string; weight: number; offset?: Point; box: { hei
 
 export function roomMargins(room: string, w: number, h: number) {
   const small = w < 715, flat = h <= 500;
-  const top = flat ? (room === 'lobby' ? 64 : 50) : small ? 66 : 79;
-  let foot = small ? Math.min(180, h * .28) : Math.min(162, h * .24);
-  if (room === 'lobby' && h >= 546) foot = Math.min(small ? 220 : w > 950 ? 149 : 193, h * .33);
-  if (room === 'projects') {
-    const reserve = w <= 720 ? (h < 750 ? 186 : 236) : w <= 950 ? 207 : 226;
-    foot = Math.min(reserve, h * .34);
-  }
-  if (flat) foot = 60;
+  const top = flat ? 60 : small ? 65 : 78;
+  const reserve = room === 'lobby' ? (small ? 110 : 128) : room === 'writing' || room === 'comms' ? 28 : 86;
+  const foot = flat ? 60 : Math.min(reserve, h * .21);
   const usable = h - top - foot;
   const key = room === 'projects' || room === 'lobby';
   const pinW = room === 'experience' ? (small ? 140 : 177) : small ? (key ? 130 : 116) : (key ? 163 : 145);
@@ -20,10 +15,16 @@ export function roomMargins(room: string, w: number, h: number) {
   return { top, foot, pinW, pinH, usable, small, flat };
 }
 
+export function signalRay(dx: number, dy: number, rows: number, flat: boolean) {
+  const height = flat ? 37 : 44;
+  const y = dy + rows * height / 2;
+  return { arm: Math.hypot(dx, y), slope: Math.atan2(y, dx) };
+}
+
 export function placeLabels(room: string, w: number, h: number, wide: boolean, main: Target[]) {
   const { top, pinW, pinH, usable, small, flat } = roomMargins(room, w, h);
-  if (room === 'writing' && wide && !small && main.length === 1) {
-    const y = Math.min(h * 2 / 3, h / 2 + w / 12, top + usable - pinH / 2);
+  if (room === 'writing' && wide && main.length === 1) {
+    const y = Math.max(top + pinH / 2, Math.min(h * .65, h * .48 + w * .09, top + usable - pinH / 2, main[0].y - 48));
     return [{ x: w / 2, y }];
   }
   if (room === 'lobby' && main.some((p) => p.weight === 6)) {
@@ -31,7 +32,7 @@ export function placeLabels(room: string, w: number, h: number, wide: boolean, m
     const beside = w >= (flat ? 520 : 550) && w >= h * (small ? .85 : .7);
     const base = Math.max(...doors.map((p) => p.y));
     const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
-    const start = beside ? base - 1.5 * pinH : Math.min(...doors.map((p) => p.y)) - 3 * pinH - Math.max(24, h * .128);
+    const start = beside ? base - 1.5 * pinH : Math.min(...doors.map((p) => p.y)) - 3 * pinH - Math.min(82, Math.max(34, h * .087));
     const y = clamp(start, top, top + usable - 3 * pinH);
     return main.map((p) => {
       if (p.weight === 5) {

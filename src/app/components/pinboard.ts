@@ -1,6 +1,6 @@
 // Placement of the interactive labels over the objects in the camera view.
 import type { Rect, Station, StationPick } from '../../engine/types.ts';
-import { placeLabels, roomMargins } from '../../flight/labels.ts';
+import { placeLabels, roomMargins, signalRay } from '../../flight/labels.ts';
 import type { Point } from '../../station/layoutPins.ts';
 import { importance } from './points.ts';
 
@@ -85,8 +85,9 @@ export function pinboard(station: Station) {
       anchor.at = { x: dx, y: dy };
       put(el, '--mx', dx.toFixed(1) + 'px');
       put(el, '--my', dy.toFixed(1) + 'px');
-      put(el, '--arm', Math.hypot(dx, dy).toFixed(1) + 'px');
-      put(el, '--slope', Math.atan2(dy, dx).toFixed(3) + 'rad');
+      const ray = signalRay(dx, dy, point.links?.childElementCount ?? 0, flat);
+      put(el, '--arm', ray.arm.toFixed(1) + 'px');
+      put(el, '--slope', ray.slope.toFixed(3) + 'rad');
     }
     for (const el of hidden) el.removeAttribute('data-pin');
   };

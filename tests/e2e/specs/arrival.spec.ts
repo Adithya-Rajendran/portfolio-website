@@ -221,3 +221,27 @@ test('Back from an early field note stops the Library transfer and restores the 
     expect(errors).toEqual(['request failed: ' + transfer.url() + ' net::ERR_ABORTED']);
   } finally { release(); }
 });
+
+test('each experience marker links to its own entry before the live room arrives', async ({ page }) => {
+  const release = await pause(page, model('experience'));
+  try {
+    await page.goto(viewPath('/experience/'), { waitUntil: 'domcontentloaded' });
+    const deck = page.locator('#transit');
+    const detail = deck.locator('.arrival-selection');
+    for (const [org, id] of [['SJSU', 'sjsu-2026'], ['UCSC', 'ucsc-2019'], ['TCR', 'tcr-2023'], ['Canonical', 'canonical-2024']]) {
+      const marker = deck.getByRole('button', { name: new RegExp(org) });
+      await marker.press('Enter');
+      const entry = detail.getByRole('link', { name: /Read entry/ });
+      await expect(entry).toHaveAttribute('href', new RegExp('/experience/\\?view=read#' + id + '$'));
+      await expect(detail.locator('.arrival-finding')).not.toBeEmpty();
+      if (org === 'Canonical') {
+        await entry.press('Enter');
+        await expect(page).toHaveURL(/\/experience\/\?view=read#canonical-2024$/);
+        await expect(page.locator('#canonical-2024')).toBeInViewport();
+      } else {
+        await page.keyboard.press('Escape');
+        await expect(marker).toBeFocused();
+      }
+    }
+  } finally { release(); }
+});

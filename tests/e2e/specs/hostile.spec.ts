@@ -77,11 +77,11 @@ test.describe('hostile: the rooms with hostile or thin data', () => {
         expect(r.media, `${name} ${path}: only the static station logo`).toEqual([{ logo: true, src: '/arcadia.svg', handler: false }]);
         expect(errs, `${name} ${path}`).toEqual([]);
         if (content) {
-          await p.waitForSelector('#hud nav [data-view="1"]', { state: 'attached', timeout: 60_000 });
+          await p.waitForSelector('#directory [data-view="1"]', { state: 'attached', timeout: 60_000 });
           const words = await p.evaluate(() => ({
-            brand: document.getElementById('brand')?.textContent ?? '',
+            brand: document.querySelector('#hud .brand')?.getAttribute('aria-label') ?? '',
             nav: document.querySelector('#hud nav a')?.textContent ?? '',
-            close: document.querySelector('#hud nav [data-view="1"]')?.textContent ?? '',
+            close: document.querySelector('#directory [data-view="1"]')?.textContent ?? '',
             hint: document.querySelector('#hud .hint .how')?.textContent ?? '',
             credit: document.querySelector('#hud .hint small')?.textContent ?? null,
             cta: document.querySelector('#hud .hero .cta')?.textContent ?? null,

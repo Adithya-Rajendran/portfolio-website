@@ -26,9 +26,9 @@
 .catalogue .book-mark { flex: none; color: var(--cy); stroke-width: 1.25; }
 .catalogue .holo-scroll { grid-row: 1; grid-column: 2; }
 #inspectbar.catalogue #back { grid-column: 3; grid-row: 1; }
+#inspectbar.catalogue:has([aria-current]) { transform-origin: calc(50% + var(--offset)) 100%; }
 #inspectbar.catalogue:has([aria-current]):not(:has(.chosen)) {
-  --ceiling: max(144px, env(safe-area-inset-top) + 136px);
-  --target: max(67dvh, var(--source-y, 62dvh));
+  --target: clamp(var(--ceiling) + 204px + var(--beam), var(--source-y, 60dvh), 60dvh);
 }
 #ways.list {
   grid-column: 1 / -1;
@@ -52,7 +52,6 @@
   scroll-padding-block: 2px;
   padding-bottom: 2px;
   pointer-events: auto;
-  mask-image: linear-gradient(black 0 calc(100% - 14px), #0005);
 }
 #ways.list [data-option] {
   flex: none;
@@ -181,7 +180,12 @@
 @media (width < 370px) {
   .catalogue .book-mark { display: none; }
 }
-@media (height <= 525px) {
+@media (height <= 650px) and (width <= 520px) and (orientation: portrait) {
+  #ways.list:not(.chosen) [data-option] { min-height: 44px; padding-block: 7px; font-size: .88rem; }
+  #ways.list:not(.chosen) [data-option] small { display: none; }
+  #ways.list:not(.chosen) .delivery { min-height: 36px; }
+}
+@media (height <= 525px) and (orientation: landscape) {
   #inspectbar.catalogue:not(:has(.chosen)) {
     --beam: 0px;
     --offset: 0px;
@@ -220,15 +224,25 @@
   #ways.list [data-option] { padding-block: 9px; }
   #ways.list.chosen .delivery { position: absolute; clip-path: inset(50%); }
 }
-@media (max-height: 525px) and (max-width: 710px) {
+@media (height <= 525px) and (width <= 710px) and (orientation: landscape) {
   .catalogue .book-mark { display: none; }
   .catalogue #named > span { font-size: .98rem; }
   #inspectbar.catalogue:not(:has(.chosen)) { --inset: 10px; }
+  #inspectbar.catalogue:has([aria-current]):not(:has(.chosen)) {
+    --gutter: max(env(safe-area-inset-left), 8px);
+    --width: clamp(202px, 50vw - var(--gutter) - 36px, 296px);
+  }
   #ways.list [data-option] { padding-inline: 26px 16px; font-size: .83rem; }
   #ways.list [data-option]::before { left: 0; top: 10px; font-size: .67rem; }
   #ways.list [data-option]::after { right: 5px; }
-  #ways.list .delivery { font-size: .68rem; }
+  #ways.list .delivery { font-size: .7rem; gap: 6px; }
+  #ways.list #enter span { display: none; }
   #ways.list [data-option] small { font-size: .61rem; }
+}
+@media (height <= 525px) and (width <= 540px) and (orientation: landscape) {
+  .catalogue:has([aria-current]) .book-mark { display: block; width: 22px; }
+  .catalogue:has([aria-current]) #named > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #ways.list [data-option] small { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   #inspectbar.catalogue:not(:has([aria-current])) { animation-delay: .13s; }

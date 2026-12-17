@@ -15,10 +15,18 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
   display: flex; align-items: center; gap: 10px;
 }
 .arrival-pins .study-links {
-  position: absolute; left: max(var(--edge), env(safe-area-inset-left));
+  position: absolute; left: max(var(--edge), env(safe-area-inset-left)); pointer-events: none;
   bottom: max(calc(5vh + 74px), calc(env(safe-area-inset-bottom) + 98px));
 }
-@media (max-width: 720px) and (max-height: 749px) {
+@media (width >= 760px) {
+  .arrival-pins .study-links {
+    left: auto; right: var(--console-end); bottom: max(5vh - 5px, env(safe-area-inset-bottom) + 19px);
+  }
+}
+@media (width < 760px) {
+  .arrival-pins:not(:has(.arrival-tip)) .study-links { bottom: max(calc(5vh + 42px), calc(env(safe-area-inset-bottom) + 66px)); }
+}
+@media (width < 760px) and (max-height: 749px) {
   .arrival-pins:has(.study-links) .arrival-tip { display: none; }
   .arrival-pins .study-links { bottom: max(calc(5vh + 42px), calc(env(safe-area-inset-bottom) + 66px)); }
 }
@@ -51,7 +59,7 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
 .arrival-pin:focus-visible .point-name { outline: 2px solid white; outline-offset: 3px; }
 .arrival-selection, .arrival-handoff {
   position: absolute; inset: 0; z-index: 2;
-  background: linear-gradient(0deg, #010a14 2%, #020d1af5 20%, transparent 56%);
+  background: linear-gradient(0deg, #010a14b3, transparent 30%);
 }
 #transit .destination { z-index: 3; pointer-events: none; }
 #transit a.destination {
@@ -67,80 +75,68 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
 }
 .arrival-out .door-links a { pointer-events: none; }
 .arrival-handoff { pointer-events: none; }
-.arrival-handoff .arrival-actions { visibility: hidden; }
-#transit:has(.arrival-model) .arrival-caption {
-  isolation: isolate; max-width: 735px; bottom: max(env(safe-area-inset-bottom), clamp(18px, 4vh, 42px));
-}
-#transit:has(.arrival-model) .arrival-caption::before {
-  content: ''; position: absolute; inset: -95px auto -80px calc(-1 * max(var(--edge), env(safe-area-inset-left)));
-  width: 100vw; pointer-events: none; z-index: -1; background: linear-gradient(0deg, #010a14, #020d1ac4 55%, transparent);
-}
-#transit:has(.arrival-model) .arrival-subject { font-size: clamp(22px, 2.4vw, 36px); letter-spacing: -.042em; text-wrap: balance; }
-#transit:has(.arrival-model) .arrival-finding { margin-top: 6px; color: #e6f4fd; font-size: clamp(.95rem, 1.2vw, 1.1rem); }
-#transit:has(.arrival-model) .arrival-actions { margin-top: 17px; }
+.arrival-handoff .arrival-caption { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   body:has(#loader.done) > #transit:has(.arrival-handoff) { transition: opacity .21s ease, visibility 0s .21s; }
 }
 .arrival-caption {
-  position: absolute; bottom: max(14vh, calc(env(safe-area-inset-bottom) + 92px));
-  left: max(var(--edge), env(safe-area-inset-left)); right: max(var(--edge), env(safe-area-inset-right));
-  color: white; text-shadow: 0 2px 6px #010813, 0 2px 14px #010814;
+  --base: max(14vh, calc(env(safe-area-inset-bottom) + 92px));
+  --head: max(66px, env(safe-area-inset-top) + 62px);
+  --gutter: clamp(12px, 1.45vw, 22px);
+  position: absolute; bottom: var(--base);
+  left: max(var(--edge), env(safe-area-inset-left)); right: var(--console-end); max-width: 30rem;
+  display: flex; flex-direction: column;
+  padding: 6px var(--gutter) 14px;
 }
-.arrival-subject { display: block; font: 550 clamp(24px, 2.4vw, 36px)/1.12 var(--display); letter-spacing: -.04em; }
-.arrival-finding { display: block; margin-top: 6px; font: 400 clamp(.9rem, 1.2vw, 1.1rem)/1.42 var(--text); }
-.arrival-actions { display: flex; gap: 9px; margin-top: 15px; }
-.arrival-actions > :is(a, button) {
-  color: white; font: 600 .94rem/1.3 var(--display); border-radius: 5px; text-decoration: none;
-  background: #071727eb; border: 1px solid #93c4e17a; padding: 11px 15px;
-  min-height: 44px; cursor: pointer; text-shadow: none;
+.arrival-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex: none; margin-right: calc(5px - var(--gutter)); min-height: 44px;
 }
-.arrival-actions a.arrival-read { background: var(--cy); color: #041321; border-color: var(--cy); }
-.arrival-actions > :is(a, button):is(:hover, :focus-visible) { outline: 2px solid white; outline-offset: 2px; }
-@media (max-width: 714px) { .arrival-pin .point-name > b { min-width: 13px; } }
-@media (max-width: 720px), (max-height: 500px) {
-  #transit:has(.arrival-model) .arrival-caption { bottom: max(13px, env(safe-area-inset-bottom)); }
-  #transit:has(.arrival-model) .arrival-subject { font-size: clamp(20px, 5.3vw, 25px); }
-  #transit:has(.arrival-model) .arrival-finding { margin-top: 4px; font-size: .89rem; }
-  #transit:has(.arrival-model) .arrival-actions { margin-top: 13px; }
-  #transit:has(.arrival-model) .arrival-actions > :is(a, button) { font-size: .875rem; padding-inline: 11px; }
+.arrival-subject {
+  font: 550 clamp(18px, 1.7vw, 25px)/1.15 var(--display);
+  letter-spacing: -.032em; padding-block: 5px; text-wrap: balance;
 }
-@media (max-height: 500px) {
-  .arrival-caption { bottom: max(17vh, calc(env(safe-area-inset-bottom) + 73px)); }
-  .arrival-finding { display: none; }
-  .arrival-actions { margin-top: 8px; }
+.arrival-finding { color: #deeff8; margin-block: 5px; font: 400 clamp(.92rem, 1.08vw, 1.05rem)/1.42 var(--text); }
+.arrival-actions { display: flex; margin-top: 9px; }
+.arrival-read {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 15px; border-radius: 4px;
+  background: var(--cy); color: #041321; font: 600 .94rem/1.3 var(--display);
+  text-decoration: none; text-shadow: none;
 }
-.arrival-note {
-  --offset: max(14vh, calc(env(safe-area-inset-bottom) + 92px));
-  --fade: min(95px, 16vh);
-  bottom: var(--offset); max-width: 42rem; isolation: isolate; display: flex; flex-direction: column;
-  max-height: calc(100% - var(--offset) - max(64px, env(safe-area-inset-top) + 58px));
+.arrival-read:hover, .arrival-read:focus-visible { background: white; }
+#transit:has(.arrival-model) .arrival-caption {
+  --base: max(clamp(14px, 3.75vh, 42px), env(safe-area-inset-bottom));
+  max-width: clamp(330px, 34vw, 34rem);
 }
-.arrival-note::before {
-  content: ''; position: absolute; z-index: -1; pointer-events: none; width: 100vw;
-  inset: calc(-1 * var(--fade)) auto calc(-1 * var(--offset)) calc(-1 * max(var(--edge), env(safe-area-inset-left)));
-  background: linear-gradient(180deg, transparent, #020d1bce var(--fade), #010a14ef);
+.arrival-caption.arrival-note {
+  --offset: var(--origin-x, 0px);
+  --beam: clamp(22px, 6vh, 65px);
+  --base: max(calc(env(safe-area-inset-bottom) + 63px), var(--origin-y, 25%) + var(--beam));
+  margin: 0 auto; max-width: 34rem;
+  max-height: calc(100% - var(--base) - var(--head));
+  transform-origin: calc(50% + var(--offset)) calc(100% + var(--beam));
+  padding-bottom: 8px;
 }
+.arrival-head .holo-scroll { margin-left: auto; }
+.arrival-track { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .arrival-list {
-  display: grid; margin: 14px 0 4px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: grid; grid-auto-rows: max-content; align-content: start;
   color: var(--soft); font: 500 15px/1.35 var(--display);
 }
 .arrival-list a {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px; padding: 11px 4px; border-top: 1px solid var(--rule);
-  color: var(--fg); font: 550 clamp(15px, 1.45vw, 19px)/1.3 var(--display); text-decoration: none;
+  color: var(--fg); font: 550 clamp(15px, 1.25vw, 17px)/1.3 var(--display); text-decoration: none;
 }
-.arrival-list a:hover, .arrival-list a:focus-visible { color: var(--cy); background: #60ccff15; }
-.arrival-list a:focus-visible { outline: 2px solid var(--cy); outline-offset: -2px; }
+.arrival-list a:hover, .arrival-list a:focus-visible { color: var(--cy); background: #60ccff1f; }
 .arrival-list span { flex: none; font: 500 12px/1.3 var(--mono); color: var(--soft); }
-.arrival-note .arrival-subject { margin: 0; text-wrap: balance; }
-.arrival-note .arrival-actions { flex: none; }
-@media (min-width: 950px) {
-  .arrival-note::before { mask-image: linear-gradient(90deg, black 36rem, transparent min(98vw, 66rem)); }
-}
-@media (max-width: 440px), (max-height: 500px) {
-  .arrival-note .arrival-subject { font-size: clamp(20px, 6vw, 23px); text-wrap: pretty; }
-}
+@media (max-width: 714px) { .arrival-pin .point-name > b { min-width: 13px; } }
 @media (max-height: 500px) {
-  .arrival-note { --offset: max(61px, calc(env(safe-area-inset-bottom) + 48px)); }
-  .arrival-note .arrival-subject { font-size: clamp(20px, 3.4vw, 25px); }
+  .arrival-caption { --base: max(17vh, env(safe-area-inset-bottom) + 69px); padding-block: 3px 7px; }
+  .arrival-caption.detail { max-width: clamp(260px, 40vw, 370px); }
+  .arrival-caption.detail:has(.arrival-actions) .arrival-finding { display: none; }
+  .arrival-actions { margin-top: 3px; }
+  .arrival-subject { font-size: 1.02rem; }
+  .arrival-list a { padding-block: 8px; min-height: 44px; }
+  #transit:has(.arrival-model) .arrival-caption { max-width: clamp(260px, 40vw, 370px); }
 }

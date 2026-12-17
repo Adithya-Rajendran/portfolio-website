@@ -1,6 +1,6 @@
 // End-to-end spec of the visitor's display in the Library and Fabrication: the READ glyph at rest, the scan, the bar, the names, the verbs and the hint
 // @ts-nocheck
-import { expectReadAction, setLabels, viewPath } from '../helpers/browser.ts';
+import { expectReadAction, openDirectory, setLabels, viewPath } from '../helpers/browser.ts';
 import { test } from '../fixtures/site.ts';
 import { ORIGIN, checklist, profileOf, streamAbort } from '../helpers/kit.ts';
 
@@ -117,6 +117,19 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
   const D = content.display ?? null, hintWords = { pointer: D?.hint?.pointer ?? null, touch: D?.hint?.touch ?? null };
 
   const p = await open(ctx, '/blog/', 'writing', errs);
+  const inspectHint = async (words) => {
+    const hidden = await hintShown(p);
+    chk(7, hidden === false, 'the room view stays clear of the directory hint', hidden);
+    const directory = await openDirectory(p, 'This room', phone);
+    const text = directory.locator('.hint .how');
+    await text.scrollIntoViewIfNeeded();
+    const shown = await hintShown(p);
+    const rendered = await text.innerText();
+    chk(7, shown === true && await text.textContent() === words && rendered === words.replace(/\s+/g, ' '), 'This room shows the current hint', rendered);
+    const close = directory.getByRole('button', { name: 'Close directory' });
+    if (phone) await close.tap(); else await close.click();
+    await directory.waitFor({ state: 'hidden' });
+  };
   await shot(p, '0-library');
 
   await guard(7, 'the hint at the start', async () => {
@@ -125,8 +138,8 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     let st = await state(p);
     chk(7, !!st, 'display.state() exists (window.__lobby.display)', st === null ? 'no __lobby.display' : '');
     chk(7, !!want && st?.hint === want, `at the start the hint is the ${phone ? 'touch' : 'pointer'} words`, { hint: st?.hint ?? null, want });
-    if (phone) { const sh = await hintShown(p); chk(7, sh === true, 'the hint is shown on a phone-sized screen', sh === null ? 'no #hud .hint' : sh); }
-    else {
+    await inspectHint(want);
+    if (!phone) {
       await p.mouse.move(W * 0.5, H * 0.35, { steps: 5 }); await p.mouse.move(W * 0.55, H * 0.45, { steps: 5 }); await p.waitForTimeout(800);
       st = await state(p); chk(7, !!want && st?.hint === want, 'moving the pointer about without inspecting does not take the hint away', st?.hint ?? null);
     }
@@ -141,8 +154,8 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     const bb = await barBox(p);
     const st = await state(p);
     chk(3, !!lockBefore && lockBefore === D?.catalogue, 'the terminal keeps its catalogue pick name', lockBefore);
-    chk(3, st?.named === 'All field notes', 'the display names the open catalogue All field notes', st?.named ?? null);
-    chk(3, bb.named?.text === 'All field notes' && bb.named?.shown === true, 'the bar shows All field notes', bb.named);
+    chk(3, st?.named === 'Catalogue', 'the display names the projection Catalogue', st?.named ?? null);
+    chk(3, bb.named?.text === 'Catalogue' && bb.named?.shown === true, 'the bar shows Catalogue', bb.named);
     const parts = ['back', 'scroll', 'named', 'ways'];
     const missing = parts.filter((k) => !bb[k]?.shown || !bb[k].inside);
     const clash = parts.flatMap((k, i) => parts.slice(0, i).filter((j) => overlap(bb[k], bb[j])).map((j) => k + '/' + j));
@@ -216,10 +229,10 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     chk(7, sh !== true, 'and the hint is not on the screen', sh === null ? 'no #hud .hint (gone)' : sh);
     const there = await goRoom(p, 'projects');
     chk(7, there, 'went on to Fabrication (no page load)');
-    await p.waitForTimeout(1500); const s2 = await state(p), sh2 = await hintShown(p);
+    await p.waitForTimeout(1500); const s2 = await state(p);
     const task = content.rooms.projects.hint[phone ? 'touch' : 'pointer'];
     chk(7, !!task && s2?.hint === task && task.includes('Object memory'), 'Fabrication gives its own hint for the clock', s2?.hint ?? 'no display.state()');
-    chk(7, sh2 === true, 'the task hint is visible after entering Fabrication', sh2);
+    await inspectHint(task);
   });
 
   await guard(3, 'Fabrication', async () => {

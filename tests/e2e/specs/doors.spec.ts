@@ -1,5 +1,5 @@
 // Browser checks of the Atrium hologram, the doors and the numbered tour with the pointer, keys and touch.
-import { expectClearTargets, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
+import { openDirectory, expectClearTargets, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, loadJson, test } from '../fixtures/site.ts';
 
 type Pick = { door?: { label: string } };
@@ -25,12 +25,12 @@ test('the Lobby doors cover every destination and the top left logo returns from
     await expect(home).toHaveAccessibleName(/Lobby/);
     if (profile.phone) await home.tap(); else await home.click();
     await arrive('lobby');
-    await expect(page.locator('#hud nav [aria-current="page"]')).toHaveText('Lobby');
+    await expect(page.locator('#hud nav [aria-current="page"]')).toHaveAttribute('data-room', 'lobby');
   }
   await setLabels(page, false);
   await expect(page.locator('.picks .door-links a:visible')).toHaveCount(0);
-  await page.locator('.open-points').click();
-  const list = page.locator('#directory .objects a');
+  const directory = await openDirectory(page, 'All rooms', profile.phone);
+  const list = directory.locator('.cabins a:not(.here)');
   await expect(list).toHaveCount(5);
   await list.filter({ hasText: 'Experience' }).click();
   await arrive('experience');

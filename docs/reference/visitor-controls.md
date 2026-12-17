@@ -9,17 +9,19 @@ This reference gives the controls for orbit, the rooms and the drawings.
 
 ## On the standard page
 
-The mark at the top left and the link `Lobby` open the standard home page.
+The mark at the top left opens the home page.
 
 After `Exit 3D`, the site shows the standard page until you select a 3D view again.
 
-- `Menu` opens the links of the site on a small screen, also after a scroll down the page.
+- `Menu` gives the links to `Projects`, `Writing`, `About`, `Experience` and `Station plans`.
+- The link to `Contact` is next to `Menu`.
+- The arrow keys move the focus between the links.
 - `Escape` in the open menu closes it and gives the focus back to `Menu`.
 - The current link has `aria-current="page"` or `aria-current="location"` for a page in its section.
 - `Explore in 3D` opens the room of a page or the article in that room.
 - `Read in 3D` opens the project in the reader in Fabrication.
 - `Orbit in 3D` on the standard home page starts the view of the full station in motion.
-- `Find the clock in 3D` opens [the camera and the clock](#the-clock-in-fabrication).
+- `Try the robot demo` opens [the camera and the clock](#the-clock-in-fabrication).
 - On the home page, `Inspect in 3D` on a project gives the focus to its exhibit in Fabrication.
 - The title of the same project opens its article.
 - After an example in 3D, the browser control `Back` opens the same list of projects.
@@ -43,7 +45,10 @@ After `Exit 3D`, the site shows the standard page until you select a 3D view aga
 - Each name at a door opens that room in 3D.
 - The arrow and the name of the room at the top left give a link back to the Atrium.
 - A marker on an exhibit gives its name and selects it for the first frame of the room.
-- `Back` or `Escape` gives the list of markers again.
+- The close button, `Escape` or a click outside the controls gives the list of markers again.
+- `Read entry` opens the job or school on the standard page.
+- `All notes` opens a list above the table. A link in this list opens the note before the room loads.
+- If the list cannot load, `Open reading list` gives the standard page.
 - `Read project` opens the article in the reader before the 3D model loads.
 - In Fabrication, `Read detector study` and `Read robot pilot` open the two articles.
 - In the Library, `The missing box` opens the note on the test of the camera.
@@ -54,10 +59,10 @@ After `Exit 3D`, the site shows the standard page until you select a 3D view aga
 | Control | Result |
 |---|---|
 | `Exit 3D` | The standard project page if the address names an exhibit, or the standard page of the current address. |
-| `Explore room` | A dialog with all live picks, also those without a visible marker. |
-| `Rooms` or `All rooms` | The list of rooms with a mark at the current room. |
-| `This room` | The list of picks in the current room. |
-| `Station settings` | The camera, the labels, the sounds and [the texture quality](room-files.md#texture-quality). |
+| `Rooms` | The dialog with the tabs `All rooms`, `This room` and `Settings`. |
+| `All rooms` | Links to the six rooms. The mark `Here` gives the current room. |
+| `This room` | The picks of the room, also those without a marker, and the facts of the room. |
+| `Settings` | The camera view, the object labels and [the texture quality](room-files.md#texture-quality). |
 | `Station sounds` | A switch for the music of each room and the sounds of the controls, doors and drone. The initial state is `Off`. |
 | `Object labels` | A switch to show or hide the markers. |
 | The mark at the top left | The full view of the Atrium. |
@@ -66,13 +71,17 @@ After `Exit 3D`, the site shows the standard page until you select a 3D view aga
 | A drag on an exhibit in focus in Fabrication | A change of angle around the exhibit in the limits of the camera. |
 | A second click on that exhibit | The project in the reader. |
 
+`ArrowLeft` and `ArrowRight` change the tab.
+
+`ArrowDown` on a tab gives the focus to the first control of that tab.
+
+A click outside the dialog or `Escape` closes it.
+
 The sounds stop when you read an article or when the page is not active.
 
 After 9500 ms without an action in the room, the browser stops the sounds until the next action.
 
 ## The doors and the hologram in the Atrium
-
-The links to the Atrium have the name `Lobby`.
 
 The two doors give access to the other five rooms.
 
@@ -85,7 +94,9 @@ The two doors give access to the other five rooms.
 | Right door | `Contact` | The contact links. |
 | Center | `Station design` | The camera moves to [the hologram](#the-hologram-in-the-atrium). |
 
-When the markers are off, `Explore room` gives access to the same six items.
+When the markers are off, `All rooms` gives the same five links.
+
+`This room` gives access to `Station design`.
 
 ## The hologram in the Atrium
 
@@ -102,25 +113,29 @@ The hologram shows the model of the station and the controls for its plans.
 
 The large view starts at a width of 920 px and a height of 625 px.
 
-At a width below 540 px and a height of 500 px or less, the page hides the three values.
+A click outside the controls closes the hologram.
 
 ## The Library
 
-The marker `All notes` opens the list `All field notes`.
+The `All notes` marker opens the `Catalogue` above the table.
+
+`Scroll up` and `Scroll down` show when the list is too long for the window.
 
 | Control | Result |
 |---|---|
 | `Up` or `Down` in the list | A change of focus without a call to the drone. |
 | A click or `Enter` on a title | The drone moves to the book on its shelf. |
 | `Read now` | The note opens during `Drone en route`. |
-| `Read note` | The note opens at `Note delivered`. |
+| `Read note` or a click on either page of the book | The note opens at `Note delivered`. |
 | A second `Enter` on the current title | The note opens, also during `Drone en route`. |
-| `← All notes` or `Escape` in the reader | The list with the same title in focus. |
+| The close button or `Escape` in the reader | The list with the same title in focus. |
 | A touch on the current title on a small screen | The full list in place of the one title. |
 
 With reduced motion, the note is available at once.
 
 ## The tour in Fabrication
+
+The button with the full count of projects opens the list.
 
 `Previous room stop` and `Next room stop` move the focus between the five exhibits.
 
@@ -136,7 +151,9 @@ The number between these buttons gives the current stop and the number of stops 
 | 4 | `Homelab` | `Boot the lab` | A model of 7 machines shows the start sequence. |
 | 5 | `Arcadia` | `Test gravity` | The speed at the floor and the value in `g` change with the spin. |
 
-In each example, `Back to model` or `Escape` closes the dialog with the project in focus.
+`Back to model` closes the dialog with the project in focus.
+
+A click on the background closes the dialog.
 
 `Project room` in the reader or the dialog gives the view of the five exhibits.
 
@@ -218,7 +235,11 @@ The room does not use the keys of the dialog or of a field for text.
 ## The station page
 
 - `Skip to design` goes to the start of `#guide`.
+- The six room names on the first drawing link to the floor plans.
 - `/station/#ar-201` opens the drawing of the Atrium.
+- `Enlarge` opens the drawing viewer.
+- A click outside the drawing closes the viewer.
+- After a visit from a room, a click at the edge of the station page opens that room again.
 - The list has 19 drawings in the main set and 11 in the crew set.
 - `/station/#ar-400` opens the list of crew drawings.
 - Each drawing has links to the SVG file, the page in the PDF and the full PDF of its set.

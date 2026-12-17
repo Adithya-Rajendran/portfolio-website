@@ -1,7 +1,7 @@
 // End-to-end spec of the room paths, the moves between rooms and the reading of the projects in Fabrication
 // @ts-nocheck
 import { test } from '../fixtures/site.ts';
-import { expectReadAction, setLabels } from '../helpers/browser.ts';
+import { chooseRoom, expectReadAction, setLabels } from '../helpers/browser.ts';
 import { checklist, focus, frameChecks, inRoom, load, open, poke, profileOf, readNow, sleep, snap, sources, spy, tapAt, until } from '../helpers/kit.ts';
 
 test('rooms.read: the room paths, the exhibits of Fabrication, the list of projects and the keys', async ({ context, profile }) => {
@@ -24,7 +24,7 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
       chk(1, s.title === r.title, `${path}: the tab title is "${r.title}"`, s.title);
       if (how === 'path') chk(1, s.path === r.path, `${path} stays at its own address`, s.path + s.search);
       else note(`${path}: the address after loading is ${s.path}${s.search}`);
-      chk(1, nav.length === ROOMS.length && ROOMS.every((q, i) => nav[i][0] === q.id && nav[i][1] === q.path), `${path}: the nav's links carry the rooms' paths`, nav.map((n) => n.slice(0, 2).join(' ')));
+      chk(1, nav.length === ROOMS.length && ROOMS.every((q) => nav.some(([id, route]) => id === q.id && route === q.path)), `${path}: the nav's links carry the rooms' paths`, nav.map((n) => n.slice(0, 2).join(' ')));
       chk(1, nav.filter((n) => n[2]).map((n) => n[0]).join() === r.id, `${path}: only the open room is marked "here"`, nav.filter((n) => n[2]).map((n) => n[0]));
       chk(1, errs.length === e0, `${path}: no pageerror, console error, failed request or 4xx`, errs.slice(e0, e0 + 4));
       await p.close();
@@ -32,7 +32,7 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
     {
       const e0 = errs.length, p = await open(ctx, '/about/', 'about', errs, { pin: false }), seq = ['projects', 'experience', 'writing', 'comms', 'lobby'], trail = ['about'];
       for (const id of seq) {
-        if (phone) await p.evaluate((id) => window.__lobby.enter(id), id); else await p.click(`#hud nav a[data-room="${id}"]`);
+        await chooseRoom(p, id, phone);
         const ok = await inRoom(p, id); const s = await snap_(p); trail.push(id);
         chk(1, ok && s.path === content.rooms[id].path, `${phone ? 'entering' : 'clicking'} ${id.toUpperCase()} ${phone ? '' : 'in the nav '}opens it at ${content.rooms[id].path}`, ok ? s.path : `room is ${s.room}`);
       }
@@ -47,7 +47,7 @@ test('rooms.read: the room paths, the exhibits of Fabrication, the list of proje
       chk(1, errs.length === e0, 'no error while moving between the rooms', errs.slice(e0, e0 + 4));
       await p.close();
       const q = await open(ctx, '/portfolio/', 'projects', errs, { pin: false });
-      if (phone) await q.evaluate(() => window.__lobby.enter('experience')); else await q.click('#hud nav a[data-room="experience"]'); await inRoom(q, 'experience'); await q.goBack(); const back = await inRoom(q, 'projects');
+      await chooseRoom(q, 'experience', phone); await inRoom(q, 'experience'); await q.goBack(); const back = await inRoom(q, 'projects');
       chk(1, back, 'Back from another room leads to the room whose path was opened', back ? '' : (await snap_(q)).room);
       await q.close();
     }

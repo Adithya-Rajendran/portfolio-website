@@ -1,5 +1,5 @@
 // Component tests of the head-up display: the nav, the view toggle, the hero, the facts and the hint, with the UI SDK pattern check and the Solid diagnostics.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as view, userEvent } from 'vitest/browser';
 import { render, cleanup } from '@solidjs/testing-library';
 import { flush } from 'solid-js';
@@ -46,8 +46,26 @@ function show(room: string | null = 'lobby', volumes = 1) {
 }
 
 const hud = () => document.getElementById('hud')!;
-const ready = async () => { await settle(); flush(); await vi.waitFor(() => expect(document.querySelector('#hud nav [data-view="1"]')).not.toBeNull()); flush(); };
+const ready = async () => { await settle(); flush(); await vi.waitFor(() => expect(document.querySelector('#directory [data-view="1"]')).not.toBeNull()); flush(); };
 
+async function directory(section = 'All rooms') {
+  await userEvent.click(document.querySelector<HTMLElement>('#hud .room-toggle')!);
+  const sheet = document.querySelector<HTMLDialogElement>('#directory')!;
+  expect(sheet.open).toBe(true);
+  const buttons = [...sheet.querySelectorAll<HTMLElement>('[role=tab]')];
+  expect(document.activeElement).toBe(buttons[0]);
+  if (section !== 'All rooms') await userEvent.click(buttons.find((el) => el.textContent === section)!);
+  await settle();
+  flush();
+  expect(sheet.querySelector('[aria-selected=true]')?.textContent).toBe(section);
+  return sheet;
+}
+
+const sheets = ['/src/styles/tokens.css', '/src/styles/base.css'].map((href) => Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
+beforeAll(async () => {
+  await Promise.all(sheets.map((link) => new Promise((done, fail) => { link.onload = done; link.onerror = fail; document.head.append(link); })));
+});
+afterAll(() => { for (const link of sheets) link.remove(); });
 beforeEach(async () => { await view.viewport(1280, 720); });
 afterEach(cleanup);
 
@@ -57,7 +75,7 @@ describe('Hud', () => {
     await settle();
     flush();
     expect(hud().classList.contains('hidden')).toBe(true);
-    expect(document.querySelector('#hud nav [data-view]')).toBeNull();
+    expect(document.querySelector('#directory [data-view]')).toBeNull();
     values.room.set({ id: 'lobby', status: 'ready', progress: 1, label: '' } as RoomStatus);
     await ready();
     expect(hud().classList.contains('hidden')).toBe(false);
@@ -77,6 +95,7 @@ describe('Hud', () => {
   it('links each room, marks the current one and enters a room on a plain click only', async () => {
     const { page } = show();
     await ready();
+    const sheet = await directory();
     const links = [...document.querySelectorAll<HTMLAnchorElement>('#hud nav a[data-room]')];
     expect(links.map((a) => [a.dataset.room, a.getAttribute('href')])).toEqual([['lobby', '/?x=1'], ['experience', '/experience/?x=1']]);
     expect(links[0].classList.contains('here')).toBe(true);
@@ -88,6 +107,8 @@ describe('Hud', () => {
     expect(page.enter).not.toHaveBeenCalled();
     await userEvent.click(links[1]);
     expect(page.enter).toHaveBeenCalledWith('experience');
+    expect(sheet.open).toBe(false);
+    expect(document.activeElement).toBe(hud().querySelector('.room-toggle'));
   });
 
   it('links the brand to the Lobby and restores the wide view when already there', async () => {
@@ -96,7 +117,7 @@ describe('Hud', () => {
     const logo = hud().querySelector<HTMLAnchorElement>('a.brand')!;
     expect(logo.getAttribute('href')).toBe('/?x=1');
     expect(logo.getAttribute('aria-label')).toContain('Lobby');
-    expect(hud().querySelector('[data-room="lobby"]')!.textContent).toBe('Lobby');
+    expect(hud().querySelector('[data-room="lobby"] > span')!.textContent).toContain('Lobby');
     await userEvent.click(logo);
     expect(page.enter).toHaveBeenCalledWith('lobby');
     values.room.set({ id: 'lobby', status: 'ready', progress: 1, label: '' });
@@ -107,14 +128,29 @@ describe('Hud', () => {
     expect(page.enter).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the location and both controls clear at phone widths', async () => {
+    show('experience');
+    await ready();
+    for (const w of [320, 360, 390]) {
+      await view.viewport(w, 680);
+      const label = hud().querySelector<HTMLElement>('.short-location')!;
+      const bar = hud().querySelector<HTMLElement>('.instruments')!;
+      const box = label.getBoundingClientRect();
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      expect(box.right + 3).toBeLessThanOrEqual(bar.getBoundingClientRect().left);
+      expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(w - 70);
+      expect(hud().querySelector('.room-toggle')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   it('sets the camera view from its buttons and follows the view of the Station', async () => {
     const { setView, values } = show();
     await ready();
-    const group = document.querySelector<HTMLElement>('#hud nav [role="group"]')!;
-    expect(group.getAttribute('aria-label')).toBe('Camera view');
-    const wide = document.querySelector<HTMLElement>('#hud nav [data-view="0"]')!;
-    const close = document.querySelector<HTMLElement>('#hud nav [data-view="1"]')!;
-    expect([wide.textContent, close.textContent]).toEqual(['WIDE', 'THE OCULUS']);
+    const sheet = await directory('Settings');
+    expect(sheet.querySelector('.views legend')?.textContent).toContain('Camera view');
+    const wide = document.querySelector<HTMLElement>('#directory [data-view="0"]')!;
+    const close = document.querySelector<HTMLElement>('#directory [data-view="1"]')!;
+    expect([wide.textContent, close.textContent]).toEqual(['Wide', 'The oculus']);
     expect([wide.tagName, wide.getAttribute('aria-keyshortcuts'), wide.title]).toEqual(['BUTTON', 'V', 'V']);
     expect([wide.getAttribute('aria-pressed'), close.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
     await userEvent.click(close);
@@ -127,34 +163,35 @@ describe('Hud', () => {
     flush();
     await settle();
     expect(wide.getAttribute('aria-pressed')).toBe('true');
+    expect(sheet.open).toBe(false);
+    await directory('Settings');
     await userEvent.click(wide);
     expect(setView).toHaveBeenCalledTimes(2);
     expect(setView).toHaveBeenLastCalledWith('wide');
   });
 
-  it('moves through the rooms of the nav with Up and Down, and leaves Left and Right to the tour', async () => {
+  it('moves through tabs and rooms with the keyboard and restores the launcher on Escape', async () => {
     const { setView } = show();
     await ready();
-    const links = [...document.querySelectorAll<HTMLElement>('#hud nav a[data-room]')];
-    const seen: Array<[string, boolean]> = [];
-    const spy = (e: KeyboardEvent) => seen.push([e.key, e.defaultPrevented]);
-    addEventListener('keydown', spy);
-    try {
-      links[0].focus();
-      await userEvent.keyboard('{ArrowDown}');
-      expect(document.activeElement).toBe(links[1]);
-      await userEvent.keyboard('{ArrowDown}');
-      expect(document.activeElement).toBe(links[0]);
-      await userEvent.keyboard('{ArrowUp}');
-      expect(document.activeElement).toBe(links[1]);
-      document.querySelector<HTMLElement>('#hud nav [data-view="0"]')!.focus();
-      await userEvent.keyboard('{ArrowRight}');
-      flush();
-      await settle();
-    } finally {
-      removeEventListener('keydown', spy);
-    }
-    expect(seen).toEqual([['ArrowDown', true], ['ArrowDown', true], ['ArrowUp', true], ['ArrowRight', false]]);
+    const sheet = await directory();
+    const tabs = [...sheet.querySelectorAll<HTMLElement>('[role=tab]')];
+    const links = [...sheet.querySelectorAll<HTMLElement>('nav a[data-room]')];
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(tabs[1]);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(sheet.querySelector('[data-object=p1]'));
+    tabs[1].focus();
+    await userEvent.keyboard('{Home}{ArrowDown}');
+    expect(document.activeElement).toBe(links[0]);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(links[1]);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(links[0]);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(links[1]);
+    await userEvent.keyboard('{Escape}');
+    expect(sheet.open).toBe(false);
+    expect(document.activeElement).toBe(hud().querySelector('.room-toggle'));
     expect(setView).not.toHaveBeenCalled();
   });
 
@@ -166,8 +203,8 @@ describe('Hud', () => {
     expect(document.querySelector('#hud [onerror]')).toBeNull();
     expect(document.querySelector('.kicker')!.textContent).toBe('ROUTE' + MARKUP);
     expect(document.querySelector('.headline')!.textContent).toBe('THE MAP' + MARKUP);
-    expect(document.querySelector('#hud nav a[data-room="experience"]')!.textContent).toBe('EXPERIENCE' + MARKUP);
-    expect(document.querySelector('#hud > footer div')!.textContent).toBe('STOPS SIX' + MARKUP);
+    expect(document.querySelector('#hud nav a[data-room="experience"] > span')!.firstChild!.textContent).toBe('EXPERIENCE' + MARKUP);
+    expect(document.querySelector('#directory footer div')!.textContent).toBe('STOPS SIX' + MARKUP);
     expect((window as { __xss?: number }).__xss).toBeUndefined();
   });
 
@@ -188,11 +225,11 @@ describe('Hud', () => {
   it('counts the volumes in the facts', async () => {
     show('lobby', 1);
     await ready();
-    expect([...document.querySelectorAll('#hud > footer > div:not(.hint)')].map((d) => d.textContent)).toEqual(['DECK ONE', 'SHELF 1 VOLUME']);
+    expect([...document.querySelectorAll('#directory footer > div:not(.hint)')].map((d) => d.textContent)).toEqual(['DECK ONE', 'SHELF 1 VOLUME']);
     cleanup();
     show('lobby', 4);
     await ready();
-    expect(document.querySelectorAll('#hud > footer > div')[1].textContent).toBe('SHELF 4 VOLUMES');
+    expect(document.querySelectorAll('#directory footer > div')[1].textContent).toBe('SHELF 4 VOLUMES');
   });
 
   it("focuses the room's pick from its button, or reads the address of the room", async () => {
@@ -245,6 +282,19 @@ describe('Hud', () => {
     expect(hud().classList.contains('inspecting')).toBe(false);
   });
 
+  it('clears the map instruction after a turn and keeps general help in the directory', async () => {
+    const { values } = show();
+    values.room.set({ id: 'experience', status: 'ready', progress: 1, label: '' } as RoomStatus);
+    await ready();
+    expect(hud().querySelector('.hero .how')?.textContent).toBe('DRAG THE MAP');
+    values.hintTurnDone.set(true);
+    flush();
+    await settle();
+    expect(hud().querySelector('.hero .hint')).toBeNull();
+    const sheet = await directory('This room');
+    expect(sheet.querySelector('.how')?.textContent).toBe('POINT AT A THING');
+  });
+
   it('keeps a room-specific hint until the linked object is selected in that room', async () => {
     const { values, page } = show();
     const path = '/portfolio/robot-scene-memory/';
@@ -269,7 +319,8 @@ describe('Hud', () => {
     const { artifact } = await captureArtifact(async () => {
       const { values } = show();
       await ready();
-      await userEvent.click(document.querySelector<HTMLElement>('#hud nav [data-view="1"]')!);
+      await directory('Settings');
+      await userEvent.click(document.querySelector<HTMLElement>('#directory [data-view="1"]')!);
       flush();
       values.room.set({ id: 'experience', status: 'ready', progress: 1, label: '' } as RoomStatus);
       await ready();

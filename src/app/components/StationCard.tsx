@@ -5,7 +5,8 @@ import design from '../../../station/design.json';
 import { roomCodes } from '../../content/locations.ts';
 import { rotation } from '../../station/figures.ts';
 import { usePage } from '../state/page.ts';
-import { Hologram, navigateItems } from './Hologram.tsx';
+import { Hologram } from './Hologram.tsx';
+import { navigateItems } from '../../content/navigation.ts';
 import '../../styles/station-card.css';
 
 const { spin, habitat, structure, orbit } = design;

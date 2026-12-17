@@ -148,7 +148,7 @@ test('the All notes marker opens the catalogue, clears during inspection and ret
   await pressMarker(label, profile.phone);
   await expect(page.locator('#ways.list [data-option]')).toHaveCount(siteData.posts.length, { timeout: 60_000 });
   expect(await page.evaluate(() => window.__station?.focused.get()?.name), 'the focus stays on the catalogue terminal').toBe(siteData.content.display.catalogue);
-  expect((await station.dstate()).named).toBe('All field notes');
+  expect((await station.dstate()).named).toBe('Catalogue');
   await expect(label).toBeHidden();
   await expect(page.locator('#cue')).toBeHidden();
   await page.keyboard.press('Escape');

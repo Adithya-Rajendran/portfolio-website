@@ -1,4 +1,5 @@
 // A replay of the camera pilot, the identical MuJoCo pair and the two shelf tests.
+import { navigateItems } from '../../content/navigation.ts';
 import type { JSX } from '@solidjs/web';
 import { createSignal, For, Match, onSettled, Show, Switch } from 'solid-js';
 import { pilotShots, shelfResults } from '../../content/scene-memory.ts';
@@ -37,7 +38,7 @@ export function ClockEvidence(props: { camera: () => void; close: () => void; so
     if (readerPort.follow(link.pathname, link) !== false) event.preventDefault();
   };
   return <div class="case-pane" ref={(el) => { pane = el; }}>
-    <div class="case-tabs" role="group" aria-label="Compare the evidence">
+    <div class="case-tabs" onKeyDown={navigateItems} role="group" aria-label="Compare the evidence">
       <button type="button" onClick={() => props.camera()}>← 3D<span> view</span></button>
       <For each={tabs}>{([key, label]) =>
         <button type="button" ref={(el) => { if (key === 'photos') first = el; }}
@@ -83,7 +84,7 @@ function Photos(props: { source: string | null }): JSX.Element {
           <span>{shot().target}</span>
         </Show>
       </div>
-      <div class="case-choices" role="group" aria-label="Shelf photo">
+      <div class="case-choices" onKeyDown={navigateItems} role="group" aria-label="Shelf photo">
         <For each={pilotShots}>{(item, i) =>
           <button type="button" data-case={i()} aria-pressed={i() === index() ? 'true' : 'false'} onClick={() => { setIndex(i()); setAfter(false); }}>
             {item.label}
@@ -124,7 +125,7 @@ function Twin(props: { source: string; missing: boolean }): JSX.Element {
           <span>{reference() ? 'Before' : removed() ? 'Box removed' : 'Box behind panel'}</span>
         </Show>
       </div>
-      <div class="case-choices" role="group" aria-label="Simulated shelf">
+      <div class="case-choices" onKeyDown={navigateItems} role="group" aria-label="Simulated shelf">
         <button type="button" data-scene="reference" aria-pressed={reference() ? 'true' : 'false'} onClick={() => setReference(true)}>Before</button>
         <button type="button" data-scene="hidden" aria-pressed={frame() === 'hidden' ? 'true' : 'false'} onClick={() => { setReference(false); setRemoved(false); }}>Box hidden</button>
         <button type="button" data-scene="removed" aria-pressed={frame() === 'removed' ? 'true' : 'false'} onClick={() => { setReference(false); setRemoved(true); }}>Box removed</button>
@@ -155,7 +156,7 @@ function Retest(): JSX.Element {
       <h2 id="case-title">What did the extra check cost?</h2>
     </div>
     <div class="case-media">
-      <div class="case-choices" role="group" aria-label="Camera views">
+      <div class="case-choices" onKeyDown={navigateItems} role="group" aria-label="Camera views">
         <button type="button" aria-pressed={!repeat() ? 'true' : 'false'} onClick={() => setRepeat(false)}>First set · 192</button>
         <button type="button" data-replication="" aria-pressed={repeat() ? 'true' : 'false'} onClick={() => setRepeat(true)}>Repeat · 128</button>
       </div>

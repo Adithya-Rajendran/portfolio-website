@@ -44,8 +44,11 @@ function ownPart(rel: string, data: Buffer): Buffer {
   if (!rel.endsWith('.html')) return data;
   const text = data.toString('utf8');
   const head = text.slice(text.indexOf('<title>'), text.indexOf('<link rel="stylesheet"'));
-  const content = text.slice(text.indexOf('<header class='), text.indexOf('</main>') + 7);
-  return Buffer.from(head + content);
+  const start = text.indexOf('<nav id="pagenav"');
+  const main = text.indexOf('<main');
+  const end = text.indexOf('</main>');
+  if (!head || start < 0 || main < start || end < main) throw new Error('Missing page content in ' + rel);
+  return Buffer.from(head + text.slice(start, end + 7));
 }
 
 function fingerprint(out: string): Record<string, string> {

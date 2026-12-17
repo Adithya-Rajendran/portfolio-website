@@ -63,6 +63,13 @@ test('without scripts the station links every room, print sheet and drawing to a
       await expect(entry.locator(`a[href="${path}?view=read"]`)).toBeVisible();
       await expect(entry.locator('[data-jump]')).toHaveAttribute('href', /^\/station\/drawings\/ar-20[1-6]\.svg$/);
     }
+    const targets = page.getByRole('navigation', { name: 'Room plans' }).getByRole('link');
+    await expect(targets).toHaveCount(6);
+    await expectClearTargets(targets);
+    for (let index = 0; index < 6; index++) {
+      const sheet = await page.locator('.manifest [data-jump]').nth(index).getAttribute('href');
+      await expect(targets.nth(index)).toHaveAttribute('href', sheet!);
+    }
     const sheets = await loadJson<Sheet[]>(request, '/station/drawings.json');
     expect(sheets).toHaveLength(19);
     const crew = await loadJson<{ drawings: Sheet[] }>(request, '/station/habitat.json');
@@ -174,6 +181,43 @@ test('the drawing register keeps keyboard focus clear and opens the matching pri
   await expect(page.locator('#print-sheet')).toHaveAttribute('href', '/station/arcadia-a.pdf#page=19');
   await page.keyboard.press('Escape');
   await expect(page.locator('#preview')).toBeFocused();
+});
+
+test('the station diagram leads to every room drawing without downloading the 3D assembly', async ({ page, profile }) => {
+  const errors = attachErrorCollector(page);
+  const { models, scripts } = await station(page);
+  const map = page.getByRole('navigation', { name: 'Room plans' });
+  const links = map.getByRole('link');
+  await expect(links).toHaveCount(6);
+  await expectClearTargets(links);
+  if (profile.phone) {
+    for (const width of [320, 375, profile.width]) {
+      await page.setViewportSize({ width, height: profile.height });
+      const gap = await links.evaluateAll(targets => Math.min(...targets.map(item => {
+        const rect = item.getBoundingClientRect();
+        return Math.min(rect.left, innerWidth - rect.right);
+      })));
+      expect(gap).toBeGreaterThanOrEqual(30);
+    }
+  }
+  await links.first().focus();
+  await page.keyboard.press('End');
+  await expect(links.last()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(links.first()).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    const code = String(i + 201);
+    const pin = links.nth(i);
+    await expect(pin).toHaveAttribute('data-jump', code);
+    if (profile.phone) await pin.tap(); else await pin.click();
+    await expect(page).toHaveURL('/station/#ar-' + code);
+    await expect(page.locator('.drawing-list [aria-current=true]')).toHaveAttribute('data-code', code);
+    await expect(page.locator('#preview')).toBeInViewport();
+    await drawing(page, 'draft', code);
+  }
+  expect(models).toEqual([]);
+  expect(scripts).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('the assembly inspector connects A02 to both its 3D room and its plan', async ({ page, profile }) => {

@@ -5,9 +5,13 @@
 .post-meta .post-revised { color: var(--soft); }
 .post h1 { margin: 16px 0 18px; font: 550 clamp(30px, 4.5vw, 49px)/1.1 var(--display); letter-spacing: -.043em; color: #fff; text-wrap: balance; }
 .post-lede { font-size: clamp(17px, 2vw, 19px); line-height: 1.55; color: #bfd6e5; }
-.post .post-tags { display: flex; padding: 0; flex-wrap: wrap; gap: 8px; margin-top: 20px; list-style: none; }
-.post-tags li { font: 500 11px/1.5 var(--mono); letter-spacing: .09em; border-radius: 3px; text-transform: uppercase; color: var(--cy); border: 1px solid var(--rule); padding: 5px 10px 4px; }
-.post-takeaways { margin: 0 0 38px; padding: 18px 22px 20px; border: 1px solid var(--rule); border-left: 2px solid var(--cy); background: rgba(127,227,255,.035); }
+.post .post-tags { display: flex; padding: 0; flex-wrap: wrap; gap: 6px 14px; margin-top: 16px; list-style: none; }
+.post .post-tags li { font: 500 12px/1.55 var(--mono); letter-spacing: .04em; color: var(--soft); margin: 0; }
+.post-tags li::before { content: "#" / ""; color: var(--cy); margin-right: 2px; }
+.post-takeaways {
+  margin: 0 0 32px; padding: 17px 18px; border-left: 2px solid var(--cy);
+  background: linear-gradient(100deg, #7fe3ff0d, transparent);
+}
 .post .post-takeaways h2, .post .post-changelog h2, .post .post-projects h2 { margin: 0 0 10px; padding: 0; border: 0; font: 500 12px/1.5 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cy); }
 .post .post-takeaways ul { margin: 0; }
 .post h2 { margin: 54px 0 16px; padding-top: 22px; border-top: 1px solid var(--rule); font: 550 clamp(24px, 3vw, 29px)/1.19 var(--display); letter-spacing: -.032em; color: #fff; scroll-margin-top: 18px; }
@@ -53,13 +57,13 @@
 }
 .post .project-context strong { display: block; text-wrap: balance; color: white; font: 600 18px/1.25 var(--display); font-variant-numeric: tabular-nums; }
 .post .project-context p { margin: 7px 0 0; }
-.project-resources { margin: 18px 0 0; display: grid; border-left: 2px solid var(--cy); padding-left: 16px; }
+.project-resources { display: grid; margin-top: 16px; padding-block: 16px; border-top: 1px solid var(--rule); }
 .post .project-context a, .project-resources a {
   display: inline-flex; align-items: center; gap: 8px; font: 550 15px/1.4 var(--display); color: var(--cy);
   min-height: 44px; text-decoration: none;
 }
 .post .project-context a:hover, .project-resources a:hover, .project-resources a:focus-visible { color: white; text-decoration: underline; }
-.project-resources + h2 { margin-top: 28px; }
+
 
 .post-comparison { container-type: inline-size; }
 .post-comparison table { width: 100%; border-collapse: collapse; font: 500 .94rem/1.4 var(--display); }
@@ -86,7 +90,23 @@
 .post-facts dt { padding-right: 18px; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); line-height: 1.8; }
 .post-facts dd { color: #fff; }
 .post .post-links { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
-.post .post-links a { display: block; padding: 10px 16px 9px; border: 1px solid rgba(127,227,255,.5); text-decoration: none; font-size: 14px; letter-spacing: .06em; }
+.post .post-links a {
+  display: flex; align-items: center; min-height: 44px; padding: 9px 15px;
+  border: var(--control-edge); border-radius: 4px; text-decoration: none; font: 550 .94rem/1.45 var(--display);
+}
+.post[data-slug=contact] .post-links { display: block; }
+.post[data-slug=contact] .post-links li {
+  position: relative; margin: 0; display: flex; gap: 12px; align-items: center; padding: 0 28px 0 0;
+  border-bottom: 1px solid var(--rule); min-height: 56px;
+}
+.post[data-slug=contact] .post-links a { padding: 0; border: 0; font-size: 1.1rem; }
+.post[data-slug=contact] .post-links a::after {
+  content: "↗" / ""; display: flex; align-items: center; justify-content: end; position: absolute; inset: 0 4px 0 0;
+}
+.post[data-slug=contact] .post-note { font-size: .93rem; color: var(--soft); pointer-events: none; }
+.post[data-slug=contact] h2 { margin-top: 32px; padding: 0; border: none; font-size: 1.35rem; margin-bottom: 6px; }
+.post[data-slug=contact] .post-links a:is(:hover, :focus-visible) { background: none; color: white; }
+.post[data-slug=contact] .post-links a:focus-visible::after { outline: 2px solid var(--cy); outline-offset: -1px; }
 .post .post-links a:hover, .post .post-links a:focus-visible { border-color: #fff; background: rgba(127,227,255,.08); }
 .post-links li[data-kind="repo"] a::before { content: "‹›  " / ""; color: var(--soft); }
 .post-links li[data-kind="paper"] a::before, .post-links li[data-kind="article"] a::before { content: "¶  " / ""; color: var(--soft); }
@@ -189,12 +209,12 @@
 .post-availability time { color: var(--soft); font-size: 13px; }
 .post-cta a, .post-featured a { display: inline-block; padding: 12px 18px; border: 1px solid var(--am); color: #ffd2a8; text-decoration: none; }
 .post-cta a:hover, .post-cta a:focus-visible, .post-featured a:hover, .post-featured a:focus-visible { background: rgba(255,154,74,.1); color: #fff; }
-.post-list h2 { margin: 44px 0 0; font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--cy); }
+.post-list h2 { margin: 35px 0 0; font: 500 .75rem/1.5 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cy); }
 .post-list h2 + ol { margin-top: 12px; }
 .post-list li.quiet > a { font-size: 19px; color: #cfe2ec; }
 .post-list h1 { font: 550 clamp(40px, 6vw, 66px)/1 var(--display); letter-spacing: -.055em; margin-bottom: 18px; }
-.post-list ol { list-style: none; margin-top: 44px; }
-.post-list li { padding: 26px 0; border-top: 1px solid var(--rule); font: 16px/1.6 var(--text); color: #b9d2df; }
+.post-list ol { list-style: none; margin-top: 32px; }
+.post-list li { padding: 24px 0; border-top: 1px solid var(--rule); font: 16px/1.6 var(--text); color: #b9d2df; }
 .post-list li > a { display: block; position: relative; margin: -7px 0 1px; min-height: 44px; padding: 7px 32px 7px 0; overflow-wrap: anywhere; font: 550 24px/1.24 var(--display); letter-spacing: -.025em; color: #fff; text-decoration: none; }
 .post-list li > a:hover, .post-list li > a:focus-visible { color: var(--cy); }
 .post-list li > a::after {

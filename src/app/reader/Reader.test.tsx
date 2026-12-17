@@ -86,6 +86,21 @@ describe('Reader', () => {
     expect(host().hidden).toBe(true);
   });
 
+  it('shows a single title and retains it in the frame after the heading scrolls away', async () => {
+    const { host, open, tick } = show();
+    await open();
+    tick(AT_REST);
+    const scroller = host().querySelector<HTMLElement>('.reader-scroll')!;
+    const heading = scroller.querySelector('h1')!;
+    const title = host().querySelector<HTMLElement>('.reader-title')!;
+    expect(getComputedStyle(title).visibility).toBe('hidden');
+    scroller.scrollTop = heading.offsetTop + heading.offsetHeight + 10;
+    await vi.waitFor(() => expect(getComputedStyle(title).visibility).toBe('visible'));
+    expect(title.textContent).toBe(heading.textContent);
+    scroller.scrollTop = 0;
+    await vi.waitFor(() => expect(getComputedStyle(title).visibility).toBe('hidden'));
+  });
+
   it('adopts the article, fills the contents and tells the Station that it is ready', async () => {
     const { host, open, ready } = show();
     await open();

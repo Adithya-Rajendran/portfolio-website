@@ -14,6 +14,29 @@ const docks = [
 const interior = /^\/(?:assets\/|app\/(?:boot|engine|three|model|glb|InspectBar|Router|Agent|Reader)-)/;
 const long = { timeout: 180_000 };
 
+test('the site menu closes over a live link without activating it', async ({ page, profile }) => {
+  await page.goto('/?view=orbit');
+  const menu = page.locator('#pagenav summary');
+  const destinations = page.locator('#pagenav details div');
+  const enter = page.getByRole('link', { name: 'Enter station', exact: true });
+  await expect(enter).toBeInViewport();
+  if (profile.phone) await menu.tap(); else await menu.click();
+  await expect(destinations).toBeVisible();
+  const box = (await enter.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  if (profile.phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  await expect(destinations).toBeHidden();
+  await expect(page).toHaveURL('/?view=orbit');
+  await expect(page.locator('[data-departing]')).toHaveCount(0);
+  await menu.press('ArrowDown');
+  await expect(destinations.locator('a').first()).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(destinations.locator('a').last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(destinations).toBeHidden();
+});
+
 async function ready(page: Page, room: string) {
   await page.waitForFunction((id) => window.__lobby?.mode().room === id && window.__lobby.ready() >= 1
     && !!document.querySelector('#loader.done'), room, long);
@@ -165,7 +188,7 @@ test('the exterior shows the author, three destinations and a working 3D view on
 test('the home introduction launches the camera experiment and still offers the report without WebGL', async ({ page, profile }) => {
   const errors = attachErrorCollector(page);
   await page.goto('/?view=orbit');
-  const play = page.getByRole('link', { name: 'Try it in 3D — Find the clock' });
+  const play = page.getByRole('link', { name: 'Try the robot demo — Find the clock' });
   const read = page.locator('.pilot-article');
   await expect(play).toHaveAttribute('href', '/portfolio/?view=3d&model=robot-scene-memory&try=1');
   await expect(read).toBeHidden();
@@ -300,30 +323,32 @@ test('the Projects marker leads through the directory and a named model to its f
   const model = labels.filter({ hasText: 'Detection' });
   await expect(model).toBeVisible(long);
   await expectClearTargets(labels);
-  const toggle = page.getByRole('button', { name: 'Object labels' });
+  await activate(page.locator('.room-toggle'));
+  const menu = page.locator('#directory');
+  await activate(menu.getByRole('tab', { name: 'Settings' }));
+  const toggle = menu.getByRole('button', { name: 'Object labels' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await activate(toggle);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(labels).toHaveCount(0);
-  const menu = page.locator('#directory');
-  if (profile.phone) await page.locator('.room-toggle').tap();
-  else await page.locator('.open-points').click();
+  await activate(menu.getByRole('button', { name: 'Close directory' }));
+  await activate(page.locator('.room-toggle'));
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAccessibleName('Fabrication bay');
-  await activate(menu.getByRole('button', { name: 'All rooms' }));
+  await expect(menu.getByRole('tab', { name: 'All rooms' })).toHaveAttribute('aria-selected', 'true');
   const routes = await menu.locator('.cabins a').evaluateAll((links) => links.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
   const rooms = Object.values(siteData.content.rooms).map((r) => r.path).sort();
   expect(routes.sort()).toEqual(rooms);
   await expect(menu.locator('.cabins [aria-current="page"]')).toHaveAttribute('href', destination);
   await expect(menu.getByRole('link', { name: 'Station plans' })).toHaveAttribute('href', '/station/');
   await expect(menu.getByRole('link', { name: 'Back to orbit' })).toHaveAttribute('href', '/?view=orbit');
-  await activate(menu.getByRole('button', { name: 'Settings' }));
+  await activate(menu.getByRole('tab', { name: 'Settings' }));
   const labelsSetting = menu.getByRole('button', { name: /Object labels/ });
   await expect(labelsSetting).toHaveAttribute('aria-pressed', 'false');
   await activate(labelsSetting);
-  await activate(menu.getByRole('button', { name: 'This room' }));
+  await activate(menu.getByRole('tab', { name: 'This room' }));
   const objects = menu.locator('[data-object]');
-  const ids = await page.locator('.picks [data-pick]').evaluateAll((nodes) => nodes.map((e) => e.getAttribute('data-pick')).sort());
+  const ids = await page.evaluate(() => window.__station!.picks.get().filter((p) => p.kind !== 'door').map((p) => p.id).sort());
   expect(await objects.evaluateAll((nodes) => nodes.map((e) => e.getAttribute('data-object')).sort())).toEqual(ids);
   await activate(objects.filter({ hasText: 'Object memory' }).first());
   await expect(menu).toBeHidden();

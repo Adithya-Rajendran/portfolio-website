@@ -1,4 +1,6 @@
 // The station controls, calculations and on-demand exterior model.
+import { roomCodes } from '../content/locations.ts';
+import { navigateItems } from '../content/navigation.ts';
 import { navigation, photographs, readingTools } from '../content/reader.js';
 import { onTap, openDialog } from '../tap.ts';
 import { drawings } from './drawings.ts';
@@ -12,12 +14,13 @@ function returnToRoom() {
   if (!document.referrer) return;
   const from = new URL(document.referrer);
   if (from.origin !== location.origin || from.searchParams.get('view') === 'read') return;
-  if (!['/', '/portfolio/', '/portfolio/personal-website/'].includes(from.pathname)) return;
+  const room = Object.values(roomCodes).some(([, , , path]) => from.pathname === (path ? '/' + path + '/' : '/'));
+  if (!room && from.pathname !== '/portfolio/personal-website/') return;
   const guide = el('guide');
   guide.dataset.return = '';
   onTap(document.body, (event) => {
     const target = event.target;
-    if (!(target instanceof Element) || !target.matches('body, #guide, .approach, .orbit-picture, .orbit-picture img, .mission, .specs')) return;
+    if (!(target instanceof Element) || !target.matches('body, #guide, .approach, .mission, .specs')) return;
     const { left, right } = el('transfer').getBoundingClientRect();
     if (event.clientX >= left && event.clientX < right) return;
     if (target === document.body) {
@@ -151,6 +154,7 @@ function inspection() {
 }
 
 navigation();
+document.querySelector<HTMLElement>('.assembly-map')?.addEventListener('keydown', event => navigateItems(event));
 returnToRoom();
 photographs();
 readingTools();

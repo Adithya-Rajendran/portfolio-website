@@ -39,7 +39,7 @@ The projects `phone` and `reduced` do not use these files.
 | `tests/e2e/run.mjs` | Runs the specs without `@timing` and `@engines` in parallel, then the `@engines` specs one at a time (`--grep @engines --workers=1`), then the `@timing` specs one at a time (`--grep @timing --workers=1`). When `E2E_SKIP` has a tag, for example `@engines`, the runs are only of the tests without that tag. A run with `--grep` and no `--grep-invert` also uses `E2E_SKIP`. |
 | `tests/e2e/fixtures/site.ts` | The loaders of the data of the site (`/portfolio/index.json`, `/profile.json`, `/content.json`, `/blog/index.json`), the profile fixture, the error collector, and the `addInitScript` helpers `canvasSpyInitScript`, `waysRecorderInitScript` and `frameGateInitScript`. |
 | `tests/e2e/pages/station.ts` | `StationPage` and `ReaderPage`, around the `window.__lobby` hooks, with raycasts, the boxes of the glyph after it settles, frame checks, the frame gate and pen pointer helpers. |
-| `tests/e2e/helpers/browser.ts` | The flags of Chromium, `viewPath()` for the modes of the site, the controls for touch and the checks of the markers. |
+| `tests/e2e/helpers/browser.ts` | The flags of Chromium, `viewPath()` for the modes of the site, the controls for touch, the links to the rooms and the checks of the markers. |
 | `tests/e2e/helpers/kit.ts` | The list of checks and the functions of the specs that replace the browser scripts. |
 | `tests/e2e/helpers/plaincheck.ts` | The checks of the DOM, of accessibility, of contrast and of overflow for the pages without JavaScript or WebGL. |
 | `tests/e2e/specs/endpoints.spec.ts` | The static endpoints and all sizes of the AVIF and WebP files for entry to rooms and exhibits. |
@@ -47,7 +47,12 @@ The projects `phone` and `reduced` do not use these files.
 | `tests/e2e/specs/orbit.spec.ts` | The exterior, a drag or a touch, the room links, `Inspect in 3D` and the path from a marker to an article. |
 | `tests/e2e/specs/doors.spec.ts` | The doors, the tour and a check of [the hologram](visitor-controls.md#the-hologram-in-the-atrium) with the data of the study. |
 | `tests/e2e/specs/plans.spec.ts` | The drawings, downloads, controls of the study and 3D view of the assembly. |
-| `tests/e2e/specs/arrival.spec.ts` | Changes of room during a load, the first article and the position in the text after exit from 3D. |
+| `tests/e2e/specs/arrival.spec.ts` | Room changes, links to jobs and schools, the first article and the position in the text after exit from 3D. |
+| `tests/e2e/specs/notes.spec.ts` | The first list of notes and the link to the standard page if the index cannot load. |
+| `tests/e2e/specs/holograms.spec.ts` | The position, keys and motion of the lists of notes and rooms. |
+| `tests/e2e/specs/interactions.spec.ts` | The open book, the reader and a click outside a dialog. |
+| `tests/e2e/specs/plan-return.spec.ts` | A click at the edge of the station page after a visit from each room or from a standard page. |
+| `tests/e2e/specs/responsive.spec.ts` | Project links, the drawing list and the six room links at different screen sizes. |
 | `tests/e2e/specs/story.spec.ts` | The return from a project or a test to the article, the exhibit or the room. |
 | `tests/e2e/specs/clock.spec.ts` | The two views of the clock, the shelf images and the results of each test. |
 | `tests/e2e/specs/trials.spec.ts` | The other four examples in [the tour of Fabrication](visitor-controls.md#the-tour-in-fabrication), the marks on each model and the links to articles. |
@@ -76,7 +81,8 @@ The projects `phone` and `reduced` do not use these files.
 
 | Item | Value |
 |---|---|
-| One round | The links of the nav to `about`, `projects`, `experience`, `writing` and `comms`, then to `lobby` |
+| `Playwright` trace | `off` for this spec |
+| One round | The links in `All rooms` to `about`, `projects`, `experience`, `writing` and `comms`, then to `lobby` |
 | Number of rounds | 6 |
 | Before each sample | The spec waits until the room has all its textures, then it calls `HeapProfiler.collectGarbage` 4 times |
 | Samples | One in `lobby` before round 1, and one after each return to `lobby` |
@@ -87,7 +93,8 @@ The projects `phone` and `reduced` do not use these files.
 | `JSHeapUsedSize` of round 6 | A maximum of 15% more than round 2 |
 | `Nodes` of rounds 2 to 6 | Not more than round 2 |
 | `JSEventListeners` of rounds 2 to 6 | Not more than round 2 |
-| `geometries` and `textures` of each round | Equal to the sample before round 1 |
+| `geometries` of each round | Equal to the sample before round 1 |
+| `textures` of each round | The same number as before round 1 without the textures for the light effects in each sample |
 | Shader programs of rounds 2 to 6 | Not more than round 2, and a maximum of 256 |
 | Calls to `linkProgram` in rounds 2 to 6 | 0 |
 | Materials in the scene with `userData.retired` | 0 |

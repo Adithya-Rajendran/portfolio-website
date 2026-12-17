@@ -12,4 +12,23 @@
     repeating-linear-gradient(0deg, transparent 0 3px, #92eaff08 3px 4px),
     radial-gradient(ellipse at 50% 105%, #1d7d9957 0, transparent 62%),
     linear-gradient(135deg, #062538d9, #030e1bc9 62%, #061a2cd4);
+  --console-y: max(14px, env(safe-area-inset-top) + 6px);
+  --console-end: max(var(--edge), env(safe-area-inset-right));
+  --exit-width: max(88px, 5.4rem);
+  --console-gap: 8px;
+  --control-glass: linear-gradient(115deg, #10293ce3, #061523e8);
+  --control-edge: 1px solid #b1ebff50;
   --night: #050d17; --deep: #091624; --ring: 1px solid #bddeff36; }
+@media (525px < height < 800px) and (width > 720px) {
+  :root { --console-y: max(6px, env(safe-area-inset-top) + 4px); }
+}
+@media (width <= 720px), (height <= 525px) {
+  :root {
+    --console-y: max(8px, env(safe-area-inset-top) + 4px);
+    --exit-width: max(69px, 4.4rem);
+    --console-gap: 5px;
+  }
+}
+@media (width < 360px) {
+  :root { --edge: 10px; }
+}

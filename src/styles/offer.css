@@ -1,6 +1,12 @@
-/* The offer to step into the station from a page that is read. */
-#stepin { position: fixed; right: 18px; bottom: 18px; z-index: 6; font: 500 12px "Eurostile", "Michroma", "Segoe UI", "Helvetica Neue", Arial, sans-serif; letter-spacing: .3em; color: var(--am);
-  background: rgba(4,8,13,.9); border: 1px solid var(--am); padding: 14px 18px; cursor: pointer; box-shadow: 0 0 26px rgba(255,154,74,.22); }
-#stepin small { display: block; margin-bottom: 6px; font-size: 9px; letter-spacing: .36em; color: var(--soft); }
-#stepin:hover, #stepin:focus-visible { color: #ffd2a8; outline: none; box-shadow: 0 0 34px rgba(255,154,74,.4); }
+/* Reader invitation at the edge of the page. */
+#stepin {
+  position: fixed; right: var(--console-end); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6;
+  max-width: calc(100% - var(--console-end) - var(--edge));
+  display: grid; gap: 5px; text-align: left; cursor: pointer;
+  padding: 12px 17px; border: var(--control-edge); border-radius: 5px;
+  background: var(--projection-glass); color: var(--cy); font: 550 .97rem/1.25 var(--display);
+  box-shadow: 0 9px 22px #04142155; backdrop-filter: blur(10px);
+}
+#stepin small { font: 500 .68rem/1.4 var(--mono); letter-spacing: .07em; color: var(--soft); }
+#stepin:hover, #stepin:focus-visible { color: white; outline: 2px solid var(--cy); outline-offset: 2px; }
 html.station #stepin { display: none; }

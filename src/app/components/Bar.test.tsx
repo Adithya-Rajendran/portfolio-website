@@ -148,7 +148,7 @@ describe('Bar', () => {
     expect(titles()).toEqual(VOLUMES);
     expect(bar().querySelector('[role="toolbar"]')).toBeNull();
     expect(bar().querySelector('.holo-light')?.getAttribute('data-edge')).toBe('base');
-    expect(document.getElementById('named')!.textContent).toBe('All field notes');
+    expect(document.getElementById('named')!.textContent).toBe('Catalogue');
     values.focused.set(terminal({ current: 0, retrieving: true, canRead: true }));
     await until(() => !!bar().querySelector('.retrieving'));
     const enter = () => document.getElementById('enter')!;
@@ -267,7 +267,12 @@ describe('Bar', () => {
       const target = bounds(selector);
       expect(target.left).toBeGreaterThanOrEqual(0);
       expect(target.right).toBeLessThanOrEqual(innerWidth);
-      expect(target.top).toBeCloseTo(row.top, 0);
+      if (selector === '#back') {
+        const label = bounds('#named > span');
+        expect(target.left).toBeGreaterThanOrEqual(label.right);
+        expect(target.bottom).toBeLessThanOrEqual(row.top);
+        expect(Math.abs(target.right - bar().getBoundingClientRect().right)).toBeLessThan(20);
+      } else expect(target.top).toBeCloseTo(row.top, 0);
       expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
     }
     select(first);

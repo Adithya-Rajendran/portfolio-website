@@ -61,7 +61,7 @@ const evidence: Record<string, string> = {
 };
 
 export function headline(pick: StationPick) {
-  if (pick.kind === 'terminal') return 'All field notes';
+  if (pick.kind === 'terminal') return 'Catalogue';
   if (pick.kind === 'contact') return 'Get in touch';
   if (pick.kind === 'station') return caption(pick);
   if (pick.surface === 'projection') return 'Arcadia Station';

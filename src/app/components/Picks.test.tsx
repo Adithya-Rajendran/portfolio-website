@@ -164,7 +164,7 @@ describe('Picks', () => {
     expect(stops()).toEqual(['p5']);
   });
 
-  it('puts the mark of a thing in focus that is not on the screen clear of the brand, the nav, the hero and the footer, on a phone upright and on its side', async () => {
+  it('puts the mark of a thing in focus that is not on the screen clear of the brand, controls and room actions, on a phone upright and on its side', async () => {
     const words: Content = await (await fetch('/content.json')).json();
     const sheets = ['/src/styles/tokens.css', '/src/styles/base.css'].map((href) => Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
     await Promise.all(sheets.map((link) => new Promise((done, fail) => { link.onload = done; link.onerror = fail; document.head.append(link); })));
@@ -198,7 +198,11 @@ describe('Picks', () => {
           expect(r.left >= 0 && r.top >= 0 && r.right <= w && r.bottom <= h, `${at}: ${JSON.stringify(r)}`).toBe(true);
           const hit = covers().filter((c) => c.left < r.right + 5 && c.right > r.left - 5 && c.top < r.bottom + 5 && c.bottom > r.top - 5);
           expect(hit, `${at}: the mark ${JSON.stringify(r)} covers ${JSON.stringify(hit)}`).toEqual([]);
-          expect(covers().length, at).toBeGreaterThan(3);
+          for (const el of document.querySelectorAll('#hud > header, #hud .instruments, #hud .hero > *')) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width && rect.height) expect(covers().some((b) => b.x === rect.x && b.y === rect.y), at).toBe(true);
+          }
+          expect(covers().length, at).toBeGreaterThanOrEqual(2);
         }, { timeout: 3000 });
         shown.unmount();
       }

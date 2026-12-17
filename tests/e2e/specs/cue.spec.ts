@@ -46,7 +46,7 @@ test('the catalogue marker tracks the screen, accepts a press and retrieves the 
   const p = await open(context, '/blog/?rollat=20', 'writing', errs, { pin: false });
   const label = p.locator(terminal + ' .point-name');
   const showingCatalogue = async () => await opened(p)
-    && (await dstate(p)).named === 'All field notes'
+    && (await dstate(p)).named === 'Catalogue'
     && await p.evaluate(() => window.__station.focused.get()?.name) === siteData.content.display.catalogue;
   await expect(label).toBeVisible({ timeout: 90_000 });
   const { lock, cue } = await dstate(p);

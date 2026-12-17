@@ -1,4 +1,4 @@
-// Opt-in sound playback in the room, power saving and the matching control in Settings.
+// Opt-in sound playback in the room, power saving and directory controls.
 import type { Locator } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import { viewPath } from '../helpers/browser.ts';
@@ -41,19 +41,22 @@ test('sounds stay off until a visitor opts in, pause when idle, and stop on mute
   await expect(pageState).toHaveAttribute('data-played', '1');
   await expect(pageState).toHaveAttribute('data-atmospheres', '1');
   await expect(pageState).toHaveAttribute('data-audio', 'suspended', { timeout: 12_000 });
-  await activate(page.locator('.label-toggle'));
+  await activate(page.locator('.room-toggle'));
   await expect(pageState).toHaveAttribute('data-played', '2');
   await expect(pageState).toHaveAttribute('data-atmospheres', '2');
-  await activate(page.locator('.configure'));
-  const setting = page.locator('#directory').getByRole('button', { name: 'Station sounds' });
-  await expect(setting).toHaveAttribute('aria-pressed', 'true');
-  await activate(setting);
+  const menu = page.locator('#directory');
+  await activate(menu.getByRole('tab', { name: 'Settings' }));
+  await expect(menu.getByRole('button', { name: 'Station sounds' })).toHaveCount(0);
+  await activate(menu.getByRole('button', { name: 'Close directory' }));
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await activate(button);
   await expect(pageState).toHaveAttribute('data-audio', 'closed');
-  await expect(setting).toHaveAttribute('aria-pressed', 'false');
-  await activate(page.getByRole('button', { name: 'Close directory' }));
   await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await activate(page.locator('.label-toggle'));
-  await expect(pageState).toHaveAttribute('data-played', '2');
+  const played = await pageState.getAttribute('data-played');
+  await activate(page.locator('.room-toggle'));
+  await activate(menu.getByRole('tab', { name: 'Settings' }));
+  await activate(menu.locator('.label-toggle'));
+  await expect(pageState).toHaveAttribute('data-played', played!);
   await expect(pageState).toHaveAttribute('data-atmospheres', '2');
   expect(requests).toHaveLength(1);
   expect(errors).toEqual([]);

@@ -53,7 +53,7 @@ export function listen(station: Station, play: Play, document: Document, quiet =
     else if (button.matches('#experiment .chain button[data-ready]')) play('result', control(button));
     else if (button.matches(':is(#experiment, #clock-test) > header button')) play('back', control(button));
     else if (button.matches('#angles > button') && focus) play('turn', { pick: focus.pick });
-    else if (button.matches('#experiment section button:not(.read-study), .directory-tabs button, .label-toggle')) play('switch', control(button));
+    else if (button.matches('#experiment section button:not(.read-study), .room-toggle, .directory-tabs button, .label-toggle')) play('switch', control(button));
   }, { signal, capture: true });
   document.addEventListener('change', e => {
     if (e.target instanceof Element && e.target.matches('#experiment select, #experiment input, #clock-test input')) play('switch', control(e.target));

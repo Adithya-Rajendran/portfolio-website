@@ -49,7 +49,7 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
   const frameOf = (pick: StationPick) => box4(station.rectOf(pick.id));
   function measure() {
     size = [tag.offsetWidth, tag.offsetHeight];
-    behind = [...document.querySelectorAll<HTMLElement>('#hud .hero, #hud > footer')].map((el) => [el, el.getBoundingClientRect()]);
+    behind = [...document.querySelectorAll<HTMLElement>('#hud .hero')].map((el) => [el, el.getBoundingClientRect()]);
   }
   function place(r: Box) {
     if (rect && r.every((x, i) => Math.abs(x - rect![i]) < 0.05)) return;
@@ -81,7 +81,7 @@ export function createMarks(station: Station, lock: HTMLElement): Marks {
 
   function wordZones() {
     const out: DOMRect[] = [];
-    for (const el of document.querySelectorAll('#hud .hero > *, #hud > header > *, #hud > footer > *')) {
+    for (const el of document.querySelectorAll('#hud .hero > *, #hud > header > *, #hud .instruments, #leave')) {
       let b = el.getBoundingClientRect();
       if (el.matches('p') && b.width) { range.selectNodeContents(el); b = range.getBoundingClientRect(); }
       if (b.width && b.height) out.push(b);

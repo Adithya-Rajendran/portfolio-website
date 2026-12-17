@@ -216,7 +216,7 @@ test.describe('layers', () => {
       await expect.poll(() => waiting, { timeout: 45000 }).toBe(true);
       await expect(page.locator('#loader.done')).toHaveCount(1);
       expect((await state(page)).quality.early).toBeGreaterThan(0);
-      await page.locator('.open-points').click();
+      await page.locator('.room-toggle').click();
       await expect(page.locator('#directory')).toBeVisible();
       await page.keyboard.press('Escape');
     } finally { gate.resolve(); }

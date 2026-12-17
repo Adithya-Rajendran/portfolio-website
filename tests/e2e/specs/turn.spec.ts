@@ -1,5 +1,5 @@
 // End-to-end spec for the turning of the Navigation route map and its hint
-import { setLabels } from '../helpers/browser.ts';
+import { openDirectory, setLabels } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { sleep, StationPage } from '../pages/station.ts';
 
@@ -108,7 +108,9 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
         const t0 = await TS();
         expect(t0.settled && !t0.hand && t0.named === '', 'initial state settled, !byHand, nothing focused').toBe(true);
         expect(t0.hint === HINT[profile.kind] && !!HINT[profile.kind], 'initial hint is room hint').toBe(true);
-        expect(await p.evaluate(() => document.querySelector('#hud .hint .how')?.textContent)).toBe(HINT[profile.kind]);
+        const cue = p.locator('#hud .hero .hint .how');
+        await expect(cue).toHaveText(HINT[profile.kind]);
+        await expect(cue).toBeVisible();
       });
 
       await setLabels(p, false);
@@ -403,11 +405,11 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
         await rested();
         const a0 = (await TS()).a;
         if (!profile.phone) {
-          const nav = (await p.locator('#hud nav [data-view="0"]').boundingBox())!;
+          const nav = (await p.locator('#hud .room-toggle').boundingBox())!;
           await p.mouse.move(nav.x + 8, nav.y + nav.height / 2);
           await p.mouse.down();
           for (let i = 1; i <= 8; i++) {
-            await p.mouse.move(nav.x + 8 + i * 6, nav.y + nav.height / 2);
+            await p.mouse.move(nav.x + 8 - i * 12, nav.y + nav.height / 2);
             await sleep(20);
           }
           await p.mouse.up();
@@ -416,6 +418,7 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
             await sleep(20);
           }
           const s = await TS();
+          await expect(p.locator('#directory')).toBeHidden();
           expect(s.a === a0 && s.settled, 'drag starting on nav and bare pointer moves do not turn map').toBe(true);
         }
 
@@ -463,7 +466,10 @@ test.describe('turn: Navigation route map turning and hint', { tag: '@timing' },
             60_000,
           );
           expect((await qSt.dstate()).hint, 'nudge switches to general display hint').toBe(D.hint[profile.kind]);
-          expect(await qSt.page.evaluate(() => document.querySelector('#hud .hint .how')?.textContent)).toBe(D.hint[profile.kind]);
+          await expect(qSt.page.locator('.hero .hint')).toBeHidden();
+          const panel = await openDirectory(qSt.page, 'This room', profile.phone);
+          await expect(panel.locator('.hint .how')).toHaveText(D.hint[profile.kind]);
+          await expect(panel.locator('.hint .how')).toBeVisible();
         } finally {
           await qSt.page.close();
         }

@@ -1,6 +1,14 @@
 /* Full-resolution lettering and links on the contact projection. */
 .comms-ink { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; }
-.comms-ink canvas { display: block; width: 100%; height: 100%; }
+.comms-ink { --accent: var(--cy); --aura: #7fe3ff44; --filament: #7fe3ff44; }
+.comms-lettering, .comms-ink canvas { display: block; width: 100%; height: 100%; }
+.comms-ink .holo-close {
+  position: absolute; right: clamp(3px, 1.2vw, 16px); top: clamp(1px, 1.4vh, 10px); pointer-events: auto;
+}
+@media (width < 480px), (height < 520px) {
+  .comms-ink .holo-close { right: 4px; top: 1px; }
+}
+body:has(#directory[open]) :is(.comms-ink, #comms) { visibility: hidden; }
 #comms { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; }
 #comms a { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: transparent;
   opacity: 0; overflow: hidden; font: 16px sans-serif; outline: 0; -webkit-tap-highlight-color: transparent; cursor: pointer; transform: translate(-9999px, -9999px); }

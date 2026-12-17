@@ -1,5 +1,5 @@
 // End-to-end spec of the addresses: Back, Forward, the reader, a fragment, a room query, index.html, a late or lost router, and the Library at /blog/.
-import { viewPath } from '../helpers/browser.ts';
+import { chooseRoom, viewPath } from '../helpers/browser.ts';
 import type { Page } from '@playwright/test';
 import { expect, test, type BlogPostEntry } from '../fixtures/site.ts';
 
@@ -59,7 +59,7 @@ test.describe('history: the address, Back and the reader', () => {
     await page.goForward();
     await open(page, B!);
     expect((await state(page)).path).toBe(`/blog/${B}/`);
-    await page.click('#hud nav a[data-room="lobby"]');
+    await chooseRoom(page, 'lobby');
     await room(page, 'lobby');
     expect((await state(page)).path).toBe('/');
     await page.goBack();
@@ -141,7 +141,7 @@ test.describe('history: the address, Back and the reader', () => {
         return r.continue();
       });
       const walk = async () => {
-        await page.click('#hud nav a[data-room="writing"]');
+        await chooseRoom(page, 'writing');
         await room(page, 'writing');
         expect((await state(page)).path).toBe('/blog/');
         await page.goBack();
@@ -188,7 +188,7 @@ test.describe('history: the address, Back and the reader', () => {
     expect(w.title).toBe('Writing — Library');
     await page.goto('/about/' + Q);
     await room(page, 'about');
-    await page.click('#hud nav a[data-room="writing"]');
+    await chooseRoom(page, 'writing');
     await room(page, 'writing');
     expect((await where()).path).toBe('/blog/' + Q);
     await page.goBack();

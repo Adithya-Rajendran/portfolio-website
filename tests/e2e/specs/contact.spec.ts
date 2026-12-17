@@ -158,7 +158,9 @@ test.describe('Contact', () => {
     check(await p.evaluate(() => document.querySelector<HTMLElement>('#comms')!.dataset.mode === 'links'), 'section#comms has data-mode="links"');
     check(await p.evaluate(() => document.querySelector('#comms')!.getAttribute('aria-label')) === C.title, 'section#comms has the title of the field as its name');
 
-    if (!phone) { await p.focus('.hero .cta'); await p.keyboard.press('Enter'); } else await press('.hero .cta');
+    const contactButton = '.picks [data-pick]:has([data-kind=contact])';
+    await expect(p.locator('.hero .cta')).toBeHidden();
+    if (!phone) { await p.focus(contactButton); await p.keyboard.press('Enter'); } else await press(contactButton + ' .point-name');
     await p.waitForTimeout(1500); await settled(p);
     check(await fieldLive(), 'the field opens and its links go live');
     await p.waitForTimeout(1200); await frames(p, 4);
@@ -220,10 +222,13 @@ test.describe('Contact', () => {
       await popups[n0]?.close().catch(() => {});
     }
 
-    if (phone) await press('#back'); else await p.keyboard.press('Escape');
+    await expect(p.locator('#inspectbar')).toBeHidden();
+    const close = p.getByRole('button', { name: 'Close contact' });
+    await expect(close).toBeVisible();
+    if (phone) await close.tap(); else await p.keyboard.press('Escape');
     await p.waitForTimeout(1500);
     check(await p.evaluate(() => document.querySelector<HTMLElement>('#comms')!.inert), 'leaving puts the links out of reach again');
-    if (!phone) check((await active()) === 'button.cta', "and the keyboard is back on the room's button", await active());
+    if (!phone) check(await p.locator(contactButton).evaluate((el) => el === document.activeElement), 'the keyboard returns to the contact marker', await active());
     check(errs.length === 0, 'no page error, console error or failed request', [...new Set(errs)].slice(0, 6));
     check(external.every((u) => want.some(([, h]) => u.startsWith(h))), 'the only requests to other sites were the links pressed', [...new Set(external)]);
   });

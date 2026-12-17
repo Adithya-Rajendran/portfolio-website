@@ -185,7 +185,7 @@ export function homePage(shell: string, profile: Rec, projects: Rec[], posts: Re
   const image = SITE + '/arrival/portal-1440.webp';
   const author = person(profile, { description: profile.tagline, sameAs: profile.social_links.map((link: Rec) => link.url) });
   const ld = { '@type': 'WebSite', name: profile.name, description, author, about: { '@id': author['@id'] }, image };
-  const head = html(() => <>{approachPreload(true)}{opening('lobby', profile)}</>) + '\n' + pageHead(profile, title, description, '/', ld, 'website', title, [image, 1440, 810, approachAlt]);
+  const head = html(() => <>{approachPreload()}{opening('lobby', profile)}</>) + '\n' + pageHead(profile, title, description, '/', ld, 'website', title, [image, 1440, 810, approachAlt]);
   const main = html(() => lines([readerNav(profile, '/'), home(profile, projects, posts, resume)]));
   return page(shell, title, head + '\n' + formats('/'), main);
 }

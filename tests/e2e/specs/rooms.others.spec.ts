@@ -1,5 +1,5 @@
 // End-to-end spec of the things that the visitor reads in Navigation and the Lounge, from the profile
-import { expectReadAction } from '../helpers/browser.ts';
+import { setLabels, openDirectory, expectReadAction } from '../helpers/browser.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { canvasSpyInitScript } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
@@ -98,7 +98,7 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     expect(errs).toEqual([]);
   });
 
-  test("the Lounge: the introduction and the profile opened from the hero", async ({ context, profile, siteData }) => {
+  test("the Lounge introduction and the profile when labels are off", async ({ context, profile, siteData }) => {
     test.setTimeout(600_000);
     const phone = profile.phone;
     const P = siteData.profile as any;
@@ -107,9 +107,14 @@ test.describe('rooms.others: the stations of Navigation and the Lounge', () => {
     const st = await StationPage.open(context, '/about/', 'about', errs);
     const p = st.page;
     await expect.poll(() => p.evaluate(() => document.querySelector('.hero .cta')?.textContent ?? null), { timeout: 30_000 }).toBe(C.rooms.about.cta);
-    await expect(p.locator('.hero .headline')).toHaveText(C.rooms.about.headline.join(''));
-    await expect(p.locator('.hero .sub')).toContainText(P.headline);
-    await expect(p.locator('.hero .sub')).toContainText(P.location);
+    await expect(p.locator('.location .headline')).toHaveText(C.rooms.about.headline.join(''));
+    const directory = await openDirectory(p, 'This room', phone);
+    await expect(directory.locator('.sub')).toContainText(P.headline);
+    await expect(directory.locator('.sub')).toContainText(P.location);
+    await directory.getByRole('button', { name: 'Close directory' }).click();
+    await expect(p.locator('.hero .cta')).toBeHidden();
+    await setLabels(p, false);
+    await expect(p.locator('.hero .cta')).toBeVisible();
     expect(await st.poke('.hero .cta', phone)).toBe(true);
     expect(await st.until(() => (window as any).__lobby.reader.state() === 'open')).toBe(true);
     await p.waitForTimeout(1500);

@@ -1,7 +1,7 @@
 // Delivered books, article controls and background taps in the station.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
-import { pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
+import { bookMarkerIssue, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
 
 async function point(page: Page, touch: boolean, x: number, y: number) {
   if (touch) await page.touchscreen.tap(x, y);
@@ -67,6 +67,34 @@ test('both pages of the delivered book and Read open the selected article', asyn
   expect(errors).toEqual([]);
 });
 
+test('the delivered book marker stays on the spine after rotating a small phone', async ({ page, profile, siteData }) => {
+  test.skip(!profile.phone, 'phone rotation');
+  const errors = attachErrorCollector(page);
+  await inspect(page, true, '/blog/', 'All notes');
+  await page.locator('#ways [data-option="0"]').tap();
+  await expect(page.locator('#ways .delivery')).toHaveText('Note delivered', { timeout: 60_000 });
+  for (const expanded of [false, true]) {
+    if (expanded) {
+      await page.locator('#ways [data-option][aria-current]').tap();
+      await expect(page.locator('#ways.chosen')).toHaveCount(0);
+    }
+    for (const [width, height] of [[320, 480], [480, 320], [320, 568], [568, 320], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      const message = `${width}x${height} ${expanded ? 'expanded' : 'folded'}: marker reachable on the spine`;
+      await expect.poll(() => page.evaluate(bookMarkerIssue, { width, height }), { message }).toBeNull();
+    }
+  }
+  const [x, y] = await page.evaluate(() => {
+    const { room, camera } = window.__station!.debug;
+    const book = room!.terminal!.enterTarget!()!;
+    const page = camera.position.clone().set(.12, .026, 0).applyMatrix4(book.matrixWorld).project(camera);
+    return [(1 + page.x) * innerWidth / 2, (1 - page.y) * innerHeight / 2];
+  });
+  await page.touchscreen.tap(x, y);
+  await expect(page.locator('#reader.open h1')).toHaveText(siteData.posts[0].title);
+  expect(errors).toEqual([]);
+});
+
 test('station design keeps its card open and dismisses on a background tap', async ({ page, profile }) => {
   await inspect(page, profile.phone, '/', 'Station design');
   const plans = page.locator('#ways .plans');
@@ -101,8 +129,8 @@ test('a paper tap zooms and a margin tap closes the drawing without changing she
   await expect(page).toHaveURL('/station/#ar-202');
   await expect(page.locator('#draft')).toHaveAttribute('src', /ar-202\.svg$/);
   await expect(page.locator('#preview')).toBeFocused();
-  const enlarge = page.getByRole('button', { name: 'Enlarge', exact: true });
-  await enlarge.click();
+  const enlarge = page.getByRole('link', { name: 'Enlarge drawing', exact: true });
+  await enlarge.locator('.enlarge').click();
   await expect(viewer).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
@@ -164,7 +192,7 @@ test('the room preview dismisses from the background while the scene loads', asy
 test('the directory backdrop returns focus and leaves the underlying room alone', async ({ page, profile }) => {
   await page.goto(viewPath('/'));
   await page.waitForFunction(() => window.__station?.wideAtRest.get());
-  const opener = page.locator(profile.phone ? '.room-toggle' : '.open-points');
+  const opener = page.locator('.room-toggle');
   const menu = page.locator('#directory');
   if (profile.phone) await page.setViewportSize({ width: 844, height: 390 });
   await opener.click();

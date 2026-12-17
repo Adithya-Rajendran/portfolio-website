@@ -51,8 +51,12 @@ const point = await marker.evaluate((el) => {
 assert(point, 'Projects marker is covered');
 await p.mouse.click(point.x, point.y);
 await arrive('projects');
+await p.locator('.room-toggle').click();
+await p.getByRole('tab', { name: 'Settings' }).click();
 await p.locator('.label-toggle').click();
+await p.getByRole('button', { name: 'Close directory' }).click();
 await throughDoor('ATRIUM', 'lobby');
+await p.locator('.room-toggle').click();
 await p.click('nav a[data-room="writing"]'); await arrive('writing'); await throughDoor('ATRIUM','lobby');
 for (let round = 1; round <= 3; round++) for (const id of ['about', 'experience', 'projects', 'writing', 'comms', 'lobby']) {
   await p.evaluate((r) => window.__lobby.enter(r), id); await arrive(id);
