@@ -86,7 +86,10 @@
   transform: translate(-50%, -50%) rotate(45deg);
   background: var(--accent); box-shadow: 0 0 8px var(--accent);
 }
-:is(#inspectbar, #directory).hologram .holo-scroll button, #inspectbar.hologram #back {
+.holo-key {
+  flex: none;
+  cursor: pointer;
+  border-radius: 4px;
   display: grid;
   place-items: center;
   width: 44px;
@@ -96,15 +99,22 @@
   padding: 0;
   border: 1px solid transparent;
 }
-#inspectbar.hologram #back { color: #d3edf4; }
-:is(#inspectbar, #directory).hologram .holo-scroll button:disabled { color: #97c4db6b; cursor: default; }
-:is(#inspectbar, #directory).hologram :is(#back, .holo-scroll button:enabled, .directory-heading > button):is(:hover, :focus-visible) {
+.holo-key.holo-close { color: #d3edf4; }
+.holo-key:disabled { color: #97c4db6b; cursor: default; }
+.holo-key:enabled:is(:hover, :focus-visible) {
   background: #6adeff1c;
   color: white;
   border-color: var(--filament);
 }
 .holo-scroll { display: flex; align-items: center; }
 .holo-scroll[hidden] { display: none; }
+.holo-track { position: relative; }
+.holo-track > :first-child {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8edcf996 transparent;
+}
 .holo-track::before {
   content: "";
   pointer-events: none;
@@ -120,9 +130,6 @@
   box-shadow: 0 0 7px var(--aura);
 }
 .hologram svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#hud.projecting > header nav, #hud.projecting .brand span { display: none; }
-#hud.projecting .room-toggle { display: flex; }
-#hud.projecting { background: linear-gradient(180deg, #010914a6, transparent 82px); }
 @media (prefers-reduced-motion: no-preference) {
   .hologram { animation: projection-rise .48s var(--rise) both; }
   .holo-light[data-edge=base]::after { animation: projection-pulse 1.2s ease-in-out; }

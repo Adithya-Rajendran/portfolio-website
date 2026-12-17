@@ -17,13 +17,13 @@
   background: linear-gradient(0deg, #010a14fa, #020d1ac4 48%, transparent);
 }
 #inspectbar .tools { display: flex; align-items: center; gap: 7px; }
-#inspectbar :is(a, button, [data-option]), #angles > button {
+#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]), #angles > button {
   font: inherit; color: var(--fg); text-decoration: none; cursor: pointer;
   border: 1px solid #93c4e17a; border-radius: 5px; background: #071727eb;
   min-width: 44px; min-height: 44px; padding: 8px 15px; pointer-events: auto;
 }
-#inspectbar :is(button, a, [data-option]):hover, #angles > button:hover { color: var(--cy); border-color: var(--cy); background: #113448; }
-#inspectbar :is(button, a, [data-option]):focus-visible, #angles > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):hover, #angles > button:hover { color: var(--cy); border-color: var(--cy); background: #113448; }
+#inspectbar :where(.tools, #named, #ways) :is(a, button, [data-option]):focus-visible, #angles > button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 #inspectbar #prev, #inspectbar #next { font-size: 26px; line-height: 1; padding: 1px 0 5px; }
 #inspectbar.aside :is(#prev, #next, .room-stop), #named:empty { display: none; }
 .room-stop { display: grid; gap: 4px; text-align: center; font: 500 11px/1 var(--display); color: var(--soft); }
@@ -91,7 +91,7 @@
 @media (max-width: 720px), (max-height: 500px) {
   #inspectbar { gap: 7px; font-size: .875rem; --base: max(13px, env(safe-area-inset-bottom)); }
   #inspectbar .tools { gap: 4px; }
-  #inspectbar :is(button, a.plans) { padding-inline: 11px; }
+  #inspectbar :where(.tools, #ways) :is(button, a.plans) { padding-inline: 11px; }
   #count { min-width: 42px; font-size: 11px; }
   #named > span { font-size: clamp(20px, 5.3vw, 25px); }
   #named small { margin: 4px 0 6px; font-size: .89rem; }
@@ -105,11 +105,11 @@
 }
 @media (max-width: 440px) {
   #ways:has(.plans) #enter b { display: none; }
-  #inspectbar :is(#back, #enter, a.plans) { padding-inline: 9px; }
+  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 9px; }
 }
 @media (max-width: 388px) {
   #inspectbar { gap: 5px; }
-  #inspectbar :is(#back, #enter, a.plans) { padding-inline: 6px; }
+  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 6px; }
   #count { min-width: 36px; }
 }
 @media (max-width: 370px) {
@@ -121,7 +121,7 @@
 @media (max-width: 320px) {
   #inspectbar { --edge: 8px; gap: 3px; }
   #inspectbar .tools { gap: 3px; }
-  #inspectbar :is(#back, #enter, a.plans) { padding-inline: 4px; font-size: 13px; }
+  #inspectbar :is(.tools #back, #enter, a.plans) { padding-inline: 4px; font-size: 13px; }
 }
 @media (max-height: 500px) {
   #angles { display: flex; top: auto; bottom: var(--base); }

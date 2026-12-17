@@ -8,7 +8,7 @@ import type { StationPick } from '../../engine/types.ts';
 import { soundSwitch, type SoundMode } from '../sound/control.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
-import { Hologram } from './Hologram.tsx';
+import { Hologram, HologramClose, navigateItems } from './Hologram.tsx';
 import { ScrollKeys } from './ScrollKeys.tsx';
 import { caption, importance, sign, visit } from './points.ts';
 import '../../styles/directory.css';
@@ -29,7 +29,6 @@ const icons = {
   rooms: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   tune: 'M3 6h4m5 0h9M3 18h9m5 0h4M9.5 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M14.5 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5',
   next: 'M5 12h14m-6-6 6 6-6 6',
-  close: 'M5 5l14 14M5 19 19 5',
   eye: 'M2 12C7 3 17 3 22 12 17 21 7 21 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   hidden: 'M3 3l18 18M4 8l-2 4Q7 20 15 18M9 6q8-2 13 6l-2 3',
 };
@@ -69,26 +68,6 @@ export function Directory(): JSX.Element {
       sheet.showModal();
     }
     list.scrollTop = 0;
-  }
-  function navigate(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !(e.target instanceof HTMLElement)) return;
-    const section = e.target.closest('.directory-tabs');
-    const row = e.target.closest('.selection');
-    if (!section && !row) return;
-    const items = Array.from((section ?? row)!.querySelectorAll<HTMLElement>('button, a'));
-    const at = items.indexOf(e.target);
-    if (at < 0) return;
-    const step = e.key === (section ? 'ArrowLeft' : 'ArrowUp') ? -1 : e.key === (section ? 'ArrowRight' : 'ArrowDown') ? 1 : 0;
-    let next: HTMLElement | null = null;
-    if (e.key === 'Home') next = items[0];
-    else if (e.key === 'End') next = items.at(-1)!;
-    else if (section && e.key === 'ArrowDown') next = list.querySelector('a, button, input:checked');
-    else if (step) next = items[(at + step + items.length) % items.length];
-    if (!next) return;
-    e.preventDefault();
-    e.stopPropagation();
-    next.focus();
-    if (section?.contains(next)) next.click();
   }
   function toggle() {
     const next = !labels();
@@ -132,7 +111,7 @@ export function Directory(): JSX.Element {
       <button type="button" class="configure" aria-label="Station settings" title="Station settings" aria-haspopup="dialog"
         aria-controls="directory" onClick={() => reveal('Settings')}>{icon('tune')}</button>
     </div>
-    <dialog id="directory" class="hologram" ref={connect} aria-labelledby="directory-title" onKeyDown={navigate}>
+    <dialog id="directory" class="hologram" ref={connect} aria-labelledby="directory-title">
       <Hologram edge="frame" />
       <div class="directory-content">
         <div class="directory-heading">
@@ -140,10 +119,10 @@ export function Directory(): JSX.Element {
             <small>{roomCodes[current()]?.[0]} &nbsp;/&nbsp; Arcadia Station</small>
             <h2 id="directory-title">{roomCodes[current()]?.[1]}</h2>
           </div>
-          <button type="button" aria-label="Close directory" onClick={close}>{icon('close')}</button>
+          <HologramClose label="Close directory" close={close} />
           <ScrollKeys label="Scroll directory" list={() => list} />
         </div>
-        <div class="directory-tabs" role="group" aria-label="Directory sections">
+        <div class="directory-tabs" role="group" aria-label="Directory sections" onKeyDown={(event) => navigateItems(event, list)}>
           <For each={tabs}>
             {(section) => <button type="button" aria-pressed={tab() === section ? 'true' : 'false'}
               onClick={() => reveal(section)}>{section}</button>}
@@ -153,7 +132,7 @@ export function Directory(): JSX.Element {
           <div class="directory-body" id="directory-body" ref={(el) => { list = el; }}>
             <div>
               <Show when={tab() === 'This room'}>
-                <ol class="selection objects">
+                <ol class="selection objects" onKeyDown={navigateItems}>
                   <For each={objects()}>
                     {(point, i) => <For each={doorRoutes(point.stops)} fallback={
                       <li><button type="button" data-object={point.id} onClick={() => { close(); visit(station, point.id); }}>
@@ -171,7 +150,7 @@ export function Directory(): JSX.Element {
                 </ol>
               </Show>
               <Show when={tab() === 'All rooms'}>
-                <ol class="selection cabins">
+                <ol class="selection cabins" onKeyDown={navigateItems}>
                   <For each={entries}>
                     {(id) => <li><a href={page.urlFor(id)} aria-current={current() === id ? 'page' : undefined} onClick={(e) => change(e, id)}>
                       <b>{roomCodes[id][0]}</b><span>{roomCodes[id][2]}

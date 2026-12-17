@@ -182,6 +182,7 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
       if (i != null) return bring(i);
       put(); hover.copy(dock); shown = -1;
       present.x = opened.x = lift = 0;
+      snap();
       return;
     }
     if (i === shown && !legs.length) return;
@@ -194,7 +195,7 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
 
   const before = V(), delta = V();
   function update(t: number) {
-    const dt = Math.min(.18, Math.max(0, t - last)); last = t;
+    const dt = still ? 0 : Math.min(.18, Math.max(0, t - last)); last = t;
     if (still) t = 0;
     const l = leg ? undefined : legs.shift();
     if (l) leg = { ...l, course: route(hover.clone(),l.p), k: 0, hold: l.wait };
@@ -230,7 +231,7 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
     const tilt = presentBook ? -.35 * present.x : seek ?
       THREE.MathUtils.clamp(Math.atan2(target.y - hover.y, Math.hypot(hover.x - target.x, hover.z - target.z)), -.58, .4) : -.14;
     const turn = still ? 1 : 1 - Math.exp(-10*dt);
-    yaw += turnTo(yaw,aim) * turn;
+    yaw = still ? aim : yaw + turnTo(yaw, aim) * turn;
     body.rotation.set(0, yaw, 0); body.rotateX(-Math.min(.3, .05 * pace));
     gimbal.rotation.x += (tilt - gimbal.rotation.x) * turn;
     spin += dt * lift * 95; rotors.forEach((r, i) => { r.rotation.y = spin * (i % 2 ? 1 : -1); }); M.blade.opacity = 1 - 0.85 * lift;
@@ -250,9 +251,15 @@ export function createDrone({ scene, dock, deliver, slots, volumes }: DroneOptio
     }
   }
   function setEnv(tex: THREE.Texture) { root.traverse((o) => { if ('material' in o && o.material instanceof THREE.MeshStandardMaterial) { o.material.envMap = tex; o.material.needsUpdate = true; } }); }
+  function snap() {
+    vel.set(0, 0, 0);
+    update(last);
+    root.updateWorldMatrix(true, true);
+  }
   function bring(i: number, on = true) {
     legs.length = 0; leg = null; take(i)(); shown = on ? i : -1; hover.copy(deliver); yaw = PI;
     present.x = opened.x = lift = +on;
+    snap();
   }
   return { root, update, fetch, bring, setEnv, debug: bring,
     open: () => (shown >= 0 && opened.x > 0.97 ? shown : -1), held: () => held, book: () => books[held] ?? null, size: [2 * BW, BH] };

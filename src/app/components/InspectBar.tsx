@@ -4,6 +4,7 @@ import { Show, createEffect, createSignal, flush, onSettled, type Component } fr
 import type { Focused, Rect } from '../../engine/types.ts';
 import { useContent } from '../state/content.ts';
 import { useStation } from '../state/station.ts';
+import { HologramClose } from './Hologram.tsx';
 import { ScrollKeys } from './ScrollKeys.tsx';
 import { Listbox } from '../ui/Listbox.tsx';
 import { Tool, Toolbar } from '../ui/Toolbar.tsx';
@@ -155,9 +156,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
           <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>›</Tool>
         </Toolbar>
       }>
-        <button id="back" type="button" aria-label={f()?.list ? 'Back to library' : 'Back to Atrium'} onClick={() => station.back()}>
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m3 3 12 12M3 15 15 3" /></svg>
-        </button>
+        <HologramClose id="back" label={f()?.list ? 'Back to library' : 'Back to Atrium'} close={() => station.back()} />
       </Show>
       <span id="ways" class={{ list: !!f()?.list, chosen: folded(), 'holo-track': !!f()?.list && !folded() }} onPointerDown={down} onClick={press}>
         <Show when={f()?.ways.length === 1 ? f()!.ways[0] : null}>

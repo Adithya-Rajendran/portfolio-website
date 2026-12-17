@@ -1,4 +1,4 @@
-// Projected panel anchors and light emitters.
+// Projected panel anchors, light emitters, close controls and keyboard navigation.
 import type { JSX } from '@solidjs/web';
 import { onSettled } from 'solid-js';
 import { useStation, type StationState } from '../state/station.ts';
@@ -10,6 +10,36 @@ export function projectionOf(state: StationState) {
   if (f.list) return 'catalogue';
   if (state.room().id === 'lobby' && state.picks().some((pick) => pick.id === f.pick && pick.surface === 'projection')) return 'station';
   return null;
+}
+
+export function navigateItems(event: KeyboardEvent & { currentTarget: HTMLElement }, tabBody?: HTMLElement) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!(event.target instanceof HTMLElement)) return;
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, a[href]'));
+  const index = items.indexOf(event.target);
+  if (index === -1) return;
+  let next: HTMLElement | null = null;
+  switch (event.key) {
+    case 'Home': next = items[0]; break;
+    case 'End': next = items.at(-1)!; break;
+    case 'ArrowDown':
+      next = tabBody ? tabBody.querySelector('a[href], button:enabled, input:checked') : items[(index + 1) % items.length];
+      break;
+    case 'ArrowUp': if (!tabBody) next = items.at(index - 1)!; break;
+    case 'ArrowLeft': if (tabBody) next = items.at(index - 1)!; break;
+    case 'ArrowRight': if (tabBody) next = items[(index + 1) % items.length]; break;
+  }
+  if (!next) return;
+  event.preventDefault();
+  event.stopPropagation();
+  next.focus();
+  if (tabBody && event.currentTarget.contains(next)) next.click();
+}
+
+export function HologramClose(props: { id?: string; label: string; close: () => void }): JSX.Element {
+  return <button type="button" id={props.id} class="holo-key holo-close" aria-label={props.label} onClick={() => props.close()}>
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m3 3 12 12M3 15 15 3" /></svg>
+  </button>;
 }
 
 export function Hologram(props: { edge: 'base' | 'left' | 'right' | 'frame'; anchor?: number }): JSX.Element {

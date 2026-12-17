@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { afterEach, expect, test, vi } from 'vitest';
 import { approach, route, sample } from './courier.ts';
 import { createDrone } from './drone.ts';
+import { reducedMotion } from './kit/motion.ts';
 import { B, dispose, V } from './kit/index.ts';
 import { createLibrary } from './library.ts';
 import type { ScreenCard } from './screens.ts';
 import type { SceneInfo } from './room/info.ts';
 
 vi.mock('./dev.js', () => ({ params: () => new URLSearchParams() }));
-vi.mock('./kit/motion.ts', async (load) => ({ ...await load<typeof import('./kit/motion.ts')>(), reducedMotion: () => false }));
+vi.mock('./kit/motion.ts', async (load) => ({ ...await load<typeof import('./kit/motion.ts')>(), reducedMotion: vi.fn(() => false) }));
 vi.mock('./kit/canvas.ts', async (load) => ({
   ...await load<typeof import('./kit/canvas.ts')>(),
   canvas2d: (width: number, height: number) => ({
@@ -51,6 +52,31 @@ function geometry(root: THREE.Group) {
   });
   return { calls, shadows, indices, surfaces };
 }
+
+test('instant delivery positions both clickable pages before the next frame', () => {
+  vi.mocked(reducedMotion).mockReturnValueOnce(true);
+  const d = drone();
+  d.root.updateMatrixWorld(true);
+  d.fetch(0);
+  expect(d.open()).toBe(0);
+  const book = d.book()!;
+  const pages = () => {
+    const result: number[][] = [];
+    book.traverseVisible((node) => {
+      if (node instanceof THREE.Mesh && node.morphTargetInfluences) result.push(node.matrixWorld.toArray());
+    });
+    return result;
+  };
+  const first = pages();
+  expect(first).toHaveLength(2);
+  d.update(1 / 60);
+  d.root.updateMatrixWorld(true);
+  expect(pages()).toEqual(first);
+  d.fetch(null);
+  expect(d.book()).toBeNull();
+  expect(d.root.position.toArray()).toEqual([-1, 1, 0]);
+  dispose(d.root);
+});
 
 test('rigid batches keep the same surfaces through flight, delivery, page opening and return', () => {
   const joined = drone();

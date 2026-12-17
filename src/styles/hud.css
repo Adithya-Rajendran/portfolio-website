@@ -200,3 +200,6 @@
 @media (width <= 365px) {
   #hud .hero[data-room="writing"] .headline::before { display: none; }
 }
+#hud.projecting > header nav, #hud.projecting .brand span { display: none; }
+#hud.projecting .room-toggle { display: flex; }
+#hud.projecting { background: linear-gradient(180deg, #010914a6, transparent 82px); }

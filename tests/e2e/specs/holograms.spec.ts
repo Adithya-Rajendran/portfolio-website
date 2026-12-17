@@ -1,7 +1,7 @@
-// Lectern hit targets, projected anchors, scrolling, keyboard selection and dismissal.
+// Lectern hit targets, projected anchors, scrolling, room navigation and dismissal.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
-import { setLabels, viewPath } from '../helpers/browser.ts';
+import { pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
 
 async function anchored(page: Page) {
   await expect.poll(() => page.evaluate(() => {
@@ -112,6 +112,56 @@ test('field notes scroll without requesting a book until the visitor chooses one
   await expect(page.locator('#ways.chosen [aria-current]')).toContainText(siteData.posts[1].title);
   await expect(page.locator('#inspectbar .holo-scroll')).toBeHidden();
   await expect(page.locator('#enter')).toBeEnabled();
+  if (profile.phone) {
+    await expect(page.locator('.delivery')).toHaveText('Note delivered', { timeout: 60_000 });
+    await page.setViewportSize({ width: 568, height: 320 });
+    const close = page.getByRole('button', { name: 'Back to library' });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => close.evaluate((button) => {
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
+    await close.tap();
+    await expect(page.locator('#inspectbar')).toBeHidden();
+    await page.waitForFunction(() => window.__station?.wideAtRest.get());
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the station projection reaches Writing by keyboard and by touch on small screens', async ({ page, profile }) => {
+  const errors = attachErrorCollector(page);
+  await page.goto(viewPath('/'));
+  await page.waitForFunction(() => window.__station?.wideAtRest.get() && document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
+  await setLabels(page, true);
+  const marker = page.locator('.picks [data-pin="name"] .point-name').filter({ hasText: 'Station design' });
+  await pressMarker(marker, profile.phone);
+  const panel = page.locator('#inspectbar.station-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Back to Atrium' })).toHaveCSS('width', '44px');
+  const modules = page.getByRole('navigation', { name: 'Visit a module' });
+  if (profile.phone) {
+    await expect(modules).toBeHidden();
+    await page.getByRole('button', { name: 'Rooms', exact: true }).tap();
+    await page.locator('#directory').getByRole('link', { name: /Writing/ }).tap();
+  } else {
+    const links = modules.getByRole('link');
+    await links.first().focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(modules.getByRole('link', { name: /Writing/ })).toBeFocused();
+    await expect(page).toHaveURL(viewPath('/'));
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForFunction(() => window.__station?.room.get().id === 'writing' && window.__station.wideAtRest.get(), undefined, { timeout: 120_000 });
+  await expect(page.locator('#directory')).toBeHidden();
+  await expect(panel).toBeHidden();
   expect(errors).toEqual([]);
 });
 

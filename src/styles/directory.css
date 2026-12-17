@@ -7,8 +7,8 @@
   font: 500 15px/1.4 var(--display); letter-spacing: normal;
   color: var(--fg); text-shadow: none; pointer-events: auto;
 }
-#hud button { cursor: pointer; }
-#hud :is(a, button, input):focus-visible {
+#hud button:enabled { cursor: pointer; }
+#hud :is(a, button, input):not(.holo-key):focus-visible {
   outline: 2px solid white; outline-offset: 4px;
 }
 #hud .room-toggle, .instruments button {
@@ -61,22 +61,17 @@ body:has(#directory[open]) :is(#angles, #inspectbar, #leave, #lock, #cue, .picks
   padding: 22px 22px 8px;
 }
 .directory-track {
-  position: relative;
   flex: 1;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 .directory-body {
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #8edcf996 transparent;
   scroll-padding-block: 6px;
 }
 .directory-body > div { display: flow-root; }
 #directory .directory-body :is(a, button, input):focus-visible { outline-offset: -2px; }
-#directory button, #directory a {
+#directory :where(.directory-tabs, .directory-body, .directory-links) :is(button, a) {
   display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px;
   border: 0; text-decoration: none; color: inherit; background: none; font: inherit; text-align: start;
 }
@@ -89,11 +84,10 @@ body:has(#directory[open]) :is(#angles, #inspectbar, #leave, #lock, #cue, .picks
   display: block; font: 500 .7rem/1.45 var(--mono); color: var(--am); text-transform: uppercase; letter-spacing: .13em;
 }
 .directory-heading h2 { font: 550 clamp(25px, 6vw, 34px)/1.05 var(--display); letter-spacing: -.04em; margin-top: 8px; }
-#directory .directory-heading > button { flex-shrink: 0; width: 44px; height: 44px; border-radius: 4px; }
 .directory-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 22px; border-bottom: var(--ring); }
 #directory .directory-tabs button { color: var(--soft); font-size: 14px; border-bottom: 2px solid transparent; }
 #directory .directory-tabs button[aria-pressed="true"] { border-color: var(--cy); color: var(--cy); }
-#directory button:hover, #directory a:hover { color: var(--cy); }
+#directory :where(.directory-tabs, .directory-body, .directory-links) :is(button, a):hover { color: var(--cy); }
 .selection { list-style: none; margin-block: 6px; }
 #directory .selection :is(button, a) {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; column-gap: 18px; text-align: left;

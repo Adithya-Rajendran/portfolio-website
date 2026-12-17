@@ -75,10 +75,10 @@ export function ScrollKeys(props: { label: string; list: () => HTMLElement | nul
     return () => { cancel(); resize.disconnect(); ac.abort(); };
   });
   return <span class="holo-scroll" role="group" aria-label={props.label}>
-    <button ref={(el) => { up = el; }} type="button" aria-label="Scroll up" onClick={() => step(-1)}>
+    <button class="holo-key" ref={(el) => { up = el; }} type="button" aria-label="Scroll up" onClick={() => step(-1)}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 12 9 6 15 12" /></svg>
     </button>
-    <button ref={(el) => { down = el; }} type="button" aria-label="Scroll down" onClick={() => step(1)}>
+    <button class="holo-key" ref={(el) => { down = el; }} type="button" aria-label="Scroll down" onClick={() => step(1)}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6 9 12 15 6" /></svg>
     </button>
   </span>;

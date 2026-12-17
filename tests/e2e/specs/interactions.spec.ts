@@ -30,10 +30,17 @@ test('both pages of the delivered book and Read open the selected article', asyn
   for (const side of [-1, 1, 0]) {
     await expect(page.locator('#ways .delivery')).toHaveText('Note delivered', { timeout: 60_000 });
     await expect(read).toBeVisible();
-    await page.waitForFunction((slug) => window.__station?.debug.held() === slug && !window.__station.gliding.get(), post.slug);
+    await page.waitForFunction((slug) => {
+      const station = window.__station;
+      return station?.focused.get()?.list && station.debug.held() === slug && station.reader.get().state === 'closed' && !station.gliding.get();
+    }, post.slug);
     if (side) {
-      const { x, y, id } = await page.evaluate((side) => {
-        const { room, camera } = window.__station!.debug;
+      const { x, y, id } = await page.evaluate(async (side) => {
+        const station = window.__station!;
+        await new Promise<void>((resolve) => {
+          const stop = station.onFrame(() => { stop(); resolve(); });
+        });
+        const { room, camera } = station.debug;
         const book = room!.terminal!.enterTarget!()!;
         const p = camera.position.clone().set(side * .12, .026, 0).applyMatrix4(book.matrixWorld).project(camera);
         const x = (1 + p.x) * innerWidth / 2, y = (1 - p.y) * innerHeight / 2;
