@@ -6,6 +6,7 @@ import { defineConfig, type TestProjectInlineConfiguration } from 'vitest/config
 const named = /(^| )--project[ =]component( |$)/.test(process.argv.slice(2).join(' '));
 
 const component: TestProjectInlineConfiguration = {
+  cacheDir: process.env.VITE_CACHE_DIR,
   plugins: [solid()],
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
   test: {

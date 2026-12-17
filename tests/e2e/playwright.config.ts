@@ -37,6 +37,7 @@ export default defineConfig({
       testMatch: /.*(keyboard|view)\.spec\.ts/,
       use: {
         browserName: 'firefox',
+        launchOptions: process.env.FIREFOX_WEBGL === '1' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {},
         viewport: { width: 960, height: 540 },
         headless: !process.env.DISPLAY,
       },
