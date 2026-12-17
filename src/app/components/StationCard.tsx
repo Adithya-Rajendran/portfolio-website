@@ -5,6 +5,7 @@ import design from '../../../station/design.json';
 import { roomCodes } from '../../content/locations.ts';
 import { rotation } from '../../station/figures.ts';
 import { usePage } from '../state/page.ts';
+import { Hologram } from './Hologram.tsx';
 import '../../styles/station-card.css';
 
 const { spin, habitat, structure, orbit } = design;
@@ -32,7 +33,7 @@ export function StationDirectory(): JSX.Element {
     event.preventDefault();
     page.enter(id);
   }
-  return <nav class="station-stops" aria-label="Visit a module">
+  return <nav class="station-stops hologram" aria-label="Visit a module">
     <p>Room directory</p>
     <For each={rooms}>{(id) => <Show when={id !== 'lobby'} fallback={
       <span aria-current="location"><b>{roomCodes[id][0]}</b>{roomCodes[id][2]}<em>Here</em></span>
@@ -41,5 +42,6 @@ export function StationDirectory(): JSX.Element {
         <b>{roomCodes[id][0]}</b>{roomCodes[id][2]}<span aria-hidden="true">→</span>
       </a>
     </Show>}</For>
+    <Hologram edge="left" />
   </nav>;
 }

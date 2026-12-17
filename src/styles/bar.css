@@ -77,32 +77,6 @@
 #ways #enter:hover, #ways button[data-to]:hover, #ways button.stops:hover { background: #d0f6ff; }
 #ways #enter b { font-weight: 500; margin-left: 8px; }
 #ways a.plans { display: block; color: var(--cy); padding-block: 11px; text-transform: capitalize; }
-#ways.list {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; position: absolute;
-  left: 0; bottom: calc(100% + 15px); width: min(445px, var(--span));
-}
-#ways.list .choices {
-  grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
-  max-height: max(70px, calc(100dvh - 260px)); scrollbar-width: thin; padding: 4px; margin: -4px;
-}
-#ways .delivery {
-  display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 6px 13px;
-  color: #dcf3fc; background: #061421ed; border-radius: 4px; font: 500 .88rem/1.28 var(--display);
-}
-#ways .delivery::before {
-  content: ""; display: block; height: 7px; width: 7px; border-radius: 50%; background: var(--cy);
-  box-shadow: 0 0 9px #7fe3ff9e; flex-shrink: 0;
-}
-#ways .retrieving::before { background: var(--am); box-shadow: 0 0 9px #ffb375a8; }
-#ways .delivery:not(:has(+ #enter:not([hidden]))) { grid-column: 1 / -1; }
-#ways.list #enter { min-width: 134px; }
-@media (max-width: 475px) {
-  #ways .delivery { font-size: .82rem; gap: 7px; padding-inline: 10px; }
-  #ways.list #enter { min-width: 116px; }
-}
-#ways.list [data-option] { flex: none; font-size: .96rem; line-height: 1.3; padding: 11px 16px; background: #041626f5; }
-#ways.list [data-option] small { display: block; margin-top: 5px; font: 500 .675rem/1.5 var(--mono); color: var(--soft); pointer-events: none; }
-#ways.list [data-option][aria-current] { color: #ffdec1; border-color: var(--am); box-shadow: inset 3px 0 0 var(--am); }
 #ways .stops-wrap { display: contents; }
 #ways .stops-menu {
   margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 3px;
@@ -124,9 +98,6 @@
   #angles { top: max(64px, calc(59px + env(safe-area-inset-top))); bottom: auto; }
   #angles > span { font-size: .8rem; }
   #ways:not(.list) :is(button[data-to], .stops) { flex: 1 0 auto; }
-  #ways.list:not(.chosen) .choices { animation: bar-sheet .24s cubic-bezier(.2, .8, .3, 1); }
-  #ways.list.chosen [data-option]:not([aria-current]) { display: none; }
-  #ways.list.chosen [data-option][aria-current]::after { content: "▾"; float: right; margin-top: -22px; color: var(--am); }
 }
 @media (max-width: 565px) {
   #ways:has(.plans) #enter span, #ways .plans span { display: none; }
@@ -157,12 +128,7 @@
   #angles > span { display: none; }
   #named small { display: none; }
   #named > span { font-size: 19px; }
-  #ways.list { bottom: calc(100% + 9px); }
-  #ways.list .choices { max-height: max(64px, calc(100dvh - 213px)); }
-  #ways.list [data-option] { padding-block: 8px; }
 }
 @media (max-height: 500px) and (max-width: 708px) {
   #angles { top: max(62px, env(safe-area-inset-top)); bottom: auto; }
 }
-@keyframes bar-sheet { from { transform: translateY(24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #ways.list .choices { animation: none; } }

@@ -19,7 +19,8 @@ export function pickHit(picks: Pick[], camera: THREE.Camera, x: number, y: numbe
     const hit = pick && ray.intersectObject(target, true)[0];
     if (pick && hit) return { pick, hit };
   }
-  const live = picks.filter((p) => !p.live || p.live()), of = (h: THREE.Intersection) => live.find((p) => p.mesh === h.object)!;
+  const live = picks.filter((p) => (!focus?.list || p === focus || p.reads) && (!p.live || p.live()));
+  const of = (h: THREE.Intersection) => live.find((p) => p.mesh === h.object)!;
   const hits = ray.intersectObjects(live.map((p) => p.mesh), false), hit = hits.find((h) => of(h).reads) ?? hits[0];
   return hit ? { pick: of(hit), hit } : null;
 }

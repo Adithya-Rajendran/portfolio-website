@@ -172,3 +172,31 @@
 @media (prefers-reduced-motion: reduce) {
   #hud, #hud .hero, #hud > footer { transition: none; }
 }
+#hud .hero[data-room="writing"] .kicker, #hud .hero[data-room="writing"] ~ footer > div:not(.hint) { display: none; }
+#hud .hero[data-room="writing"] .headline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.14rem, 1.75vw, 1.55rem);
+  letter-spacing: -.025em;
+}
+#hud .hero[data-room="writing"] .headline::before {
+  content: "";
+  width: 19px;
+  height: 1px;
+  background: var(--cy);
+  box-shadow: 0 0 6px var(--cy);
+}
+#hud .hero[data-room="writing"] .cta {
+  background: var(--projection-glass), #081422aa;
+  border-color: #88dfff82;
+  color: var(--cy);
+}
+#hud .hero[data-room="writing"] .cta:is(:hover, :focus-visible) { color: var(--night); background: var(--cy); }
+:root:has(.picks [data-pin="name"]:not([data-docked]) .signal[data-kind="terminal"]) #hud .hero[data-room="writing"] .cta { display: none; }
+@media (height > 500px) {
+  #hud .hero[data-room="writing"] .study-links { margin-top: 0; }
+}
+@media (width <= 365px) {
+  #hud .hero[data-room="writing"] .headline::before { display: none; }
+}

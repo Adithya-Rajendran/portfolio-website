@@ -26,7 +26,7 @@ async function watchDelivery(page: Page) {
       const message = list.querySelector('[role="status"]')?.textContent;
       if (!message || phases.at(-1)?.message === message) return;
       const button = list.querySelector('#enter:not([hidden])')?.getAttribute('aria-label') ?? null;
-      const tops = [...list.querySelectorAll('[data-option]')].map((row) => row.getBoundingClientRect().top);
+      const tops = [...list.querySelectorAll<HTMLElement>('[data-option]')].map((row) => row.offsetHeight ? row.offsetTop : -1);
       phases.push({ message, button, tops });
       if (message === 'Note delivered') observer.disconnect();
     }
@@ -69,7 +69,11 @@ test('the Library list: Up and Down move through the books, Enter calls one, a s
     ['Note delivered', 'Read note'],
   ]);
   expect(phases[0].tops).toHaveLength(n);
-  for (const phase of phases.slice(1)) expect(phase.tops, 'no title moves as the status and read button change').toEqual(phases[0].tops);
+  expect(phases[0].tops.every((y) => y >= 0)).toBe(true);
+  for (const phase of phases.slice(1)) {
+    expect(phase.tops.flatMap((y, i) => y >= 0 ? [i] : []), 'only the requested book remains in the folded projection').toEqual([1]);
+    expect(phase.tops, 'the chosen title stays put while the drone delivers it').toEqual(phases[1].tops);
+  }
   expect(await page.evaluate(() => (window as any).__lobby.reader.state()), 'nothing reads yet').toBe('closed');
   await page.keyboard.press('Enter');
   expect(await station.until(() => (window as any).__lobby.reader.state() !== 'closed', undefined, 30_000), 'a second Enter reads the book').toBe(true);

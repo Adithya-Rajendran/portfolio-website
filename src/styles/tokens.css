@@ -7,4 +7,9 @@
   --ink: #dcecf5; --rule: rgba(127,227,255,.22); --text: "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
   --display: "Space Grotesk", var(--text);
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --projection-ease: cubic-bezier(.16, .82, .22, 1);
+  --projection-glass:
+    repeating-linear-gradient(0deg, transparent 0 3px, #92eaff08 3px 4px),
+    radial-gradient(ellipse at 50% 105%, #1d7d9957 0, transparent 62%),
+    linear-gradient(135deg, #062538d9, #030e1bc9 62%, #061a2cd4);
   --night: #050d17; --deep: #091624; --ring: 1px solid #bddeff36; }

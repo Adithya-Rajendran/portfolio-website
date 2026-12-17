@@ -64,10 +64,10 @@ describe('Bar', () => {
     await ready();
     expect(bar().hidden).toBe(true);
     expect(document.getElementById('named')?.getAttribute('aria-live')).toBe('polite');
-    values.focused.set(terminal());
+    values.focused.set(focusedOn(STUDY, { tour: { index: 1, count: 4 } }));
     await until(() => !!bar().querySelector('[role="toolbar"]'));
     expect(bar().hidden).toBe(false);
-    expect(document.getElementById('named')!.textContent).toBe('CATALOGUE');
+    expect(document.getElementById('named')!.textContent).toBe('STUDY');
     expect(document.getElementById('count')!.textContent).toBe('2 / 4');
     expect(bar().querySelector('.room-stop')!.textContent).toBe('Stop 2 / 4');
     const tools = bar().querySelector('[role="toolbar"]')!;
@@ -81,7 +81,7 @@ describe('Bar', () => {
 
   it('passes the toolbar pattern check, steps the tour with its buttons and keeps its arrows from the page', async () => {
     const { values, step, back } = show();
-    values.focused.set(terminal());
+    values.focused.set(focusedOn(STUDY));
     await until(() => !!document.getElementById('next'));
     await checkPattern(bar().querySelector<HTMLElement>('[role="toolbar"]')!, 'toolbar');
     const page = vi.fn();
@@ -144,22 +144,26 @@ describe('Bar', () => {
     values.picks.set([TERMINAL]);
     values.focused.set(terminal());
     await until(() => !!option(0));
-    const titles = () => VOLUMES.map((_, i) => option(i).getBoundingClientRect().y);
-    const start = titles();
+    const titles = () => VOLUMES.filter((_, i) => option(i).offsetHeight > 0);
+    expect(titles()).toEqual(VOLUMES);
+    expect(bar().querySelector('[role="toolbar"]')).toBeNull();
+    expect(bar().querySelector('.holo-light')?.getAttribute('data-edge')).toBe('base');
     expect(document.getElementById('named')!.textContent).toBe('All field notes');
     values.focused.set(terminal({ current: 0, retrieving: true, canRead: true }));
     await until(() => !!bar().querySelector('.retrieving'));
     const enter = () => document.getElementById('enter')!;
     expect(enter().hidden).toBe(false);
     expect(enter().getAttribute('aria-label')).toBe('Read now');
-    expect(titles()).toEqual(start);
+    expect(titles()).toEqual([VOLUMES[0]]);
+    const position = option(0).offsetTop;
     enter().click();
     expect(read).toHaveBeenCalledOnce();
     values.focused.set(terminal({ current: 0, retrieving: false, canRead: true }));
     await ready();
     expect(bar().querySelector('.retrieving')).toBeNull();
     expect(enter().getAttribute('aria-label')).toBe('Read note');
-    expect(titles()).toEqual(start);
+    expect(titles()).toEqual([VOLUMES[0]]);
+    expect(option(0).offsetTop).toEqual(position);
   });
 
   it.each([[390, 844], [844, 390], [320, 480]])('opens folded notes by touch and keyboard at %i × %i', async (width, height) => {
@@ -359,7 +363,11 @@ describe('Bar', () => {
     expect(page.enter).not.toHaveBeenCalled();
     await userEvent.click(offered);
     expect(page.enter).toHaveBeenCalledWith('projects');
-    expect(setCovered.mock.calls.at(-1)![1]!.top).toBeGreaterThan(stops.getBoundingClientRect().bottom);
+    const panel = setCovered.mock.calls.at(-1)![1]!;
+    expect(panel.right).toBeLessThan(innerWidth / 2);
+    expect(stops.getBoundingClientRect().left).toBeGreaterThan(innerWidth / 2);
+    expect(document.getElementById('enter')!.closest('.station-panel')).toBe(bar());
+    expect(bar().querySelector('.plans')).toBeTruthy();
     values.focused.set(focusedOn(model, { reads: true }));
     await ready();
     expect(document.querySelector('.station-data, .station-stops')).toBeNull();

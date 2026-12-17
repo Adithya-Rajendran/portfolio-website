@@ -95,7 +95,7 @@ const readBox = (p) => p.evaluate(async () => {
   return { cx: (v.x * 0.5 + 0.5) * innerWidth, cy: (-v.y * 0.5 + 0.5) * innerHeight, w: g.width, h: g.height };
 });
 const barBox = (p) => p.evaluate(() => { const o = {}, W = innerWidth, H = innerHeight;
-  for (const id of ['back', 'prev', 'next', 'count', 'named', 'ways', 'enter']) { const e = document.getElementById(id); if (!e) { o[id] = null; continue; }
+  for (const id of ['back', 'prev', 'next', 'count', 'named', 'ways', 'enter', 'scroll']) { const e = id === 'scroll' ? document.querySelector('#inspectbar .holo-scroll') : document.getElementById(id); if (!e) { o[id] = null; continue; }
     const text = id === 'named' ? e.querySelector('span') ?? e : e;
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e); o[id] = { l: r.left, t: r.top, r: r.right, b: r.bottom, shown: !e.hidden && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none',
       inside: r.left >= -0.5 && r.top >= -0.5 && r.right <= W + 0.5 && r.bottom <= H + 0.5, text: text.textContent.trim(), full: e.textContent.trim(), title: e.title ?? '', over: text.scrollWidth > text.clientWidth + 1 }; }
@@ -137,14 +137,16 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     const listed = await until(p, () => document.querySelectorAll('#ways.list [data-option]').length > 0, null, 30000);
     chk(3, listed, "focusing the Library's terminal lists the volumes");
     await until(p, () => window.__lobby.display?.state().named, null, 15000);
-    const bb = await barBox(p); await p.waitForTimeout(600);
+    await p.evaluate(() => Promise.all(document.querySelector('#inspectbar').getAnimations().map((animation) => animation.finished.catch(() => {}))));
+    const bb = await barBox(p);
     const st = await state(p);
     chk(3, !!lockBefore && lockBefore === D?.catalogue, 'the terminal keeps its catalogue pick name', lockBefore);
     chk(3, st?.named === 'All field notes', 'the display names the open catalogue All field notes', st?.named ?? null);
     chk(3, bb.named?.text === 'All field notes' && bb.named?.shown === true, 'the bar shows All field notes', bb.named);
-    const parts = ['back', 'prev', 'next', 'count', 'named'].filter((k) => bb[k]), clash = [];
-    for (const k of parts) if (bb.ways && overlap(bb.ways, bb[k])) clash.push(k);
-    chk(3, bb.ways?.shown && clash.length === 0 && parts.length === 5, 'with the volumes listed above the bar, nothing overlaps it', { list: bb.ways && [bb.ways.l, bb.ways.t, bb.ways.r, bb.ways.b].map(Math.round), clash, missing: ['back', 'prev', 'next', 'count', 'named'].filter((k) => !bb[k]) });
+    const parts = ['back', 'scroll', 'named', 'ways'];
+    const missing = parts.filter((k) => !bb[k]?.shown || !bb[k].inside);
+    const clash = parts.flatMap((k, i) => parts.slice(0, i).filter((j) => overlap(bb[k], bb[j])).map((j) => k + '/' + j));
+    chk(3, !missing.length && !clash.length && !bb.count && !bb.prev && !bb.next, 'the projection fits the title, scroll controls, close button and notes without the room toolbar', { missing, clash });
     await shot(p, '1-list');
     const slug = await p.evaluate(() => window.__lobby.volumes()[0]?.slug);
     const folded = await p.evaluate(() => { const x = document.querySelector('#ways [data-option="0"]'); return !!x && x.getClientRects().length === 0; });

@@ -153,7 +153,7 @@ export function screenPicks(rp: RoomPicks, screenMeshes: ScreenMesh[]) {
 function terminalPick(rp: RoomPicks, o: THREE.Mesh) {
   const { info, drone, text, camera, volumes, shelf, words } = rp.k, terminal = info.terminal, deliver = info.drone?.deliver;
   if (!drone || !terminal || !deliver || o.userData.name !== terminal.screen) return false;
-  rp.picks.push(rp.terminal = rp.offers({ mesh: o, cta: true, list: true, name: rp.say('catalogue'), verb: rp.say('choose'), cue: text.cue, pose: () => {
+  rp.picks.push(rp.terminal = rp.offers({ mesh: o, cta: true, list: true, steady: true, name: rp.say('catalogue'), verb: rp.say('choose'), cue: text.cue, pose: () => {
       const at = B(deliver), k = THREE.MathUtils.clamp(camera.aspect / 1.1, 0.5, 1);
       return { pos: at.clone().lerp(B(terminal.pos), k), tgt: B(terminal.tgt).lerp(at.clone().setY(at.y - 0.3), 1 - k) };
     },

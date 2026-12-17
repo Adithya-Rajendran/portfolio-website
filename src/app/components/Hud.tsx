@@ -6,6 +6,7 @@ import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
 import { Directory } from './Directory.tsx';
 import { Facts } from './Facts.tsx';
+import { projectionOf } from './Hologram.tsx';
 import { Hero } from './Hero.tsx';
 import { Nav } from './Nav.tsx';
 import '../../styles/hud.css';
@@ -26,7 +27,7 @@ export function Hud(): JSX.Element {
     } else page.enter('lobby');
   };
   return (
-    <section id="hud" aria-label="Station controls" class={{ hidden: state.room().status !== 'ready', inspecting: !!state.focused() }}>
+    <section id="hud" aria-label="Station controls" class={{ hidden: state.room().status !== 'ready', inspecting: !!state.focused(), projecting: !!projectionOf(state) }}>
       <header>
         <a class="brand" href={page.urlFor('lobby')} onClick={home} aria-label="Arcadia Station · Lobby" title="Lobby">
           <img src="/arcadia.svg" alt="" width="36" height="36" />

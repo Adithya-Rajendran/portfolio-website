@@ -4,14 +4,15 @@ import { Show, createEffect, createSignal, flush, onSettled, type Component } fr
 import type { Focused, Rect } from '../../engine/types.ts';
 import { useContent } from '../state/content.ts';
 import { useStation } from '../state/station.ts';
+import { ScrollKeys } from './ScrollKeys.tsx';
 import { Listbox } from '../ui/Listbox.tsx';
 import { Tool, Toolbar } from '../ui/Toolbar.tsx';
 import type { ControlsProps } from './Bar.tsx';
 import type { StopsProps } from './Stops.tsx';
+import '../../styles/catalogue.css';
 
 export const TOOLS_LABEL = 'Inspect controls';
 export const CHOICES_LABEL = 'Catalogue volumes';
-export const PHONE = '(max-width: 720px), (max-height: 500px)';
 const LIST_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 const PARTS = 'button, a, #named, [role="listbox"], [role="menu"]';
 
@@ -32,6 +33,13 @@ function laid(el: HTMLElement, root: HTMLElement, at: DOMRect): Box | null {
 
 export function covering(root: HTMLElement): Rect | null {
   if (root.hidden) return null;
+  if (root.classList.contains('hologram')) {
+    const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = root;
+    const live = root.getBoundingClientRect();
+    const left = Math.min(x, live.left), top = Math.min(y, live.top);
+    const right = Math.max(x + width, live.right), bottom = Math.max(y + height, live.bottom);
+    return { x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top };
+  }
   const read = root.querySelector<HTMLElement>('#enter[hidden]');
   if (read) read.hidden = false;
   const at = root.getBoundingClientRect();
@@ -83,7 +91,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     const i = optionOf(e), now = station.focused.get(), held = was;
     was = null;
     if (i === null || !now) return;
-    if (i === held && i === now.current && matchMedia(PHONE).matches) setOpened(opened() === now.pick ? null : now.pick);
+    if (i === held && i === now.current && now.list) setOpened(opened() === now.pick ? null : now.pick);
     else setOpened(null);
   };
 
@@ -92,7 +100,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
     const again = (e: KeyboardEvent) => {
       const i = optionOf(e), now = station.focused.get();
       if (i === null || !now || i !== now.current) return;
-      if (folded() && matchMedia(PHONE).matches &&
+      if (folded() && now.list &&
           (LIST_KEYS.has(e.key) || (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey))) {
         setOpened(now.pick);
         flush();
@@ -100,7 +108,7 @@ export function InspectBar(props: ControlsProps): JSX.Element {
       }
       if (e.key !== 'Enter') return;
       if (now.canRead) station.read();
-      else if (matchMedia(PHONE).matches && opened() !== now.pick) setOpened(now.pick);
+      else if (now.list && opened() !== now.pick) setOpened(now.pick);
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -139,13 +147,19 @@ export function InspectBar(props: ControlsProps): JSX.Element {
 
   return (
     <>
-      <Toolbar label={TOOLS_LABEL}>
-        <Tool id="back" onPress={() => station.back()}>{f()?.backLabel === '←  BACK' ? '←  Back' : f()?.backLabel ?? ''}</Tool>
-        <Tool id="prev" label="Previous room stop" onPress={() => station.step(-1)}>‹</Tool>
-        <span class="room-stop">Stop <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span></span>
-        <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>›</Tool>
-      </Toolbar>
-      <span id="ways" class={{ list: !!f()?.list, chosen: folded() }} onPointerDown={down} onClick={press}>
+      <Show when={f()?.list || props.projection} fallback={
+        <Toolbar label={TOOLS_LABEL}>
+          <Tool id="back" onPress={() => station.back()}>{f()?.backLabel === '←  BACK' ? '←  Back' : f()?.backLabel ?? ''}</Tool>
+          <Tool id="prev" label="Previous room stop" onPress={() => station.step(-1)}>‹</Tool>
+          <span class="room-stop">Stop <span id="count">{f() ? `${f()!.tour.index + 1} / ${f()!.tour.count}` : ''}</span></span>
+          <Tool id="next" label="Next room stop" onPress={() => station.step(1)}>›</Tool>
+        </Toolbar>
+      }>
+        <button id="back" type="button" aria-label={f()?.list ? 'Back to library' : 'Back to Atrium'} onClick={() => station.back()}>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m3 3 12 12M3 15 15 3" /></svg>
+        </button>
+      </Show>
+      <span id="ways" class={{ list: !!f()?.list, chosen: folded(), 'holo-track': !!f()?.list && !folded() }} onPointerDown={down} onClick={press}>
         <Show when={f()?.ways.length === 1 ? f()!.ways[0] : null}>
           {(way) => (
             <button type="button" data-to={way().to} disabled={!way().to} onClick={() => { if (way().to) station.travel(way().to); }}>
@@ -179,6 +193,9 @@ export function InspectBar(props: ControlsProps): JSX.Element {
           <a class="plans" href="/station/"><span>Station </span>plans ↗</a>
         </Show>
       </span>
+      <Show when={f()?.list && !folded()}>
+        <ScrollKeys label="Scroll field notes" list={() => props.root().querySelector('#ways .choices')} />
+      </Show>
     </>
   );
 }

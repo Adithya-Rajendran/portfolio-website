@@ -6,6 +6,7 @@ import type { ExhibitCamera, Focused } from '../../engine/types.ts';
 import { readerPort } from '../reader/port.ts';
 import { useStation } from '../state/station.ts';
 import { StationDirectory, StationFacts } from './StationCard.tsx';
+import { Hologram, projectionOf } from './Hologram.tsx';
 import { RouteCard } from './RouteCard.tsx';
 import { finding, headline } from './points.ts';
 import '../../styles/bar.css';
@@ -22,6 +23,7 @@ export function backTarget(doc: Document): HTMLElement | null {
 
 export interface ControlsProps {
   root: () => HTMLElement;
+  projection: boolean;
 }
 
 type ExperimentModel = ExhibitCamera['key'] | 'clock';
@@ -57,7 +59,8 @@ export function Bar(): JSX.Element {
     if (!now || now.reads) return;
     return state.picks().find((p) => p.id === now.pick);
   });
-  const projection = () => state.room().id === 'lobby' && selected()?.surface === 'projection';
+  const panel = createMemo(() => projectionOf(state));
+  const projection = () => panel() === 'station';
   const field = () => state.room().id === 'about' && selected()?.name === 'FIELD BOOK';
   const related = () => selected()?.surface === 'model' ? projectLink(selected()?.path?.split('/')[2]) : undefined;
   const followLink = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
@@ -103,10 +106,16 @@ export function Bar(): JSX.Element {
     <>
       <Show when={state.room().id === 'experience' && selected()?.surface === 'projection'}><RouteCard /></Show>
       <Show when={projection()}><StationDirectory /></Show>
-      <div id="inspectbar" ref={(el) => { root = el; }} hidden={!state.focused()} class={{ aside: !!state.focused()?.aside }}>
-        <Show when={projection()}><StationFacts /></Show>
+      <div id="inspectbar" ref={(el) => { root = el; }} hidden={!state.focused()} class={{ aside: !!state.focused()?.aside, hologram: !!panel(), catalogue: panel() === 'catalogue', 'station-panel': projection() }}>
+        <Show when={panel() === 'catalogue'}><Hologram edge="base" anchor={.34} /></Show>
+        <Show when={projection()}><Hologram edge="right" /><StationFacts /></Show>
         <span id="named" aria-live="polite" title={title()}>
           <Show when={title()}>
+            <Show when={state.focused()?.list}>
+              <svg class="book-mark" aria-hidden="true" width="25" height="25" viewBox="0 0 26 26">
+                <path d="M13 7C10 5 6 4 2 4v15c4 0 8 1 11 3 3-2 7-3 11-3V4c-4 0-8 1-11 3ZM13 7v15M5 8l5 1.4M5 12l5 1.4M21 8l-5 1.4M21 12l-5 1.4" />
+              </svg>
+            </Show>
             <span>{title()}</span>
             <Show when={field()}>
               <a class="field-study" href="/portfolio/?view=3d" onClick={followLink}>Visit Projects →</a>
@@ -120,7 +129,7 @@ export function Bar(): JSX.Element {
             <Show when={finding(selected())}>{(text) => <small>{text()}</small>}</Show>
           </Show>
         </span>
-        {controls() ? <Dynamic component={controls()} root={() => root!} /> : null}
+        {controls() ? <Dynamic component={controls()} root={() => root!} projection={projection()} /> : null}
       </div>
       <Show when={state.focused()?.rotatable}>
         <div id="angles" role="group" aria-label="Inspect model">

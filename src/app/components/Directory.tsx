@@ -8,6 +8,8 @@ import type { StationPick } from '../../engine/types.ts';
 import { soundSwitch, type SoundMode } from '../sound/control.ts';
 import { usePage } from '../state/page.ts';
 import { useStation } from '../state/station.ts';
+import { Hologram } from './Hologram.tsx';
+import { ScrollKeys } from './ScrollKeys.tsx';
 import { caption, importance, sign, visit } from './points.ts';
 import '../../styles/directory.css';
 
@@ -58,12 +60,35 @@ export function Directory(): JSX.Element {
   const current = () => state.room().id ?? '';
   const objects = createMemo(() => [...state.picks()].sort((a, b) => importance(b) - importance(a)));
   const entries = Object.keys(roomCodes).filter((key) => Object.hasOwn(page.content.rooms, key));
-  let sheet!: HTMLDialogElement;
+  let sheet!: HTMLDialogElement, list!: HTMLDivElement;
   const close = () => { if (sheet?.open) sheet.close(); };
   function reveal(next: Tab) {
     setTab(next);
-    if (!sheet.open) sheet.showModal();
-    sheet.scrollTop = 0;
+    if (!sheet.open) {
+      sheet.dataset.origin = next === 'All rooms' ? 'top' : 'bottom';
+      sheet.showModal();
+    }
+    list.scrollTop = 0;
+  }
+  function navigate(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !(e.target instanceof HTMLElement)) return;
+    const section = e.target.closest('.directory-tabs');
+    const row = e.target.closest('.selection');
+    if (!section && !row) return;
+    const items = Array.from((section ?? row)!.querySelectorAll<HTMLElement>('button, a'));
+    const at = items.indexOf(e.target);
+    if (at < 0) return;
+    const step = e.key === (section ? 'ArrowLeft' : 'ArrowUp') ? -1 : e.key === (section ? 'ArrowRight' : 'ArrowDown') ? 1 : 0;
+    let next: HTMLElement | null = null;
+    if (e.key === 'Home') next = items[0];
+    else if (e.key === 'End') next = items.at(-1)!;
+    else if (section && e.key === 'ArrowDown') next = list.querySelector('a, button, input:checked');
+    else if (step) next = items[(at + step + items.length) % items.length];
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next.focus();
+    if (section?.contains(next)) next.click();
   }
   function toggle() {
     const next = !labels();
@@ -107,7 +132,8 @@ export function Directory(): JSX.Element {
       <button type="button" class="configure" aria-label="Station settings" title="Station settings" aria-haspopup="dialog"
         aria-controls="directory" onClick={() => reveal('Settings')}>{icon('tune')}</button>
     </div>
-    <dialog id="directory" ref={connect} aria-labelledby="directory-title">
+    <dialog id="directory" class="hologram" ref={connect} aria-labelledby="directory-title" onKeyDown={navigate}>
+      <Hologram edge="frame" />
       <div class="directory-content">
         <div class="directory-heading">
           <div>
@@ -115,6 +141,7 @@ export function Directory(): JSX.Element {
             <h2 id="directory-title">{roomCodes[current()]?.[1]}</h2>
           </div>
           <button type="button" aria-label="Close directory" onClick={close}>{icon('close')}</button>
+          <ScrollKeys label="Scroll directory" list={() => list} />
         </div>
         <div class="directory-tabs" role="group" aria-label="Directory sections">
           <For each={tabs}>
@@ -122,64 +149,70 @@ export function Directory(): JSX.Element {
               onClick={() => reveal(section)}>{section}</button>}
           </For>
         </div>
-        <Show when={tab() === 'This room'}>
-          <ol class="selection objects">
-            <For each={objects()}>
-              {(point, i) => <For each={doorRoutes(point.stops)} fallback={
-                <li><button type="button" data-object={point.id} onClick={() => { close(); visit(station, point.id); }}>
-                  <b>{current() === 'lobby' ? roomCodes.lobby[0] : String(i() + 1).padStart(2, '0')}</b>
-                  <span>{sign(point)}<small>{subtitle(point)}</small></span>
-                  {icon('next')}
-                </button></li>
-              }>
-                {(id) => <li><a href={page.urlFor(id)} onClick={(e) => change(e, id)}>
-                  <b>{roomCodes[id][0]}</b><span>{doorLabel(id)}<small>{roomCodes[id][1]}</small></span>
-                  {icon('next')}
-                </a></li>}
-              </For>}
-            </For>
-          </ol>
-        </Show>
-        <Show when={tab() === 'All rooms'}>
-          <ol class="selection cabins">
-            <For each={entries}>
-              {(id) => <li><a href={page.urlFor(id)} aria-current={current() === id ? 'page' : undefined} onClick={(e) => change(e, id)}>
-                <b>{roomCodes[id][0]}</b><span>{roomCodes[id][2]}
-                  <small>{id === 'lobby' ? 'Station entrance' : roomCodes[id][1]}</small>
-                </span>{current() === id ? <em>Here</em> : icon('next')}
-              </a></li>}
-            </For>
-          </ol>
-        </Show>
-        <Show when={tab() === 'Settings'}>
-          <div class="settings">
-            <fieldset>
-              <legend>Texture quality</legend>
-              <For each={detail}>
-                {([key, name, note]) => <label class="render-option">
-                  <input type="radio" name="textures" value={key} checked={quality() === key} onChange={() => select(key)} />
-                  <span>{name}<small>{note}</small></span>
-                </label>}
-              </For>
-            </fieldset>
-            <fieldset>
-              <legend>Camera view</legend>
-              <For each={['wide', 'close'] as const}>
-                {(view) => <button type="button" aria-pressed={state.view() === view ? 'true' : 'false'}
-                  onClick={() => { close(); station.focus(null); station.setView(view); }}>{view === 'wide' ? 'Wide' : 'Close-up'}</button>}
-              </For>
-            </fieldset>
-            <Show when={supported}>
-              <button class="labels" type="button" aria-label="Station sounds" aria-description="Room sounds and music" aria-pressed={audible() ? 'true' : 'false'}
-                aria-busy={sound() === 'starting' ? 'true' : 'false'} onClick={() => void audio.toggle()}>
-                {audible() ? icon('sound') : icon('quiet')} Station sounds <span role="status">{level()}</span>
-              </button>
-            </Show>
-            <button class="labels" type="button" aria-pressed={labels() ? 'true' : 'false'} onClick={toggle}>
-              {labels() ? icon('eye') : icon('hidden')} Object labels <span>{labels() ? 'On' : 'Off'}</span>
-            </button>
+        <div class="directory-track holo-track">
+          <div class="directory-body" id="directory-body" ref={(el) => { list = el; }}>
+            <div>
+              <Show when={tab() === 'This room'}>
+                <ol class="selection objects">
+                  <For each={objects()}>
+                    {(point, i) => <For each={doorRoutes(point.stops)} fallback={
+                      <li><button type="button" data-object={point.id} onClick={() => { close(); visit(station, point.id); }}>
+                        <b>{current() === 'lobby' ? roomCodes.lobby[0] : String(i() + 1).padStart(2, '0')}</b>
+                        <span>{sign(point)}<small>{subtitle(point)}</small></span>
+                        {icon('next')}
+                      </button></li>
+                    }>
+                      {(id) => <li><a href={page.urlFor(id)} onClick={(e) => change(e, id)}>
+                        <b>{roomCodes[id][0]}</b><span>{doorLabel(id)}<small>{roomCodes[id][1]}</small></span>
+                        {icon('next')}
+                      </a></li>}
+                    </For>}
+                  </For>
+                </ol>
+              </Show>
+              <Show when={tab() === 'All rooms'}>
+                <ol class="selection cabins">
+                  <For each={entries}>
+                    {(id) => <li><a href={page.urlFor(id)} aria-current={current() === id ? 'page' : undefined} onClick={(e) => change(e, id)}>
+                      <b>{roomCodes[id][0]}</b><span>{roomCodes[id][2]}
+                        <small>{id === 'lobby' ? 'Station entrance' : roomCodes[id][1]}</small>
+                      </span>{current() === id ? <em>Here</em> : icon('next')}
+                    </a></li>}
+                  </For>
+                </ol>
+              </Show>
+              <Show when={tab() === 'Settings'}>
+                <div class="settings">
+                  <fieldset>
+                    <legend>Texture quality</legend>
+                    <For each={detail}>
+                      {([key, name, note]) => <label class="render-option">
+                        <input type="radio" name="textures" value={key} checked={quality() === key} onChange={() => select(key)} />
+                        <span>{name}<small>{note}</small></span>
+                      </label>}
+                    </For>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Camera view</legend>
+                    <For each={['wide', 'close'] as const}>
+                      {(view) => <button type="button" aria-pressed={state.view() === view ? 'true' : 'false'}
+                        onClick={() => { close(); station.focus(null); station.setView(view); }}>{view === 'wide' ? 'Wide' : 'Close-up'}</button>}
+                    </For>
+                  </fieldset>
+                  <Show when={supported}>
+                    <button class="labels" type="button" aria-label="Station sounds" aria-description="Room sounds and music" aria-pressed={audible() ? 'true' : 'false'}
+                      aria-busy={sound() === 'starting' ? 'true' : 'false'} onClick={() => void audio.toggle()}>
+                      {audible() ? icon('sound') : icon('quiet')} Station sounds <span role="status">{level()}</span>
+                    </button>
+                  </Show>
+                  <button class="labels" type="button" aria-pressed={labels() ? 'true' : 'false'} onClick={toggle}>
+                    {labels() ? icon('eye') : icon('hidden')} Object labels <span>{labels() ? 'On' : 'Off'}</span>
+                  </button>
+                </div>
+              </Show>
+            </div>
           </div>
-        </Show>
+        </div>
         <div class="directory-links">
           <a href="/?view=orbit">Back to orbit</a>
           <a href="/station/">Station plans {icon('next')}</a>

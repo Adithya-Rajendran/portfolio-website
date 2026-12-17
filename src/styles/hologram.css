@@ -1,0 +1,141 @@
+/* Projected glass, emitter light, directional controls and motion. */
+.hologram {
+  --accent: var(--cy);
+  --aura: color-mix(in srgb, var(--accent) 38%, transparent);
+  --filament: color-mix(in srgb, var(--accent) 22%, transparent);
+  --rise: var(--projection-ease);
+  --beam: clamp(36px, 7dvh, 78px);
+  --line-light: linear-gradient(90deg, transparent, var(--accent) 42% 58%, transparent);
+  color: var(--fg);
+  background: var(--projection-glass);
+  border: 1px solid var(--aura);
+  border-radius: 5px;
+  box-shadow: inset 0 0 26px #5fd8ff15, 0 0 24px #2ebaff1c, 0 14px 42px #03162644;
+  backdrop-filter: blur(9px) saturate(.72);
+  text-shadow: 0 1px 4px #02091282;
+  pointer-events: auto;
+}
+.hologram :is(button, a, [role=option]) {
+  touch-action: manipulation;
+  transition: background-color .16s, color .16s, box-shadow .16s;
+}
+.hologram :is(button, a, [role=option]):focus-visible {
+  outline: 2px solid #d8faff;
+  outline-offset: -3px;
+}
+.holo-light {
+  --axis: linear-gradient(var(--accent), var(--accent));
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background:
+    var(--axis) left top, var(--axis) left top,
+    var(--axis) right top, var(--axis) right top,
+    var(--axis) left bottom, var(--axis) left bottom,
+    var(--axis) right bottom, var(--axis) right bottom;
+  background-size: 15px 1.5px, 1.5px 15px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 4px var(--aura));
+}
+.holo-light::before, .holo-light::after, .holo-light .holo-ray, .holo-light .holo-origin { content: ""; position: absolute; }
+.holo-light[data-edge=base]::before {
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--line-light);
+  box-shadow: 0 1px 13px var(--aura);
+}
+.holo-light[data-edge=base]::after {
+  top: 100%;
+  left: calc(5% + var(--offset, 0px));
+  width: 90%;
+  height: var(--beam);
+  clip-path: polygon(0 0, 100% 0, 54% 100%, 46% 100%);
+  background:
+    repeating-conic-gradient(from 3deg at center bottom, transparent 0 6deg, #a4f9ff2b 7deg, transparent 8deg 14deg),
+    linear-gradient(#6decff24, #68e9ff8a 80%, #ceffffed);
+  mask-image: linear-gradient(90deg, transparent, black 40% 60%, transparent);
+}
+.holo-light[data-edge=base] .holo-ray {
+  top: 100%;
+  left: calc(45% + var(--offset, 0px));
+  width: 10%;
+  height: var(--beam);
+  background: linear-gradient(90deg, transparent, #a9fbffbf, transparent);
+  mask-image: linear-gradient(transparent, black);
+}
+.holo-light[data-edge=base] .holo-origin {
+  left: calc(50% + var(--offset, 0px));
+  top: calc(100% + var(--beam));
+  transform: translate(-50%, -50%);
+  width: clamp(42px, 8dvh, 84px);
+  aspect-ratio: 4.5;
+  border: 1px solid #affcff;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, white 8%, var(--accent) 19%, #32d3ff60 56%, transparent 62%);
+  box-shadow: 0 0 10px #4fe9ff, 0 0 24px #25b4f9a6, inset 0 0 8px #25b4f9bd;
+}
+.holo-light:is([data-edge=left], [data-edge=right]) { --length: clamp(24px, 5vw, 96px); }
+.holo-light[data-edge=left] { transform: scaleX(-1); }
+.holo-light:is([data-edge=left], [data-edge=right]) .holo-ray {
+  left: 100%; top: 50%; height: 1px; width: var(--length);
+  background: linear-gradient(90deg, var(--accent), var(--aura));
+}
+.holo-light:is([data-edge=left], [data-edge=right]) .holo-origin {
+  left: calc(100% + var(--length)); top: 50%; width: 6px; height: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--accent); box-shadow: 0 0 8px var(--accent);
+}
+:is(#inspectbar, #directory).hologram .holo-scroll button, #inspectbar.hologram #back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--cy);
+  background: transparent;
+  padding: 0;
+  border: 1px solid transparent;
+}
+#inspectbar.hologram #back { color: #d3edf4; }
+:is(#inspectbar, #directory).hologram .holo-scroll button:disabled { color: #97c4db6b; cursor: default; }
+:is(#inspectbar, #directory).hologram :is(#back, .holo-scroll button:enabled, .directory-heading > button):is(:hover, :focus-visible) {
+  background: #6adeff1c;
+  color: white;
+  border-color: var(--filament);
+}
+.holo-scroll { display: flex; align-items: center; }
+.holo-scroll[hidden] { display: none; }
+.holo-track::before {
+  content: "";
+  pointer-events: none;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: absolute;
+  top: var(--scroll, 0%);
+  right: -7px;
+  width: 2px;
+  height: var(--extent, 0%);
+  border-radius: 1px;
+  background: var(--cy);
+  box-shadow: 0 0 7px var(--aura);
+}
+.hologram svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#hud.projecting > header nav, #hud.projecting .brand span { display: none; }
+#hud.projecting .room-toggle { display: flex; }
+#hud.projecting { background: linear-gradient(180deg, #010914a6, transparent 82px); }
+@media (prefers-reduced-motion: no-preference) {
+  .hologram { animation: projection-rise .48s var(--rise) both; }
+  .holo-light[data-edge=base]::after { animation: projection-pulse 4.2s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hologram :is(button, a, [role=option]) { transition: none; }
+}
+@keyframes projection-rise {
+  0% { opacity: 0; translate: 0 20px; scale: .62 .08; }
+  42% { opacity: .96; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes projection-pulse {
+  from { opacity: .68; }
+  to { opacity: 1; }
+}
