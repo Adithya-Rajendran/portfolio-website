@@ -1,7 +1,8 @@
 // Tests of work lights, their radiance and the sampling mode of the floor mirror.
 import * as THREE from 'three';
 import { afterEach, expect, test, vi } from 'vitest';
-import { uMirror } from '../kit/index.ts';
+import { measureBands } from './bands.ts';
+import { uMirror, uPx } from '../kit/index.ts';
 import { createMirror } from '../mirror.ts';
 import { dressModel } from './graph.ts';
 import { bakedMat, createLook, floorMat } from './materials.ts';
@@ -9,9 +10,9 @@ import { bakedMat, createLook, floorMat } from './materials.ts';
 vi.mock('../dev.js', () => ({ params: () => new URLSearchParams() }));
 afterEach(() => { uMirror.value = 0; });
 
-function fixture(id = 'projects', name = 'EM_work3', vertical = false, hdr = true) {
+function fixture(id = 'projects', name = 'EM_work3', vertical = false, hdr = true, color = 0xffffff) {
   const scene = new THREE.Scene(), model = new THREE.Group(), mirror = createMirror(hdr);
-  const source = new THREE.MeshPhysicalMaterial({ name, emissive: new THREE.Color(1, .84, .66), emissiveIntensity: 20 });
+  const source = new THREE.MeshPhysicalMaterial({ name, color, emissive: new THREE.Color(1, .84, .66), emissiveIntensity: 20 });
   const mesh: THREE.Mesh = new THREE.Mesh(new THREE.BoxGeometry(9200, 40, 140), source);
   if (vertical) mesh.rotation.z = Math.PI / 2;
   model.position.set(0, 6.96, -7); model.scale.setScalar(.001); model.add(mesh);
@@ -22,11 +23,45 @@ function fixture(id = 'projects', name = 'EM_work3', vertical = false, hdr = tru
   return { material: mesh.material, source, mirror };
 }
 
+test.each([true, false])('measures individual lights and ignores solid panels with indexed geometry %s', (indexed) => {
+  const geometry = new THREE.BufferGeometry();
+  const strips = new THREE.BoxGeometry(1, .01, .04).translate(0, 1, 0).toNonIndexed();
+  const other = new THREE.BoxGeometry(1, .02, .2).translate(0, 1.5, 0).toNonIndexed();
+  const panel = new THREE.BoxGeometry(1, .1, .1).toNonIndexed();
+  const data = [strips, other, panel].flatMap(part => Array.from(part.getAttribute('position').array));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(data, 3));
+  if (indexed) geometry.setIndex(Array.from({ length: data.length / 3 }, (_, i) => i));
+  const mesh = new THREE.Mesh(geometry);
+  mesh.scale.setScalar(2);
+  mesh.position.y = -1;
+  mesh.updateMatrixWorld();
+  measureBands(mesh);
+  const band = geometry.getAttribute('band');
+  for (let i = 0; i < band.count; i++) {
+    const row = Math.floor(i / strips.getAttribute('position').count);
+    expect(band.getX(i)).toBeCloseTo([1, 2, 0][row], 6);
+    expect(band.getY(i)).toBeCloseTo([.01, .02, 0][row], 6);
+    expect(band.getZ(i)).toBeCloseTo([.026, .026, 0][row], 6);
+  }
+});
+
+test('thin emissive lights share the mirror pixel scale across both sampling modes', () => {
+  const { material, mirror } = fixture('projects', 'EM_stair', false, true, 0);
+  expect(material).toBeInstanceOf(THREE.ShaderMaterial);
+  const shader = material as THREE.ShaderMaterial;
+  expect(shader.uniforms.uMirror).toBe(uMirror);
+  expect(shader.uniforms.uPx).toBe(uPx);
+  expect(shader.vertexShader).toContain('uMirror < .5');
+  mirror.rt.samples = 4;
+  expect(shader.uniforms.uLight.value.toArray()).toEqual([20, 16.8, expect.closeTo(13.2)]);
+});
+
 test('work lights keep the original radiance and use their world dimensions', () => {
   const { source, material } = fixture();
   expect(material).toBeInstanceOf(THREE.ShaderMaterial);
   const u = (material as THREE.ShaderMaterial).uniforms;
   expect(u.uLight.value.toArray()).toEqual([20, 16.8, expect.closeTo(13.2)]);
+  expect(u.uMirror).toBe(uMirror);
   expect(source.emissive.toArray()).toEqual([1, .84, .66]);
   expect(u.uCenter.value.toArray()).toEqual([0, 6.96, -7]);
   expect(u.uHalf.value.toArray()).toEqual([expect.closeTo(4.6), expect.closeTo(.02), expect.closeTo(.07)]);

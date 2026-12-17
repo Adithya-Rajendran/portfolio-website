@@ -71,6 +71,7 @@ test.each([
   expect(renderer.autoClear).toBe(true);
   const u = post.mFinal.uniforms;
   expect(u.tScene.value).toBe(post.scene.texture);
+  expect(post.mPre.uniforms.t.value).toBe(u.tScene.value);
   expect(u.tBloom.value).toBe(a.texture);
   expect(u.uTime.value).toBe(2.5);
   expect(u.uPx.value.toArray()).toEqual([1 / 320, 1 / 180]);
@@ -115,7 +116,7 @@ test.each([0, 4])('the temporal filter alternates its targets and discards histo
   expect(u.tLast.value).toBe(post.scene.texture);
   expect(u.tDepth.value).toBe(post.scene.depthTexture);
   expect(first).not.toBe(post.scene.texture);
-  expect(post.mPre.uniforms.t.value).toBe(post.scene.texture);
+  expect(post.mPre.uniforms.t.value).toBe(first);
   const world = new THREE.Vector3(.4, 1.5, -14);
   const old = world.clone().project(camera);
   camera.position.x += .23;
@@ -128,6 +129,7 @@ test.each([0, 4])('the temporal filter alternates its targets and discards histo
   expect(world.clone().project(camera).applyMatrix4(u.uPrevious.value).distanceTo(old)).toBeLessThan(1e-10);
   const second = post.mFinal.uniforms.tScene.value;
   expect(second).not.toBe(first);
+  expect(post.mPre.uniforms.t.value).toBe(second);
   post.render(.032, false, camera);
   expect(u.tLast.value).toBe(second);
   expect(post.mFinal.uniforms.tScene.value).toBe(first);

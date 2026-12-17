@@ -22,6 +22,8 @@ const screens = [
 
 export const usage = `Build the site with pnpm build. Install Playwright Chromium.
 Run pnpm qa:360 [--quick] [--room writing] [--out directory]
+Run pnpm qa:360 --motion [--room projects] [--out directory]
+Run pnpm qa:360 --stability [--compare previous] [--room projects] [--out directory]
 Run pnpm qa:360 --holograms [--out directory]
 Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
 
@@ -30,10 +32,12 @@ Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
              ${Object.keys(rooms).join(', ')}
   --out      Create a new review under this folder outside the checkout.
              The default is the ignored .qa360 folder.
+  --motion   Record a pointer-driven camera sweep at half speed with graphics settings.
+  --stability  Measure luminance variation across matching camera paths on both graphics tiers.
   --holograms  Record an interactive visit to all six rooms in one MP4.
   --interface  Check desktop, phone and landscape controls. Save an offline gallery.
   --all-sizes  Include all eight viewport sizes in the interface review.
-  --compare    Include matching views from an earlier interface gallery.
+  --compare    Compare matching interface views or lighting sweeps with an earlier run.
   --help       Print this guide.
 
 Recordings require FFmpeg with libx264. Each room gets a 24-second turn
@@ -45,20 +49,23 @@ export function options(args) {
     room: { type: 'string', multiple: true },
     quick: { type: 'boolean', default: false },
     holograms: { type: 'boolean', default: false },
+    stability: { type: 'boolean', default: false },
+    motion: { type: 'boolean', default: false },
     interface: { type: 'boolean', default: false },
     'all-sizes': { type: 'boolean', default: false },
     compare: { type: 'string' },
     out: { type: 'string', default: output },
     help: { type: 'boolean', short: 'h' },
   } });
-  assert(values.compare === undefined || values.interface && values.compare, 'Use --compare with --interface and a gallery folder');
+  assert(values.compare === undefined || (values.interface || values.stability) && values.compare, 'Use --compare with --interface or --stability and an earlier run');
   assert(!values['all-sizes'] || values.interface, 'Use --all-sizes with --interface');
+  assert([values.quick, values.interface, values.motion, values.stability, values.holograms].filter(Boolean).length <= 1, 'Choose one capture mode');
   if (values.interface) {
-    assert(!values.quick && !values.room && !values.holograms, 'Use --interface without --quick, --room or --holograms');
+    assert(!values.room, 'Use --interface without --room');
     return { ...values, keys: Object.keys(rooms), profiles: values['all-sizes'] ? screens : screens.slice(0, 3) };
   }
   if (values.holograms) {
-    assert(!values.quick && !values.room, 'Use --holograms without --quick or --room');
+    assert(!values.room, 'Use --holograms without --room');
     return { ...values, keys: Object.keys(rooms) };
   }
   const keys = [...new Set(values.room ?? Object.keys(rooms))];

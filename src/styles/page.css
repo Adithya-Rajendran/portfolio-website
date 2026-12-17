@@ -72,12 +72,22 @@ html[data-inspect] .story-entry:has(.inspect-link) { padding-block: 4px 8px; gap
   .story-entry .study-image { width: 56px; aspect-ratio: 1; }
   .story-entry .inspect-link b { display: none; }
 }
-#leave {
-  z-index: 6; position: fixed; top: var(--console-y); right: var(--console-end);
-  width: var(--exit-width); padding: 0 3px;
+#leave:not([hidden]) {
+  position: fixed; z-index: 6; top: var(--console-y); left: max(var(--edge), env(safe-area-inset-left));
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: var(--view-width); padding: 0 3px; white-space: nowrap;
+}
+#leave svg { color: var(--cy); }
+body:has(#hud.inspecting, #transit[data-reading], .arrival-selection:not([hidden]), #reader:not([hidden]), dialog[open]) {
+  --view-slot: 0px;
+  & #leave:not([hidden]) { display: none; }
 }
 @media (width <= 720px), (height <= 525px) {
-  #leave { font-size: .82rem; }
+  #leave:not([hidden]) { gap: 5px; font-size: .82rem; }
+  #leave svg { width: 15px; }
+}
+@media (width < 380px) {
+  #leave svg { display: none; }
 }
 #page > :is(.post, .post-list) { padding-top: 18px; }
 .arrival ~ #page > :is(.post, .post-list) { padding-top: clamp(26px, 5vw, 44px); }

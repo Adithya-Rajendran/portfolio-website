@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { Triangle, Vector3 } from 'three';
+import { measureSweep } from './stability.mjs';
+import { Matrix4, Triangle, Vector3 } from 'three';
 import { destination, options, root } from './config.mjs';
 import { chapterTable, inspectFrame, motion, verifyChapters } from './media.mjs';
 import { seams } from './panorama.mjs';
@@ -17,9 +18,27 @@ test('room selection defaults to the station and preserves the requested order',
   assert.deepEqual(subset.keys, ['writing', 'lobby']);
   for (const bad of ['unknown', '__proto__', '../', 'constructor']) assert.throws(() => options(['--room', bad]));
   assert.throws(() => options(['--rom', 'about']));
+  assert.deepEqual(options(['--motion']).keys, Object.keys(rooms));
+  assert.deepEqual(options(['--motion', '--room', 'projects']).keys, ['projects']);
+  for (const option of ['--quick', '--interface', '--holograms']) assert.throws(() => options(['--motion', option]));
   assert.deepEqual(options(['--holograms']).keys, Object.keys(rooms));
   assert.throws(() => options(['--holograms', '--quick']));
   assert.throws(() => options(['--holograms', '--room', 'lobby']));
+});
+
+test('stability compares matching camera sweeps and distinguishes pulses from steady ramps', () => {
+  assert.equal(options(['--stability', '--compare', 'previous', '--room', 'projects']).compare, 'previous');
+  for (const flag of ['--quick', '--interface', '--holograms', '--motion']) assert.throws(() => options(['--stability', flag]));
+  const poses = Array.from({ length: 5 }, () => new Matrix4().toArray());
+  const path = { width: 32, height: 32, focal: 40, poses };
+  const pixels = Uint8Array.from({ length: 5 * 1024 }, (_, i) => 30 + 10 * Math.floor(i / 1024));
+  assert.deepEqual(measureSweep(pixels, path), { rms: 0, spikePixels: 0, mean: 50 });
+  pixels[2 * 1024 + 16 * 32 + 16] += 60;
+  const result = measureSweep(pixels, path);
+  assert.equal(result.spikePixels, 1);
+  assert(result.rms > 0);
+  poses[0][12] += .1;
+  assert.throws(() => measureSweep(pixels, path), /stationary/);
 });
 
 test('the interface review accepts only matching capture options', () => {

@@ -12,11 +12,11 @@ import { panorama } from './panorama.mjs';
 import { clearance, rooms } from './paths.mjs';
 import { verifyViewer } from './preview.mjs';
 
-async function review({ keys, quick, holograms, interface: ui, profiles, compare, out: parent }) {
+async function review({ keys, quick, motion, stability, holograms, interface: ui, profiles, compare, out: parent }) {
   assert(existsSync(join(site, 'index.html')), 'Build the site with pnpm build first');
   for (const key of keys) assert(existsSync(join(site, 'assets', key, 'scene.json')), 'Missing built assets for ' + key);
-  if (!quick && !ui) checkEncoder();
-  const out = prepare(parent, ui ? ['screens'] : undefined);
+  if (!quick && !ui && !stability) checkEncoder();
+  const out = prepare(parent, ui ? ['screens'] : motion || stability ? [] : undefined);
   const width = quick ? 960 : 1920, height = quick ? 540 : 1080;
   const size = quick ? 720 : 1800, overscan = size * 1.2;
   const results = { quick, width, height, fps: quick ? null : fps, rooms: [], failures: [] };
@@ -35,6 +35,18 @@ async function review({ keys, quick, holograms, interface: ui, profiles, compare
       const { reviewInterface } = await import('./interface.mjs');
       await reviewInterface(browser, origin, out, { profiles, compare });
       console.log('Review', join(out, 'index.html'));
+      return;
+    }
+    if (stability) {
+      const { stability: measure } = await import('./stability.mjs');
+      await measure(browser, origin, out, keys, compare);
+      console.log('Lighting measurements', join(out, 'stability.json'));
+      return;
+    }
+    if (motion) {
+      const { cameraMotion } = await import('./motion.mjs');
+      await cameraMotion(browser, origin, out, keys);
+      console.log('Half-speed clips and camera traces', out);
       return;
     }
     if (holograms) {

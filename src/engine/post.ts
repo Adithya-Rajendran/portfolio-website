@@ -204,9 +204,9 @@ export class Post {
 
   _pass(material: THREE.Material, target: THREE.WebGLRenderTarget | null) { this.quad.material = material; this.renderer.setRenderTarget(target); this.renderer.render(this.quad, this.cam); }
 
-  private renderBloom() {
+  private renderBloom(color: THREE.Texture) {
     const b = this.bloom;
-    this.mPre.uniforms.t.value = this.scene.texture; this.mPre.uniforms.px.value.set(1 / this.scene.width, 1 / this.scene.height);
+    this.mPre.uniforms.t.value = color; this.mPre.uniforms.px.value.set(1 / this.scene.width, 1 / this.scene.height);
     this._pass(this.mPre, b[0]);
     for (let i = 1; i < this.levels; i++) {
       this.mDown.uniforms.t.value = b[i - 1].texture; this.mDown.uniforms.px.value.set(1 / b[i - 1].width, 1 / b[i - 1].height);
@@ -224,7 +224,7 @@ export class Post {
     r.autoClear = false;
     try {
       const color = camera && this.temporal ? this.temporal.resolve(this, camera) : this.scene.texture;
-      if (!skipBloom) this.renderBloom();
+      if (!skipBloom) this.renderBloom(color);
       this.effects?.final(this);
       const u = this.mFinal.uniforms;
       u.tScene.value = color; u.tBloom.value = this.bloom[0].texture; u.uTime.value = time;

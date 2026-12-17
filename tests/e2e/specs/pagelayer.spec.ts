@@ -1,5 +1,5 @@
 // End-to-end spec of the page layer: the scripts each state of the page may load, the head-up display, the buttons of the things, the reader region and the demo
-import { ENTRY, expectArrival, expectClearTargets, expectReadAction, pressMarker, viewPath } from '../helpers/browser.ts';
+import { graphicsFallback, ENTRY, expectArrival, expectClearTargets, expectReadAction, pressMarker, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
 
@@ -112,7 +112,7 @@ test.describe('page layer', () => {
     await expect(page.locator('#reader.open h1')).toHaveText(project.title);
     await expect(page.locator('#reader.open .post-body')).toContainText('KITTI');
     await expect(page.locator('#loader')).not.toHaveClass(/done/);
-    await page.locator('#leave').click();
+    await graphicsFallback(page);
     await expect(page).toHaveURL(viewPath(project.url, { view: 'read' }));
     await expect(page.locator('html')).toHaveClass('browse');
     await expect(page.locator('#page h1')).toHaveText(project.title);

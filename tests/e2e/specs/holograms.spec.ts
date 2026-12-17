@@ -1,7 +1,7 @@
 // Lectern hit targets, projected anchors, scrolling, room navigation and dismissal.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
-import { openDirectory, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
+import { labelContrast, openDirectory, pressMarker, setLabels, viewPath } from '../helpers/browser.ts';
 
 async function anchored(page: Page) {
   await expect.poll(() => page.evaluate(() => {
@@ -28,6 +28,45 @@ async function lift(page: Page) {
   } finally { await client.detach(); }
 }
 
+test('the Projects label stays legible and under the pointer while the camera settles', async ({ page, profile }) => {
+  await page.goto(viewPath('/'));
+  await page.waitForFunction(() => window.__station?.wideAtRest.get() && document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
+  const projects = page.locator('.picks [data-pin="name"] .point-name').filter({ hasText: 'Projects' });
+  await expect(projects).toBeVisible();
+  if (profile.phone) await pressMarker(projects, true);
+  else {
+    await page.mouse.move(profile.width * .88, profile.height * .34);
+    await page.waitForTimeout(260);
+    const box = (await projects.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const held = await projects.evaluate(async (el) => {
+      const initial = el.getBoundingClientRect();
+      const colors = new Set<string>();
+      let drift = 0, covered = false;
+      for (let i = 0; i < 24; i++) {
+        await new Promise(requestAnimationFrame);
+        const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+        colors.add(style.color + '/' + style.backgroundColor);
+        drift = Math.max(drift, Math.hypot(rect.x - initial.x, rect.y - initial.y));
+        for (const x of [initial.left + 3, initial.right - 3]) {
+          const y = initial.top + initial.height / 2;
+          if (!el.contains(document.elementFromPoint(x, y))) covered = true;
+        }
+      }
+      return { drift, covered, colors: colors.size };
+    });
+    expect(held.covered).toBe(false);
+    expect(held.drift).toBeLessThan(1);
+    expect(held.colors).toBe(1);
+    expect(await projects.evaluate(labelContrast)).toBeGreaterThan(4.5);
+    const other = page.locator('.picks .door-links [data-stop="writing"]');
+    await other.focus();
+    await expect(other).toBeFocused();
+    await pressMarker(projects);
+  }
+  await page.waitForFunction(() => window.__station?.room.get().id === 'projects' && window.__station.wideAtRest.get(), undefined, { timeout: 120_000 });
+});
+
 test('the bare lectern projects the catalogue and a background press returns to the room', async ({ page, profile }) => {
   const errors = attachErrorCollector(page);
   await page.goto(viewPath('/blog/'));
@@ -53,6 +92,7 @@ test('the bare lectern projects the catalogue and a background press returns to 
   if (profile.phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   const projection = page.locator('#inspectbar.catalogue.hologram');
   await expect(projection).toBeVisible();
+  await expect(page.locator('#leave')).toBeHidden();
   await page.waitForFunction(() => !window.__station!.gliding.get());
   await anchored(page);
   await page.setViewportSize({ width: profile.width - 40, height: profile.height - 40 });
@@ -60,6 +100,7 @@ test('the bare lectern projects the catalogue and a background press returns to 
   if (profile.still) await expect(projection).toHaveCSS('animation-name', 'none');
   if (profile.phone) await page.touchscreen.tap(4, 225); else await page.mouse.click(4, 225);
   await expect(projection).toBeHidden();
+  await expect(page.getByRole('button', { name: '2D view' })).toBeVisible();
   await expect(page.locator('.hero .cta')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -169,6 +210,7 @@ test('the station projection reaches Writing by keyboard and by touch on small s
   await pressMarker(marker, profile.phone);
   const panel = page.locator('#inspectbar.station-panel');
   await expect(panel).toBeVisible();
+  await expect(page.locator('#leave')).toBeHidden();
   await expect(panel.getByRole('button', { name: 'Back to Atrium' })).toHaveCSS('width', '44px');
   const modules = page.getByRole('navigation', { name: 'Visit a module' });
   if (profile.phone) {
@@ -207,6 +249,7 @@ test('the directory keeps key navigation and scrolling within the projection', a
   if (profile.phone) await opener.tap(); else await opener.click();
   const panel = page.locator('#directory.hologram');
   await expect(panel).toBeVisible();
+  await expect(page.locator('#leave')).toBeHidden();
   await expect(page.locator('.hero')).toBeHidden();
   const rooms = panel.getByRole('tab', { name: 'All rooms' });
   const settings = panel.getByRole('tab', { name: 'Settings' });
@@ -242,6 +285,7 @@ test('the directory keeps key navigation and scrolling within the projection', a
   for (const name of ['This room', 'Settings'] as const) {
     await openDirectory(page, name, profile.phone);
     await expect(panel).toBeVisible();
+    await expect(page.locator('#leave')).toBeHidden();
     await panel.getByRole('button', { name: 'Close directory' }).click();
     await expect(panel).toBeHidden();
     await expect(opener).toBeFocused();

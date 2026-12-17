@@ -1,4 +1,5 @@
 // The compact site menu and the read-only portfolio bridge.
+import { prepareImages } from './images.ts';
 import { navigateItems } from './navigation.ts';
 import { loadRooms } from './load.js';
 import { keepPageLink, resumePageLink } from './reading-place.ts';
@@ -72,6 +73,8 @@ export function readingTools() {
 }
 
 export function photographs(margin = 390) {
+  const page = document.getElementById('page');
+  if (page) prepareImages(page);
   const sources = document.querySelectorAll('source[data-preview]');
   if (typeof IntersectionObserver === 'undefined') {
     sources.forEach((source) => source.remove());

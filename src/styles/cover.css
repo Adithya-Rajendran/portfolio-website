@@ -70,7 +70,9 @@ body:has(#reader[data-opening]:not([hidden])) .opening-article { display: none; 
 @media (max-height: 545px) { .arrival-bio { display: none; } }
 body:has(#loader.done) .arrival-bio, #transit:has(.arrival-selection:not([hidden])) .arrival-bio { visibility: hidden; }
 .destination {
-  position: absolute; left: max(var(--edge), env(safe-area-inset-left)); top: max(21px, calc(env(safe-area-inset-top) + 13px)); z-index: 1;
+  --start: calc(max(var(--edge), env(safe-area-inset-left)) + var(--view-slot));
+  position: absolute; left: var(--start); top: var(--console-y); z-index: 1;
+  max-width: calc(100% - var(--start) - var(--console-end)); min-height: 44px;
   display: flex; gap: 13px; align-items: center; color: var(--fg); font: 500 1.05rem/1.3 var(--display);
 }
 .destination span:first-child {
@@ -123,7 +125,7 @@ html.reading #loader:has(~ #stepin) { visibility: hidden; }
   }
 }
 @media (max-width: 440px) {
-  .destination { max-width: calc(100% - 155px); gap: 9px; font-size: .93rem; top: max(13px, calc(env(safe-area-inset-top) + 6px)); min-height: 36px; }
+  .destination { gap: 9px; font-size: .93rem; }
   .destination span:first-child { padding-right: 9px; font-size: 11px; }
   #loader .label { font-size: 11px; }
 }

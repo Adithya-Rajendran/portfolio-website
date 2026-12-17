@@ -1,6 +1,7 @@
 // The first article while the browser waits for the engine and its page layer.
 import { articleFor } from '../app/reader/article.ts';
 import { readerBounds, readerFrame } from '../engine/reader-frame.ts';
+import '../styles/keys.css';
 import '../styles/reader.css';
 
 export async function startArticle(status: HTMLElement, path: string, follow: (a: HTMLAnchorElement) => void) {
@@ -24,7 +25,19 @@ export async function startArticle(status: HTMLElement, path: string, follow: (a
   const heading = article.querySelector('h1');
   title.textContent = heading?.textContent ?? '';
   title.setAttribute('aria-hidden', 'true');
-  head.append(back, title);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'holo-key holo-close reader-close';
+  close.title = projects ? 'Close project' : 'Close article';
+  close.setAttribute('aria-label', close.title);
+  close.addEventListener('click', () => follow(back));
+  section.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    follow(back);
+  });
+  head.append(back, title, close);
   const scroll = document.createElement('div');
   scroll.className = 'reader-scroll';
   scroll.tabIndex = 0;

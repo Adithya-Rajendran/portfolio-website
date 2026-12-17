@@ -41,7 +41,7 @@ function introduction(profile: Rec, resume: string | null, pilot: ReturnType<typ
             </svg>
           </button>
         </div>
-        <a class="orbit-exit" href="/?view=read">Exit 3D</a>
+        <a class="orbit-exit" href="/?view=read" title="Switch to the standard page">2D view</a>
         <a class="orbit-preview" href="/?view=orbit" hidden>{cube()} Orbit in 3D</a>
       </div>
     </div>

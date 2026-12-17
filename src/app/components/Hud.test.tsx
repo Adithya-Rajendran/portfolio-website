@@ -138,7 +138,8 @@ describe('Hud', () => {
       const box = label.getBoundingClientRect();
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       expect(box.right + 3).toBeLessThanOrEqual(bar.getBoundingClientRect().left);
-      expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(w - 70);
+      expect(hud().querySelector('.brand')!.getBoundingClientRect().left).toBeGreaterThanOrEqual(w < 380 ? 76 : 100);
+      expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(w - 10);
       expect(hud().querySelector('.room-toggle')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
   });

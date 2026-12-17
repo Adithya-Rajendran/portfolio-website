@@ -1,7 +1,7 @@
 // Station arrivals, the saved reading view and the visitor's controls for switching views.
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/site.ts';
-import { expectClearTargets } from '../helpers/browser.ts';
+import { graphicsFallback, expectClearTargets } from '../helpers/browser.ts';
 
 const long = { timeout: 150_000 };
 const choice = (page: Page) => page.evaluate(() => localStorage.getItem('arcadia:view'));
@@ -119,20 +119,22 @@ test('Back from a 3D example keeps the standard list and the next article in rea
   expect(await choice(page)).toBeNull();
 });
 
-test('the article opens inside the station with a clear Exit and Back respects the choice', async ({ page, siteData }) => {
+test('the reader only closes its own panel and the room offers 2D view', async ({ page, siteData }) => {
   const article = siteData.projects.find((project) => project.slug === 'robot-scene-memory')!;
   await page.goto('/?view=3d');
   await expect(page.locator('html')).toHaveClass('station');
   await page.goto(article.url);
   await expect(page.locator('#reader.open')).toBeVisible(long);
   await expect(page.locator('#reader h1')).toHaveText(article.title);
-  await expectClearTargets(page.locator('#leave, #reader .reader-close'));
+  await expect(page.locator('#leave')).toBeHidden();
+  const close = page.getByRole('button', { name: 'Close project' });
+  await expectClearTargets(close);
   const panel = await page.locator('#reader').evaluate((el) => {
     const r = el.getBoundingClientRect();
     const back = document.querySelector('#back')?.getBoundingClientRect();
     return {
       width: r.width / innerWidth, height: r.height / innerHeight,
-      topGap: r.top - document.querySelector('#leave')!.getBoundingClientRect().bottom,
+      topGap: r.top - (document.querySelector('#hud .instruments')?.getBoundingClientRect().bottom ?? 0),
       bottomGap: (back?.height ? back.top : innerHeight) - r.bottom,
     };
   });
@@ -144,9 +146,14 @@ test('the article opens inside the station with a clear Exit and Back respects t
     expect(panel.width).toBeLessThanOrEqual(.90);
     expect(panel.height).toBeLessThanOrEqual(.90);
   }
-  await page.locator('#leave').click();
+  await close.click();
+  await expect(page.locator('#reader')).toBeHidden(long);
+  await expect(page.locator('html')).toHaveClass('station');
+  await expect(page.locator('#loader')).toHaveClass(/done/, long);
+  if (await page.locator('#back').isVisible()) await page.locator('#back').click();
+  await page.getByRole('button', { name: '2D view' }).click();
   await standard(page);
-  await expect(page.locator('#page article h1')).toHaveText(article.title);
+  await expect(page.locator('#page .post-list h1')).toHaveText('Projects');
   await page.goBack();
   await standard(page);
   await page.goto('/portfolio/?view=3d&model=' + article.slug + '&try=1');
@@ -157,7 +164,7 @@ test('the article opens inside the station with a clear Exit and Back respects t
   expect(await choice(page)).toBeNull();
 });
 
-test('exit follows the active heading from Canonical to Skills and back to a timeline entry', async ({ page }) => {
+test('graphics fallback follows the active heading from Canonical to Skills and back to a timeline entry', async ({ page }) => {
   await page.goto('/experience/#canonical-2024');
   const active = page.locator('#reader.open .reader-rail [aria-current="location"]');
   await expect(active).toHaveAttribute('href', '#canonical-2024-title', long);
@@ -168,7 +175,7 @@ test('exit follows the active heading from Canonical to Skills and back to a tim
     await expect(active).toHaveAttribute('href', '#' + id);
   };
   await jump('skills');
-  await page.locator('#leave').click();
+  await graphicsFallback(page);
   await standard(page);
   await expect(page).toHaveURL('/experience/?view=read#skills');
   await expect(page.locator('#page #skills')).toBeInViewport();
@@ -178,13 +185,13 @@ test('exit follows the active heading from Canonical to Skills and back to a tim
   await page.locator('[data-enter]').evaluate((el: HTMLButtonElement) => el.click());
   await expect(active).toHaveAttribute('href', '#skills', long);
   await jump('tcr-2023-title');
-  await page.locator('#leave').click();
+  await graphicsFallback(page);
   await standard(page);
   await expect(page).toHaveURL('/experience/?view=read#tcr-2023');
   await expect(page.locator('#page #tcr-2023 h2')).toBeInViewport();
 });
 
-test('immediate exit during a contents jump opens the selected entry above the fold', async ({ page }) => {
+test('graphics loss during a contents jump opens the selected entry above the fold', async ({ page }) => {
   await page.goto('/experience/#skills');
   await expect(page.locator('#reader.open .reader-rail [aria-current="location"]')).toHaveAttribute('href', '#skills', long);
   await page.locator('#reader.open').evaluate((reader) => {
@@ -193,12 +200,12 @@ test('immediate exit during a contents jump opens the selected entry above the f
       menu.value = 'tcr-2023-title';
       menu.dispatchEvent(new Event('change', { bubbles: true }));
     } else reader.querySelector<HTMLAnchorElement>('.reader-rail a[href="#tcr-2023-title"]')!.click();
-    document.querySelector<HTMLButtonElement>('#leave')!.click();
+    document.querySelector('#scene')!.dispatchEvent(new Event('webglcontextlost'));
   });
   await standard(page);
   await expect(page).toHaveURL('/experience/?view=read#tcr-2023');
   await expect(page.locator('#page #tcr-2023 h2')).toBeInViewport({ ratio: 1 });
-  expect(await choice(page)).toBe('read');
+  expect(await choice(page)).toBeNull();
 });
 
 test('the same page can enter, exit and re-enter without losing its mode on reload', async ({ page }) => {

@@ -2,7 +2,7 @@
 import type { Locator } from '@playwright/test';
 import { exhibits } from '../../../src/content/locations.ts';
 import { roomVersion } from '../../../src/flight/pictures.ts';
-import { labelContrast, openDirectory, expectClearTargets, pressMarker, swipe, viewPath } from '../helpers/browser.ts';
+import { graphicsFallback, labelContrast, openDirectory, expectClearTargets, pressMarker, swipe, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
 const long = { timeout: 120_000 };
@@ -47,7 +47,7 @@ test('project results lead into the field note, back to the model and on to stat
 });
 
 for (const slug of ['driving-detection-evaluation', 'robot-scene-memory']) {
-  test('the room directory opens ' + slug + ' and exit preserves the figure before the first heading', async ({ page, profile }) => {
+  test('the room directory opens ' + slug + ' and graphics fallback preserves the figure before the first heading', async ({ page, profile }) => {
     const path = '/portfolio/' + slug + '/';
     await page.goto('/portfolio/');
     const menu = await openDirectory(page, 'This room', profile.phone);
@@ -80,7 +80,7 @@ for (const slug of ['driving-detection-evaluation', 'robot-scene-memory']) {
       if (profile.phone) await choice.tap(); else await choice.press('Enter');
       await missing(figure);
     }
-    await page.locator('#leave').click();
+    await graphicsFallback(page);
     await expect(page).toHaveURL(path + '?view=read#project-figure');
     if (study === pilot) await missing(page.locator('#page #project-figure'));
     await expect(page.locator('#page #project-figure')).toBeInViewport();

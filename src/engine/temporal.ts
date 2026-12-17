@@ -16,20 +16,29 @@ const FILTER = `
     return sqrt(c/(c + .58));
   }
   vec3 sampleAt(vec2 uv){ return bounded(texture2D(tNow, uv).rgb); }
+  vec3 prior(ivec2 q, ivec2 edge) {
+    return sqrt(texelFetch(tLast, clamp(q, ivec2(0), edge), 0).rgb);
+  }
   vec3 history(vec2 uv) {
-    vec2 xy = uv/uPixel - .5, f = fract(xy), mid = xy - f + .5;
-    vec2 a = -.5*f*(1. - f)*(1. - f);
-    vec2 d = -.5*f*f*(1. - f);
-    vec2 bc = 1. - a - d;
-    vec2 c = f*(.5 + f*(2. - 1.5*f));
-    vec2 q = (mid + c/bc)*uPixel;
-    vec3 middle = bounded(texture2D(tLast, q).rgb);
-    vec2 lo = (mid - 1.)*uPixel, hi = (mid + 2.)*uPixel;
-    vec3 x0 = bounded(texture2D(tLast, vec2(lo.x, q.y)).rgb);
-    vec3 x1 = bounded(texture2D(tLast, vec2(hi.x, q.y)).rgb);
-    vec3 y0 = bounded(texture2D(tLast, vec2(q.x, lo.y)).rgb);
-    vec3 y1 = bounded(texture2D(tLast, vec2(q.x, hi.y)).rgb);
-    return middle + .85*(a.x*(x0 - middle) + d.x*(x1 - middle) + a.y*(y0 - middle) + d.y*(y1 - middle));
+    vec2 pos = uv/uPixel - .5, f = fract(pos);
+    ivec2 p = ivec2(floor(pos)), edge = textureSize(tLast, 0) - 1;
+    vec3 c00 = prior(p, edge), c10 = prior(p + ivec2(1, 0), edge);
+    vec3 c01 = prior(p + ivec2(0, 1), edge), c11 = prior(p + ivec2(1, 1), edge);
+    vec3 top = mix(c00, c10, f.x), bottom = mix(c01, c11, f.x);
+    vec3 c = mix(top, bottom, f.y);
+    if (uMultisampled) {
+      vec3 left = mix(c00, c01, f.y), right = mix(c10, c11, f.y);
+      vec2 q = (vec2(p) + .5) * uPixel;
+      vec3 west = sqrt(texture2D(tLast, vec2(q.x - uPixel.x, uv.y)).rgb);
+      vec3 east = sqrt(texture2D(tLast, vec2(q.x + 2.*uPixel.x, uv.y)).rgb);
+      vec3 north = sqrt(texture2D(tLast, vec2(uv.x, q.y - uPixel.y)).rgb);
+      vec3 south = sqrt(texture2D(tLast, vec2(uv.x, q.y + 2.*uPixel.y)).rgb);
+      vec2 k = .41*f*(1. - f);
+      c += k.x*mix(2.*left - right - west, 2.*right - left - east, f.x)
+         + k.y*mix(2.*top - bottom - north, 2.*bottom - top - south, f.y);
+      c = clamp(c, min(min(c00,c10),min(c01,c11)), max(max(c00,c10),max(c01,c11)));
+    }
+    return bounded(c*c);
   }
   void main() {
     vec3 center = sampleAt(vUv);
@@ -41,7 +50,8 @@ const FILTER = `
     vec4 p = uPrevious * vec4(vec3(vUv, texture2D(tDepth, vUv).r)*2. - 1., 1.);
     vec2 uv = .5 + .5*p.xy/max(p.w, .00001);
     float v = length((vUv - uv)/uPixel);
-    vec3 old = uMultisampled ? history(uv) : bounded(texture2D(tLast, uv).rgb);
+    bool tracked = uBlend > 0. && p.w > 0. && all(lessThanEqual(abs(uv - .5), vec2(.5)));
+    vec3 old = tracked ? history(uv) : center;
     vec3 last = clamp(old, lo - .006, hi + .006);
     float edge = smoothstep(.03, .4, max(width.x, max(width.y, width.z)));
     if (!uMultisampled) {
@@ -54,7 +64,7 @@ const FILTER = `
     float amount = uBlend * mix(.67, .91, edge) * (1. - reject);
     amount *= 1. - .46 * smoothstep(.29, 3.75, v);
     amount *= 1. - smoothstep(10., 32., v);
-    if(p.w <= 0. || any(greaterThan(abs(uv - .5), vec2(.5)))) amount = 0.;
+    if (!tracked) amount = 0.;
     vec3 fused = clamp(mix(center, last, amount), 0., .9955);
     fused *= fused;
     gl_FragColor = vec4(.58*fused/max(1. - fused, .001), 1.);

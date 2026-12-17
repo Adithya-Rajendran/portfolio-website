@@ -50,7 +50,7 @@
   @keyframes directory-scan { from { clip-path: inset(-10px -10px 100%); } to { clip-path: inset(-10px); } }
 }
 #hud:has(#directory[open]) > :not(#directory),
-body:has(#directory[open]) :is(#angles, #inspectbar, #leave, #lock, #cue, .picks, .station-stops) { visibility: hidden; }
+body:has(#directory[open]) :is(#angles, #inspectbar, #lock, #cue, .picks, .station-stops) { visibility: hidden; }
 .directory-content {
   display: flex;
   flex-direction: column;

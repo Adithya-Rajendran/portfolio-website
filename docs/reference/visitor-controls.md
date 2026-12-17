@@ -11,7 +11,7 @@ This reference gives the controls for orbit, the rooms and the drawings.
 
 The mark at the top left opens the home page.
 
-After `Exit 3D`, the site shows the standard page until you select a 3D view again.
+After `2D view`, the site shows the standard page until you select a 3D view again.
 
 - `Menu` gives the links to `Projects`, `Writing`, `About`, `Experience` and `Station plans`.
 - The link to `Contact` is next to `Menu`.
@@ -37,7 +37,7 @@ After `Exit 3D`, the site shows the standard page until you select a 3D view aga
 | `See my work` | The projects on the same page. |
 | A drag on the 3D view | A change of camera angle. |
 | `Pause station movement` | A stop of the camera and spin until the next press. |
-| `Exit 3D` | The standard home page with the image of the station. |
+| `2D view` | The standard home page with the image of the station. |
 | `Station plans` | [The station model and drawings](station-model.md). |
 
 ## While a room loads
@@ -58,7 +58,7 @@ After `Exit 3D`, the site shows the standard page until you select a 3D view aga
 
 | Control | Result |
 |---|---|
-| `Exit 3D` | The standard project page if the address names an exhibit, or the standard page of the current address. |
+| `2D view` at the top left | The standard page of the current address. |
 | `Rooms` | The dialog with the tabs `All rooms`, `This room` and `Settings`. |
 | `All rooms` | Links to the six rooms. The mark `Here` gives the current room. |
 | `This room` | The picks of the room, also those without a marker, and the facts of the room. |
@@ -163,9 +163,9 @@ On a small screen, `Room` gives the view of the exhibits.
 
 At a width below 320 pixels, `Projects` opens the full list.
 
-If you select `Exit 3D` during a change of section, the standard page opens at the new section.
+The room hides `2D view` while a hologram is open.
 
-If you select `Exit 3D` in the camera article, the standard page shows the same image of the shelf.
+The close button or `Escape` closes the article.
 
 `Read project` opens the article for that exhibit.
 

@@ -1,7 +1,7 @@
 // Early room changes, interrupted downloads and reader continuity across the first live frame.
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
-import { pressMarker, viewPath } from '../helpers/browser.ts';
+import { expectClearTargets, graphicsFallback, pressMarker, viewPath } from '../helpers/browser.ts';
 
 async function pause(page: Page, request: RegExp) {
   const gate = Promise.withResolvers<void>();
@@ -31,6 +31,8 @@ test('each Lobby door sign works before the station code arrives and the room ti
       await pressMarker(await entry.evaluate((el) => el.hasAttribute('data-stop')) ? entry : entry.locator('.point-name'), profile.phone);
       await expect(deck).toHaveAttribute('data-room', room);
       const home = deck.getByRole('link', { name: /Back to Lobby/ });
+      await expect(home).toBeVisible();
+      await expectClearTargets(home.or(page.locator('#leave')));
       if (profile.phone) await home.tap(); else await home.click();
       await expect(page).toHaveURL('/');
       await expect(deck).toHaveAttribute('data-room', 'lobby');
@@ -144,6 +146,8 @@ test('a field note opens to the suggested passage even before the renderer downl
     if (profile.phone) await shortcut.tap(); else await shortcut.press('Enter');
     const early = page.locator('.first-article');
     await expect(early.locator('#' + bootCheck)).toBeInViewport();
+    await expect(early.getByRole('button', { name: 'Close article' })).toBeVisible();
+    await expect(page.locator('#leave')).toBeHidden();
     await expect(page.locator('#loader')).toHaveCSS('pointer-events', 'none');
     const frame = await early.boundingBox();
     const bar = await page.locator('#loader .bar').boundingBox();
@@ -166,7 +170,7 @@ test('a field note opens to the suggested passage even before the renderer downl
   } finally { resume(); }
 });
 
-test('leaving 3D preserves the passage and the menu stays accessible far down the page', async ({ page, profile }) => {
+test('a graphics fallback preserves the passage and the menu stays accessible far down the page', async ({ page, profile }) => {
   const note = '/blog/my-homelab/';
   const paragraph = '#' + bootCheck + ' + p + p';
   await page.goto(note);
@@ -178,20 +182,20 @@ test('leaving 3D preserves the passage and the menu stays accessible far down th
     parent.scrollTop += rect.top + .4 * rect.height - innerHeight * .36;
     return node.getBoundingClientRect().top + .4 * rect.height;
   });
-  await page.locator('#leave').click();
+  await graphicsFallback(page);
   await expect(page.locator('html')).toHaveClass('browse');
   await expect.poll(() => page.locator('#page ' + paragraph).evaluate((node) => {
     const box = node.getBoundingClientRect();
     return box.top + box.height * .4;
   })).toBeCloseTo(y, -1);
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  if (profile.phone) {
-    const menu = page.locator('#pagenav summary');
-    await expect(menu).toBeInViewport({ ratio: 1 });
-    await menu.tap();
-    await page.locator('#pagenav details a[href="/portfolio/"]').tap();
-    await expect(page.locator('#page h1')).toHaveText('Projects');
-  } else await page.goto('/portfolio/');
+  const menu = page.locator('#pagenav summary');
+  if (!profile.phone) await menu.scrollIntoViewIfNeeded();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  if (profile.phone) await menu.tap(); else await menu.click();
+  const projects = page.locator('#pagenav details a[href="/portfolio/"]');
+  if (profile.phone) await projects.tap(); else await projects.click();
+  await expect(page.locator('#page h1')).toHaveText('Projects');
   await expect(page.locator('html')).toHaveClass('browse');
   await expect(page.locator('#scene')).toBeHidden();
 });
@@ -244,4 +248,51 @@ test('each experience marker links to its own entry before the live room arrives
       }
     }
   } finally { release(); }
+});
+
+test('the reader reserves space for a project figure while the image downloads', async ({ page, profile }) => {
+  const release = await pause(page, /\/media\//);
+  try {
+    await page.goto(viewPath(project), { waitUntil: 'domcontentloaded' });
+    const image = page.locator('#reader.open figure > img').first();
+    await expect(image).toBeVisible(ready);
+    await image.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.evaluate(() => document.fonts.ready);
+    const measure = () => image.evaluate((el: HTMLImageElement) => ({
+      width: el.offsetWidth, height: el.offsetHeight, loaded: el.naturalWidth > 0,
+    }));
+    const before = await measure();
+    expect(before.loaded).toBe(false);
+    await expect(image).toHaveAttribute('data-loading', '');
+    expect(before.height).toBeGreaterThan(60);
+    await expect(image).toHaveCSS('animation-name', profile.still ? 'none' : 'image-scan');
+    release();
+    await image.evaluate((el: HTMLImageElement) => el.decode());
+    const after = await measure();
+    expect(after.loaded).toBe(true);
+    await expect(image).not.toHaveAttribute('data-loading');
+    expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
+  } finally { release(); }
+});
+
+test('a failed image stops animating and keeps its alternative text', async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route(/\/media\//, async (route) => {
+    await gate.promise;
+    await route.abort('failed').catch(() => {});
+  });
+  try {
+    await page.goto(viewPath(project, { view: 'read' }), { waitUntil: 'domcontentloaded' });
+    const image = page.locator('#page .post figure > img').first();
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveAttribute('data-loading', '');
+    const alt = await image.getAttribute('alt');
+    expect(alt).toBeTruthy();
+    gate.resolve();
+    await expect(image).not.toHaveAttribute('data-loading');
+    await expect(image).toHaveAttribute('alt', alt!);
+    expect(await image.evaluate((el: HTMLImageElement) => el.complete && !el.naturalWidth)).toBe(true);
+    await expect(image).toHaveCSS('animation-name', 'none');
+  } finally { gate.resolve(); }
 });

@@ -42,6 +42,14 @@ body:has(#reader[data-opening]:not([hidden]), .first-article) #transit::after { 
   .reader-title { transition: opacity .22s, visibility .22s; }
 }
 .reader-close { margin-left: auto; }
+.reader-head .reader-close { background: #70dcff0b; border-color: var(--rule); }
+@media (min-width: 1000px) {
+  .reader-head .reader-close {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; padding: 0 13px;
+    font: 550 .92rem/1 var(--display); letter-spacing: 0;
+  }
+  .reader-close::after { content: "Close"; }
+}
 .reader-study { display: inline-flex; flex: none; gap: 7px; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 7px 12px; border-radius: 5px; background: var(--cy); color: #052034; font: 650 14px/1.2 var(--display); letter-spacing: 0; text-decoration: none; }
 .reader-study:hover { background: #e6faff; }
 .reader-study:focus-visible, .reader-close:focus-visible, .reader-jump:focus-within { outline: 2px solid white; outline-offset: 2px; }

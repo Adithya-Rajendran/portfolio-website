@@ -120,7 +120,7 @@ test('the exterior shows the author, three destinations and a working 3D view on
   } else {
     await expect(orbit).toHaveAttribute('data-live', '', { timeout: 60_000 });
     await expect(orbit).toHaveAttribute('data-model', /^(light|full)$/);
-    const exit = orbit.getByRole('link', { name: 'Exit 3D' });
+    const exit = orbit.getByRole('link', { name: '2D view' });
     await expect(exit).toHaveAttribute('href', '/?view=read');
     await expect(exit).toBeInViewport();
     await expect(orbit.locator('.orbital')).toHaveCSS('opacity', '1');
@@ -391,7 +391,9 @@ test('the Projects marker leads through the directory and a named model to its f
   await expect(page.locator('#reader')).toBeHidden(long);
   await expect(page).toHaveURL(destination);
   await expect(page.locator('#named small')).toContainText('KITTI');
-  await activate(page.getByRole('button', { name: 'Exit 3D' }));
+  await expect(page.locator('#leave')).toBeHidden();
+  await activate(page.locator('#back'));
+  await activate(page.getByRole('button', { name: '2D view' }));
   await expect(page).toHaveURL('/portfolio/?view=read');
   await expect(page.locator('#page .post-list h1')).toHaveText('Projects');
   await expect(page.locator('#page a[href="' + project.url + '"]')).toBeVisible();

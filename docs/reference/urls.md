@@ -31,7 +31,7 @@ This reference gives the paths that the site serves and the paths of the first v
 - For the portfolio, each path names a room or an article in a room.
 - The query `?view=read` gives the standard page at the current address.
 - The query `?view=3d` requests the room in 3D.
-- After `Exit 3D`, addresses with `?view=3d` or `?view=orbit` keep [the standard page](../explanation/page-modes.md#the-return-to-the-standard-page).
+- After `2D view`, addresses with `?view=3d` or `?view=orbit` keep [the standard page](../explanation/page-modes.md#the-return-to-the-standard-page).
 - In 3D, `/portfolio/?view=3d&model=<slug>` opens Fabrication with the exhibit of that project in focus.
 - With `&try=1`, the exhibit also opens the controls of the test for the project.
 - The value of `model` is the slug of one of the five exhibits in `src/content/locations.ts`.

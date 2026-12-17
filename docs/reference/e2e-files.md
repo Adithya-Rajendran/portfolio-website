@@ -43,7 +43,7 @@ The projects `phone` and `reduced` do not use these files.
 | `tests/e2e/helpers/kit.ts` | The list of checks and the functions of the specs that replace the browser scripts. |
 | `tests/e2e/helpers/plaincheck.ts` | The checks of the DOM, of accessibility, of contrast and of overflow for the pages without JavaScript or WebGL. |
 | `tests/e2e/specs/endpoints.spec.ts` | The static endpoints and all sizes of the AVIF and WebP files for entry to rooms and exhibits. |
-| `tests/e2e/specs/cover.spec.ts` | The first view, `Exit 3D`, and the standard pages after a failure of WebGL 2 or the station code. |
+| `tests/e2e/specs/cover.spec.ts` | The first view, `2D view`, and the standard pages after a failure of WebGL 2 or the station code. |
 | `tests/e2e/specs/orbit.spec.ts` | The exterior, a drag or a touch, the room links, `Inspect in 3D` and the path from a marker to an article. |
 | `tests/e2e/specs/doors.spec.ts` | The doors, the tour and a check of [the hologram](visitor-controls.md#the-hologram-in-the-atrium) with the data of the study. |
 | `tests/e2e/specs/plans.spec.ts` | The drawings, downloads, controls of the study and 3D view of the assembly. |

@@ -63,14 +63,13 @@ body:has(#transit .arrival-bio ~ .arrival-out) #hud:not(.hidden) { transition: n
 }
 #transit .destination { z-index: 3; pointer-events: none; }
 #transit a.destination {
-  top: max(9px, calc(env(safe-area-inset-top) + 6px)); min-height: 44px;
   pointer-events: auto; text-decoration: none;
 }
 #transit a.destination::before { content: "←"; color: var(--cy); }
 #transit a.destination:is(:hover, :focus-visible) { color: var(--cy); }
 #transit a.destination:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
 @media (max-width: 360px) {
-  #transit a.destination { max-width: calc(100% - 119px); gap: 7px; font-size: .86rem; }
+  #transit a.destination { gap: 7px; font-size: .86rem; }
   #transit a.destination span:first-child { display: none; }
 }
 .arrival-out .door-links a { pointer-events: none; }

@@ -8,7 +8,7 @@ import { site } from './config.mjs';
 import { encode, fps, inspectFrame, inspectMovie } from './media.mjs';
 import { orbit, rooms, turn } from './paths.mjs';
 
-export async function withRoom(browser, origin, key, width, height, capture) {
+export async function withRoom(browser, origin, key, width, height, capture, tuning = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
   const failures = [], streams = new Set();
   await page.addInitScript(() => localStorage.setItem('arcadia.quality', 'ultra'));
@@ -29,7 +29,7 @@ export async function withRoom(browser, origin, key, width, height, capture) {
     if (path.startsWith('/assets/' + key + '/')) streams.add(path.split('/').at(-1));
   });
   const url = new URL(ROOM_PATH[key], origin);
-  url.search = new URLSearchParams({ view: '3d', lightcheck: '1', shot: 'hero', tier: '0', scale: '1', uploadkb: '4096', dpr: '1', rollat: '20', grain: '0' });
+  url.search = new URLSearchParams({ view: '3d', lightcheck: '1', shot: 'hero', tier: '0', scale: '1', uploadkb: '4096', dpr: '1', rollat: '20', grain: '0', ...tuning });
   try {
     await page.goto(url.href, { timeout: 60_000 });
     await page.waitForFunction((key) => {
@@ -49,12 +49,13 @@ export async function withRoom(browser, origin, key, width, height, capture) {
       return { mode: l.mode(), resident: quality.resident, size: [gl.drawingBufferWidth, gl.drawingBufferHeight], picks: l.room.picks.length };
     });
     assert.deepEqual(info.size, [width, height]);
-    assert(info.mode.hdr && info.mode.fx === 'full' && info.picks > 0, key + ' requires the full renderer');
+    assert.equal(info.mode.tier, tuning.tier ?? 0);
+    assert(info.mode.hdr && info.mode.fx === (tuning.tier === 1 ? 'cheap' : 'full') && info.picks > 0, key + ' renderer unavailable');
     const scene = JSON.parse(readFileSync(join(site, 'assets', key, 'scene.json'), 'utf8'));
     const required = new Set(Object.entries(scene.tex_stream ?? {}).filter(([name]) => !name.endsWith('.start')).map(([, [id]]) => 'stream-' + id + '.ktx2'));
     assert.deepEqual([...required].filter((file) => !streams.has(file)), [], key + ' missing textures');
     assert.deepEqual(failures, []);
-    const result = await capture(page);
+    const result = await capture(page, scene);
     assert.deepEqual(failures, []);
     return { ...result, renderer: { ...info, textures: required.size } };
   } finally {

@@ -28,7 +28,7 @@ The script sets `media` on `link[data-cover]` only in `browse` so entry to 3D do
 
 ## The return to the standard page
 
-`Exit 3D` sets `arcadia:view` to `read` in `localStorage`.
+`2D view` sets `arcadia:view` to `read` in `localStorage`.
 The script checks the setting before the browser requests an image of the room.
 The standard page can then open on the next visit or in a new tab.
 If the browser prevents access to `localStorage`, the site can use `sessionStorage` for the current tab.
@@ -53,7 +53,7 @@ In both cases, `src/main.js` checks for WebGL 2 before the room loads.
 At a room address, `<template id="arrival-set">` contains the images for entry to 3D.
 The script in the head of `index.html` shows one image in `#transit` before `src/main.js` starts.
 The browser does not request the other images in `#arrival-set`.
-The visitor can use `Exit 3D` at this time to read the page or the project.
+The visitor can use `2D view` while the room loads if no hologram is open.
 When `src/flight/transit.ts` starts, it keeps the same image while the engine makes the first frame.
 
 A direct link to an exhibit in Fabrication starts with an image of that exhibit.

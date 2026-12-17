@@ -7,7 +7,7 @@
   transition: opacity .24s ease;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px;
   align-content: start; align-items: center;
-  padding: var(--console-y) calc(var(--console-end) + var(--exit-width) + var(--console-gap)) 0 var(--left);
+  padding: var(--console-y) var(--console-end) 0 calc(var(--left) + var(--view-slot));
   background: linear-gradient(180deg, #020812bb, #04112442 65px, transparent 118px);
 }
 #hud.hidden { opacity: 0; visibility: hidden; }

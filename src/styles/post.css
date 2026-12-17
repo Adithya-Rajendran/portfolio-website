@@ -38,6 +38,20 @@
 .post .copy:hover, .post .copy:focus-visible { color: var(--cy); border-color: var(--cy); outline: none; }
 .post .post-cover { scroll-margin-top: 18px; }
 .post figure img { display: block; max-width: 100%; height: auto; max-height: 78vh; width: auto; margin: 0 auto; border: 1px solid var(--rule); }
+.post figure > img[width][height] {
+  aspect-ratio: attr(width type(<number>)) / attr(height type(<number>));
+  object-fit: contain;
+  width: min(100%, 702px, attr(width px), calc((78vh - 2px) * attr(width type(<number>)) / attr(height type(<number>)) + 2px));
+}
+.post img[data-loading], .post-list img[data-loading] {
+  color: transparent;
+  background: linear-gradient(105deg, transparent 37%, #85e2ff16 49%, transparent 61%) 120% 0 / 240% 100% no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 3px, #92eaff06 3px 4px), #0b2130;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .post img[data-loading], .post-list img[data-loading] { animation: image-scan 2.1s ease-in-out infinite; }
+}
+@keyframes image-scan { to { background-position: -20% 0, 0 0, 0 0; } }
 .post figcaption { margin-top: 10px; font-size: 13.5px; line-height: 1.5; color: var(--soft); text-align: center; }
 .post > footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--rule); font-size: 15px; color: #b9d2df; }
 .post .post-changelog ul { list-style: none; padding: 0; }

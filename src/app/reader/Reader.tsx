@@ -297,7 +297,7 @@ export function Reader(): JSX.Element {
             <span>{demo().action}</span>
           </a>
         )}</Show>
-        <HologramClose class="reader-close" label={words.back} close={() => readerPort.follow(null)} />
+        <HologramClose class="reader-close" label={project() ? 'Close project' : state.reader().url?.startsWith('/blog/') ? 'Close article' : words.back} close={() => readerPort.follow(null)} />
       </div>
       <nav class="reader-rail" aria-label={words.contents} ref={(el) => { rail = el; }}>
         <p>{words.contents}</p>

@@ -1,15 +1,30 @@
 // Placement of the interactive labels over the objects in the camera view.
 import type { Rect, Station, StationPick } from '../../engine/types.ts';
+import { reducedMotion, smoothstep } from '../../engine/kit/motion.ts';
 import { placeLabels, roomMargins, signalRay } from '../../flight/labels.ts';
 import type { Point } from '../../station/layoutPins.ts';
 import { importance } from './points.ts';
 
-type Handle = { links?: HTMLElement; key: string; slug: string; el: HTMLElement; weight: number; rank: number; contact: boolean; offset?: Point; at?: Point };
+type Handle = { links?: HTMLElement; key: string; slug: string; el: HTMLElement; weight: number; rank: number; contact: boolean; label?: Point; held?: { from: Point; time: number }; at?: Point };
 type Visible = Handle & { box: Rect; x: number; y: number };
 
 const put = (el: HTMLElement, name: string, value: string) => {
   if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 };
+
+function doorPosition(handle: Handle, target: Point, time: number): Point {
+  if (handle.label && (handle.el.matches(':hover, :focus-visible') || handle.links?.matches(':hover, :focus-within'))) {
+    handle.held = { from: handle.label, time };
+    return handle.label;
+  }
+  if (handle.held && time - handle.held.time < .18 && !reducedMotion()) {
+    const { from, time: start } = handle.held;
+    const t = smoothstep(0, .18, time - start);
+    return { x: from.x + (target.x - from.x) * t, y: from.y + (target.y - from.y) * t };
+  }
+  handle.held = undefined;
+  return target;
+}
 
 export function pinboard(station: Station) {
   const html = document.documentElement;
@@ -69,17 +84,19 @@ export function pinboard(station: Station) {
     for (const point of screen) {
       const anchor = anchorFor(point);
       const { el, x, y } = point;
-      const spot = named[main.indexOf(point)];
+      const index = main.indexOf(point);
+      let spot = named[index];
+      if (spot && point.links) {
+        spot = doorPosition(anchor, spot, time);
+        anchor.label = named[index] = spot;
+      }
       if (!spot && (small || flat || y > h - foot || x < 25 || x > w - 25 || blocked(point))) continue;
       const dx = spot ? spot.x - x : 0, dy = spot ? spot.y - y : 0;
       hidden.delete(el);
       dots.push(point);
       const pin = spot ? 'name' : 'dot';
       if (el.dataset.pin !== pin) el.dataset.pin = pin;
-      if (spot) {
-        anchor.offset = { x: dx, y: dy };
-        if (point.links) put(point.links, 'transform', `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`);
-      }
+      if (spot && point.links) put(point.links, 'transform', `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px)`);
       const tolerance = point.links ? .05 : .32;
       if (anchor.at && Math.abs(anchor.at.x - dx) < tolerance && Math.abs(anchor.at.y - dy) < tolerance) continue;
       anchor.at = { x: dx, y: dy };

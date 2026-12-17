@@ -142,7 +142,13 @@
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="transit" aria-hidden="true"></div>
-<button id="leave" type="button" title="Open the standard page" hidden>Exit 3D</button>
+<button id="leave" type="button" title="Switch to the standard page" hidden>
+  <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true">
+    <rect x="2" y="2.5" width="16" height="15" rx="2" />
+    <path d="M2 6.5h16M6 10h8m-8 3.5h5" />
+  </svg>
+  2D view
+</button>
 <!--site:page-->
 <section id="nogl" aria-label="Station notice" hidden><span data-why="gl">This browser cannot show the 3D station, which needs WebGL2.</span><span data-why="load" hidden>The 3D station did not load.</span> You can still read everything on these pages: <a href="/about/">about</a>, <a href="/portfolio/">projects</a>, <a href="/experience/">experience</a>, <a href="/blog/">writing</a>, <a href="/contact/">contact</a>.</section>
 

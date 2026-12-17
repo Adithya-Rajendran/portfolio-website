@@ -140,7 +140,7 @@ test.describe('entry', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Exit 3D before the entry script arrives opens the correct page without adding a history entry', async ({ page, profile, siteData }) => {
+  test('2D view before the entry script arrives opens the correct page without adding a history entry', async ({ page, profile, siteData }) => {
     const project = siteData.projects.find((p) => p.slug === 'robot-scene-memory')!;
     const [address, path, title] = profile.phone ? ['/portfolio/?view=3d&model=' + project.slug, project.url, project.title]
       : profile.still ? ['/portfolio/?view=3d&model=unavailable', '/portfolio/', 'Projects'] : ['/blog/', '/blog/', 'Writing'];
@@ -148,7 +148,7 @@ test.describe('entry', () => {
     const release = await delayEntry(page);
     try {
       await page.goto(address, { waitUntil: 'commit' });
-      const exit = page.getByRole('button', { name: 'Exit 3D' });
+      const exit = page.getByRole('button', { name: '2D view' });
       await expect(exit).toBeInViewport();
       expect(await exit.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => !!window.stationStarted)).toBe(false);
@@ -205,21 +205,24 @@ test.describe('entry', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Exit 3D on a direct exhibit opens the same project on the standard page', async ({ page, siteData, profile }) => {
+  test('a direct exhibit keeps the view switch hidden until the model is closed', async ({ page, siteData, profile }) => {
     const project = siteData.projects.find((item) => item.slug === 'homelab')!;
     const errors = pageErrors(page);
     await page.goto('/portfolio/?view=3d&model=' + project.slug);
     await expect(page.locator('#loader')).toHaveClass(/done/, LONG);
     await expect(page.locator('#named > span')).toHaveText(project.title);
-    const exit = page.getByRole('button', { name: 'Exit 3D' });
-    if (profile.phone) await exit.tap(); else await exit.click();
-    await expect(page).toHaveURL(project.url + '?view=read');
+    await expect(page.locator('#leave')).toBeHidden();
+    const back = page.locator('#back');
+    if (profile.phone) await back.tap(); else await back.click();
+    const view = page.getByRole('button', { name: '2D view' });
+    if (profile.phone) await view.tap(); else await view.click();
+    await expect(page).toHaveURL('/portfolio/?view=read');
     await expect(page.locator('html')).toHaveClass('browse');
-    await expect(page.locator('#page article h1')).toHaveText(project.title);
+    await expect(page.locator('#page .post-list h1')).toHaveText('Projects');
     expect(errors).toEqual([]);
   });
 
-  test('Back during a direct exhibit download clears the model before Exit 3D', async ({ page, siteData, profile }) => {
+  test('Back during a direct exhibit download clears the model before 2D view', async ({ page, siteData, profile }) => {
     const project = siteData.projects.find((item) => item.slug === 'personal-website')!;
     const errors = pageErrors(page);
     const activate = (button: Locator) => profile.phone ? button.tap() : button.click();
@@ -235,7 +238,7 @@ test.describe('entry', () => {
     await expect(page.locator('#transit .arrival-pins')).toBeVisible();
     await expect(page.locator('#transit picture[data-ready]:not([data-model])')).toBeVisible();
     await expect(page.locator('#loader')).not.toHaveClass(/done/);
-    await activate(page.getByRole('button', { name: 'Exit 3D' }));
+    await activate(page.getByRole('button', { name: '2D view' }));
     await expect(page).toHaveURL('/portfolio/?view=read');
     await expect(page.locator('#page .post-list h1')).toHaveText('Projects');
     expect(errors).toEqual([]);
@@ -349,7 +352,7 @@ test.describe('entry', () => {
     await expect(list).toHaveCount(0);
     await activate(page.locator('.reader-close'));
     await expect(page.locator('#reader')).toBeHidden(LONG);
-    await activate(page.getByRole('button', { name: 'Exit 3D' }));
+    await activate(page.getByRole('button', { name: '2D view' }));
     await expect(list.locator('h1')).toBeVisible(LONG);
     await expect(page).toHaveURL(destination);
     await expect(page).toHaveTitle(title);

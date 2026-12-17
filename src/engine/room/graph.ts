@@ -4,7 +4,7 @@ import { SKIP, num, B, V } from '../kit/index.ts';
 import { receiveWindowSun } from '../sunlight.ts';
 import type { Screens } from '../screens.ts';
 import type { Book } from '../types-f4d.d.ts';
-import { bakedMat, floorMat, flatMat, workLightMat, zMats, type Look } from './materials.ts';
+import { bakedMat, floorMat, flatMat, bandLightMat, workLightMat, zMats, type Look } from './materials.ts';
 import { buildLampGrid, lampsForMesh } from './lamps.ts';
 import { mountArm } from './inspection.ts';
 import { mountSensor } from './survey.ts';
@@ -35,6 +35,8 @@ export function dressModel(id: string, k: Look, model: THREE.Group, scene: THREE
     if (grp?.startsWith('floor')) { const m = floorMat(k, k.tex.bake(grp, 2), grp, meshLamps(o, true)); o.material = m; baked.push([o, m]); floors.push(o); }
     else if (grp) { const m = bakedMat(k, k.tex.bake(grp, 4), grp, 1, meshLamps(o, false)); o.material = m; baked.push([o, m]); }
     else if (id === 'projects' && o.material instanceof THREE.MeshStandardMaterial && /^EM_work\d+$/.test(o.material.name)) o.material = workLightMat(o, o.material, k.mirror);
+    else if (id === 'projects' && o.material instanceof THREE.MeshStandardMaterial && /^EM_(?:stair|step|cool|ice|mark\d*)$/.test(o.material.name)
+      && !o.material.emissiveMap && !o.material.transparent && o.material.color.getHex() === 0) o.material = bandLightMat(o, o.material, k.mirror);
     else if (em === 'static') o.material = k.strip;
     else if (em) {
       const { color: c, strength } = info.em[em], s = Math.min(strength, info.em_range || 8);

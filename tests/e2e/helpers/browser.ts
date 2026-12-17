@@ -5,6 +5,11 @@ const software = process.env.SOFT === '1';
 
 export const ENTRY = ['index', 'plain'];
 
+export async function graphicsFallback(page: Page) {
+  await expect(page.locator('#leave')).toBeHidden();
+  await page.locator('#scene').dispatchEvent('webglcontextlost');
+}
+
 export const GPU_ARGS = software
   ? ['--disable-gpu-compositing', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
   : process.env.VULKAN === '1'

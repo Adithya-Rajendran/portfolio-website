@@ -1,6 +1,6 @@
 // The room's materials: the shared uniforms and GLSL pieces, and one builder for each kind of surface.
 import * as THREE from 'three';
-import { SKIP, num, V, B, VERT, DIST, DSCALE, GLOW, uMirror } from '../kit/index.ts';
+import { SKIP, num, V, B, VERT, DIST, DSCALE, GLOW, uMirror, uPx } from '../kit/index.ts';
 import { tanHalf } from '../kit/view.ts';
 import { probePars, chartPars, chartParsLive, chartReflection, liveSpecPars } from '../reflections.ts';
 import { windowShadow } from '../sunlight.ts';
@@ -8,6 +8,7 @@ import type { Mirror } from '../mirror.ts';
 import type { RoomTextures, TexUniform } from './textures.ts';
 import type { Lamp, SceneInfo } from './info.ts';
 import { lampData, type LampGrid } from './lamps.ts';
+import { bandVertex, measureBands } from './bands.ts';
 import { pointPair } from './pointPair.ts';
 
 const CH_GAIN = num('chandgain', 1);
@@ -111,20 +112,34 @@ export function flatMat(color: THREE.Color) {
   });
 }
 
-export function workLightMat(mesh: THREE.Mesh, source: THREE.MeshStandardMaterial, mirror: Mirror) {
-  const box = new THREE.Box3().setFromObject(mesh), half = box.getSize(V()).multiplyScalar(.5);
-  if (half.x <= Math.max(half.y, half.z) * 8) return source;
+function stripLight(source: THREE.MeshStandardMaterial, mirror: Mirror, vertexShader: string, uniforms: Uniforms, side = source.side) {
   const radiance = V().setFromColor(source.emissive).multiplyScalar(source.emissiveIntensity);
   if (mirror.rt.texture.type === THREE.UnsignedByteType) radiance.clampScalar(0, 1);
   return new THREE.ShaderMaterial({
-    name: source.name, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { uSize: { value: mirror.size }, uCenter: { value: box.getCenter(V()) }, uHalf: { value: half }, uLight: { value: radiance },
-      uFilter: { get value() { return uMirror.value > .5 && !mirror.rt.samples; } } },
-    vertexShader: `uniform vec3 uCenter, uHalf; uniform vec2 uSize; uniform bool uFilter; varying vec3 vStrip;
+    name: source.name, side, toneMapped: false,
+    uniforms: { uMirror, uLight: { value: radiance }, ...uniforms },
+    vertexShader,
+    fragmentShader: `uniform vec3 uLight; uniform float uMirror; varying vec2 vStrip; varying vec3 vW;
+      void main(){
+        float coverage = clamp(vStrip.y + .5 - abs(vStrip.x), 0., min(1., 2.*vStrip.y));
+        gl_FragColor = vec4(uLight*coverage, 1.0); ${DIST}
+      }`,
+  });
+}
+
+export function bandLightMat(mesh: THREE.Mesh, source: THREE.MeshStandardMaterial, mirror: Mirror) {
+  measureBands(mesh);
+  return stripLight(source, mirror, bandVertex, { uPx });
+}
+
+export function workLightMat(mesh: THREE.Mesh, source: THREE.MeshStandardMaterial, mirror: Mirror) {
+  const box = new THREE.Box3().setFromObject(mesh), half = box.getSize(V()).multiplyScalar(.5);
+  if (half.x <= Math.max(half.y, half.z) * 8) return source;
+  return stripLight(source, mirror, `uniform vec3 uCenter, uHalf; uniform vec2 uSize; uniform bool uFilter; varying vec2 vStrip; varying vec3 vW;
       vec2 delta(vec4 d, vec4 p){ return .5*uSize*(d.xy - p.xy*d.w/p.w)/p.w; }
       void main(){
         vec4 w = modelMatrix*vec4(position, 1.0); mat4 vp = projectionMatrix*viewMatrix;
-        vec4 clip = vp*w; gl_Position = clip; vStrip = vec3(0., .5, 1.);
+        vec4 clip = vp*w; gl_Position = clip; vW = w.xyz; vStrip = vec2(0., .5);
         if (!uFilter || clip.w < .1) return;
         vec4 mid = vp*vec4(w.x, uCenter.yz, 1.);
         if (mid.w < .1) return;
@@ -136,14 +151,11 @@ export function workLightMat(mesh: THREE.Mesh, source: THREE.MeshStandardMateria
         float pad = .5*d/max(radius, 1e-5);
         gl_Position.xy += n*2.*pad*clip.w/uSize;
         gl_Position.z -= .5*abs(projectionMatrix[3][2])/max(.001, uSize.y*projectionMatrix[1][1]);
-        vStrip = vec3(d + pad, radius, distance(w.xyz, cameraPosition)*${DSCALE.toFixed(2)});
-      }`,
-    fragmentShader: `uniform vec3 uLight; varying vec3 vStrip;
-      void main(){
-        float coverage = clamp(vStrip.y + .5 - abs(vStrip.x), 0., min(1., 2.*vStrip.y));
-        gl_FragColor = vec4(uLight*coverage, vStrip.z);
-      }`,
-  });
+        vStrip = vec2(d + pad, radius);
+      }`, {
+    uSize: { value: mirror.size }, uCenter: { value: box.getCenter(V()) }, uHalf: { value: half },
+    uFilter: { get value() { return uMirror.value > .5 && !mirror.rt.samples; } },
+  }, THREE.DoubleSide);
 }
 
 export function bakedMat(k: Look, map: TexUniform, grp: string | null, gain = 1, lamps = k.LAMPS): THREE.ShaderMaterial {
@@ -190,15 +202,16 @@ export function liveMat(k: Look, map: TexUniform, grp: string | null, gain: numb
         vec3 R = reflect(-V, N);
         const float ENV = ${num('env', 1).toFixed(3)};
         Env env = envSetup(vW, R);
-        vec3 spec = envLobe(env, vW, R, rough)*E*specOcc(fin.g, nv, rough)*ENV;
-        ${pairs ? 'vec3 baseLight, coatLight; pointPair(vW,N,V,F0,R,rough,coatR,coatW>.005,baseLight,coatLight); spec += baseLight*fin.b;' : lamps.length ? 'spec += lampLobe(vW, N, V, F0, rough)*fin.b;' : ''}
-        ${chart ? 'spec += chartLive(vW, N, V, E, rough);' : ''}
+        float filteredRough = sqrt(min(sunA, 1.)), coatFiltered = sqrt(min(sunCoatA, 1.));
+        vec3 spec = envLobe(env, vW, R, filteredRough)*E*specOcc(fin.g, nv, rough)*ENV;
+        ${pairs ? 'vec3 baseLight, coatLight; pointPair(vW,N,V,F0,R,filteredRough,coatFiltered,coatW>.005,baseLight,coatLight); spec += baseLight*fin.b;' : lamps.length ? 'spec += lampLobe(vW, N, V, F0, filteredRough)*fin.b;' : ''}
+        ${chart ? 'spec += chartLive(vW, N, V, E, filteredRough);' : ''}
         ${LIT.has(grp) ? `float ndl = dot(N, uSunDir), open = windowVisibility(vW, N, ndl);
         if (open > 0.) { ${k.sunColor(grp)} c += a.rgb*a.rgb*keep*uSunE*(ndl*open);
           spec += ggx(N, V, uSunDir, F0, max(sunA, .002))*uSunE*(3.14159265*open); }` : 'float open = 0.;'}
         if (coatW > .005) {
-          spec = spec*(1. - Ec) + envLobe(env, vW, R, coatR)*Ec*specOcc(fin.g, nv, coatR)*ENV;
-          ${pairs ? 'spec += coatLight*(coatW*fin.b);' : lamps.length ? 'spec += lampLobe(vW, N, V, vec3(.04), coatR)*(coatW*fin.b);' : ''}
+          spec = spec*(1. - Ec) + envLobe(env, vW, R, coatFiltered)*Ec*specOcc(fin.g, nv, coatR)*ENV;
+          ${pairs ? 'spec += coatLight*(coatW*fin.b);' : lamps.length ? 'spec += lampLobe(vW, N, V, vec3(.04), coatFiltered)*(coatW*fin.b);' : ''}
           ${LIT.has(grp) ? 'if (open > 0.) spec += ggx(N, V, uSunDir, vec3(.04), max(sunCoatA, .002))*uSunE*(3.14159265*open*coatW);' : ''}
         }
         gl_FragColor = vec4((c + spec*uSpecGain)*uGain, 1.0);
@@ -230,7 +243,7 @@ export function floorMat(k: Look, map: TexUniform, grp: string | null, lamps = k
         float travel = clamp(1.0 - df/max(dobj, df), 0.0, 1.0);
         float rv = 2.0*uAlpha*travel*uPxR;
         vec3 R;
-        if (rv < 0.75) R = textureLod(tRefl, uv, uMinLod).rgb;
+        if (rv <= 0.5) R = textureLod(tRefl, uv, uMinLod).rgb;
         else {
           float lod = max(log2(max(rv*0.25, 1.0)), uMinLod); R = vec3(0.0);
           for (int i = -4; i <= 4; i++) { float t = float(i)*0.25; R += textureLod(tRefl, uv + vec2(0.0, t*rv/uSize.y), lod).rgb*exp(-2.5*t*t); }
@@ -238,6 +251,7 @@ export function floorMat(k: Look, map: TexUniform, grp: string | null, lamps = k
           vec2 o1 = vec2(0.0, 2.0*rv/uSize.y), o2 = vec2(0.0, 5.0*rv/uSize.y);
           R += (textureLod(tRefl, uv + o1, lod + 2.0).rgb + textureLod(tRefl, uv - o1, lod + 2.0).rgb)*0.022
              + (textureLod(tRefl, uv + o2, lod + 3.0).rgb + textureLod(tRefl, uv - o2, lod + 3.0).rgb)*0.013;
+          if (rv < 1.5) R = mix(textureLod(tRefl, uv, uMinLod).rgb, R, smoothstep(0.5, 1.5, rv));
         }
         float F = uF0 + (1.0 - uF0)*pow(1.0 - cosT, 5.0);
         gl_FragColor = vec4(diffuse*(1.0 - F)*(1.0 - 0.5*joint) + R*F*uFloorRefl*(1.0 - 0.9*joint), 1.0);

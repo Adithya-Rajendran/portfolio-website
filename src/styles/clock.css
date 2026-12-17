@@ -4,7 +4,7 @@
   -webkit-tap-highlight-color: transparent; color: #211105; background: #ffc18c; font-size: .92rem; font-weight: 650; margin-right: auto;
 }
 #angles > button:is(.try-clock, .try-study):is(:hover, :active) { color: #211105; background: #ffdec1; }
-body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #leave, #lock, #cue, .picks, .arrival-caption) { visibility: hidden; }
+body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #lock, #cue, .picks, .arrival-caption) { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   body:has(#clock-test[open], #experiment[open]):has(#loader.done) > #transit {
     transition: opacity .08s ease-out, visibility 0s .08s;
