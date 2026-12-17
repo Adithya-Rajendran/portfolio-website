@@ -4,17 +4,18 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOM_PATH, roomURL } from '../docker/roompath.mjs';
 import { streamAbort } from '../docker/reqfail.mjs';
+import { rooms } from './paths.mjs';
 import { encode, fps, inspectFrame, inspectWalkthrough } from './media.mjs';
 
 export async function walkthrough(browser, origin, out) {
   const width = 1440, height = 810;
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
-  const frames = [], steps = [], errors = [];
+  const frames = [], steps = [], chapters = [], errors = [];
   let start = 0, last = 0, longest = 0, received = 0;
   const onFrame = ({ data, timestamp }) => {
     const now = timestamp / 1000;
     if (!start) start = last = now;
-    if (!Number.isFinite(now) || now < last || now - start > 120) return;
+    if (!Number.isFinite(now) || now < last || now - start > 240) return;
     longest = Math.max(longest, now - last);
     last = now;
     received++;
@@ -29,7 +30,8 @@ export async function walkthrough(browser, origin, out) {
   await page.addInitScript(() => localStorage.setItem('arcadia.quality', 'ultra'));
   page.setDefaultTimeout(45_000);
   const pause = (ms) => page.waitForTimeout(ms);
-  const mark = async (name, delay) => {
+  const mark = async (name, delay, chapter) => {
+    if (chapter) chapters.push({ name: chapter, frame: chapters.length ? frames.length : 0 });
     await pause(delay);
     const frame = frames.length - 1;
     assert(frame > (steps.at(-1)?.frame ?? 0), 'No new frames for ' + name);
@@ -49,6 +51,14 @@ export async function walkthrough(browser, origin, out) {
     return station?.room.get().id === room && station.wideAtRest.get() &&
       station.debug.ready() === 1 && document.querySelector('#loader.done');
   }, key);
+  const directory = page.locator('#directory');
+  const visit = async (key) => {
+    if (!await directory.isVisible()) await activate(page.locator('.room-toggle'));
+    await activate(directory.locator('a[data-room="' + key + '"]'));
+    await wide(key);
+    await page.waitForFunction(() => window.__station.debug.room.scene.userData.stream.settled());
+    await mark(key, 1080, rooms[key].name);
+  };
   const inspect = async (label) => {
     await activate(page.locator('.picks [data-pin="name"] .point-name').filter({ hasText: label }).first());
     await page.waitForFunction(() => window.__station.focused.get() && !window.__station.gliding.get());
@@ -65,13 +75,13 @@ export async function walkthrough(browser, origin, out) {
       duration: 460, cursor: 'pointer',
       style: { point: 'width: 19px; height: 19px; border: 2px solid #cbf8ff; border-radius: 50%; background: #64eaff40; box-shadow: 0 0 5px #002a40, 0 0 12px #39d8ff' },
     });
-    await mark('atrium', 900);
+    await mark('atrium', 900, rooms.lobby.name);
     await inspect('Station design');
     await mark('station-design', 1350);
     await activate(page.locator('.station-stops a').filter({ hasText: 'Writing' }));
     await wide('writing');
     await page.waitForFunction(() => window.__station.debug.room.scene.userData.stream.settled());
-    await mark('library', 1200);
+    await mark('library', 1200, rooms.writing.name);
     await inspect('All notes');
     await mark('catalogue', 1040);
     const panel = page.locator('#inspectbar');
@@ -88,7 +98,7 @@ export async function walkthrough(browser, origin, out) {
     await activate(note);
     await mark('delivery', 1350);
     await page.waitForFunction(() => document.querySelector('.delivery')?.textContent === 'Note delivered');
-    await mark('book', 1150);
+    await mark('book', 1150, 'Book and reader');
     const point = await page.evaluate(() => {
       const { room, camera } = window.__station.debug;
       const book = room.terminal.enterTarget();
@@ -109,19 +119,53 @@ export async function walkthrough(browser, origin, out) {
     await page.waitForFunction(() => window.__station.focused.get()?.list && !window.__station.gliding.get());
     await activate(panel.locator('#back'));
     await wide('writing');
-    await activate(page.locator('.open-points'));
-    await activate(page.locator('#directory').getByRole('button', { name: 'All rooms' }));
-    await mark('directory', 950);
+    await activate(page.locator('.room-toggle'));
+    await page.locator('#directory [role="tab"][aria-selected="true"]').filter({ hasText: 'All rooms' }).waitFor();
+    await mark('directory', 950, 'Room directory');
+    await activate(directory.getByRole('tab', { name: 'This room' }));
+    await mark('shortcuts', 900);
+    await activate(directory.getByRole('tab', { name: 'Settings' }));
+    await mark('settings', 950);
     await page.mouse.click(10, height / 2);
-    await page.locator('#directory').waitFor({ state: 'hidden' });
-    await mark('return', 900);
+    await directory.waitFor({ state: 'hidden' });
+    await mark('return', 700);
+
+    await visit('projects');
+    await inspect('Detection');
+    await mark('model', 900);
+    await activate(page.getByRole('button', { name: 'Flip the result' }));
+    const test = page.locator('#experiment[open]');
+    await test.waitFor();
+    await mark('detector', 1450, 'Detection experiment');
+    const multi = test.getByRole('button', { name: 'Multi-label' });
+    await activate(multi);
+    assert.equal(await multi.getAttribute('aria-pressed'), 'true');
+    await mark('result', 1300);
+    await activate(test.getByRole('button', { name: 'Project room' }));
+    await wide('projects');
+
+    await visit('about');
+    await inspect('My story');
+    await mark('journal', 1200);
+    await visit('experience');
+    await inspect('Canonical');
+    await mark('map', 1000);
+    const name = await panel.locator('#named').textContent();
+    await activate(panel.locator('#next'));
+    await page.waitForFunction((before) => document.getElementById('named')?.textContent !== before &&
+      window.__lobby.turn.settled() && !window.__station.gliding.get(), name);
+    await mark('milestone', 1200);
+    await visit('comms');
+    await inspect('Get in touch');
+    await page.locator('.comms-ink .holo-close').waitFor();
+    await mark('contact', 2000);
     await page.screencast.stop();
     await page.screencast.hideActions();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   const file = 'Arcadia-holograms.mp4';
   const movie = join(out, file);
-  await encode(movie, frames);
+  await encode(movie, frames, chapters);
   const stats = inspectWalkthrough(movie, frames.length, steps);
-  return { file, width, height, fps, frames: frames.length, received, longest, steps, ...stats };
+  return { file, width, height, fps, frames: frames.length, received, longest, chapters, steps, ...stats };
 }

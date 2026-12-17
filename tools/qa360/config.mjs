@@ -9,17 +9,32 @@ export const root = realpathSync(resolve(import.meta.dirname, '../..'));
 export const site = join(root, 'dist');
 const output = join(root, '.qa360');
 
+const screens = [
+  { id: 'desk', title: 'Desktop', width: 1440, height: 810 },
+  { id: 'cell', title: 'Phone', width: 390, height: 844, touch: true },
+  { id: 'mini', title: 'Landscape', width: 568, height: 320, touch: true },
+  { id: 'small', title: 'Small phone', width: 320, height: 568, touch: true },
+  { id: 'tablet', title: 'Tablet', width: 768, height: 1024, touch: true },
+  { id: 'laptop', title: 'Small laptop', width: 1024, height: 625 },
+  { id: 'landscape', title: 'Landscape phone', width: 844, height: 390, touch: true },
+  { id: 'wide', title: 'Wide desktop', width: 2160, height: 900 },
+];
+
 export const usage = `Build the site with pnpm build. Install Playwright Chromium.
 Run pnpm qa:360 [--quick] [--room writing] [--out directory]
 Run pnpm qa:360 --holograms [--out directory]
+Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
 
   --quick    Render stills and panoramas without FFmpeg.
   --room     Choose a room. Repeat for more rooms. Omit for all six.
              ${Object.keys(rooms).join(', ')}
   --out      Create a new review under this folder outside the checkout.
              The default is the ignored .qa360 folder.
-  --holograms  Record the Atrium, Library and room controls in one MP4.
-  --help     Print this guide.
+  --holograms  Record an interactive visit to all six rooms in one MP4.
+  --interface  Check desktop, phone and landscape controls. Save an offline gallery.
+  --all-sizes  Include all eight viewport sizes in the interface review.
+  --compare    Include matching views from an earlier interface gallery.
+  --help       Print this guide.
 
 Recordings require FFmpeg with libx264. Each room gets a 24-second turn
 and a 20-second orbit at 1080p and 30 fps. Open index.html offline.
@@ -30,12 +45,21 @@ export function options(args) {
     room: { type: 'string', multiple: true },
     quick: { type: 'boolean', default: false },
     holograms: { type: 'boolean', default: false },
+    interface: { type: 'boolean', default: false },
+    'all-sizes': { type: 'boolean', default: false },
+    compare: { type: 'string' },
     out: { type: 'string', default: output },
     help: { type: 'boolean', short: 'h' },
   } });
+  assert(values.compare === undefined || values.interface && values.compare, 'Use --compare with --interface and a gallery folder');
+  assert(!values['all-sizes'] || values.interface, 'Use --all-sizes with --interface');
+  if (values.interface) {
+    assert(!values.quick && !values.room && !values.holograms, 'Use --interface without --quick, --room or --holograms');
+    return { ...values, keys: Object.keys(rooms), profiles: values['all-sizes'] ? screens : screens.slice(0, 3) };
+  }
   if (values.holograms) {
     assert(!values.quick && !values.room, 'Use --holograms without --quick or --room');
-    return { ...values, keys: ['lobby', 'writing'] };
+    return { ...values, keys: Object.keys(rooms) };
   }
   const keys = [...new Set(values.room ?? Object.keys(rooms))];
   for (const key of keys) assert(Object.hasOwn(rooms, key), 'Unknown room ' + key);
@@ -61,11 +85,11 @@ export function destination(input) {
   return path;
 }
 
-export function prepare(input) {
+export function prepare(input, folders = ['panoramas', 'frames', 'tours', 'orbits']) {
   const dir = destination(input);
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
   const out = mkdtempSync(join(destination(dir), stamp + '-'));
-  for (const name of ['panoramas', 'frames', 'tours', 'orbits']) mkdirSync(join(out, name));
+  for (const name of folders) mkdirSync(join(out, name));
   return out;
 }

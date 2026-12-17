@@ -23,6 +23,27 @@ tools/ci/run.sh pictures
 tools/ci/run.sh pictures --against origin/prog/ws-infra
 ```
 
+## Local review of the site
+
+The commands use the output of `pnpm build`, the packed rooms and Chromium for Playwright.
+
+| Command | Result |
+|---|---|
+| `pnpm qa:360 --quick` | Images of each room and a full turn from one position. |
+| `pnpm qa:360` | The images and two camera paths in each room. |
+| `pnpm qa:360 --holograms` | One `MP4` of all six rooms with the room controls, a project test and the reader. |
+| `pnpm qa:360 --interface` | Checks and images of the controls at three window sizes. |
+| `pnpm qa:360 --interface --all-sizes` | The same checks at eight window sizes from `320 × 568` to `2160 × 900`. |
+| `pnpm qa:360 --interface --compare <directory>` | The same views with a control to compare them with the images in `<directory>`. |
+
+The default output is a new directory in `.qa360/`.
+
+The file `index.html` of `--interface` shows the images without a server.
+
+The file `results.json` gives the checks and the hashes of the images.
+
+The commands for `MP4` files use `FFmpeg` with `libx264`.
+
 ## Environment variables
 
 | Variable | Use |

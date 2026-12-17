@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Offline interface comparisons and viewport navigation. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arcadia · Interface review</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script defer src="views.js"></script>
+  <script defer src="gallery.js"></script>
+</head>
+<body>
+  <header>
+    <h1>
+      <svg viewBox="-20 -20 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <circle r="16" stroke-dasharray="1 3"/><ellipse rx="11" ry="18" transform="rotate(34)"/>
+        <ellipse rx="11" ry="18" transform="rotate(-34)" stroke="#ffb67e"/><circle r="3" fill="currentColor"/>
+      </svg>
+      Arcadia <span>Interface review</span>
+    </h1>
+    <div role="group" aria-label="Viewport" id="profiles"></div>
+  </header>
+  <nav id="views" aria-label="Views"></nav>
+  <main>
+    <div id="toolbar">
+      <div class="step">
+        <button type="button" id="prev" aria-label="Previous view" title="Previous view (←)">←</button>
+        <h2 id="title"></h2>
+        <select id="choose" aria-label="View"></select>
+        <button type="button" id="next" aria-label="Next view" title="Next view (→)">→</button>
+      </div>
+      <div role="group" aria-label="Comparison" id="modes">
+        <button type="button" data-mode="old">Before</button>
+        <button type="button" data-mode="split">Compare</button>
+        <button type="button" data-mode="new">After</button>
+      </div>
+    </div>
+    <div id="tray">
+      <div id="frame">
+        <img id="after" alt="">
+        <img id="before" alt="" hidden>
+        <div id="divider" hidden></div>
+        <input type="range" id="split" min="0" max="100" value="50" aria-label="Amount of previous design" hidden>
+      </div>
+    </div>
+    <footer>
+      <span id="count"></span>
+      <span id="status" role="status"></span>
+      <a id="open" target="_blank" rel="noreferrer">Full size ↗</a>
+    </footer>
+  </main>
+</body>
+</html>

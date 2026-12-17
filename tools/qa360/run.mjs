@@ -12,11 +12,11 @@ import { panorama } from './panorama.mjs';
 import { clearance, rooms } from './paths.mjs';
 import { verifyViewer } from './preview.mjs';
 
-async function review({ keys, quick, holograms, out: parent }) {
+async function review({ keys, quick, holograms, interface: ui, profiles, compare, out: parent }) {
   assert(existsSync(join(site, 'index.html')), 'Build the site with pnpm build first');
   for (const key of keys) assert(existsSync(join(site, 'assets', key, 'scene.json')), 'Missing built assets for ' + key);
-  if (!quick) checkEncoder();
-  const out = prepare(parent);
+  if (!quick && !ui) checkEncoder();
+  const out = prepare(parent, ui ? ['screens'] : undefined);
   const width = quick ? 960 : 1920, height = quick ? 540 : 1080;
   const size = quick ? 720 : 1800, overscan = size * 1.2;
   const results = { quick, width, height, fps: quick ? null : fps, rooms: [], failures: [] };
@@ -31,6 +31,12 @@ async function review({ keys, quick, holograms, out: parent }) {
     const address = server.address();
     const origin = `http://${address.address}:${address.port}`;
     browser = await chromium.launch({ headless: true, args: GPU_ARGS });
+    if (ui) {
+      const { reviewInterface } = await import('./interface.mjs');
+      await reviewInterface(browser, origin, out, { profiles, compare });
+      console.log('Review', join(out, 'index.html'));
+      return;
+    }
     if (holograms) {
       const { walkthrough } = await import('./walkthrough.mjs');
       const video = await walkthrough(browser, origin, out);

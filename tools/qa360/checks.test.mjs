@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { Triangle, Vector3 } from 'three';
 import { destination, options, root } from './config.mjs';
-import { inspectFrame, motion } from './media.mjs';
+import { chapterTable, inspectFrame, motion, verifyChapters } from './media.mjs';
 import { seams } from './panorama.mjs';
 import { distanceToFace, orbit, rooms, turn } from './paths.mjs';
 
@@ -17,9 +17,30 @@ test('room selection defaults to the station and preserves the requested order',
   assert.deepEqual(subset.keys, ['writing', 'lobby']);
   for (const bad of ['unknown', '__proto__', '../', 'constructor']) assert.throws(() => options(['--room', bad]));
   assert.throws(() => options(['--rom', 'about']));
-  assert.deepEqual(options(['--holograms']).keys, ['lobby', 'writing']);
+  assert.deepEqual(options(['--holograms']).keys, Object.keys(rooms));
   assert.throws(() => options(['--holograms', '--quick']));
   assert.throws(() => options(['--holograms', '--room', 'lobby']));
+});
+
+test('the interface review accepts only matching capture options', () => {
+  assert.deepEqual(options(['--interface']).keys, Object.keys(rooms));
+  assert.equal(options(['--interface', '--compare', 'previous']).compare, 'previous');
+  assert.throws(() => options(['--compare', 'previous']));
+  for (const mode of [['--holograms'], ['--quick'], ['--room', 'writing']]) {
+    assert.throws(() => options(['--interface', ...mode]));
+  }
+});
+
+test('the extended interface set keeps the default screen sizes and adds distinct viewports', () => {
+  const { profiles } = options(['--interface']);
+  const complete = options(['--interface', '--all-sizes', '--compare', 'earlier']).profiles;
+  assert.equal(profiles.length, 3);
+  assert.deepEqual(complete.slice(0, 3), profiles);
+  assert.equal(complete.length, 8);
+  assert.equal(new Set(complete.map(p => p.id)).size, complete.length);
+  assert.equal(new Set(complete.map(p => [p.width, p.height].join('x'))).size, complete.length);
+  assert.throws(() => options(['--all-sizes']));
+  assert.throws(() => options(['--holograms', '--all-sizes']));
 });
 
 test('the ignored capture directory is the only valid destination inside the checkout', () => {
@@ -69,6 +90,25 @@ test('cube joins match in either orientation and flag a damaged side', () => {
   assert.deepEqual(seams(cube), Array(12).fill(0));
   cube[4][1] = Array(8).fill(255);
   assert.deepEqual(seams(cube).filter((n) => n > 40).length, 1);
+});
+
+test('chapter metadata covers the film without gaps or empty chapters', () => {
+  const start = { name: 'Entry', frame: 0 };
+  const later = { name: 'Room #2', frame: 60 };
+  const table = chapterTable([start, later], 160);
+  assert.match(table, /START=0\nEND=60\ntitle=Entry\n/);
+  assert.ok(table.endsWith('START=60\nEND=160\ntitle=Room \\#2\n'));
+  for (const bad of [[], [later], [start, start], [start, later, start]]) assert.throws(() => chapterTable(bad, 160));
+  assert.throws(() => chapterTable([start, later], 60));
+});
+
+test('the player index retains the chapter names and boundaries in the encoded timebase', () => {
+  const stops = [{ name: 'Entry', frame: 0 }, { name: 'Room #2', frame: 60 }];
+  const table = chapterTable(stops, 120).replaceAll('1/30', '1/15360').replaceAll('=60', '=30720').replace('=120', '=61440');
+  verifyChapters(table, stops, 120);
+  for (const bad of [table.replace('Entry', 'Other'), table.replace('30720', '30000'), table.slice(0, table.lastIndexOf('[CHAPTER]'))]) {
+    assert.throws(() => verifyChapters(bad, stops, 120));
+  }
 });
 
 test('frame validation rejects truncated and stationary clips', () => {
