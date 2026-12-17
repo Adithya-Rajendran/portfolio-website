@@ -19,7 +19,7 @@ const FILTER = `
   vec3 prior(ivec2 q, ivec2 edge) {
     return sqrt(texelFetch(tLast, clamp(q, ivec2(0), edge), 0).rgb);
   }
-  vec3 history(vec2 uv) {
+  vec3 history(vec2 uv, float motion) {
     vec2 pos = uv/uPixel - .5, f = fract(pos);
     ivec2 p = ivec2(floor(pos)), edge = textureSize(tLast, 0) - 1;
     vec3 c00 = prior(p, edge), c10 = prior(p + ivec2(1, 0), edge);
@@ -33,7 +33,7 @@ const FILTER = `
       vec3 east = sqrt(texture2D(tLast, vec2(q.x + 2.*uPixel.x, uv.y)).rgb);
       vec3 north = sqrt(texture2D(tLast, vec2(uv.x, q.y - uPixel.y)).rgb);
       vec3 south = sqrt(texture2D(tLast, vec2(uv.x, q.y + 2.*uPixel.y)).rgb);
-      vec2 k = .41*f*(1. - f);
+      vec2 k = (.41 + .22*motion)*f*(1. - f);
       c += k.x*mix(2.*left - right - west, 2.*right - left - east, f.x)
          + k.y*mix(2.*top - bottom - north, 2.*bottom - top - south, f.y);
       c = clamp(c, min(min(c00,c10),min(c01,c11)), max(max(c00,c10),max(c01,c11)));
@@ -50,8 +50,9 @@ const FILTER = `
     vec4 p = uPrevious * vec4(vec3(vUv, texture2D(tDepth, vUv).r)*2. - 1., 1.);
     vec2 uv = .5 + .5*p.xy/max(p.w, .00001);
     float v = length((vUv - uv)/uPixel);
+    float motion = smoothstep(.29, 3.75, v);
     bool tracked = uBlend > 0. && p.w > 0. && all(lessThanEqual(abs(uv - .5), vec2(.5)));
-    vec3 old = tracked ? history(uv) : center;
+    vec3 old = tracked ? history(uv, motion) : center;
     vec3 last = clamp(old, lo - .006, hi + .006);
     float edge = smoothstep(.03, .4, max(width.x, max(width.y, width.z)));
     if (!uMultisampled) {
@@ -62,7 +63,8 @@ const FILTER = `
     }
     float reject = smoothstep(.09, .25, length(old - last));
     float amount = uBlend * mix(.67, .91, edge) * (1. - reject);
-    amount *= 1. - .46 * smoothstep(.29, 3.75, v);
+    amount *= 1. - (uMultisampled ? .33 : .40) * motion;
+    amount *= 1. - .10 * (1. - smoothstep(0., .015, v));
     amount *= 1. - smoothstep(10., 32., v);
     if (!tracked) amount = 0.;
     vec3 fused = clamp(mix(center, last, amount), 0., .9955);

@@ -23,7 +23,7 @@ const screens = [
 export const usage = `Build the site with pnpm build. Install Playwright Chromium.
 Run pnpm qa:360 [--quick] [--room writing] [--out directory]
 Run pnpm qa:360 --motion [--room projects] [--out directory]
-Run pnpm qa:360 --stability [--compare previous] [--room projects] [--out directory]
+Run pnpm qa:360 --stability [--bearings] [--compare previous] [--room projects] [--out directory]
 Run pnpm qa:360 --holograms [--out directory]
 Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
 
@@ -34,6 +34,7 @@ Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
              The default is the ignored .qa360 folder.
   --motion   Record a pointer-driven camera sweep at half speed with graphics settings.
   --stability  Measure luminance variation across matching camera paths on both graphics tiers.
+  --bearings   Add slow and fast turns at eight angles to --stability.
   --holograms  Record an interactive visit to all six rooms in one MP4.
   --interface  Check desktop, phone and landscape controls. Save an offline gallery.
   --all-sizes  Include all eight viewport sizes in the interface review.
@@ -49,6 +50,7 @@ export function options(args) {
     room: { type: 'string', multiple: true },
     quick: { type: 'boolean', default: false },
     holograms: { type: 'boolean', default: false },
+    bearings: { type: 'boolean', default: false },
     stability: { type: 'boolean', default: false },
     motion: { type: 'boolean', default: false },
     interface: { type: 'boolean', default: false },
@@ -58,6 +60,7 @@ export function options(args) {
     help: { type: 'boolean', short: 'h' },
   } });
   assert(values.compare === undefined || (values.interface || values.stability) && values.compare, 'Use --compare with --interface or --stability and an earlier run');
+  assert(!values.bearings || values.stability, 'Use --bearings with --stability');
   assert(!values['all-sizes'] || values.interface, 'Use --all-sizes with --interface');
   assert([values.quick, values.interface, values.motion, values.stability, values.holograms].filter(Boolean).length <= 1, 'Choose one capture mode');
   if (values.interface) {

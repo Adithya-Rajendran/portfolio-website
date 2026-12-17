@@ -33,6 +33,7 @@ The commands use the output of `pnpm build`, the packed rooms and Chromium for P
 | `pnpm qa:360` | The images and two camera paths in each room. |
 | `pnpm qa:360 --motion` | One `MP4` of each room at half speed during a change of camera angle. |
 | `pnpm qa:360 --stability` | The change in light along the same camera path at two levels of quality in each room. |
+| `pnpm qa:360 --stability --bearings` | The same check with slow and fast turns at eight angles in each room. |
 | `pnpm qa:360 --stability --compare <directory>` | The change in % from `<directory>/stability.json` for each camera path. |
 | `pnpm qa:360 --holograms` | One `MP4` of all six rooms with the room controls, a project test and the reader. |
 | `pnpm qa:360 --interface` | Checks and images of the controls at three window sizes. |

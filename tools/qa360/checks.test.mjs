@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { measureSweep } from './stability.mjs';
+import { measureSweep, turnSummary } from './stability.mjs';
 import { Matrix4, Triangle, Vector3 } from 'three';
 import { destination, options, root } from './config.mjs';
 import { chapterTable, inspectFrame, motion, verifyChapters } from './media.mjs';
@@ -39,6 +39,19 @@ test('stability compares matching camera sweeps and distinguishes pulses from st
   assert(result.rms > 0);
   poses[0][12] += .1;
   assert.throws(() => measureSweep(pixels, path), /stationary/);
+});
+
+test('the two turn speeds compare the same eight cameras and combine their squared changes', () => {
+  assert.throws(() => options(['--bearings']), /--stability/);
+  assert.equal(options(['--stability', '--bearings']).bearings, true);
+  const steps = Array.from({ length: 8 }, (_, i) => ({ path: String(i), rms: i % 2 ? 4 : 3, mean: i + 10, spikePixels: i }));
+  const previous = turnSummary(steps);
+  assert.equal(previous.rms, 3.53553);
+  assert.equal(previous.mean, 13.5);
+  assert.equal(previous.spikePixels, 28);
+  assert.equal(turnSummary(steps.map((s) => ({ ...s, rms: s.rms / 2 })), previous).changePercent, -50);
+  assert.throws(() => turnSummary(steps.slice(1)));
+  assert.throws(() => turnSummary(steps.toReversed(), previous), /bearings/);
 });
 
 test('the interface review accepts only matching capture options', () => {

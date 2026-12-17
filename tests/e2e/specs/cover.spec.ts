@@ -362,11 +362,21 @@ test.describe('entry', () => {
     expect(errors).toEqual([]);
   });
 
-  test('an article stays readable even if the library stops listing it', async ({ page, siteData }) => {
+  test('an article stays readable even if the library stops listing it', async ({ page, siteData, profile }) => {
     const errors = attachErrorCollector(page);
     const post = siteData.posts[0];
+    const scene = '/assets/writing/' + (profile.phone ? 'mobile' : 'room') + '.glb.gz';
+    let missing = false;
+    const cancelled: string[] = [];
+    page.on('requestfailed', (request) => {
+      const url = new URL(request.url());
+      if (missing && url.origin === new URL(page.url()).origin && url.pathname === scene && request.failure()?.errorText === 'net::ERR_ABORTED') {
+        cancelled.push(request.url());
+      }
+    });
     await page.route('**/blog/index.json', async (route) => {
       const blog = await (await route.fetch()).json();
+      missing = true;
       await route.fulfill({ json: { ...blog, posts: blog.posts.filter((p: { slug: string }) => p.slug !== post.slug) } });
     });
     await page.goto(viewPath(post.url, { view: 'read' }));
@@ -374,8 +384,10 @@ test.describe('entry', () => {
     await expect(title).toBeVisible();
     await expect(title).toHaveText(post.title);
     const fetched = page.waitForResponse('**/blog/index.json', LONG);
+    const fallback = page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).searchParams.get('failed3d') === 'load', LONG);
     await page.locator('[data-enter]').click();
     expect((await fetched).ok()).toBe(true);
+    expect(new URL((await fallback).url()).pathname).toBe(post.url);
     await failed(page);
     const notice = await plainNotice(page);
     expect(notice).toMatchObject({ mode: '', shown: true, nav: true, loader: 'none' });
@@ -386,7 +398,9 @@ test.describe('entry', () => {
     expect(new URL(page.url()).pathname).toBe(post.url);
     await expect(page.locator('#stepin')).toHaveCount(0);
     await expect(page.locator('#loader')).toBeHidden();
-    expect(errors).toEqual([]);
+    expect(cancelled.length).toBeLessThanOrEqual(1);
+    expect(errors).toEqual(cancelled.map((url) => 'request failed: ' + url + ' net::ERR_ABORTED'));
+    for (const url of cancelled) expect((await page.request.get(url)).status()).toBe(200);
   });
 });
 

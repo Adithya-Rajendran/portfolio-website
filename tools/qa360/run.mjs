@@ -12,7 +12,7 @@ import { panorama } from './panorama.mjs';
 import { clearance, rooms } from './paths.mjs';
 import { verifyViewer } from './preview.mjs';
 
-async function review({ keys, quick, motion, stability, holograms, interface: ui, profiles, compare, out: parent }) {
+async function review({ keys, quick, motion, stability, bearings, holograms, interface: ui, profiles, compare, out: parent }) {
   assert(existsSync(join(site, 'index.html')), 'Build the site with pnpm build first');
   for (const key of keys) assert(existsSync(join(site, 'assets', key, 'scene.json')), 'Missing built assets for ' + key);
   if (!quick && !ui && !stability) checkEncoder();
@@ -39,7 +39,7 @@ async function review({ keys, quick, motion, stability, holograms, interface: ui
     }
     if (stability) {
       const { stability: measure } = await import('./stability.mjs');
-      await measure(browser, origin, out, keys, compare);
+      await measure(browser, origin, out, keys, compare, bearings);
       console.log('Lighting measurements', join(out, 'stability.json'));
       return;
     }
