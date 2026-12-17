@@ -90,7 +90,7 @@ export default defineConfig(({ mode }) => mode === 'pages' ? pages : mode === 'r
           { name: 'plain', test: /vite\/preload-helper\.js$|\/src\/(engine\/(context|dev)\.js|app\/(shell\/plain|routes\/history|reader\/port)\.ts|content\/(load|reader)\.js|(tap|content\/(locations|reading-place)|engine\/reader-frame|flight\/(transit|pictures))\.ts)$/ },
           { name: 'three', test: /\/node_modules\/(\.pnpm\/three@[^/]+\/node_modules\/)?three\/(build\/|examples\/jsm\/(loaders\/GLTFLoader|libs\/meshopt_decoder\.module|utils\/BufferGeometryUtils)\.js$)/ },
           { name: 'engine', test: /\/blender\/(inspection|surveyors)\.json$|\/src\/engine\/(?!(dev|context)\.js$|room\/(model|warm|skeleton|streaming)\.ts$|(frame-pacing|resolution|reader-frame|comms|drone|hologram|routemap)\.ts$)/ },
-          { name: 'page', test: /\/src\/app\/(state\/(content|page|station)\.ts|(ui\/(Button|ScenePicks)|components\/ScrollKeys)\.tsx)$/, includeDependenciesRecursively: true },
+          { name: 'page', test: /\/src\/app\/(state\/(content|page|station)\.ts|(ui\/(Button|ScenePicks)|components\/(Hologram|ScrollKeys))\.tsx)$/, includeDependenciesRecursively: true },
         ] } } } },
       plugins: [solid({ diagnostics: true }), publicPages(), notFoundStyles()],
       optimizeDeps: { exclude: ['@ui-sdk/core'] },

@@ -42,6 +42,6 @@ export function StationDirectory(): JSX.Element {
         <b>{roomCodes[id][0]}</b>{roomCodes[id][2]}<span aria-hidden="true">→</span>
       </a>
     </Show>}</For>
-    <Hologram edge="left" />
+    <Hologram edge="left" entries="a[href]" />
   </nav>;
 }

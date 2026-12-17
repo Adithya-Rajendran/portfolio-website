@@ -107,7 +107,7 @@ export function Bar(): JSX.Element {
       <Show when={state.room().id === 'experience' && selected()?.surface === 'projection'}><RouteCard /></Show>
       <Show when={projection()}><StationDirectory /></Show>
       <div id="inspectbar" ref={(el) => { root = el; }} hidden={!state.focused()} class={{ aside: !!state.focused()?.aside, hologram: !!panel(), catalogue: panel() === 'catalogue', 'station-panel': projection() }}>
-        <Show when={panel() === 'catalogue'}><Hologram edge="base" anchor={.34} /></Show>
+        <Show when={panel() === 'catalogue'}><Hologram edge="base" anchor={.34} entries="[data-option]" /></Show>
         <Show when={projection()}><Hologram edge="right" /><StationFacts /></Show>
         <span id="named" aria-live="polite" title={title()}>
           <Show when={title()}>

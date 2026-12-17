@@ -60,6 +60,34 @@ test('the bare lectern projects the catalogue and a background press returns to 
   expect(errors).toEqual([]);
 });
 
+test('the lectern hands keyboard focus to the catalogue and takes it back on Escape', async ({ page }) => {
+  const errors = attachErrorCollector(page);
+  await page.goto(viewPath('/blog/'));
+  await page.waitForFunction(() => window.__station?.wideAtRest.get() && document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
+  await setLabels(page, true);
+  const trigger = page.getByRole('button', { name: /All notes/ });
+  await trigger.press('Enter');
+  const options = page.getByRole('listbox', { name: 'Catalogue volumes' }).getByRole('option');
+  await expect(options.first()).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await expect(options.last()).toBeFocused();
+  await expect(options.last()).toBeInViewport({ ratio: .98 });
+  await page.keyboard.press('Home');
+  await expect(options.first()).toBeFocused();
+  expect(await page.evaluate(() => window.__station!.debug.held())).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#inspectbar')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.waitForFunction(() => window.__station?.wideAtRest.get());
+  await page.keyboard.press('Enter');
+  const close = page.getByRole('button', { name: 'Back to library' });
+  await expect(close).toBeVisible();
+  await close.press('Space');
+  await expect(page.locator('#inspectbar')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('field notes scroll without requesting a book until the visitor chooses one', async ({ page, profile, siteData }) => {
   const errors = attachErrorCollector(page);
   await page.goto(viewPath('/blog/'));
@@ -145,7 +173,8 @@ test('the station projection reaches Writing by keyboard and by touch on small s
     await page.locator('#directory').getByRole('link', { name: /Writing/ }).tap();
   } else {
     const links = modules.getByRole('link');
-    await links.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(links.first()).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(links.last()).toBeFocused();
     await page.keyboard.press('ArrowDown');

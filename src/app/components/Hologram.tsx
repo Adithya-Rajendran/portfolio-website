@@ -42,9 +42,43 @@ export function HologramClose(props: { id?: string; label: string; close: () => 
   </button>;
 }
 
-export function Hologram(props: { edge: 'base' | 'left' | 'right' | 'frame'; anchor?: number }): JSX.Element {
+export function Hologram(props: { edge: 'base' | 'left' | 'right' | 'frame'; anchor?: number; entries?: string }): JSX.Element {
   const { station } = useStation();
   let light!: HTMLDivElement;
+  onSettled(() => {
+    const selector = props.entries;
+    const pick = station.focused.get()?.pick;
+    if (!selector || !pick) return;
+    const panel = light.parentElement!;
+    const trigger = document.activeElement?.matches('.hero .cta') ? '.hero .cta' : '.picks [data-pick="' + CSS.escape(pick) + '"]';
+    let restore = false;
+    const enter = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (document.querySelector('dialog[open]') || station.focused.get()?.pick !== pick) return;
+      const close = target.classList.contains('holo-close');
+      restore = (event.key === 'Escape' && !!target.closest('.hologram')) || (close && (event.key === 'Enter' || event.key === ' '));
+      if (restore) return;
+      if (!target.matches(trigger) && target !== document.body && target.id !== 'scene' && !close) return;
+      const reverse = event.key === 'ArrowUp' || event.key === 'End';
+      if (!reverse && event.key !== 'ArrowDown' && event.key !== 'Home') return;
+      const visible = Array.from(panel.querySelectorAll<HTMLElement>(selector)).filter((item) => item.getClientRects().length);
+      const first = visible.at(reverse ? -1 : 0);
+      if (!first) return;
+      event.preventDefault();
+      event.stopPropagation();
+      first.focus();
+    };
+    document.addEventListener('keydown', enter, true);
+    return () => {
+      document.removeEventListener('keydown', enter, true);
+      if (restore) requestAnimationFrame(() => {
+        if (!station.focused.get() && document.activeElement === document.body) {
+          document.querySelector<HTMLElement>(trigger)?.focus({ preventScroll: true });
+        }
+      });
+    };
+  });
   onSettled(() => {
     if (light.dataset.edge !== 'base') return;
     const panel = light.parentElement!;

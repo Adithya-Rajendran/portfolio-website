@@ -48,10 +48,10 @@ export function ScrollKeys(props: { label: string; list: () => HTMLElement | nul
       e.preventDefault();
       shift(e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? list.clientHeight : 1));
     };
-    const follow = (event: FocusEvent) => {
+    const follow = () => {
       cancel();
-      const item = event.target;
-      if (!(item instanceof HTMLElement) || !item.hasAttribute('data-option')) return;
+      const item = document.activeElement;
+      if (!(item instanceof HTMLElement) || !list.contains(item) || !item.hasAttribute('data-option')) return;
       const bottom = item.offsetTop + item.offsetHeight;
       if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
       else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
@@ -60,7 +60,7 @@ export function ScrollKeys(props: { label: string; list: () => HTMLElement | nul
     const interrupt = (event: Event) => {
       if (event.target instanceof Node && !controls.contains(event.target)) cancel();
     };
-    const resize = new ResizeObserver(() => { cancel(); indicate(); });
+    const resize = new ResizeObserver(() => { follow(); indicate(); });
     resize.observe(list);
     for (const child of list.children) resize.observe(child);
     const ac = new AbortController();
