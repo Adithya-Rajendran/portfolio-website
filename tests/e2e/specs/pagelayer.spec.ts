@@ -2,6 +2,8 @@
 import { graphicsFallback, ENTRY, expectArrival, expectClearTargets, expectReadAction, pressMarker, viewPath } from '../helpers/browser.ts';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import type { Page } from '@playwright/test';
+import { live } from '../suite.mjs';
+import { beacon } from '../fixtures/events.ts';
 
 const SHELL = [...ENTRY, 'later', 'guidance', 'signals', 'streaming', 'frame-pacing', 'studies', 'design', 'figures', 'boot', 'engine', 'three', 'model', 'glb', 'main', 'content', 'station', 'page', 'live', 'web'];
 const CONTROLS = [
@@ -20,7 +22,7 @@ function scripts(page: Page) {
   const seen = new Set<string>();
   page.on('request', (r) => {
     const url = new URL(r.url());
-    if (r.resourceType() === 'script' && /^https?:$/.test(url.protocol)) seen.add(stem(url.pathname));
+    if (!beacon(url) && r.resourceType() === 'script' && /^https?:$/.test(url.protocol)) seen.add(stem(url.pathname));
   });
   return () => [...seen].sort();
 }
@@ -306,9 +308,23 @@ test.describe('page layer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('draws the demo behind ?ui=demo and sets the view that the visitor picks', async ({ page }) => {
+  test(live ? 'public pages disable the camera demo and tuning switches' : 'draws the demo behind ?ui=demo and sets the view that the visitor picks', async ({ page }) => {
     const errors = attachErrorCollector(page);
     const seen = scripts(page);
+    if (live) {
+      await page.goto('/?view=3d&ui=demo&lightcheck=1&shot=hero&rollat=20&bloom=0&tier=1&scale=1');
+      await ready(page);
+      await expect(page.locator('.uidemo')).toHaveCount(0);
+      expect(seen()).not.toContain('Demo');
+      expect(await page.evaluate(() => ({
+        room: window.__lobby.mode().room,
+        modules: typeof window.__modules,
+        lightFrame: typeof window.__lobby.lightFrame,
+        pinned: !!(window.__lobby.gov.tierPinned || window.__lobby.gov.scalePinned),
+      }))).toEqual({ room: 'lobby', modules: 'undefined', lightFrame: 'undefined', pinned: false });
+      expect(errors).toEqual([]);
+      return;
+    }
     await page.goto(viewPath('/?ui=demo'));
     await ready(page);
     const group = page.locator('#app .uidemo').getByRole('radiogroup', { name: 'Camera view' });

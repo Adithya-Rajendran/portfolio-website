@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const BIN = join(ROOT, 'node_modules/.bin');
+const modules = join(ROOT, 'node_modules');
 
 const isTest = (f) => /\.test\.tsx?$/.test(f);
 export const PROJECTS = [
@@ -51,7 +51,7 @@ export function parseTsc(text, status, owns = () => true, config = 'tsc', anyOwn
 function typeFindings() {
   const findings = [], errors = [];
   for (const p of PROJECTS) {
-    const r = spawnSync(join(BIN, 'tsc'), ['-p', p.config, '--pretty', 'false'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(process.execPath, [join(modules, 'typescript/bin/tsc'), '-p', p.config, '--pretty', 'false'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (r.error) throw r.error;
     const out = parseTsc(`${r.stdout}\n${r.stderr}`, r.status, p.owns, p.config);
     findings.push(...out.findings);
@@ -61,7 +61,7 @@ function typeFindings() {
 }
 
 function lintFindings() {
-  const r = spawnSync(join(BIN, 'oxlint'), ['--format', 'json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(process.execPath, [join(modules, 'oxlint/bin/oxlint'), '--format', 'json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.error) throw r.error;
   let report;
   try {

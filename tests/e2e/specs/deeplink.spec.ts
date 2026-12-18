@@ -1,5 +1,6 @@
 // The transition from an article in standard view to the same place in the Library.
 // @ts-nocheck
+import { consoleFailure } from '../fixtures/events.ts';
 import { viewPath } from '../helpers/browser.ts';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -17,7 +18,7 @@ test('an article in standard view keeps the reading position when entering the L
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...(W < 600 ? { hasTouch: true, isMobile: true } : {}) });
     const p = await ctx.newPage(), asked = [];
     p.on('request', (r) => { if (/article\.json$|\/app\/views-/.test(new URL(r.url()).pathname)) asked.push(new URL(r.url()).pathname); });
-    p.on('pageerror', (e) => fail(name, 'pageerror', e.message)); p.on('console', (m) => { if (m.type() === 'error') fail(name, 'console', m.text().slice(0, 200)); });
+    p.on('pageerror', (e) => fail(name, 'pageerror', e.message)); p.on('console', (m) => { if (consoleFailure(m)) fail(name, 'console', m.text().slice(0, 200)); });
     const t0 = Date.now(); await p.goto(viewPath(`${ORIGIN}/blog/${slug}/`, { pin: true, view: 'read' }), { waitUntil: 'domcontentloaded' });
     const first = await p.evaluate(() => ({ mode: document.documentElement.className, h1: document.querySelector('#page h1')?.getBoundingClientRect().top, shown: getComputedStyle(document.querySelector('#page')).display, article: document.querySelector('#page article')?.outerHTML }));
     console.log(name, 'at', Date.now() - t0, 'ms:', JSON.stringify({ ...first, article: first.article?.length })); if (first.mode !== 'browse' || first.shown !== 'block') fail(name, 'the article is not readable at once');

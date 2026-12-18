@@ -1,12 +1,12 @@
 // Browser checks of the projected catalogue marker, its hit targets and the drone's delivery time.
 // @ts-nocheck
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { markerCenter, pressMarker } from '../helpers/browser.ts';
 import { camStill, checklist, dstate, inRoom, open, poke, sleep, until } from '../helpers/kit.ts';
 
 const terminal = '.picks [data-pin="name"] [data-kind="terminal"]';
 const marker = (p) => p.evaluate((selector) => {
-  const THREE = window.__modules.THREE, l = window.__lobby, q = l.picks.find((x) => x.options), m = q.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+  const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = window.__lobby, q = l.picks.find((x) => x.options), m = q.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
   if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const { min, max } = m.geometry.boundingBox; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(m.matrixWorld).project(l.camera), x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const element = document.querySelector(selector);
@@ -83,7 +83,7 @@ test('the catalogue marker tracks the screen, accepts a press and retrieves the 
     const title = `#ways [data-option="${far}"]`;
     const timing = await p.locator(title).evaluateHandle((option, book) => {
       const time = { pressed: null, held: null };
-      const now = () => window.__modules.kit.uTime.value;
+      const now = () => (window.__modules?.kit.uTime ?? window.__qaClock()).value;
       const frame = () => {
         if (window.__lobby.held() === book) time.held = now();
         else requestAnimationFrame(frame);

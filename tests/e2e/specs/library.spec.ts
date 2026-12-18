@@ -1,15 +1,13 @@
 // Library catalogue, volume selection, reader, keyboard controls, Back, Forward and reduced motion.
 // @ts-nocheck
+import { attachErrorCollector } from '../fixtures/events.ts';
 import { viewPath } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
-import { ORIGIN, checklist, profileOf, sleep, streamAbort } from '../helpers/kit.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, profileOf, sleep } from '../helpers/kit.ts';
 
 async function open(ctx, path, P) {
   const p = await ctx.newPage(), errs = P.errs;
-  p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
-  p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
-  p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
-  p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()}: ${r.url()}`); });
+  attachErrorCollector(p, errs);
   await p.goto(viewPath(`${ORIGIN}${path}${path.includes('?') ? '&' : '?'}shot=hero&rollat=20`, { animation: !P.reducedMotion }));
   await p.waitForFunction(() => window.__lobby?.mode().room === 'writing' && document.querySelector('#loader.done'), null, { timeout: 150000, polling: 250 });
   await p.waitForTimeout(1200);
@@ -38,7 +36,7 @@ test('library: the catalogue, a volume, the reader, the keys and history', async
   const title = (slug) => posts.find((q) => q.slug === slug)?.title;
   const log = (p) => p.evaluate(() => window.__log);
   const readBox = (p) => p.evaluate(async () => {
-    const THREE = window.__modules.THREE, l = window.__lobby, pick = l.picks.find((q) => q.reads), m = pick.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+    const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = window.__lobby, pick = l.picks.find((q) => q.reads), m = pick.mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
     const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([x, y]) => { const g = m.geometry.parameters, v = new THREE.Vector3(x * g.width / 2, y * g.height / 2, 0).applyMatrix4(m.matrixWorld).project(l.camera); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, z: v.z }; });
     const xs = pts.slice(0, 4).map((q) => q.x), ys = pts.slice(0, 4).map((q) => q.y), c = pts[4], top = document.elementFromPoint(c.x, c.y);
     return { live: !!pick.live(), glyph: m.parent.visible, cx: c.x, cy: c.y, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), behind: pts.some((q) => q.z > 1),

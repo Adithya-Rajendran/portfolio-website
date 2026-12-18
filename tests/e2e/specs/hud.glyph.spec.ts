@@ -1,8 +1,9 @@
 // End-to-end spec of the visitor's display in the Library and Fabrication: the READ glyph at rest, the scan, the bar, the names, the verbs and the hint
 // @ts-nocheck
+import { attachErrorCollector } from '../fixtures/events.ts';
 import { expectReadAction, openDirectory, setLabels, viewPath } from '../helpers/browser.ts';
-import { test } from '../fixtures/site.ts';
-import { ORIGIN, checklist, profileOf, streamAbort } from '../helpers/kit.ts';
+import { measured as test } from '../fixtures/site.ts';
+import { ORIGIN, checklist, profileOf } from '../helpers/kit.ts';
 
 const ROOMS = [['lobby', '/'], ['about', '/about/'], ['projects', '/portfolio/'], ['experience', '/experience/'], ['writing', '/blog/'], ['comms', '/contact/']];
 
@@ -39,10 +40,7 @@ const INSTALL = () => {
 
 async function open(ctx, path, id, errs) {
   const p = await ctx.newPage();
-  p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
-  p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
-  p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
-  p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()}: ${r.url()}`); });
+  attachErrorCollector(p, errs);
   await p.goto(viewPath(`${ORIGIN}${path}?shot=hero&rollat=20`, { animation: true }));
   await p.waitForFunction((id) => window.__lobby?.mode().room === id && document.querySelector('#loader.done'), id, { timeout: 150000, polling: 250 });
   await until(p, () => window.__lobby.ready() >= 1 && window.__lobby.picks.length > 0, null, 60000);
@@ -64,7 +62,7 @@ const state = (p) => p.evaluate(() => window.__t.ds());
 const glyphLive = (p, t = 25000) => until(p, () => { const q = window.__t.reads(); return !!q && q.live() && q.mesh.parent.visible; }, null, t);
 
 const cands = (p, projects) => p.evaluate((titles) => {
-  const THREE = window.__modules.THREE, l = window.__lobby, ray = new THREE.Raycaster(), W = innerWidth, H = innerHeight, live = l.picks.filter((q) => !q.live || q.live());
+  const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = window.__lobby, ray = new THREE.Raycaster(), W = innerWidth, H = innerHeight, live = l.picks.filter((q) => !q.live || q.live());
   l.camera.updateMatrixWorld(true); for (const q of l.picks) q.mesh.updateWorldMatrix(true, false);
   const out = [];
   l.picks.forEach((q, i) => {
@@ -90,7 +88,7 @@ const namedProject = (p, c) => until(p, ({ name, title }) => {
     window.__lobby.display.state().named === label.textContent;
 }, c, 30000);
 const readBox = (p) => p.evaluate(async () => {
-  const THREE = window.__modules.THREE, l = window.__lobby, m = window.__t.reads().mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
+  const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = window.__lobby, m = window.__t.reads().mesh; l.camera.updateMatrixWorld(true); m.updateWorldMatrix(true, false);
   const g = m.geometry.parameters, v = new THREE.Vector3(0, 0, 0).applyMatrix4(m.matrixWorld).project(l.camera);
   return { cx: (v.x * 0.5 + 0.5) * innerWidth, cy: (-v.y * 0.5 + 0.5) * innerHeight, w: g.width, h: g.height };
 });
@@ -151,6 +149,7 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     chk(3, listed, "focusing the Library's terminal lists the volumes");
     await p.waitForFunction(() => window.__lobby.display?.state().named && !window.__station.gliding.get(), null, { timeout: 15000 });
     await p.evaluate(() => Promise.all(document.querySelector('#inspectbar').getAnimations().map((animation) => animation.finished.catch(() => {}))));
+    await p.getByRole('group', { name: 'Scroll field notes' }).waitFor({ state: 'visible', timeout: 15_000 });
     const bb = await barBox(p);
     const st = await state(p);
     chk(3, !!lockBefore && lockBefore === D?.catalogue, 'the terminal keeps its catalogue pick name', lockBefore);

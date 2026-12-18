@@ -1,6 +1,6 @@
 // End-to-end spec of the links between rooms: what each link opens, and Back and Forward after it
 // @ts-nocheck
-import { test } from '../fixtures/site.ts';
+import { measured as test } from '../fixtures/site.ts';
 import { openDirectory, expectReadAction } from '../helpers/browser.ts';
 import { ORIGIN, checklist, focus, load, open, poke, profileOf, readNow, sleep, snap, sources, spy, until } from '../helpers/kit.ts';
 

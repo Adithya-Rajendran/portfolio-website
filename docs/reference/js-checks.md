@@ -13,6 +13,7 @@ This reference gives the commands and the files of the JavaScript checks that th
 |---|---|
 | `pnpm typecheck` | `tsc` with the three `tsconfig` files, compared with `tools/ci/ts-baseline.txt`. |
 | `pnpm lint` | `oxlint` with `.oxlintrc.json`, compared with `tools/ci/lint-baseline.txt`. |
+| `pnpm test:qa` | The tests of the order, counts, reports, site files and room views. |
 | `pnpm test` | Vitest runs the project `unit`: the files `src/**/*.test.ts` in Node. |
 | `pnpm test:component` | Vitest runs the project `component`: the files `src/**/*.test.tsx` in Chromium. |
 | `pnpm typecheck --update` | Removes the lines of `tools/ci/ts-baseline.txt` that `tsc` does not show. |

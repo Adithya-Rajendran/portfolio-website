@@ -242,7 +242,7 @@ def check(path):
     lying, backs = [], []
     SHARED.update(rays=rays, views=views, tris=tris)
     items = list(found.items()); chunks = [items[k:k + 400] for k in range(0, len(items), 400)]
-    if len(chunks) > 1:
+    if len(chunks) > 1 and 'fork' in multiprocessing.get_all_start_methods():
         with multiprocessing.get_context('fork').Pool(min(len(chunks), os.cpu_count() or 1)) as pool: seen = [x for part in pool.map(judge, chunks) for x in part]
     else: seen = [x for part in map(judge, chunks) for x in part]
     for ((i, j), (ov, poly)), shown in zip(items, seen):

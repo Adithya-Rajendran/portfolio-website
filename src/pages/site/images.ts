@@ -7,7 +7,7 @@ import { basename, join, relative } from 'node:path';
 import { IMAGES, ROOT } from './paths.ts';
 import { ContentError, Exit } from './errors.ts';
 
-export const WEBP = join(homedir(), '.local/opt/webp/bin');
+export const WEBP = join(process.env.ARCADIA_OPT || join(homedir(), '.local/opt'), 'webp/bin');
 export const MAX_SIDE = 1600;
 export const ENCODING = 'v1: photos -q 82; PNG the smaller of -lossless and -q 85; EXIF orientation applied; -metadata none';
 
@@ -183,6 +183,11 @@ export function encode(src: string, size: Size, tmp: string): Buffer {
     run(join(WEBP, 'cwebp'), ...args, '-q', 85, src, '-o', out);
     if (statSync(join(tmp, 'lossless.webp')).size <= statSync(out).size) renameSync(join(tmp, 'lossless.webp'), out);
   } else {
+    if (process.platform === 'win32' && src.endsWith('.ppm')) {
+      const png = join(tmp, 'turned.png');
+      run('ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', src, '-pix_fmt', 'rgb24', '-frames:v', '1', png);
+      src = png;
+    }
     run(join(WEBP, 'cwebp'), ...args, '-q', 82, src, '-o', out);
   }
   const got = imageInfo(out);

@@ -38,6 +38,7 @@ The file `.assetsignore` lists the files that `wrangler` does not upload.
 4. Check that `dist/.assetsignore` includes the [review pages](../reference/review-pages.md) and `/app/*.map`.
 5. Check the build without an upload.
    ```sh
+   pnpm qa:assets
    npx wrangler deploy --dry-run
    ```
 6. Give `wrangler` access in the browser if you do not use a token.

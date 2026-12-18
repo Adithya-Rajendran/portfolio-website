@@ -1,6 +1,6 @@
 // End-to-end spec of the inspect bar: the Library list and its keys, the toolbar, the Hub lift's menu, the phone list and no layout reads in frames
 import type { Page } from '@playwright/test';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
 
 async function openRoom(ctx: import('@playwright/test').BrowserContext, path: string, room: string, errors: string[]) {
@@ -216,7 +216,7 @@ type GlyphFrame = { above: number; below: number; gap: number; spine: number };
 
 async function watchGlyph(page: Page) {
   await page.evaluate(() => {
-    const w = window as any, s = w.__station, THREE = w.__modules.THREE;
+    const w = window as any, s = w.__station, THREE = w.__modules?.THREE ?? w.__qaGeometry;
     w.__cov = null;
     w.__glyph = [];
     const real = s.setCovered.bind(s);

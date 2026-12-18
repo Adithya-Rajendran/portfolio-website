@@ -1,6 +1,6 @@
 // End-to-end spec of the room's things: the keyboard walk, reading by Enter, the names a screen reader hears, the lock, projected labels and reduced motion
 import { pressMarker, setLabels } from '../helpers/browser.ts';
-import { expect, test, ROOM_OF } from '../fixtures/site.ts';
+import { expect, measured as test, ROOM_OF } from '../fixtures/site.ts';
 import { StationPage, sleep } from '../pages/station.ts';
 
 const GROUP = '[data-slot="scene-picks"]';

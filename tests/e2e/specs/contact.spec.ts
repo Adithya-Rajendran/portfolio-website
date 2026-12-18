@@ -1,7 +1,9 @@
 // End-to-end spec of Contact: the words of the field, its three links, the targets, the keyboard, the new tabs and the contrast
+import { live } from '../suite.mjs';
+import { beacon } from '../fixtures/events.ts';
 import { viewPath } from '../helpers/browser.ts';
 import type { BrowserContext, Page } from '@playwright/test';
-import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
+import { attachErrorCollector, expect, measured as test } from '../fixtures/site.ts';
 
 const spy = () => {
   const P = CanvasRenderingContext2D.prototype, ft = P.fillText, fr = P.fillRect, cr = P.clearRect;
@@ -43,7 +45,7 @@ async function openPage(ctx: BrowserContext, errs: string[], query = '') {
 interface FieldText { text: string; full: string; size: number; px: number; rect: [number, number, number, number] }
 
 const fieldTexts = (p: Page): Promise<FieldText[]> => p.evaluate(() => {
-  const THREE = (window as any).__modules.THREE, l = (window as any).__lobby, hit = l.picks.find((q: any) => q.cta).mesh;
+  const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = (window as any).__lobby, hit = l.picks.find((q: any) => q.cta).mesh;
   const panel = hit.parent.children.find((m: any) => m.material?.uniforms?.tMap), cv = panel.material.uniforms.tMap.value.image;
   l.camera.updateMatrixWorld(true); hit.updateWorldMatrix(true, false);
   const g = hit.geometry.parameters;
@@ -88,7 +90,7 @@ const hideWords = (p: Page, on: boolean | 'all') => p.evaluate((how) => {
 }, on);
 
 async function sky(p: Page, deg: number, period = 120) {
-  await p.evaluate(({ d, t }) => { (window as any).__modules.kit.uTime.value = d / 360 * t + t * 5; }, { d: deg, t: period });
+  await p.evaluate(({ d, t }) => { (window.__modules?.kit.uTime ?? window.__qaClock()).value = d / 360 * t + t * 5; }, { d: deg, t: period });
   await frames(p, 4);
 }
 
@@ -127,7 +129,7 @@ test.describe('Contact', () => {
     const errs: string[] = [], external: string[] = [], requests: string[] = [], popups: Page[] = [];
     await context.addInitScript(spy);
     const origin = new URL(test.info().project.use.baseURL!).origin;
-    await context.route((u) => u.origin !== origin, (r) => { external.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'text/html', body: '<title>elsewhere</title>' }); });
+    await context.route((u) => u.origin !== origin && !beacon(u), (r) => { external.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'text/html', body: '<title>elsewhere</title>' }); });
     context.on('request', (q) => requests.push(q.url()));
     context.on('page', (q) => popups.push(q));
     const p = await openPage(context, errs);
@@ -246,6 +248,22 @@ const MODES: { name: string; query: string; tier: number; scale: number; fx: 'fu
 
 async function openAt(ctx: BrowserContext, errs: string[], m: (typeof MODES)[number]) {
   let p = await openPage(ctx, errs, m.query);
+  if (live) {
+    await p.evaluate(({ tier, scale, fx }) => {
+      const gov = window.__lobby.gov;
+      const update = gov.update;
+      gov.update = () => {
+        Object.assign(gov, { tier, scale, fx: fx !== 'off', scalePinned: true, tierPinned: true, fxPinned: true, update });
+        return true;
+      };
+    }, m);
+    await p.waitForFunction(({ tier, scale, fx }) => {
+      const mode = window.__lobby.mode();
+      return window.__lobby.gov.allPinned && mode.tier === tier && mode.scale === scale && mode.fx === fx;
+    }, m);
+    await frames(p, 6);
+    return p;
+  }
   if (m.fx === 'off') {
     await p.evaluate((s) => {
       const now = Date.now(), bake = (window as any).__lobby.scene?.userData.stream?.bake?.();

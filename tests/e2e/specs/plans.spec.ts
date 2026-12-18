@@ -1,4 +1,6 @@
 // Browser checks of the room plans, drawing files and orbital laboratory controls.
+import { live } from '../suite.mjs';
+import { checkBytes } from '../fixtures/events.ts';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { expectClearTargets } from '../helpers/browser.ts';
@@ -90,9 +92,11 @@ test('without scripts the station links every room, print sheet and drawing to a
     expect(files).not.toContain(packed);
     for (const path of files) {
       expect(path.startsWith('/station/')).toBe(true);
-      const file = await request.get(path, { headers: { Range: 'bytes=0-15' } });
-      expect(file.status(), path).toBe(206);
-      const signature = (await file.body()).toString('ascii');
+      const file = await request.get(path, live ? {} : { headers: { Range: 'bytes=0-15' } });
+      expect(file.status(), path).toBe(live ? 200 : 206);
+      const bytes = await file.body();
+      if (live) checkBytes(path, bytes);
+      const signature = bytes.subarray(0, 16).toString('ascii');
       const magic = path.endsWith('.pdf') ? '%PDF-' : path.endsWith('.zip') ? 'PK' : path.endsWith('.glb') ? 'glTF' : '{';
       expect(signature.startsWith(magic), path).toBe(true);
     }

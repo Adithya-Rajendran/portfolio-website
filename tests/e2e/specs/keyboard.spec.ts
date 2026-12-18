@@ -1,5 +1,7 @@
 // End-to-end spec of the keyboard-only walk: every room in one go in Chromium, four rooms from their own links in WebKit, two in Firefox
-import { viewPath } from '../helpers/browser.ts';
+import { navigation } from '../fixtures/navigation.ts';
+import { GPU_ARGS, viewPath } from '../helpers/browser.ts';
+import { beacon } from '../fixtures/events.ts';
 import type { BrowserContext, Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 
@@ -181,7 +183,7 @@ async function library(page: Page): Promise<void> {
 
 async function contact(page: Page, context: BrowserContext): Promise<void> {
   const origin = new URL(page.url()).origin;
-  await context.route((url) => url.origin !== origin, (route) =>
+  await context.route((url) => url.origin !== origin && !beacon(url), (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Contact</title>' }));
   const popups: Page[] = [];
   const opened = (p: Page) => popups.push(p);
@@ -238,21 +240,30 @@ async function walk(page: Page, context: BrowserContext, id: string, short = fal
   if (id === 'comms') await contact(page, context);
 }
 
-test('keyboard: the walk through every room by the keyboard alone', async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'the walk in one go is for desktop Chromium; Firefox and WebKit walk the rooms from their own links');
+async function keyboardWalk(page: Page, context: BrowserContext) {
   test.setTimeout(900_000);
-  const errors = attachErrorCollector(page);
+  const trip = navigation(page, 'comms', /^\/arrival\/comms-[\w-]+\.(?:avif|webp)$/, 'image');
   await open(page, '/', '', 'lobby');
   const rooms = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hud nav a[data-room]')].map((a) => a.dataset.room));
   expect(rooms, 'the nav lists the six rooms').toEqual(ROOMS);
+  trip.leave();
   for (const id of ROOMS) {
     await test.step(id, async () => {
       if (id !== (await room(page))) await travel(page, id);
       await walk(page, context, id);
     });
   }
-  expect(errors).toEqual([]);
-});
+  await trip.verify('comms');
+}
+
+const paced = test.extend({ launchOptions: { args: GPU_ARGS, slowMo: 28 } });
+
+for (const [name, run] of [['rapid', test], ['paced', paced]] as const) {
+  run(`keyboard: the ${name} walk through every room by the keyboard alone`, async ({ page, context }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'the continuous walk runs on desktop Chromium');
+    await keyboardWalk(page, context);
+  });
+}
 
 for (const id of SHORT) {
   test(`keyboard: ${id} by the keyboard alone from its own link @engines`, async ({ page, context }, testInfo) => {

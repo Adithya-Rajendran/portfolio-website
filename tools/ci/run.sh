@@ -349,6 +349,7 @@ js_checks() {
   echo "ci: baseline base lists: typecheck $(( ${#ts_bases[@]} / 2 )), lint $(( ${#lint_bases[@]} / 2 ))"
   node tools/ci/ratchet.mjs typecheck "${ts_bases[@]}" || rc=1
   node tools/ci/ratchet.mjs lint "${lint_bases[@]}" || rc=1
+  pnpm_cmd test:qa || rc=1
   pnpm_cmd exec vitest run || rc=1
   [ -z "$base_dir" ] || rm -rf "$base_dir"
   return "$rc"
@@ -789,15 +790,8 @@ case "$tier" in
     )
     ;;
   e2e|suite)
-    static_rc=0
-    if [ "$tier" = suite ]; then
-      echo "=== static"
-      static_checks || static_rc=1
-      echo
-      echo "=== e2e"
-    else
-      export E2E_SKIP=@engines
-    fi
+    if [ "$tier" = e2e ]; then export E2E_SKIP=@engines; fi
+    echo "=== e2e"
     assets
     site || exit 1
     log_dir="${CI_JOB:-$OUT}"
@@ -816,7 +810,10 @@ case "$tier" in
       }
     fi
     gpu run_e2e "$@" || exit 1
-    exit "$static_rc"
+    if [ "$tier" = suite ]; then
+      echo "=== static"
+      static_checks || exit 1
+    fi
     ;;
   *)
     echo "ci: unknown tier '$tier'" >&2

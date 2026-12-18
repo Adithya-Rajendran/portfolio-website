@@ -1,6 +1,6 @@
 // End-to-end spec of the room paths, the moves between rooms and the reading of the projects in Fabrication
 // @ts-nocheck
-import { test } from '../fixtures/site.ts';
+import { measured as test } from '../fixtures/site.ts';
 import { chooseRoom, expectReadAction, setLabels } from '../helpers/browser.ts';
 import { checklist, focus, frameChecks, inRoom, load, open, poke, profileOf, readNow, sleep, snap, sources, spy, tapAt, until } from '../helpers/kit.ts';
 
@@ -217,7 +217,7 @@ test('rooms.read: a click on each exhibit of Fabrication focuses it and offers R
     chk(2, !!countOf[pl.i], `focusing ${pl.what} sets the count next to the Read button`, countOf[pl.i]);
   }
   const target = (i) => p.evaluate(([i, margin]) => {
-    const THREE = window.__modules.THREE, l = window.__lobby, m = l.picks[i].mesh, cam = l.camera, W = innerWidth, H = innerHeight;
+    const THREE = window.__modules?.THREE ?? window.__qaGeometry, l = window.__lobby, m = l.picks[i].mesh, cam = l.camera, W = innerWidth, H = innerHeight;
     cam.updateMatrixWorld(true); m.updateWorldMatrix(true, false); m.geometry.computeBoundingSphere();
     const b = m.geometry.boundingSphere, c = b.center.clone().applyMatrix4(m.matrixWorld), v = c.clone().project(cam);
     const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(b.radius * m.matrixWorld.getMaxScaleOnAxis());

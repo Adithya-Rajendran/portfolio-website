@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 export const ROOT = resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 export const DATA = resolve(ROOT, 'data');
 export const IMAGES = resolve(DATA, 'assets', 'images');

@@ -1,6 +1,6 @@
 // End-to-end spec of the words of the head-up display: the nav, the view control, the hero, the hint, and the names and verbs of the picks
 import { openDirectory } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 
 const ROOMS: Array<[string, string]> = [['lobby', '/'], ['about', '/about/'], ['projects', '/portfolio/'], ['experience', '/experience/'], ['writing', '/blog/'], ['comms', '/contact/']];

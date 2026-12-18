@@ -1,14 +1,15 @@
 // The telescope and the field book in Observation, with a direct route to the projects room.
+import { navigation } from '../fixtures/navigation.ts';
 import type { Locator } from '@playwright/test';
 import { expectReadAction, pressMarker, viewPath } from '../helpers/browser.ts';
-import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
+import { expect, test } from '../fixtures/site.ts';
 
 const long = { timeout: 120_000 };
 test.use({ actionTimeout: process.env.SOFT === '1' ? 120_000 : 45_000 });
 
 test('the telescope shows Earth and the field book links into Fabrication', async ({ page, profile, siteData }, info) => {
   test.setTimeout(450_000);
-  const errors = attachErrorCollector(page);
+  const trip = navigation(page, 'projects', /^\/machines\/caliper-far\.glb$/, 'fetch');
   const room = viewPath('/about/');
   const activate = (button: Locator) => profile.phone ? button.tap() : button.click();
   await page.goto(room);
@@ -38,6 +39,7 @@ test('the telescope shows Earth and the field book links into Fabrication', asyn
   await expect(projects).toHaveAttribute('href', '/portfolio/?view=3d');
   await activate(projects);
   await page.waitForFunction(() => window.__lobby?.mode().room === 'projects', undefined, long);
+  trip.leave();
   await page.goBack();
   await expect(page.locator('#named > span')).toHaveText('My field book', long);
   await expect(book).toBeInViewport();
@@ -53,5 +55,5 @@ test('the telescope shows Earth and the field book links into Fabrication', asyn
   expect(await page.evaluate(() => window.__station?.focused.get()?.name)).toBe('FIELD BOOK');
   await press(y);
   await expect(page.locator('#reader article h1')).toHaveText(siteData.profile.name, long);
-  expect(errors).toEqual([]);
+  await trip.verify('about');
 });

@@ -1,11 +1,12 @@
 // End-to-end spec for the opening sequence
+import { beacon } from '../fixtures/events.ts';
 import { expectReadAction } from '../helpers/browser.ts';
 import {
   canvasSpyInitScript,
   expect,
   frameGateInitScript,
   loadJson,
-  test,
+  measured as test,
   waysRecorderInitScript,
   type SceneData,
   type WaysSnapshot,
@@ -19,7 +20,7 @@ async function installOpeningScripts(context: import('@playwright/test').Browser
   await context.addInitScript(waysRecorderInitScript);
   await context.addInitScript(frameGateInitScript);
   await context.route(
-    (u) => u.origin !== baseOrigin,
+    (u) => u.origin !== baseOrigin && !beacon(u),
     (r) => {
       external.push(r.request().url());
       return r.fulfill({ status: 200, contentType: 'text/html', body: '<title>external</title>' });
@@ -184,7 +185,7 @@ test.describe('opening: ways of opening across Fabrication, Lounge, and Navigati
       const rectOf = () =>
         st.page.evaluate(
           async ({ pts, all }) => {
-            const THREE = window.__modules.THREE;
+            const THREE = window.__modules?.THREE ?? window.__qaGeometry;
             const l = (window as any).__lobby;
             l.camera.updateMatrixWorld(true);
             const proj = (set: Array<[number, number, number]>) => {

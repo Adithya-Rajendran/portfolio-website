@@ -1,6 +1,7 @@
 // Playwright configuration for the end-to-end specs
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
+import { exclusions, live } from './suite.mjs';
 import { GPU_ARGS } from './helpers/browser.ts';
 
 const E2E_DIR = import.meta.dirname;
@@ -10,12 +11,14 @@ const origin = process.env.ORIGIN || `http://127.0.0.1:${port}`;
 const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || path.join(ROOT, 'test-results');
 const reportDir = process.env.PLAYWRIGHT_HTML_REPORT || path.join(ROOT, 'playwright-report');
 
+const omitted = exclusions(process.env.ARCADIA_QA_PHASE, live);
 const ENGINE_SPECS = /.*(holograms|interactions|keyboard|view)\.spec\.ts/;
 const DESKTOP_ONLY_SPECS = /.*(errs|endpoints|keyboard|page|plaincheck|plainpage|view)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './specs',
   outputDir,
+  testIgnore: omitted,
   timeout: 240_000,
   expect: {
     timeout: 15_000,
@@ -25,6 +28,7 @@ export default defineConfig({
   retries: 0,
   reporter: [
     ['list'],
+    [path.join(E2E_DIR, 'reporter.mjs')],
     ['html', { outputFolder: reportDir, open: 'never' }],
   ],
   use: {
@@ -62,7 +66,7 @@ export default defineConfig({
     },
     {
       name: 'phone',
-      testIgnore: DESKTOP_ONLY_SPECS,
+      testIgnore: [DESKTOP_ONLY_SPECS, ...omitted],
       use: {
         browserName: 'chromium',
         viewport: { width: 390, height: 844 },
@@ -74,7 +78,7 @@ export default defineConfig({
     },
     {
       name: 'reduced',
-      testIgnore: DESKTOP_ONLY_SPECS,
+      testIgnore: [DESKTOP_ONLY_SPECS, ...omitted],
       use: {
         browserName: 'chromium',
         viewport: { width: 1280, height: 720 },
@@ -87,7 +91,7 @@ export default defineConfig({
   webServer: process.env.ORIGIN
     ? undefined
     : {
-        command: `node ${path.join(E2E_DIR, 'serve.mjs')}`,
+        command: `node "${path.join(E2E_DIR, 'serve.mjs')}"`,
         url: `${origin}/content.json`,
         reuseExistingServer: !process.env.CI,
         timeout: 30_000,

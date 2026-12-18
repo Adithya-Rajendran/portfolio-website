@@ -1,8 +1,9 @@
 // Browser checks for model transfers, texture tiers, animation layers, failed requests, room changes and uncompressed uploads.
+import { live } from '../suite.mjs';
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { SceneInfo } from '../../../src/engine/room/info.ts';
 import type { TextureQuality } from '../../../src/engine/room/streaming.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { ORIGIN, streamAbort } from '../helpers/kit.ts';
 import { openDirectory, viewPath } from '../helpers/browser.ts';
 
@@ -176,7 +177,8 @@ test.describe('layers', () => {
   test('refused sky layers get four attempts per file and leave the station projection running', async ({ page, request }) => {
     const { file } = await manifest(request, 'lobby');
     const missing = file('archC_s5');
-    const attempts = new Map([file('foliage_s3'), file('archC_s4'), missing].map((path) => [path, 0]));
+    const refused = live ? [missing] : [file('foliage_s3'), file('archC_s4'), missing];
+    const attempts = new Map(refused.map((path) => [path, 0]));
     let failures = 0, notFound = 0;
     page.on('requestfailed', (r) => {
       if (attempts.has(new URL(r.url()).pathname) && !streamAbort(r)) failures++;
@@ -192,11 +194,11 @@ test.describe('layers', () => {
     await open(page, 'lobby', '/?roll=600', 'economy');
     const s = await settled(page);
     for (const name of ['foliage_s', 'archC_s']) {
-      expect(s.layers[name].failed).toEqual([3, 4, 5]);
-      expect(s.layers[name].have).toEqual([0, 1, 2]);
+      expect(s.layers[name].failed).toEqual(live ? [2] : [3, 4, 5]);
+      expect(s.layers[name].have).toEqual(live ? [0, 1] : [0, 1, 2]);
     }
-    expect([...attempts.values()]).toEqual([4, 4, 4]);
-    expect(failures).toBe(8);
+    expect([...attempts.values()]).toEqual(refused.map(() => 4));
+    expect(failures).toBe((refused.length - 1) * 4);
     expect(notFound).toBe(4);
     skyIsPresent(s);
     await stationTurns(page);
@@ -307,24 +309,28 @@ test.describe('layers', () => {
     const { file } = await manifest(request, 'about');
     const first = file('archC');
     await open(page, 'lobby', '/?roll=48', 'economy');
-    everyLayer(await settled(page), 6);
+    everyLayer(await settled(page), live ? 3 : 6);
+    const interval = live ? 60 : 8;
+    if (live) await page.waitForFunction(() => window.__qaClock().value % 60 > 55, undefined, { timeout: 125_000 });
     await page.route((url) => url.pathname === first, async (route) => {
-      const phase = await page.evaluate(() => Math.floor(window.__modules.kit.uTime.value / 8));
-      await page.waitForFunction((at) => Math.floor(window.__modules.kit.uTime.value / 8) !== at, phase, { timeout: 30000 });
+      const phase = await page.evaluate((step) => Math.floor((window.__modules?.kit.uTime ?? window.__qaClock()).value / step), interval);
+      await page.waitForFunction(({ step, at }) => Math.floor((window.__modules?.kit.uTime ?? window.__qaClock()).value / step) !== at,
+        { step: interval, at: phase }, { timeout: (interval + 15) * 1000 });
       await route.continue();
     });
     await page.evaluate(() => window.__lobby.enter('about'));
     await ready(page, 'about');
     const s = await state(page);
     expect(s.cover).toBeTruthy();
-    expect(s.cover?.at[0]).not.toBe(s.cover?.first[0]);
+    const layer = live ? 1 : 0;
+    expect(s.cover?.at[layer]).not.toBe(s.cover?.first[layer]);
     expect(s.cover?.rechosen).toBeGreaterThan(0);
     expect(s.cover?.ok).toBe(true);
     skyIsPresent(s);
   });
 
   test('uncompressed arrays release their CPU copies after a refused layer', async ({ page, request }) => {
-    const path = (await manifest(request, 'comms')).file('archC_s4');
+    const path = (await manifest(request, 'comms')).file(live ? 'archC_s5' : 'archC_s4');
     await page.addInitScript(() => {
       const hide = /compressed_texture|texture_compression/i;
       for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) {
@@ -342,8 +348,8 @@ test.describe('layers', () => {
     expect(layers.length).toBeGreaterThan(0);
     expect(s.quality.target).not.toBe('ultra');
     expect(layers.every((l) => l.rgba && !l.parts)).toBe(true);
-    expect(layers.every((l) => l.have.length + l.failed.length === 6)).toBe(true);
-    expect(s.layers.archC_s.failed).toContain(4);
+    expect(layers.every((l) => l.have.length + l.failed.length === (live ? 3 : 6))).toBe(true);
+    expect(s.layers.archC_s.failed).toContain(live ? 2 : 4);
     skyIsPresent(s);
   });
 });

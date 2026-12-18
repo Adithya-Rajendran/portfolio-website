@@ -1,16 +1,17 @@
 // End-to-end spec of the Library's drone: it brings a chosen volume, changes it for another and docks again
 // @ts-nocheck
+import { attachErrorCollector } from '../fixtures/events.ts';
 import { viewPath } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
-import { ORIGIN, streamAbort } from '../helpers/kit.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
+import { ORIGIN } from '../helpers/kit.ts';
 
-test("drone: the Library's drone brings a volume, changes it and docks", async ({ browser, profile }) => {
+test.use({ viewport: { width: 1600, height: 900 } });
+
+test("drone: the Library's drone brings a volume, changes it and docks", async ({ context: ctx, profile }) => {
   test.skip(profile.name !== 'desktop', 'the errand of the drone runs once, on the desktop');
   test.setTimeout(600_000);
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   const p = await ctx.newPage(), errors = [];
-  p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  p.on('requestfailed', (r) => streamAbort(r) || errors.push(r.url())); p.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  attachErrorCollector(p, errors);
   await p.goto(viewPath(`${ORIGIN}/blog/`)); await p.waitForFunction(() => window.__lobby?.ready() >= 1, null, { timeout: 120000 }); await p.waitForTimeout(1500);
   const i = await p.evaluate(() => { const L = window.__lobby, i = L.picks.findIndex((q) => q.options); L.setFocus(L.picks[i]); return i; });
   console.log('terminal is pick', i, 'buttons', await p.$$eval('#ways button', (bs) => bs.map((x) => x.textContent)));
@@ -24,9 +25,9 @@ test("drone: the Library's drone brings a volume, changes it and docks", async (
   const delivered = (k) => p.waitForFunction((which) => { const s = window.__volumeState(); return s.volume === which && s.count === 1 && s.pages === 2; }, k, { timeout: 90000 });
   await p.waitForTimeout(2500);
   await p.click('#ways [data-option="1"]');
-  const now = () => p.evaluate(async () => window.__modules.kit.uTime.value);
+  const now = () => p.evaluate(async () => (window.__modules?.kit.uTime ?? window.__qaClock()).value);
   const t0 = await now();
-  for (const s of [1.0, 2.0]) await p.waitForFunction(async ([t0, s]) => window.__modules.kit.uTime.value - t0 >= s, [t0, s], { timeout: 90000, polling: 100 });
+  for (const s of [1.0, 2.0]) await p.waitForFunction(async ([t0, s]) => (window.__modules?.kit.uTime ?? window.__qaClock()).value - t0 >= s, [t0, s], { timeout: 90000, polling: 100 });
   await delivered(1); console.log('Presented 02', ((await now()) - t0).toFixed(2), 's of the station', await p.evaluate(() => window.__volumeState()));
   const selected = p.locator('#ways.chosen [data-option="1"][aria-current]');
   await expect(selected).toBeVisible();
@@ -39,5 +40,4 @@ test("drone: the Library's drone brings a volume, changes it and docks", async (
   await p.waitForFunction(() => { const s = window.__volumeState(); return s.count === 0 && s.dockError < 0.006 && document.querySelector('#inspectbar').hidden; }, null, { timeout: 90000 });
   console.log('Back at cradle', await p.evaluate(() => window.__volumeState()));
   expect(errors).toEqual([]);
-  await ctx.close();
 });

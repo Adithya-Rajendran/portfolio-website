@@ -1,6 +1,6 @@
 // End-to-end spec of the things that the visitor reads in Navigation and the Lounge, from the profile
 import { setLabels, openDirectory, expectReadAction } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { canvasSpyInitScript } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 

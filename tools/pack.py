@@ -7,8 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geomcheck
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OPT = os.path.expanduser('~/.local/opt')
+OPT = os.path.expanduser(os.getenv('ARCADIA_OPT', '~/.local/opt'))
 KTX, DWEBP, GLTFPACK = f'{OPT}/ktx/bin/ktx', f'{OPT}/webp/bin/dwebp', f'{OPT}/gltfpack/gltfpack'
+if os.name == 'nt':
+    KTX, DWEBP, GLTFPACK = (tool + '.exe' for tool in (KTX, DWEBP, GLTFPACK))
 ENV = dict(os.environ, LD_LIBRARY_PATH=f'{OPT}/ktx/lib')
 UASTC = ['--encode', 'uastc', '--uastc-quality', '2', '--zstd', '18']
 ETC1S = ['--encode', 'basis-lz', '--qlevel', '255', '--clevel', '3']
@@ -141,7 +143,7 @@ def write_models(dst, info):
         data = Path(dst, name).read_bytes()
         Path(dst, name + '.gz').write_bytes(gzip.compress(data, compresslevel=9, mtime=0))
     info['model_gzip'] = True
-    Path(dst, 'scene.json').write_text(json.dumps(info, indent=1))
+    Path(dst, 'scene.json').write_bytes(json.dumps(info, indent=1).encode())
 
 
 def models(room, src, dst, info, refresh=False):
@@ -281,7 +283,8 @@ def encode(room, src, dst, tmp, needed, rgba, info):
     if folder := os.getenv('ARCADIA_TEXTURE_CACHE'):
         from arcadia_tools.cache import Cache, key
         cache = Cache(folder)
-        recipe = key([], [__file__, DWEBP, KTX, f'{OPT}/ktx/lib/libktx.so.4'])
+        library = 'bin/ktx.dll' if os.name == 'nt' else 'lib/libktx.so.4'
+        recipe = key([], [__file__, DWEBP, KTX, f'{OPT}/ktx/{library}'])
     def one(item):
         out, (kind, names) = item
         if cache is None: return create(item)

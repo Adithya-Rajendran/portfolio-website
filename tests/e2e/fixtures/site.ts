@@ -1,5 +1,7 @@
 // Playwright fixtures, site data types and init scripts for the end-to-end specs
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { live } from '../suite.mjs';
+import { measure } from './measure.ts';
+import { test as base, expect, type APIRequestContext } from '@playwright/test';
 
 export interface ProjectEntry {
   slug: string;
@@ -67,6 +69,7 @@ export interface BlogPostEntry {
 }
 
 export interface ContentData {
+  agent?: { enabled?: boolean };
   display: {
     hint: { pointer: string; touch: string; [key: string]: string };
     [key: string]: unknown;
@@ -137,17 +140,7 @@ export async function loadSiteData(request: APIRequestContext): Promise<SiteData
   };
 }
 
-export function attachErrorCollector(page: Page, errors: string[] = []): string[] {
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`);
-  });
-  page.on('requestfailed', (r) => (r.failure()?.errorText === 'net::ERR_ABORTED' && /^\/assets\/[^/]+\/tex\/[^/]+\.ktx2$/.test(new URL(r.url()).pathname)) || errors.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
-  page.on('response', (r) => {
-    if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`);
-  });
-  return errors;
-}
+export { attachErrorCollector } from './events.ts';
 
 export const canvasSpyInitScript = () => {
   const P = CanvasRenderingContext2D.prototype;
@@ -310,6 +303,13 @@ export const test = base.extend<{
       width: viewport?.width ?? 1280,
       height: viewport?.height ?? 720,
     });
+  },
+});
+
+export const measured = test.extend({
+  context: async ({ context }, use) => {
+    if (live) await measure(context);
+    await use(context);
   },
 });
 

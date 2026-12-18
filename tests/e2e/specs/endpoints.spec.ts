@@ -100,6 +100,15 @@ const PROFILE_SHAPE: ShapeSpec = {
 };
 
 test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match', async ({ request }) => {
+  const privateFiles = [
+    '/tests/e2e/run.mjs', '/tools/ci/qa-assets.mjs', '/tools/qa360/run.mjs', '/tools/qa360/viewer/viewer.js',
+    '/.qa360/', '/test-results/qa-summary.json', '/test-results/first/qa-results.json', '/playwright-report/',
+  ];
+  for (const file of privateFiles) {
+    const response = await request.get(file, { maxRedirects: 0 });
+    expect(response.status(), file).toBe(404);
+  }
+
   const feed = await (await getEndpoint(request, '/feed.xml', /xml/)).text();
   const sitemap = await (await getEndpoint(request, '/sitemap.xml', /xml/)).text();
   const llms = await (await getEndpoint(request, '/llms.txt', /^text\/plain/)).text();

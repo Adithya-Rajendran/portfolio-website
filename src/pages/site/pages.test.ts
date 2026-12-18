@@ -10,7 +10,7 @@ import type { Rec } from './data.ts';
 import { STATUS, TYPES, contactLinks, listing, projectPeriod } from './data.ts';
 import { imageInfo } from './images.ts';
 import { Doc } from './markdown.ts';
-import { DATA, ROOT, SHELL, SITE } from './paths.ts';
+import { DATA, PYTHON, ROOT, SHELL, SITE } from './paths.ts';
 import type { Node } from './testing.ts';
 import { Tree, files, generate, generateError, parsed, snapshot, squash, tmp } from './testing.ts';
 
@@ -55,7 +55,7 @@ function loadProfile(path: string | null = null): Rec {
 function pyVersion(doc: Rec): string {
   const script = 'import hashlib, json, sys\nd = json.load(sys.stdin)\ndel d["v"]\nv = d["projects"] if list(d) == ["projects"] else d\n'
     + 'print(hashlib.sha256(json.dumps(v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:8])';
-  return execFileSync('python3', ['-I', '-c', script], { input: JSON.stringify(doc), encoding: 'utf8' }).trim();
+  return execFileSync(PYTHON, ['-I', '-X', 'utf8', '-c', script], { input: JSON.stringify(doc), encoding: 'utf8' }).trim();
 }
 
 let base = '', out = '', minimal = '', real = '', minProjects = '', shell = '';

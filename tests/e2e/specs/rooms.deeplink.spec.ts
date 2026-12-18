@@ -1,8 +1,9 @@
 // End-to-end spec of the deep links: a project read as a page and then in Fabrication, an entry of Navigation, and the rooms' own addresses
 // @ts-nocheck
+import { attachErrorCollector } from '../fixtures/events.ts';
 import { viewPath } from '../helpers/browser.ts';
 import { test } from '../fixtures/site.ts';
-import { ORIGIN, checklist, frameChecks, inRoom, leaveAndSnap, load, profileOf, snap, spy, streamAbort, until } from '../helpers/kit.ts';
+import { ORIGIN, checklist, frameChecks, inRoom, leaveAndSnap, load, profileOf, snap, spy, until } from '../helpers/kit.ts';
 
 test('rooms.deeplink: deep links to projects, entries and rooms', async ({ context, profile: prof }) => {
   test.skip(prof.name === 'reduced', 'the deep links run on the desktop and the phone');
@@ -22,8 +23,11 @@ test('rooms.deeplink: deep links to projects, entries and rooms', async ({ conte
       raf(look); };
     raf(look); });
   const shot = async (_p, _n) => {};
-  const page = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 300)}`); });
-    p.on('requestfailed', (r) => streamAbort(r) || errs.push(`request failed: ${r.url()}`)); p.on('response', (r) => { if (r.status() >= 400) errs.push(`http ${r.status()} ${r.url()}`); }); return p; };
+  const page = async () => {
+    const p = await ctx.newPage();
+    attachErrorCollector(p, errs);
+    return p;
+  };
 
   for (const [pr, how] of [[withExhibit, 'exhibited'], [without, 'no exhibit']]) for (const scrolled of [false, true]) {
     const tag = `${pr.slug} (${how}, ${scrolled ? 'scrolled first' : 'left alone'})`, p = await page(), t0 = Date.now();

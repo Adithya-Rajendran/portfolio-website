@@ -1,5 +1,6 @@
 // Browser launch flags, entry scripts and station routes for the end-to-end checks.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { live } from '../suite.mjs';
 
 const software = process.env.SOFT === '1';
 
@@ -21,11 +22,13 @@ export function viewPath(path: string, { pin = false, animation = false, view = 
   const [pathname, search] = address.split('?', 2);
   const query = new URLSearchParams(search);
   if (view !== 'default') query.set('view', view);
-  if (animation) {
+  if (live) {
+    for (const key of ['shot', 'rollat', 'dpr', 'scale', 'tier', 'fx', 'roll']) query.delete(key);
+  } else if (animation) {
     query.set('scale', software ? '0.5' : '1');
     query.set('dpr', '1');
   }
-  if (pin) {
+  if (pin && !live) {
     query.set('shot', 'hero');
     query.set('rollat', '20');
   }

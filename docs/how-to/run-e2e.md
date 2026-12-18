@@ -1,43 +1,51 @@
 ---
 type: how-to
 title: Run the Playwright tests
-depends: [docs/reference/e2e-files.md, docs/how-to/run-tier.md]
+depends: [docs/reference/e2e-files.md, docs/how-to/run-tier.md, docs/how-to/prepare-checkout.md]
 ---
 # Run the Playwright tests
 
-Use this guide to run [the Playwright tests](../reference/e2e-files.md) on a local machine.
+Use this guide to run [the Playwright tests](../reference/e2e-files.md) from a new checkout.
 
 ## Prerequisites
 
-- The machine has the packed rooms, or `ASSETS` names them.
+- The checkout has the packages and rooms from steps 1 to 3 of [Serve a new checkout](prepare-checkout.md).
+- The browser can use WebGL 2.
+- The local server uses a free port.
 
 ## Steps
 
-1. Install the packages with `pnpm@12.23.0`.
+1. Install the three browsers for this version of Playwright.
    ```sh
-   pnpm install --frozen-lockfile
+   pnpm exec playwright install chromium firefox webkit
    ```
-2. Make the site in `dist/`.
+2. Make the site for the tests.
    ```sh
    pnpm build
    ```
-3. Run the tests.
+3. Run the local checks.
    ```sh
-   pnpm test:e2e
+   pnpm qa
    ```
 
 ## Verification
 
-- Playwright shows no failed test.
+- The first run shows `57 passed, 0 skipped, 0 other, 0 repeated`.
+- The other runs show no failures.
+- Each of the six rooms has a view in `.qa360/`.
 
 ## Troubleshooting
 
-- To run the tests one time, use Playwright without `run.mjs`:
-  ```sh
-  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep-invert '@timing|@engines'
-  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep @engines --workers=1
-  pnpm exec playwright test -c tests/e2e/playwright.config.ts --grep @timing --workers=1
-  ```
+- If the checkout has `node_modules/`, check `pnpm config get store-dir` and `pnpm config get node-linker` before you install packages.
+- For only the first 57 checks, use `pnpm qa:first`.
+- For one spec, use `pnpm test:e2e --project=desktop holograms.spec.ts`.
+- For the first report, use `pnpm exec playwright show-report playwright-report/first`.
+- For the list of tests, use `pnpm test:e2e --list`.
+
+## Next steps
+
+- For all screen sizes and the two sets of turns, use `pnpm qa --full` in step 3.
+- For the public site, use `pnpm qa:live` with the same build in `dist/`.
 
 ## Additional resources
 

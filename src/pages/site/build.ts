@@ -14,7 +14,7 @@ import { Doc, renderMarkdown } from './markdown.ts';
 import type { Made, Site } from './pages.tsx';
 import { aboutPage, contactPage, experiencePage, homePage, listPage, portfolioPage, postPage, projectPage } from './pages.tsx';
 import { stationDesign, stationPage, stationText } from './station.tsx';
-import { DATA, ROOT, SHELL, SITE } from './paths.ts';
+import { DATA, PYTHON, ROOT, SHELL, SITE } from './paths.ts';
 import { experimentData } from '../../content/experiment-data.ts';
 import { study } from '../../content/locations.ts';
 import type { PublishedPage } from '../../content/portfolio.ts';
@@ -33,7 +33,7 @@ export type Say = (line: string) => void;
 export type Loaded = { posts: Rec[]; projects: Rec[]; profile: Rec };
 
 export function loadData(postsDir: string, projectsDir: string, profilePath: string): Loaded {
-  const r = spawnSync('python3', ['-I', join(ROOT, 'tools', 'site_data.py'), '--posts', postsDir, '--projects', projectsDir, '--profile', profilePath],
+  const r = spawnSync(PYTHON, ['-I', '-X', 'utf8', join(ROOT, 'tools', 'site_data.py'), '--posts', postsDir, '--projects', projectsDir, '--profile', profilePath],
     { encoding: 'utf8', maxBuffer: 1 << 30 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Exit('pages: tools/site_data.py failed\n' + r.stdout + r.stderr);

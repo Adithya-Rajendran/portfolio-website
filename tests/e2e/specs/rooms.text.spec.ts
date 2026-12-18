@@ -1,6 +1,6 @@
 // End-to-end checks for the room captions and the Library covers.
 import { openDirectory } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { StationPage } from '../pages/station.ts';
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();

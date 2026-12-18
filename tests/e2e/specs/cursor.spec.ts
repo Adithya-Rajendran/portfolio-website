@@ -1,6 +1,6 @@
 // End-to-end spec for the scene cursor when the camera moves under a pointer that does not move
 import { setLabels } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { sleep, StationPage } from '../pages/station.ts';
 
 test('cursor: the cursor follows the pick under a still pointer when the view changes', async ({ context }, testInfo) => {

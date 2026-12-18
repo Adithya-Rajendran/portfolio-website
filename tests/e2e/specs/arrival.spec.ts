@@ -1,4 +1,5 @@
 // Early room changes, interrupted downloads and reader continuity across the first live frame.
+import { navigation } from '../fixtures/navigation.ts';
 import type { Page } from '@playwright/test';
 import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 import { expectClearTargets, graphicsFallback, pressMarker, viewPath } from '../helpers/browser.ts';
@@ -92,11 +93,12 @@ test('an early room change retains the picture, defers the new markers and keeps
 });
 
 test('Back and Forward before the station code arrives keep the last requested room', async ({ page, profile }) => {
-  const errors = attachErrorCollector(page);
+  const trip = navigation(page, 'lobby', /^\/assets\/lobby\/(?:room|mobile)\.glb\.gz$/, 'fetch');
   const release = await pause(page, /\/app\/boot-[\w-]+\.js/);
   const deck = page.locator('#transit');
   try {
     await page.goto('/', { waitUntil: 'commit' });
+    trip.leave();
     await pressMarker(deck.getByRole('link', { name: 'Projects' }).locator('.point-name'), profile.phone);
     await expect(deck).toHaveAttribute('data-room', 'projects');
     await page.goBack({ waitUntil: 'commit' });
@@ -107,7 +109,7 @@ test('Back and Forward before the station code arrives keep the last requested r
     release();
     await expect(page.locator('#loader')).toHaveClass(/done/, ready);
     await expect(page.locator('#hud .hero')).toHaveAttribute('data-room', 'projects');
-    expect(errors).toEqual([]);
+    await trip.verify('projects');
   } finally { release(); }
 });
 

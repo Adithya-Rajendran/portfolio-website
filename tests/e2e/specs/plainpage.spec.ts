@@ -1,4 +1,5 @@
 // End-to-end spec for the plain pages on desktop and phone
+import { consoleFailure, httpFailure } from '../fixtures/events.ts';
 import { chromium, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/site.ts';
 import { viewPath } from '../helpers/browser.ts';
@@ -87,10 +88,10 @@ async function checkPlainPage(
   const failures: string[] = [];
   p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
   p.on('console', (m) => {
-    if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`);
+    if (consoleFailure(m)) errs.push(`console: ${m.text().slice(0, 200)}`);
   });
   p.on('response', (r) => {
-    if (r.status() >= 400) errs.push(`http ${r.status()} ${r.url()}`);
+    if (httpFailure(r, p)) errs.push(`http ${r.status()} ${r.url()}`);
   });
 
   try {
@@ -235,10 +236,10 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
         const errs: string[] = [];
         p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
         p.on('console', (m) => {
-          if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`);
+          if (consoleFailure(m)) errs.push(`console: ${m.text().slice(0, 200)}`);
         });
         p.on('response', (r) => {
-          if (r.status() >= 400) errs.push(`http ${r.status()} ${r.url()}`);
+          if (httpFailure(r, p)) errs.push(`http ${r.status()} ${r.url()}`);
         });
         try {
           await p.goto('/', { waitUntil: 'load' });
@@ -300,7 +301,7 @@ test.describe('plainpage: no-JS, no-WebGL, and 404', () => {
       const errs: string[] = [];
       p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
       p.on('console', (m) => {
-        if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`);
+        if (consoleFailure(m)) errs.push(`console: ${m.text().slice(0, 200)}`);
       });
       try {
         await p.goto(viewPath(path), { waitUntil: 'load' });

@@ -1,6 +1,6 @@
 // End-to-end spec for the turning of the Navigation route map and its hint
 import { openDirectory, setLabels } from '../helpers/browser.ts';
-import { expect, test } from '../fixtures/site.ts';
+import { expect, measured as test } from '../fixtures/site.ts';
 import { sleep, StationPage } from '../pages/station.ts';
 
 const wrap = (x: number) => {
