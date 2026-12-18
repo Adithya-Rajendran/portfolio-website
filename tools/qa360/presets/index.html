@@ -35,7 +35,7 @@
     <thead><tr><th scope="col">Preset</th><th scope="col"></th><th scope="col"></th></tr></thead>
     <tbody></tbody>
   </table>
-  <footer><p id="hardware"></p><p>Moving GPU time and frame intervals are medians from the last half of a 6.4-second camera turn. The 95th percentile shows slower intervals between animation frames. The batch figures use 11 groups of four frames.</p><p>Light variation measures brightness changes after aligning adjacent views. A lower value means steadier light on this path.</p></footer>
+  <footer><p id="hardware"></p><p>Moving GPU time and frame intervals are medians from the last half of a 6.4-second camera turn. The 95th percentile shows slower intervals between animation frames. The batch figures use 11 groups of four frames.</p><p>Light variation measures brightness changes after aligning adjacent views. A lower value means steadier light on this path.</p><p id="rotation-note" hidden>The 360° turn uses 720 camera angles with the animation held still. Each pixel counts once per 4° section if its brightness departs from the average of its two neighbors in time by at least 24 on a 0–255 scale.</p></footer>
 </main>
 </body>
 </html>

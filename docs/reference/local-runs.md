@@ -34,6 +34,7 @@ The commands use the output of `pnpm build`, the packed rooms and Chromium for P
 | `pnpm qa:360 --motion` | One `MP4` of each room at half speed during a change of camera angle. In the `JSON` file, `animationMs` gives the frame times of the browser. The frame times of the film are in `captureMs`. |
 | `pnpm qa:360 --motion --graphics quality` | A half-speed film at `Quality`. Use `--graphics` with `auto`, `performance` or `balanced` for the other settings. |
 | `pnpm qa:360 --presets` | A control in `index.html` to compare the same view at each setting. The file `presets.json` gives frame times during a camera turn and in groups of four frames. It also gives the size of the room files and changes of light. |
+| `pnpm qa:360 --presets --rotation` | A full camera turn at each setting with the same time for all 720 frames. The `rotation` field gives the change in light for each group of eight frames. `--rotation` is also available with `--stability`. |
 | `pnpm qa:360 --presets --screen hidpi` | A window of `1280 × 720` with two device pixels for each `CSS` pixel in each direction. |
 | `pnpm qa:360 --presets --screen uhd` | A window of `1920 × 1080` with a screen resolution of `3840 × 2160`. |
 | `pnpm qa:360 --presets --screen phone` | A touch screen of `390 × 844` with three device pixels for each `CSS` pixel in each direction. |

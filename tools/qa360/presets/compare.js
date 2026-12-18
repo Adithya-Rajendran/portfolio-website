@@ -24,6 +24,8 @@ const measurements = [
   ['Light variation', r => r.rms.toFixed(2)],
   ['Slow turns', r => r.turns?.slow.rms.toFixed(2)],
   ['Fast turns', r => r.turns?.fast.rms.toFixed(2)],
+  ['360° variation', r => r.rotation?.rms.toFixed(2)],
+  ['360° jumps', r => r.rotation?.spikePixels.toLocaleString('en-US')],
 ];
 
 function display() {
@@ -37,6 +39,7 @@ function display() {
     $('thead tr').cells[i + 1].textContent = label;
     return data[id];
   });
+  $('#rotation-note').hidden = !views.some(v => v.rotation);
   const rows = $('tbody');
   rows.replaceChildren();
   for (const [name, get] of measurements) {

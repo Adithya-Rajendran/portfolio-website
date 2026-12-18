@@ -33,6 +33,11 @@ export async function comparison(browser, out, keys, data) {
         const rows = await page.locator('tbody').innerText();
         assert(rows.includes(sample.moving.frames.p95.toFixed(2) + ' ms'));
         if (sample.moving.gpu) assert(rows.includes(sample.moving.gpu.median.toFixed(2) + ' ms'));
+        assert.equal(await page.locator('#rotation-note').isVisible(), !!sample.rotation);
+        if (sample.rotation) {
+          assert(rows.includes(sample.rotation.spikePixels.toLocaleString('en-US')));
+          assert(rows.includes(sample.rotation.rms.toFixed(2)));
+        }
       }
     }
     for (const width of [1220, 390, 320]) {

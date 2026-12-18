@@ -23,8 +23,8 @@ const screens = [
 export const usage = `Build the site with pnpm build. Install Playwright Chromium.
 Run pnpm qa:360 [--quick] [--room writing] [--out directory]
 Run pnpm qa:360 --motion [--graphics quality] [--room projects] [--out directory]
-Run pnpm qa:360 --stability [--bearings] [--compare previous] [--room projects] [--out directory]
-Run pnpm qa:360 --presets [--screen desktop|hidpi|uhd|phone] [--bearings] [--compare previous] [--room writing] [--out directory]
+Run pnpm qa:360 --stability [--bearings] [--rotation] [--compare previous] [--room projects] [--out directory]
+Run pnpm qa:360 --presets [--screen desktop|hidpi|uhd|phone] [--bearings] [--rotation] [--compare previous] [--room writing] [--out directory]
 Run pnpm qa:360 --holograms [--out directory]
 Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
 
@@ -40,6 +40,7 @@ Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
   --stability  Measure luminance variation across matching camera paths on both graphics tiers.
   --presets    Compare graphics settings at the same camera positions. Save images and frame costs.
   --bearings   Add slow and fast turns at eight angles to --stability or --presets.
+  --rotation   Add a complete 720-frame turn at a fixed animation time to --stability or --presets.
   --holograms  Record an interactive visit to all six rooms in one MP4.
   --interface  Check desktop, phone and landscape controls. Save an offline gallery.
   --all-sizes  Include all eight viewport sizes in the interface review.
@@ -59,6 +60,7 @@ export function options(args) {
     quick: { type: 'boolean', default: false },
     holograms: { type: 'boolean', default: false },
     bearings: { type: 'boolean', default: false },
+    rotation: { type: 'boolean', default: false },
     presets: { type: 'boolean', default: false },
     stability: { type: 'boolean', default: false },
     motion: { type: 'boolean', default: false },
@@ -76,7 +78,9 @@ export function options(args) {
   assert(values.screen === undefined || values.presets && ['desktop', 'hidpi', 'uhd', 'phone'].includes(values.screen), 'Use --presets --screen desktop, hidpi, uhd or phone');
   assert(['system', 'high'].includes(values.gpu), 'Use --gpu system or --gpu high');
   assert(values.compare === undefined || (values.interface || values.stability || values.presets) && values.compare, 'Use --compare with --interface, --stability or --presets and an earlier run');
-  assert(!values.bearings || values.stability || values.presets, 'Use --bearings with --stability or --presets');
+  for (const flag of ['bearings', 'rotation']) {
+    assert(!values[flag] || values.stability || values.presets, 'Use --' + flag + ' with --stability or --presets');
+  }
   assert(!values['all-sizes'] || values.interface, 'Use --all-sizes with --interface');
   assert([values.quick, values.interface, values.motion, values.stability, values.presets, values.holograms].filter(Boolean).length <= 1, 'Choose one capture mode');
   if (values.interface) {

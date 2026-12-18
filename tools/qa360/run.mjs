@@ -12,7 +12,7 @@ import { panorama } from './panorama.mjs';
 import { clearance, rooms } from './paths.mjs';
 import { verifyViewer } from './preview.mjs';
 
-async function review({ keys, gpu, screen, graphics, quick, motion, stability, presets, bearings, holograms, interface: ui, profiles, compare, out: parent }) {
+async function review({ keys, gpu, screen, graphics, quick, motion, stability, presets, bearings, rotation, holograms, interface: ui, profiles, compare, out: parent }) {
   assert(existsSync(join(site, 'index.html')), 'Build the site with pnpm build first');
   for (const key of keys) assert(existsSync(join(site, 'assets', key, 'scene.json')), 'Missing built assets for ' + key);
   if (!quick && !ui && !stability && !presets) checkEncoder();
@@ -30,7 +30,9 @@ async function review({ keys, gpu, screen, graphics, quick, motion, stability, p
     if (!server.listening) await once(server, 'listening');
     const address = server.address();
     const origin = `http://${address.address}:${address.port}`;
-    const args = gpu === 'high' ? [...GPU_ARGS, '--force-high-performance-gpu'] : GPU_ARGS;
+    const args = [...GPU_ARGS];
+    if (gpu === 'high') args.push('--force-high-performance-gpu');
+    if (stability || presets) args.push('--js-flags=--random-seed=360');
     browser = await chromium.launch({ headless: true, args });
     if (ui) {
       const { reviewInterface } = await import('./interface.mjs');
@@ -40,7 +42,7 @@ async function review({ keys, gpu, screen, graphics, quick, motion, stability, p
     }
     if (stability || presets) {
       const { stability: measure } = await import('./stability.mjs');
-      await measure(browser, origin, out, keys, compare, bearings, presets, screen);
+      await measure(browser, origin, out, keys, compare, { bearings, rotation, presets, screen });
       console.log('Lighting measurements', join(out, presets ? 'presets.json' : 'stability.json'));
       if (presets) console.log('Compare', join(out, 'index.html'));
       return;
