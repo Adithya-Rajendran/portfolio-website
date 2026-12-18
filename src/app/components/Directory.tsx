@@ -20,9 +20,9 @@ const tabs = ['All rooms', 'This room', 'Settings'] as const;
 type Tab = (typeof tabs)[number];
 const detail: [TextureQuality, string, string][] = [
   ['auto', 'Auto', 'Match this device and connection'],
-  ['economy', 'Economy', 'Keep downloads small'],
-  ['balanced', 'Balanced', 'Sharper surfaces and reflections'],
-  ['ultra', 'Ultra', 'Full detail on supported devices'],
+  ['economy', 'Performance', 'Smaller downloads and faster rendering'],
+  ['balanced', 'Balanced', 'Detailed textures and smooth motion'],
+  ['ultra', 'Quality', 'Finer edges and sharper reflections'],
 ];
 
 const icons = {
@@ -138,7 +138,7 @@ export function Directory(props: { room: RoomId | null; hint: string }): JSX.Ele
                     {labels() ? icon('eye') : icon('hidden')} Object labels <span>{labels() ? 'On' : 'Off'}</span>
                   </button>
                   <fieldset>
-                    <legend>Texture quality</legend>
+                    <legend>Graphics</legend>
                     <For each={detail}>
                       {([key, name, note]) => <label class="render-option">
                         <input type="radio" name="textures" value={key} checked={quality() === key} onChange={() => select(key)} />

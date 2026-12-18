@@ -2,7 +2,7 @@
 import { anticipate } from './transit.ts';
 import { onTap } from '../tap.ts';
 import { destination, importance, sign, finding, result, markerLabel } from '../app/components/points.ts';
-import { doorLabel, doorRoutes, lobbyDoors, noteShortcuts, roomCodes, roomLink, studyShortcuts } from '../content/locations.ts';
+import { doorLabel, doorRoutes, lobbyDoors, noteShortcuts, roomLink, studyShortcuts } from '../content/locations.ts';
 import { bindScroll } from '../content/scroll.ts';
 import { navigateItems } from '../content/navigation.ts';
 import { siteIndex } from '../content/load.js';
@@ -267,9 +267,6 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
     posts = site.posts;
     draw();
   });
-  deck.setAttribute('role', 'region');
-  deck.setAttribute('aria-label', roomCodes[room][1] + ' preview');
-  deck.removeAttribute('aria-hidden');
   deck.append(nav, detail);
   if (selected) inspect(previewPoint(room, selected));
   const { signal } = controls;
@@ -289,7 +286,6 @@ export function guide(deck: HTMLElement, room: string, choose: (key: string | nu
       nav.className = 'arrival-out';
       setTimeout(() => nav.remove(), 680);
     } else nav.remove();
-    deck.setAttribute('aria-hidden', 'true');
     if (detail.querySelector('.arrival-model.ready')) {
       detail.inert = true;
       detail.className = 'arrival-handoff';

@@ -6,7 +6,7 @@ import type { Format, Post } from './post.ts';
 const FILTER = `
   varying vec2 vUv;
   uniform highp sampler2D tNow, tDepth, tLast;
-  uniform vec2 uPixel;
+  uniform vec2 uPixel, uTap;
   uniform mat4 uPrevious;
   uniform float uBlend;
   uniform bool uMultisampled;
@@ -15,7 +15,12 @@ const FILTER = `
     c = any(equal(floatBitsToUint(c) & exponent, exponent)) ? vec3(0.) : clamp(c, 0., 64.);
     return sqrt(c/(c + .58));
   }
-  vec3 sampleAt(vec2 uv){ return bounded(texture2D(tNow, uv).rgb); }
+  vec3 sampleAt(vec2 uv) {
+    if (uTap.x == 0. && uTap.y == 0.) return bounded(texture2D(tNow, uv).rgb);
+    vec2 crossTap = vec2(uTap.x, -uTap.y);
+    return .25*(bounded(texture2D(tNow, uv + uTap).rgb) + bounded(texture2D(tNow, uv - uTap).rgb)
+              + bounded(texture2D(tNow, uv + crossTap).rgb) + bounded(texture2D(tNow, uv - crossTap).rgb));
+  }
   vec3 prior(ivec2 q, ivec2 edge) {
     return sqrt(texelFetch(tLast, clamp(q, ivec2(0), edge), 0).rgb);
   }
@@ -80,7 +85,7 @@ export class Temporal {
   private write: THREE.WebGLRenderTarget;
   private readonly u = {
     tNow: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null },
-    tLast: { value: null as THREE.Texture | null }, uPixel: { value: new THREE.Vector2() },
+    tLast: { value: null as THREE.Texture | null }, uPixel: { value: new THREE.Vector2() }, uTap: { value: new THREE.Vector2() },
     uPrevious: { value: new THREE.Matrix4() }, uBlend: { value: 0 }, uMultisampled: { value: true },
   };
   readonly material = new THREE.ShaderMaterial({
@@ -95,20 +100,25 @@ export class Temporal {
 
   reset() { this.ready = false; }
 
+  setSize(w: number, h: number, outputW = w, outputH = h) {
+    const width = Math.max(1, Math.min(w, Math.round(outputW))), height = Math.max(1, Math.min(h, Math.round(outputH)));
+    if (this.read.width !== width || this.read.height !== height) {
+      this.read.setSize(width, height);
+      this.write.setSize(width, height);
+      this.reset();
+    }
+    this.u.uPixel.value.set(1 / width, 1 / height);
+    this.u.uTap.value.set(Math.min(.28 / width, 1 / width - 1 / w), Math.min(.28 / height, 1 / height - 1 / h));
+  }
+
   resolve(post: Post, camera: THREE.Camera) {
     const { scene } = post;
     if (!scene.depthTexture) { this.reset(); return scene.texture; }
-    if (scene.width !== this.read.width || scene.height !== this.read.height) {
-      this.read.setSize(scene.width, scene.height);
-      this.write.setSize(scene.width, scene.height);
-      this.reset();
-    }
     const u = this.u;
     u.tNow.value = scene.texture;
     u.uMultisampled.value = post.msaa > 0;
     u.tDepth.value = scene.depthTexture;
     u.tLast.value = this.ready ? this.read.texture : scene.texture;
-    u.uPixel.value.set(1 / scene.width, 1 / scene.height);
     this.current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     u.uPrevious.value.multiplyMatrices(this.previous, camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     u.uBlend.value = this.ready ? 1 : 0;

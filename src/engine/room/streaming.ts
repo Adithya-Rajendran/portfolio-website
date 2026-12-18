@@ -159,7 +159,14 @@ export class StreamingPolicy {
       : this.mbps >= 5;
     return !this.slow && (this.frameMs ?? 0) < 26 && target && ready ? 2 : 1;
   }
-  get uploadBytes() { return (this.slow || !this.target ? 256 : this.target === 2 && this.fast >= 2 ? 1024 : 512) * 1024; }
+  get uploadBytes() {
+    const target = this.target;
+    if (target === 2 && getTextureQuality() === 'ultra' && !this.hints.handheld && (this.hints.deviceMemory ?? 0) >= 8
+      && this.frameMs !== null && this.frameMs < 20 && this.gpuMs !== null && this.gpuMs < 18) {
+      return (this.fast >= 2 && this.gpuMs < 8 ? 2048 : 1024) * 1024;
+    }
+    return (this.slow || !target ? 256 : target === 2 && this.fast >= 2 ? 1024 : 512) * 1024;
+  }
 
   state() {
     return { choice: getTextureQuality(), target: levels[this.target], mbps: this.mbps, frameMs: this.frameMs, gpuMs: this.gpuMs };

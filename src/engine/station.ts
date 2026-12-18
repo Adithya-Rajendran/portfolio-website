@@ -14,6 +14,7 @@ import { flyby } from './room/flyby.ts';
 import { Instrument } from './room/instrument.ts';
 import type { Warmed } from './room/warm.ts';
 import { compact, saveData } from './room/textures.ts';
+import { getTextureQuality, streamHints } from './room/streaming.ts';
 import { bounded } from './kit/bounded.ts';
 import { programsOf } from './programs.ts';
 import { TURN } from './turn.js';
@@ -23,7 +24,7 @@ import { GL_ATTRS } from './context.js';
 import { createGpuTimer } from './gpu-timer.ts';
 import { drained, frameQueue, holdStudy, sceneScale, type StudyFrame } from './frame-pacing.ts';
 import { firstFrame, type FrameProbe } from './first-frame.ts';
-import { automaticResolution, reflectionRatio, screenRatio, softwareRenderer } from './resolution.ts';
+import { automaticResolution, canvasRatio, modeKey, reflectionRatio, samplingLimit, scaleRange, screenRatio, softwareRenderer } from './resolution.ts';
 import { readerBounds, readerFrame } from './reader-frame.ts';
 import { createMirror, setFloors, renderMirror } from './mirror.ts';
 import { pickHit, rectOf as rectOfPick, toRect, tourOrder as orderOf } from './picking.ts';
@@ -32,12 +33,12 @@ import type { ClockView, Content, ContactInfo, EnterOptions, Focused, Pick, Pick
   SiteData, Station, StationHost, StationPick, TurnApi, ViewName } from './types.ts';
 
 type WarmCode = typeof import('./room/warm.ts');
-type Saved = { tier: number; scale: number; held?: boolean; at?: number | null; fx?: boolean; fxHeld?: boolean; fxAt?: number } | null;
 
 const sleep = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });
 
 export function createStation(canvas: HTMLCanvasElement, content: Content, site: SiteData, host: StationHost): Station {
-  const mobile = compact();
+  let quality = getTextureQuality(), mobile = compact();
+  const { handheld, deviceMemory } = streamHints();
   const renderer = new THREE.WebGLRenderer({ canvas, ...GL_ATTRS });
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.debug.checkShaderErrors = DEV && num('shadercheck', 1) > 0;
@@ -48,7 +49,8 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   const safeStorage = () => { try { return globalThis.localStorage; } catch { return null; } };
   setDistanceScale(HDR_OK ? 1 : 0.01);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 3000), maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const REFL_SCALE = num('refl', mobile ? 0.55 : 0.66), TIER_PINNED = Q.has('tier') || Q.has('msaa');
+  const maxEdge = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number);
+  const TIER_PINNED = Q.has('tier') || Q.has('msaa');
   const automatic = automaticResolution(Q);
   const software = automatic && softwareRenderer(gl), packed = FLOAT && !software;
   const mirror = createMirror(HDR_OK);
@@ -60,10 +62,17 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
   lighting?.use(camera);
   let room: Room | null = null, busy = false, active = true, hidden = false, warming = false, W = 1, H = 1, DPR = 1, covered: Rect | null = null;
 
-  const FIRST_TIER = Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', mobile || software ? 0 : 4) ? 0 : 1);
+  const firstTier = () => Q.has('tier') ? (num('tier', 0) ? 1 : 0) : (num('msaa', mobile || software ? 0 : 4) ? 0 : 1);
   const PINNED_SCALE = Q.has('scale') ? num('scale', 1) : null;
-  const gov = new Governor({ min: 0.5, max: 1, pinned: PINNED_SCALE, tierPinned: TIER_PINNED, tier: FIRST_TIER, hasGpuTimer: timer.has, fxPinned: Q.has('fx') });
-  if (temporal && automatic) gov.temporalFloor = .65;
+  const detailed = () => automatic && !software && !mobile && quality === 'ultra';
+  const economy = () => automatic && quality === 'economy';
+  function controller() {
+    return new Governor({
+      pinned: PINNED_SCALE, tierPinned: TIER_PINNED || economy(), tier: firstTier(), hasGpuTimer: timer.has,
+      fxPinned: Q.has('fx'), target: detailed() ? 45 : 60,
+    });
+  }
+  let gov = controller();
   let tier = -1;
   function setTier(t: number) {
     if (t !== tier) {
@@ -76,7 +85,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     if (lighting && lighting.level !== level) lighting.setLevel(level, post);
   }
   if (software) gov.fx = false;
-  setTier(FIRST_TIER);
+  setTier(firstTier());
   const bloomBuild = software && !SKIP.has('bloom') ? post.precompileBloom().catch((error: unknown) => { console.warn('The bloom build failed', error); }) : null;
   function pixelScale() {
     const f = 2 * tanHalf(camera.fov);
@@ -110,15 +119,40 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     crop = null;
     if (!busy && room && active) callFrames(uTime.value);
   }
+  function pixelRatio(stressed = false) {
+    const ratio = screenRatio(W, H, DPR, {
+      mobile: mobile || handheld && detailed(), software, stressed,
+      economy: economy() ? handheld ? 'handheld' : 'desktop' : undefined,
+    });
+    return Math.min(DPR, num('dpr', ratio));
+  }
+  function limit(t: number, timed = false) {
+    if (t || !temporal || !detailed()) return 1;
+    const ratio = pixelRatio();
+    return samplingLimit(W * ratio, H * ratio, maxEdge, handheld, deviceMemory, timed);
+  }
+  function configureScale() {
+    const ratio = pixelRatio(), reduced = automatic ? pixelRatio(true) : ratio;
+    const bounds = scaleRange(ratio, reduced);
+    gov.min = bounds.min;
+    if (automatic && temporal) gov.temporalFloor = bounds.temporalFloor;
+    return { ratio, reduced };
+  }
   function applyScale() {
-    const stressed = automatic && tier === 1 && gov.scale < .65 && !gov.fx;
-    outputRatio = Math.min(DPR, num('dpr', screenRatio(W, H, DPR, mobile, software, stressed)));
+    const { ratio, reduced } = configureScale();
+    gov.max = limit(tier, timer.has);
+    if (!gov.scalePinned) gov.scale = THREE.MathUtils.clamp(gov.scale, gov.min, gov.max);
+    outputRatio = tier ? canvasRatio(ratio, reduced, gov.scale) : ratio;
     if (!software || !room || busy) sizeOutput();
-    const reflScale = reflectionRatio(REFL_SCALE, tier, automatic ? gov.scale : 1, gov.fx);
-    const cw = Math.floor(W * outputRatio), ch = Math.floor(H * outputRatio), s = gov.scale;
-    const rw = Math.max(8, Math.round(cw * s * reflScale)), rh = Math.max(8, Math.round(ch * s * reflScale));
+    const base = mobile ? .55 : .66;
+    const factor = num('refl', detailed() && !tier ? .82 : base);
+    const reflScale = reflectionRatio(factor, tier, automatic ? gov.scale : 1, gov.fx);
+    const cw = Math.floor(W * ratio), ch = Math.floor(H * ratio), s = gov.scale;
+    const reflected = detailed() ? Math.min(s, limit(tier)) : s;
+    const rw = Math.max(8, Math.round(cw * reflected * reflScale)), rh = Math.max(8, Math.round(ch * reflected * reflScale));
     const main = sceneScale(s, software, moving, preview);
-    post.setSize(cw * main, ch * main); mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
+    post.setSize(cw * main, ch * main, Math.floor(W * outputRatio), Math.floor(H * outputRatio));
+    mirror.rt.setSize(rw, rh); mirror.size.set(rw, rh);
     pixelScale();
   }
   let roomFov = camera.fov, readingChanged = true, slowFrames = 0;
@@ -133,6 +167,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     const base = tanHalf(room?.info.fov ?? 50);
     if (camera.view?.enabled) camera.clearViewOffset();
     roomFov = camera.fov = Math.min(fromCrane() ? crane.fov : 96, THREE.MathUtils.radToDeg(2 * Math.atan(base * Math.max(1, (16 / 9) / camera.aspect))));
+    if (!gov.scalePinned && gov.scale === gov.max) gov.scale = limit(tier);
     camera.updateProjectionMatrix(); applyScale();
     if (focus.pick) focus.to = focus.pick.pose();
   }
@@ -376,13 +411,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     room = next; known.add(id); room.scene.userData.warm = warmState;
     room.scene.matrixWorldAutoUpdate = false; room.scene.matrixAutoUpdate = false;
     setFloors(room.floors);
-    savedRoom = null; slowFrames = 0;
-    const asked = { min: gov.min, max: gov.max, bake: room.scene.userData.stream?.bake?.() };
-    const remembered = loadRoomMode(safeStorage(), id, asked) as Saved;
-    const startTier = !TIER_PINNED && remembered?.held ? remembered.tier : FIRST_TIER;
-    const startScale = PINNED_SCALE ?? remembered?.scale ?? (software ? .65 : gov.max);
-    gov.reset({ tier: startTier, scale: startScale, warm: 600, held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null, fx: !software && remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null });
-    setTier(gov.tier);
+    resetMode(room);
     lighting?.setRoom(room.light, post);
     const built = lighting || software ? Promise.all([post.precompile(), lighting?.precompile(renderer), bloomBuild]).catch((e: unknown) => { console.warn(id + ': the post and lighting builds failed', e); }) : null;
     post.setExposure(room.exposure); resize();
@@ -430,8 +459,35 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     if (canvas.style.cursor !== c) canvas.style.cursor = c;
   };
   const callFrames = (t: number) => { for (const fn of Array.from(frames)) fn(t); };
+  function resetMode(r: Room) {
+    const choice = getTextureQuality();
+    if (choice !== quality) {
+      quality = choice;
+      mobile = compact();
+      gov = controller();
+    }
+    savedRoom = null; slowFrames = 0;
+    configureScale();
+    const asked = { min: gov.min, max: detailed() ? 2 : 1, bake: r.scene.userData.stream?.bake?.() };
+    const remembered = loadRoomMode(safeStorage(), modeKey(r.id, quality), asked);
+    const startTier = !TIER_PINNED && remembered?.held ? remembered.tier : firstTier();
+    gov.max = limit(startTier);
+    gov.reset({
+      tier: startTier, scale: remembered?.scale ?? (software ? .65 : timer.has ? 1 : gov.max), warm: 600,
+      held: !TIER_PINNED && !!remembered?.held, heldAt: remembered?.at ?? null,
+      fx: !software && remembered?.fx !== false, fxHeld: !!remembered?.fxHeld, fxAt: remembered?.fxAt ?? null,
+    });
+    setTier(gov.tier);
+  }
+  function changeQuality(r: Room) {
+    queue.discard(); releaseProbe(); timer.reset();
+    post.temporal?.reset();
+    resetMode(r);
+    applyScale();
+    repaint = readingChanged = true;
+  }
   function saveMode(r: Room) {
-    saveRoomMode(safeStorage(), r.id, { ...gov.savedMode(Date.now()), bake: r.scene.userData.stream?.bake?.() }, { min: gov.min, max: gov.max });
+    saveRoomMode(safeStorage(), modeKey(r.id, quality), { ...gov.savedMode(Date.now()), bake: r.scene.userData.stream?.bake?.() }, { min: gov.min, max: gov.max });
     savedRoom = r.id;
   }
   function resume() {
@@ -457,6 +513,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     raf = 0;
     if (hidden || (!active && document.documentElement.classList.contains('browse'))) return;
     raf = requestAnimationFrame(frame);
+    if (room && !busy && quality !== getTextureQuality()) changeQuality(room);
     if (quickRead && !repaint && !busy) queue.discard();
     else if (!queue.ready()) return;
     const rawDt = clock.getDelta();
@@ -744,7 +801,8 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     },
     setHidden(now) { if (now === hidden) return; hidden = now; if (!now) resume(); else { wake?.(); void warmAhead(); } },
     debug: {
-      renderer, camera, post, gov, series,
+      renderer, camera, post, series,
+      get gov() { return gov; },
       get room() { return room; },
       get turn() { const t = room?.turn; return t ? { ...t, grip: () => t.grip(camera, H) } : null; },
       setFocus: (pick) => setFocus(pick ?? null),

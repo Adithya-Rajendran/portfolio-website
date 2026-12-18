@@ -53,6 +53,19 @@ The pack tool gives the value `basis-lz` or `uastc` to `ktx create --encode`.
 
 ## Texture quality
 
+| `Graphics` | Value in `arcadia.quality` | Room view |
+| --- | --- | --- |
+| `Auto` | `auto` | The browser selects the textures for the device and network. |
+| `Performance` | `economy` | Small textures and a maximum of `810 000` pixels on a computer or `720 000` pixels on small screens. |
+| `Balanced` | `balanced` | Textures up to `balanced` and up to the resolution of the screen. |
+| `Quality` | `ultra` | Full textures, reflections at high resolution and up to four scene pixels for each screen pixel. |
+
+With `Quality` on a `3840 × 2160` screen, the renderer can draw the scene at `4800 × 2700`.
+
+This change depends on the measured GPU time and a minimum of `8 GB` of device memory.
+
+The renderer can decrease the resolution at each level if the frame time increases too much.
+
 - The loader first reads the `economy` parts and the layers for the first view.
 - On a slow network, `auto` and `economy` can show the room before the loader reads all these parts.
 - For this first view, the maximum size is 256 pixels for `archL`, `archR`, `archC`, `back` and `foliage`. The maximum for `backdrop` is 512 pixels.
@@ -66,7 +79,7 @@ The pack tool gives the value `basis-lz` or `uastc` to `ktx create --encode`.
 - When the visitor selects the open book in About, its surface color comes first.
 - This change does not stop a request that the browser has started.
 - The loader adds each new part to the bytes that it has.
-- For the parts that go to the GPU, the loader selects 256 KB, 512 KB or 1024 KB for each frame.
+- For the parts that go to the GPU, the loader selects 256 KB, 512 KB, 1024 KB or 2048 KB for each frame.
 - The GPU keeps the current texture until the next texture has all its layers.
 - The loader waits to read more parts while the tab is not visible or the visitor reads the flat page.
 - The loader stops requests for the room when the visitor goes to a different room.
@@ -75,7 +88,7 @@ The pack tool gives the value `basis-lz` or `uastc` to `ktx create --encode`.
 - If the browser reads all the parts from its cache, the loader uses the speed that the browser gives.
 - With `Save-Data`, `auto` uses only `economy`.
 - The memory of the device and the maximum texture size of the GPU can limit the quality.
-- A change of quality applies to textures in the current room and to geometry and shadow maps in the next room.
+- The textures and the resolution change in the current room. The geometry and shadow maps change in the next room.
 
 ## Geometry and shadows
 

@@ -53,6 +53,7 @@ export class Post {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false;
     this.cam = new THREE.Camera();
     this.scene = this._makeScene();
+    this.temporal?.setSize(this.scene.width, this.scene.height);
     this.bloom = Array.from({ length: levels }, () => new THREE.WebGLRenderTarget(2, 2, { ...this.fmt, depthBuffer: false }));
 
     this.mPre = mat(`uniform sampler2D t; uniform vec2 px; uniform float thr, knee; varying vec2 vUv; ${LUMA} ${SAFE}
@@ -195,9 +196,11 @@ export class Post {
     }
   }
 
-  setSize(w: number, h: number) {
+  setSize(w: number, h: number, outputW = w, outputH = h) {
     w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
+    this.temporal?.setSize(w, h, outputW, outputH);
     if (w === this.scene.width && h === this.scene.height) return;
+    this.temporal?.reset();
     this.scene.setSize(w, h);
     for (let i = 0; i < this.levels; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); this.bloom[i].setSize(w, h); }
   }
@@ -228,7 +231,8 @@ export class Post {
       this.effects?.final(this);
       const u = this.mFinal.uniforms;
       u.tScene.value = color; u.tBloom.value = this.bloom[0].texture; u.uTime.value = time;
-      u.uPx.value.set(1 / this.scene.width, 1 / this.scene.height);
+      const size = color.image as { width: number; height: number };
+      u.uPx.value.set(1 / size.width, 1 / size.height);
     } finally { r.autoClear = autoClear; }
   }
 

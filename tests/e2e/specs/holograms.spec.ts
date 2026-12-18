@@ -46,7 +46,7 @@ test('the Projects label stays legible and under the pointer while the camera se
       for (let i = 0; i < 24; i++) {
         await new Promise(requestAnimationFrame);
         const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
-        colors.add(style.color + '/' + style.backgroundColor);
+        colors.add([style.color, style.backgroundColor, style.borderColor].join('/'));
         drift = Math.max(drift, Math.hypot(rect.x - initial.x, rect.y - initial.y));
         for (const x of [initial.left + 3, initial.right - 3]) {
           const y = initial.top + initial.height / 2;
@@ -168,6 +168,9 @@ test('field notes scroll without requesting a book until the visitor chooses one
   else expect(positions.length).toBeGreaterThan(1);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
   const entries = list.locator('[data-option]');
+  const titleSize = await entries.first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(titleSize).toBeGreaterThanOrEqual(profile.phone ? 16 : 20);
+  if (!profile.phone) expect((await list.boundingBox())!.width).toBeGreaterThan(600);
   await entries.first().focus();
   await page.keyboard.press('End');
   await expect(entries.last()).toBeFocused();

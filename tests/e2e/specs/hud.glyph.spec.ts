@@ -149,7 +149,7 @@ test('hud: the READ glyph, the scan, the bar and the words of the display @timin
     const lockBefore = await p.evaluate(() => { const l = window.__lobby, q = l.picks.find((x) => x.options); l.setFocus(q); return q?.name ?? null; });
     const listed = await until(p, () => document.querySelectorAll('#ways.list [data-option]').length > 0, null, 30000);
     chk(3, listed, "focusing the Library's terminal lists the volumes");
-    await until(p, () => window.__lobby.display?.state().named, null, 15000);
+    await p.waitForFunction(() => window.__lobby.display?.state().named && !window.__station.gliding.get(), null, { timeout: 15000 });
     await p.evaluate(() => Promise.all(document.querySelector('#inspectbar').getAnimations().map((animation) => animation.finished.catch(() => {}))));
     const bb = await barBox(p);
     const st = await state(p);

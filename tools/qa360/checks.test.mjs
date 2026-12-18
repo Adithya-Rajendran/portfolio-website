@@ -1,4 +1,4 @@
-// CLI boundaries, room paths, cube edges and video integrity checks.
+// CLI boundaries, camera timing, room paths, cube edges and video integrity checks.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -6,6 +6,7 @@ import { measureSweep, turnSummary } from './stability.mjs';
 import { Matrix4, Triangle, Vector3 } from 'three';
 import { destination, options, root } from './config.mjs';
 import { chapterTable, inspectFrame, motion, verifyChapters } from './media.mjs';
+import { cadence, cameraPoint, percentiles, sweepSeconds } from './timing.mjs';
 import { seams } from './panorama.mjs';
 import { distanceToFace, orbit, rooms, turn } from './paths.mjs';
 
@@ -24,6 +25,33 @@ test('room selection defaults to the station and preserves the requested order',
   assert.deepEqual(options(['--holograms']).keys, Object.keys(rooms));
   assert.throws(() => options(['--holograms', '--quick']));
   assert.throws(() => options(['--holograms', '--room', 'lobby']));
+});
+
+test('camera recordings accept the four menu choices only in motion mode', () => {
+  for (const [name, choice] of [['auto', 'auto'], ['performance', 'economy'], ['balanced', 'balanced'], ['quality', 'ultra']]) {
+    assert.equal(options(['--motion', '--graphics', name]).graphics, choice);
+    assert.throws(() => options(['--presets', '--graphics', name]));
+  }
+  for (const name of ['invalid', 'constructor', '__proto__']) assert.throws(() => options(['--motion', '--graphics', name]));
+});
+
+test('manual presets use the room list, turn checks and optional previous build', () => {
+  const run = options(['--presets', '--room', 'writing', '--compare', 'earlier', '--bearings']);
+  assert.equal(run.presets, true);
+  assert.equal(run.gpu, 'system');
+  assert.equal(options(['--presets', '--gpu', 'high']).gpu, 'high');
+  assert.throws(() => options(['--gpu', 'invalid']));
+  for (const screen of ['desktop', 'phone', 'hidpi', 'uhd']) {
+    assert.equal(options(['--presets', '--screen', screen]).screen, screen);
+    assert.throws(() => options(['--screen', screen]));
+  }
+  assert.throws(() => options(['--presets', '--screen', 'unknown']));
+  assert.equal(run.bearings, true);
+  assert.deepEqual(run.keys, ['writing']);
+  assert.equal(run.compare, 'earlier');
+  for (const flag of ['--quick', '--stability', '--interface', '--holograms', '--motion', '--all-sizes']) {
+    assert.throws(() => options(['--presets', flag]));
+  }
 });
 
 test('stability compares matching camera sweeps and distinguishes pulses from steady ramps', () => {
@@ -153,4 +181,21 @@ test('frame validation rejects truncated and stationary clips', () => {
   assert.throws(() => motion(pair.subarray(1), 2), /frame count/);
   assert.throws(() => motion(Buffer.concat([one, one]), 2), /Frozen/);
   assert.throws(() => motion(Buffer.alloc(pair.length), 2), /flat/);
+});
+
+test('camera timing locates the longest frame independently of the start time', () => {
+  assert.equal(cadence([]), null);
+  assert.equal(cadence([90]), null);
+  assert.deepEqual(cadence([60, 76.7, 176.7, 193.4]), { count: 3, median: 16.7, p95: 100, max: 100, at: 16.7 });
+});
+
+test('the moving camera follows a full circuit and timings omit missing samples', () => {
+  const start = cameraPoint(0, 1280, 720);
+  const end = cameraPoint(sweepSeconds, 1280, 720);
+  assert(Math.hypot(end.x - start.x, end.y - start.y) < 1e-8);
+  assert(cameraPoint(sweepSeconds / 4, 1280, 720).x > 1100);
+  assert(cameraPoint(sweepSeconds * .75, 1280, 720).x < 180);
+  assert.equal(percentiles([null, NaN, 0, -1, Infinity]), null);
+  assert.deepEqual(percentiles([7, 0, 3.12345, 2, null]), { count: 3, median: 3.123, p95: 7 });
+  assert.deepEqual(percentiles(Array.from({ length: 100 }, (_, i) => 100 - i)), { count: 100, median: 50, p95: 95 });
 });

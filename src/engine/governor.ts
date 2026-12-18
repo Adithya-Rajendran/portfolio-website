@@ -475,7 +475,10 @@ export class Governor {
       const recent = this._sinceUpgrade < 60000;
       let changed = false;
       let droppedTierOnly = false;
-      if (this.tier === 0 && !this.tierPinned && (nextScale < 0.85 || this.scalePinned || keepPixels)) {
+      if (!this.scalePinned && this.scale > 1) {
+        this.scale = Math.max(1, nextScale);
+        changed = true;
+      } else if (this.tier === 0 && !this.tierPinned && (nextScale < 0.85 || this.scalePinned || keepPixels)) {
         this.dropTier(gpuOver && settled, gpuTimed ? this._lastGpu : null);
         if (!this.scalePinned) {
           if (gpuOver) {

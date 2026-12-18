@@ -4,6 +4,7 @@ import type { SceneInfo } from '../../../src/engine/room/info.ts';
 import type { TextureQuality } from '../../../src/engine/room/streaming.ts';
 import { expect, test } from '../fixtures/site.ts';
 import { ORIGIN, streamAbort } from '../helpers/kit.ts';
+import { openDirectory, viewPath } from '../helpers/browser.ts';
 
 type Layer = { have: number[]; failed: number[]; rgba: boolean; parts: boolean };
 type State = {
@@ -135,6 +136,29 @@ test.describe('layers', () => {
       if (room === 'lobby') await stationTurns(page);
     });
   }
+
+  test('graphics settings change in the open room and persist on reload', async ({ page }) => {
+    await page.goto(viewPath('/portfolio/'));
+    await ready(page, 'projects');
+    await page.waitForFunction(() => window.__station?.wideAtRest.get() && document.querySelector('#loader.done'), undefined, { timeout: 120_000 });
+    const start = await page.evaluate(() => performance.timeOrigin);
+    for (const [name, choice] of [['Performance', 'economy'], ['Balanced', 'balanced'], ['Quality', 'ultra']] as const) {
+      const menu = await openDirectory(page, 'Settings');
+      const row = menu.getByRole('radio', { name: new RegExp('^' + name) });
+      await row.check();
+      await expect(row).toBeChecked();
+      await menu.getByRole('button', { name: 'Close directory' }).click();
+      const { quality } = await settled(page);
+      expect(quality.choice).toBe(choice);
+      expect(quality.target).toBe(choice);
+      expect(quality.resident[['economy', 'balanced', 'ultra'].indexOf(choice)]).toBeGreaterThan(0);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(start);
+      expect(await page.evaluate(() => localStorage.getItem('arcadia.quality'))).toBe(choice);
+    }
+    await page.reload();
+    await ready(page, 'projects');
+    expect((await settled(page)).quality.choice).toBe('ultra');
+  });
 
   test('balanced requests the middle levels and leaves the largest levels on the server', async ({ page, request }) => {
     const files = await manifest(request, 'projects');

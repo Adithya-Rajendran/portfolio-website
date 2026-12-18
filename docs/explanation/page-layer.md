@@ -61,7 +61,7 @@ The components receive the `Station` and the accessors from `StationContext`.
 - `Nav` gives the links to the six rooms. The current link has the class `here` and `aria-current="page"`.
 - `This room` gives the picks of the room, also when a pick is too small for a marker.
 - `Facts` gives the live values, the hint and the source of the images in this tab.
-- `Settings` gives the camera views, the switch for the markers and the texture quality.
+- `Settings` gives the camera views, the switch for the markers and the quality of the view.
 - `Hero` gives the name and the type of work in the Atrium.
 - In the Library, the Lounge and Comms, the button of the room shows when the marker for that action does not show.
 

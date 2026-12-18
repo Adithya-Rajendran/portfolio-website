@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Room picker, graphics settings, matched views and frame measurements. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arcadia · Graphics comparison</title>
+  <link rel="stylesheet" href="compare.css">
+  <script defer src="presets.js"></script>
+  <script defer src="compare.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><small>Arcadia Station</small><h1>Graphics comparison</h1></div>
+    <label>Room <select id="room"></select></label>
+  </header>
+  <div id="pair">
+    <select id="left" aria-label="Left preset"></select>
+    <button id="swap" type="button" aria-label="Swap sides" title="Swap sides">⇄</button>
+    <select id="right" aria-label="Right preset"></select>
+  </div>
+  <section id="images" aria-label="Matched views">
+    <img id="after" alt="">
+    <img id="before" alt="">
+    <div id="divider"></div>
+    <input type="range" id="split" min="0" max="1000" value="500" aria-label="Position of image divider" aria-describedby="help">
+  </section>
+  <p id="help">Drag across the scene to compare. Move up or down to inspect a detail. Use the arrow keys for the same controls.</p>
+  <div id="details" aria-hidden="true">
+    <div><img alt=""><span></span></div><div><img alt=""><span></span></div>
+  </div>
+  <table>
+    <caption>Measurements for this view</caption>
+    <thead><tr><th scope="col">Preset</th><th scope="col"></th><th scope="col"></th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <footer><p id="hardware"></p><p>Moving GPU time and frame intervals are medians from the last half of a 6.4-second camera turn. The 95th percentile shows slower intervals between animation frames. The batch figures use 11 groups of four frames.</p><p>Light variation measures brightness changes after aligning adjacent views. A lower value means steadier light on this path.</p></footer>
+</main>
+</body>
+</html>

@@ -158,3 +158,28 @@ test('the post dither is anchored to the output pixel as time advances', () => {
   expect(shader).toContain('dot(gl_FragCoord.xy');
   expect(shader.slice(shader.indexOf('void main()'))).not.toMatch(/\buTime\b/);
 });
+
+test('supersampling resolves at the display size and drops stale history when either grid changes', () => {
+  const { post } = fixture({ temporal: true });
+  const u = post.temporal!.material.uniforms;
+  const camera = new THREE.PerspectiveCamera();
+  function draw(w: number, h: number, outputW: number, outputH: number) {
+    post.setSize(w, h, outputW, outputH);
+    post.render(0, false, camera);
+    expect(u.uBlend.value).toBe(0);
+    const width = Math.min(w, outputW), height = Math.min(h, outputH);
+    expect(u.uPixel.value.toArray()).toEqual([1 / width, 1 / height]);
+    expect(post.mFinal.uniforms.uPx.value).toEqual(u.uPixel.value);
+    expect(post.mFinal.uniforms.tScene.value.image).toMatchObject({ width, height });
+    expect(u.tNow.value.image).toMatchObject({ width: w, height: h });
+    post.setSize(w, h, outputW, outputH);
+    post.render(.016, false, camera);
+    expect(u.uBlend.value).toBe(1);
+    return u.uTap.value.toArray();
+  }
+  expect(draw(480, 270, 320, 180)).toEqual([.28 / 320, .28 / 180]);
+  expect(draw(480, 270, 240, 135)).toEqual([.28 / 240, .28 / 135]);
+  expect(draw(250, 140, 240, 135)).toEqual([1 / 240 - 1 / 250, 1 / 135 - 1 / 140]);
+  expect(draw(240, 135, 640, 360)).toEqual([0, 0]);
+  post.dispose();
+});

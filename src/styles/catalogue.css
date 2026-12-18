@@ -1,16 +1,17 @@
 /* Lectern projection, field notes, delivery status and reading controls. */
 #inspectbar.catalogue {
   --gutter: max(env(safe-area-inset-left), env(safe-area-inset-right), clamp(12px, 3vw, 36px));
-  --width: min(510px, 100vw - 2 * var(--gutter));
-  --ceiling: max(76px, env(safe-area-inset-top) + 64px);
-  --inset: clamp(12px, 2.6vw, 23px);
+  --width: min(clamp(746px, 54vw, 844px), 100vw - 2 * var(--gutter));
+  --beam: clamp(32px, 4.8dvh, 58px);
+  --ceiling: max(68px, env(safe-area-inset-top) + 64px);
+  --inset: clamp(12px, 3vw, 30px);
   --target: clamp(var(--ceiling) + 204px + var(--beam), var(--source-y, 62dvh), 100dvh - var(--gutter));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 44px;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 0;
   width: var(--width);
-  height: clamp(204px, var(--target) - var(--beam) - var(--ceiling), 428px);
+  height: clamp(204px, var(--target) - var(--beam) - var(--ceiling), 600px);
   --panel-x: clamp(var(--gutter), var(--source-x, 50vw) - var(--width) / 2, 100vw - var(--width) - var(--gutter));
   --offset: calc(var(--source-x, 50vw) - var(--panel-x) - var(--width) / 2);
   left: var(--panel-x);
@@ -22,7 +23,7 @@
 }
 #inspectbar.catalogue[hidden], #inspectbar.catalogue::before { display: none; }
 .catalogue #named { display: flex; align-items: center; gap: 12px; padding-block: 6px; }
-.catalogue #named > span { font-size: clamp(18px, 2.1vw, 25px); font-weight: 560; }
+.catalogue #named > span { font-size: clamp(1.25rem, 1rem + 1vw, 2rem); font-weight: 560; }
 .catalogue .book-mark { flex: none; color: var(--cy); stroke-width: 1.25; }
 .catalogue .holo-scroll { grid-row: 1; grid-column: 2; }
 #inspectbar.catalogue #back { grid-column: 3; grid-row: 1; }
@@ -58,10 +59,10 @@
   position: relative;
   border: 0;
   border-radius: 0;
-  padding: 13px 30px 13px 38px;
+  padding: 12px 34px 12px 44px;
   color: #edfaff;
   background: transparent;
-  font-size: clamp(.94rem, 1.22vw, 1.08rem);
+  font-size: clamp(1.06rem, .9rem + .58vw, 1.5rem);
   font-weight: 530;
   line-height: 1.26;
   text-wrap: pretty;
@@ -74,7 +75,7 @@
   top: 16px;
   left: 4px;
   color: var(--cy);
-  font: 500 .75rem/1.4 var(--mono);
+  font: 500 clamp(.78rem, .62em, .92rem)/1.4 var(--mono);
 }
 #ways.list [data-option]::after {
   content: "";
@@ -92,7 +93,7 @@
   display: block;
   margin-top: 5px;
   color: #bbd5e4;
-  font: 450 .7rem/1.42 var(--mono);
+  font: 450 clamp(.8rem, .59em, .9rem)/1.42 var(--mono);
   pointer-events: none;
 }
 #ways.list [data-option][aria-current] { color: #ffe0bd; background-color: #ffb35f0d; }
@@ -107,7 +108,7 @@
   display: flex;
   align-items: center;
   min-height: 46px;
-  font: 500 .8rem/1.3 var(--display);
+  font: 500 .94rem/1.3 var(--display);
   color: #cdeefa;
   gap: 10px;
 }
@@ -124,6 +125,7 @@
 #ways.list .delivery:not(:has(+ #enter:not([hidden]))) { grid-column: 1 / -1; }
 #ways.list #enter { align-self: center; margin-block: 6px; }
 #inspectbar.catalogue:has(.chosen) {
+  --width: min(640px, 100vw - 2 * var(--gutter));
   --beam: 0px;
   height: auto;
   bottom: max(12px, env(safe-area-inset-bottom), 2dvh);
@@ -148,7 +150,7 @@
   display: grid;
   align-content: center;
   padding: 6px 23px 4px 2px;
-  font-size: .92rem;
+  font-size: clamp(1rem, .9rem + .3vw, 1.25rem);
   background: transparent;
   color: white;
   box-shadow: none;
@@ -156,33 +158,46 @@
 #ways.list.chosen [data-option][aria-current]::after { transform: rotate(-45deg); border-color: var(--cy); right: 6px; }
 #ways.list.chosen [data-option][aria-current]:is(:hover, :focus-visible) { color: var(--cy); }
 #ways.list.chosen [data-option][aria-current]:is(:hover, :focus-visible)::after { translate: 0 -2px; }
-#ways.list.chosen .delivery { grid-column: 1; min-height: 0; margin: 1px 0 7px 3px; font-size: .73rem; }
+#ways.list.chosen .delivery { grid-column: 1; min-height: 0; margin: 1px 0 7px 3px; font-size: .81rem; }
 #ways.list.chosen #enter { grid-row: 1 / 3; grid-column: 2; }
 @media (width <= 520px) {
   #inspectbar.catalogue {
     --ceiling: max(68px, env(safe-area-inset-top) + 60px);
-    --beam: clamp(34px, 5.8dvh, 54px);
+    --beam: clamp(26px, 4.4dvh, 46px);
     padding: 3px 3px 0 var(--inset);
   }
   .catalogue #named { gap: 7px; }
+  .catalogue #named > span { font-size: clamp(1.06rem, 5.3vw, 1.35rem); }
   .catalogue .book-mark { width: 19px; }
   #ways.list { margin: 2px 9px 0 0; }
   #ways.list [data-option] { padding: 11px 19px 11px 26px; }
   #ways.list [data-option]::before { left: 0; top: 13px; font-size: .68rem; }
   #ways.list [data-option]::after { right: 7px; }
-  #ways.list [data-option] small { font-size: .66rem; }
-  #ways.list .delivery { font-size: .77rem; }
+  #ways.list [data-option] small { font-size: .74rem; }
+  #ways.list .delivery { font-size: .85rem; }
   #ways.list #enter { padding-inline: 10px; }
   #ways.list.chosen #enter :is(span, b) { display: none; }
   #ways.list.chosen { gap: 0 8px; }
-  #ways.list.chosen [data-option][aria-current] { font-size: .86rem; }
+  #ways.list.chosen [data-option][aria-current] { font-size: .96rem; }
 }
 @media (width < 370px) {
   .catalogue .book-mark { display: none; }
 }
 @media (height <= 650px) and (width <= 520px) and (orientation: portrait) {
-  #ways.list:not(.chosen) [data-option] { min-height: 44px; padding-block: 7px; font-size: .88rem; }
+  #ways.list:not(.chosen) [data-option] { min-height: 44px; padding-block: 7px; font-size: .98rem; }
   #ways.list:not(.chosen) [data-option] small { display: none; }
+  #ways.list:not(.chosen) .delivery { min-height: 36px; }
+}
+@media (525px < height <= 740px) and (width > 520px) {
+  #inspectbar.catalogue:not(:has(.chosen)) {
+    --beam: 26px;
+    --inset: clamp(16px, 2.5vw, 24px);
+    padding-top: 2px;
+  }
+  #ways.list:not(.chosen) { margin-top: 2px; }
+  #ways.list:not(.chosen) [data-option] { padding-block: 8px; }
+  #ways.list:not(.chosen) [data-option]::before { top: 12px; }
+  #ways.list:not(.chosen) [data-option] small { margin-top: 3px; }
   #ways.list:not(.chosen) .delivery { min-height: 36px; }
 }
 @media (height <= 525px) and (orientation: landscape) {
@@ -221,7 +236,7 @@
   #ways.list.chosen #enter { grid-column: 1 / -1; grid-row: 2; margin: 0 49px 0 0; }
   #ways.list:not(.chosen) { margin-top: 1px; }
   #ways.list .delivery { min-height: 32px; }
-  #ways.list [data-option] { padding-block: 9px; }
+  #ways.list [data-option] { padding-block: 9px; font-size: 1rem; }
   #ways.list.chosen .delivery { position: absolute; clip-path: inset(50%); }
 }
 @media (height <= 525px) and (width <= 710px) and (orientation: landscape) {

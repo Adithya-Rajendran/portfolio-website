@@ -62,7 +62,7 @@ After `2D view`, the site shows the standard page until you select a 3D view aga
 | `Rooms` | The dialog with the tabs `All rooms`, `This room` and `Settings`. |
 | `All rooms` | Links to the six rooms. The mark `Here` gives the current room. |
 | `This room` | The picks of the room, also those without a marker, and the facts of the room. |
-| `Settings` | The camera view, the object labels and [the texture quality](room-files.md#texture-quality). |
+| `Settings` | The camera view, the object labels and [the quality of the view](room-files.md#texture-quality). |
 | `Station sounds` | A switch for the music of each room and the sounds of the controls, doors and drone. The initial state is `Off`. |
 | `Object labels` | A switch to show or hide the markers. |
 | The mark at the top left | The full view of the Atrium. |

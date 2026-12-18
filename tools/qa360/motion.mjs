@@ -5,17 +5,18 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ROOM_PATH, roomURL } from '../docker/roompath.mjs';
 import { streamAbort } from '../docker/reqfail.mjs';
+import { cadence, cameraPoint, sweepSeconds } from './timing.mjs';
 import { encode, fps, inspectFrame } from './media.mjs';
 
-export async function cameraMotion(browser, origin, out, keys) {
+export async function cameraMotion(browser, origin, out, keys, choice = 'auto') {
   const width = 1280, height = 720;
   mkdirSync(out, { recursive: true });
   for (const key of keys) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
     const frames = [], samples = [], errors = [], failed = [];
-    let start, last, received = 0, gap = 0;
     try {
       page.setDefaultTimeout(60_000);
+      if (choice !== 'auto') await page.addInitScript((value) => localStorage.setItem('arcadia.quality', value), choice);
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('requestfailed', (request) => {
         const url = new URL(request.url());
@@ -27,17 +28,29 @@ export async function cameraMotion(browser, origin, out, keys) {
         return s?.room.get().id === id && s.wideAtRest.get() && s.debug.ready() === 1 &&
           document.querySelector('#loader.done') && s.debug.room.scene.userData.stream.settled();
       }, key);
+      const quality = await page.evaluate(() => window.__station.debug.room.scene.userData.stream.state().quality);
+      assert.equal(quality.choice, choice);
       await page.mouse.move(width / 2, height * .36);
       await page.waitForTimeout(1000);
+      const captured = [];
+      const clock = await page.evaluateHandle(() => {
+        const times = [];
+        const sample = (time) => {
+          times.push(time);
+          id = requestAnimationFrame(sample);
+        };
+        let id = requestAnimationFrame(sample);
+        return () => { cancelAnimationFrame(id); return times; };
+      });
+      let start, last;
       await page.screencast.start({
         size: { width, height }, fps: fps * 2, quality: 96,
         onFrame({ data, timestamp }) {
           const now = timestamp / 1000;
           if (start === undefined) start = last = now;
           if (now < last || now - start > 35) return;
-          gap = Math.max(gap, now - last);
           last = now;
-          received++;
+          captured.push(timestamp);
           const index = Math.round((now - start) * fps * 2);
           while (frames.length < index) frames.push(frames.at(-1));
           frames[index] = data;
@@ -47,10 +60,8 @@ export async function cameraMotion(browser, origin, out, keys) {
       let next = 0;
       while (true) {
         const t = (performance.now() - time) / 1000;
-        if (t >= 6.4) break;
-        const a = Math.PI * 2 * t / 6.4;
-        const x = width * (.5 + .416 * Math.sin(a));
-        const y = height * (.36 + .2 * Math.sin(2 * a) + .25 * (1 - Math.cos(a)) / 2);
+        if (t >= sweepSeconds) break;
+        const { x, y } = cameraPoint(t, width, height);
         await page.mouse.move(x, y);
         if (t >= next) {
           const view = await page.evaluate(() => {
@@ -65,9 +76,15 @@ export async function cameraMotion(browser, origin, out, keys) {
       await page.mouse.move(width / 2, height * .36);
       await page.waitForTimeout(1150);
       await page.screencast.stop();
-      const report = { key, width, height, received, gap, frames: frames.length, fps, rate: .5, samples, errors, failed };
+      const animationMs = cadence(await clock.evaluate((finish) => finish()));
+      await clock.dispose();
+      const captureMs = cadence(captured), received = captured.length;
+      assert(animationMs && captureMs, 'Missing camera timings');
+      const gap = captureMs.max / 1000;
+      const report = { key, width, height, quality, received, gap, frames: frames.length, fps, rate: .5,
+        animationMs, captureMs, samples, errors, failed };
       writeFileSync(join(out, key + '.json'), JSON.stringify(report, null, 2));
-      console.log(key, received, frames.length, gap.toFixed(3), samples[0]?.size, errors, failed);
+      console.log(key, received, frames.length, gap.toFixed(3), 'animation max ms', animationMs.max, samples[0]?.size, errors, failed);
       assert(received > 50 && frames.length > 300 && samples.length >= 15, 'Incomplete camera recording');
       const first = samples[0].look;
       assert(samples.some(({ look }) => look.some((v, i) => Math.abs(v - first[i]) > .005)), 'Camera did not move');

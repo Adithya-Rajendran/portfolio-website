@@ -88,6 +88,17 @@ body:has(#reader[data-opening]:not([hidden]), .first-article) #transit::after { 
 :is(#reader, .first-article).phone .reader-scroll { padding: 22px 16px 60px; }
 :is(#reader, .first-article).phone .post { font-size: 16.5px; }
 :is(#reader, .first-article).phone .post-lede { font-size: 17px; }
+:is(#reader, .first-article) .reader-scroll .post:not(.project, .page) {
+  font-size: clamp(1.125rem, 1rem + .32vw, 1.375rem);
+  max-width: 40em;
+  line-height: 1.64;
+  .post-lede { font-size: 1.1em; }
+  h1 { font-size: clamp(2rem, 4.5vw, 3.55rem); }
+  .post-body h2 { font-size: 1.56em; }
+  .post-body h3 { font-size: 1.18em; }
+  .post-meta, .post-tags li, .post-takeaways h2 { font-size: max(.77rem, .65em); }
+  pre code, figcaption { font-size: max(.88rem, .78em); }
+}
 @media (max-width: 1000px), (max-height: 525px) { #reader:not(.phone) { grid-template-columns: 0 minmax(0, 1fr); } #reader:not(.phone) .reader-rail { display: none; } }
 @media (max-width: 720px), (max-height: 525px) {
   #reader .reader-scroll { padding-bottom: max(62px, env(safe-area-inset-bottom)); }

@@ -255,3 +255,22 @@ test('Auto limits speculative high detail until network capacity is known', asyn
   unknown.end(250000, 1000, 'unknown');
   expect(unknown.state()).toMatchObject({ mbps: 2, target: 'balanced' });
 });
+
+test('Quality can upload larger batches after the frame and GPU measurements settle', async () => {
+  const { StreamingPolicy } = await settings('ultra');
+  const stream = new StreamingPolicy(desktop);
+  expect(stream.uploadBytes).toBe(512 * 1024);
+  draw(stream, 16.7, 5);
+  expect(stream.uploadBytes).toBe(2048 * 1024);
+  draw(stream, 16.7, 16, 120, .54, 1);
+  expect(stream.uploadBytes).toBe(1024 * 1024);
+  for (const [dt, ms] of [[24, 16], [16, 25], [16, null]] as const) {
+    draw(stream, dt, ms, 120, .54, 1);
+    expect(stream.uploadBytes).toBe(256 * 1024);
+  }
+  for (const hints of [{ ...desktop, handheld: true }, { ...desktop, deviceMemory: 4 }]) {
+    const limited = new StreamingPolicy(hints);
+    draw(limited, 16.7, 15, 120, .55, 1);
+    expect(limited.uploadBytes).toBe(256 * 1024);
+  }
+});

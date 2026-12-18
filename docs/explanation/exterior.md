@@ -38,9 +38,9 @@ The browser reads `arcadia.quality` at the start of the view.
 The full exterior model is `/flight/orbital.arc`.
 
 With `Auto`, the page measures frame time and checks the speed of the network before it loads this file.
-With `Economy`, the page keeps the first model.
-With `Balanced` or `Ultra`, the page requests the full model after the first model loads.
-Only `Auto` and `Ultra` add a shadow map to the full view.
+With `Performance`, the page keeps the first model.
+With `Balanced` or `Quality`, the page requests the full model after the first model loads.
+Only `Auto` and `Quality` add a shadow map to the full view.
 
 If the frame time increases too much, the view first removes the shadow map and then decreases the resolution.
 With `Auto`, the view can return to the first model.

@@ -296,3 +296,18 @@ test('a failed image stops animating and keeps its alternative text', async ({ p
     await expect(image).toHaveCSS('animation-name', 'none');
   } finally { gate.resolve(); }
 });
+
+test('the room title returns to the Lobby while the marker stylesheet is still loading', async ({ page, profile }) => {
+  const boot = await pause(page, /\/app\/boot-[\w-]+\.js/);
+  const markers = await pause(page, /\/app\/guidance-[\w-]+\.css/);
+  const deck = page.locator('#transit');
+  try {
+    await page.goto(viewPath('/contact/'), { waitUntil: 'commit' });
+    const home = deck.getByRole('link', { name: /Back to Lobby/ });
+    await expect(home).toBeVisible();
+    await expectClearTargets(home);
+    if (profile.phone) await home.tap(); else await home.click();
+    await expect(deck).toHaveAttribute('data-room', 'lobby');
+    await expect(page).toHaveURL(/\/(?:\?view=3d)?$/);
+  } finally { markers(); boot(); }
+});

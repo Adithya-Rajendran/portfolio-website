@@ -22,11 +22,15 @@ const screens = [
 
 export const usage = `Build the site with pnpm build. Install Playwright Chromium.
 Run pnpm qa:360 [--quick] [--room writing] [--out directory]
-Run pnpm qa:360 --motion [--room projects] [--out directory]
+Run pnpm qa:360 --motion [--graphics quality] [--room projects] [--out directory]
 Run pnpm qa:360 --stability [--bearings] [--compare previous] [--room projects] [--out directory]
+Run pnpm qa:360 --presets [--screen desktop|hidpi|uhd|phone] [--bearings] [--compare previous] [--room writing] [--out directory]
 Run pnpm qa:360 --holograms [--out directory]
 Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
 
+  --screen   Select the display for --presets. The default is desktop.
+  --graphics Select auto, performance, balanced or quality for --motion.
+  --gpu      Use system selection (system) or request the high-performance adapter (high).
   --quick    Render stills and panoramas without FFmpeg.
   --room     Choose a room. Repeat for more rooms. Omit for all six.
              ${Object.keys(rooms).join(', ')}
@@ -34,7 +38,8 @@ Run pnpm qa:360 --interface [--all-sizes] [--compare previous] [--out directory]
              The default is the ignored .qa360 folder.
   --motion   Record a pointer-driven camera sweep at half speed with graphics settings.
   --stability  Measure luminance variation across matching camera paths on both graphics tiers.
-  --bearings   Add slow and fast turns at eight angles to --stability.
+  --presets    Compare graphics settings at the same camera positions. Save images and frame costs.
+  --bearings   Add slow and fast turns at eight angles to --stability or --presets.
   --holograms  Record an interactive visit to all six rooms in one MP4.
   --interface  Check desktop, phone and landscape controls. Save an offline gallery.
   --all-sizes  Include all eight viewport sizes in the interface review.
@@ -48,9 +53,13 @@ results.json contains capture checks and media hashes.`;
 export function options(args) {
   const { values } = parseArgs({ args, options: {
     room: { type: 'string', multiple: true },
+    gpu: { type: 'string', default: 'system' },
+    screen: { type: 'string' },
+    graphics: { type: 'string' },
     quick: { type: 'boolean', default: false },
     holograms: { type: 'boolean', default: false },
     bearings: { type: 'boolean', default: false },
+    presets: { type: 'boolean', default: false },
     stability: { type: 'boolean', default: false },
     motion: { type: 'boolean', default: false },
     interface: { type: 'boolean', default: false },
@@ -59,10 +68,17 @@ export function options(args) {
     out: { type: 'string', default: output },
     help: { type: 'boolean', short: 'h' },
   } });
-  assert(values.compare === undefined || (values.interface || values.stability) && values.compare, 'Use --compare with --interface or --stability and an earlier run');
-  assert(!values.bearings || values.stability, 'Use --bearings with --stability');
+  if (values.graphics !== undefined) {
+    const presets = { auto: 'auto', performance: 'economy', balanced: 'balanced', quality: 'ultra' };
+    assert(values.motion && Object.hasOwn(presets, values.graphics), 'Use --motion --graphics auto, performance, balanced or quality');
+    values.graphics = presets[values.graphics];
+  }
+  assert(values.screen === undefined || values.presets && ['desktop', 'hidpi', 'uhd', 'phone'].includes(values.screen), 'Use --presets --screen desktop, hidpi, uhd or phone');
+  assert(['system', 'high'].includes(values.gpu), 'Use --gpu system or --gpu high');
+  assert(values.compare === undefined || (values.interface || values.stability || values.presets) && values.compare, 'Use --compare with --interface, --stability or --presets and an earlier run');
+  assert(!values.bearings || values.stability || values.presets, 'Use --bearings with --stability or --presets');
   assert(!values['all-sizes'] || values.interface, 'Use --all-sizes with --interface');
-  assert([values.quick, values.interface, values.motion, values.stability, values.holograms].filter(Boolean).length <= 1, 'Choose one capture mode');
+  assert([values.quick, values.interface, values.motion, values.stability, values.presets, values.holograms].filter(Boolean).length <= 1, 'Choose one capture mode');
   if (values.interface) {
     assert(!values.room, 'Use --interface without --room');
     return { ...values, keys: Object.keys(rooms), profiles: values['all-sizes'] ? screens : screens.slice(0, 3) };

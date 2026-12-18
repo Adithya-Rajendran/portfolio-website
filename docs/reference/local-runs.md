@@ -31,7 +31,13 @@ The commands use the output of `pnpm build`, the packed rooms and Chromium for P
 |---|---|
 | `pnpm qa:360 --quick` | Images of each room and a full turn from one position. |
 | `pnpm qa:360` | The images and two camera paths in each room. |
-| `pnpm qa:360 --motion` | One `MP4` of each room at half speed during a change of camera angle. |
+| `pnpm qa:360 --motion` | One `MP4` of each room at half speed during a change of camera angle. In the `JSON` file, `animationMs` gives the frame times of the browser. The frame times of the film are in `captureMs`. |
+| `pnpm qa:360 --motion --graphics quality` | A half-speed film at `Quality`. Use `--graphics` with `auto`, `performance` or `balanced` for the other settings. |
+| `pnpm qa:360 --presets` | A control in `index.html` to compare the same view at each setting. The file `presets.json` gives frame times during a camera turn and in groups of four frames. It also gives the size of the room files and changes of light. |
+| `pnpm qa:360 --presets --screen hidpi` | A window of `1280 × 720` with two device pixels for each `CSS` pixel in each direction. |
+| `pnpm qa:360 --presets --screen uhd` | A window of `1920 × 1080` with a screen resolution of `3840 × 2160`. |
+| `pnpm qa:360 --presets --screen phone` | A touch screen of `390 × 844` with three device pixels for each `CSS` pixel in each direction. |
+| `pnpm qa:360 --presets --gpu high` | The same checks with a request for a high performance GPU. |
 | `pnpm qa:360 --stability` | The change in light along the same camera path at two levels of quality in each room. |
 | `pnpm qa:360 --stability --bearings` | The same check with slow and fast turns at eight angles in each room. |
 | `pnpm qa:360 --stability --compare <directory>` | The change in % from `<directory>/stability.json` for each camera path. |

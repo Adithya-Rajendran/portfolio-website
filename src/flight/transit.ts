@@ -111,6 +111,7 @@ export function land(room: string) {
   const target = focus && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.target : null;
   const stop = focus && document.activeElement instanceof HTMLElement ? document.activeElement.dataset.stop : undefined;
   trip.clear?.();
+  document.getElementById('transit')?.setAttribute('aria-hidden', 'true');
   return { chosen: trip.chosen, focus, target, stop };
 }
 
@@ -171,6 +172,9 @@ export function transit(id = cabin(location.pathname), where: Pick<Location, 'pa
     previous.removeAttribute('data-model');
   }
   deck.replaceChildren(...(previous ? [previous, scene, label] : [scene, label]));
+  deck.setAttribute('role', 'region');
+  deck.setAttribute('aria-label', name + ' preview');
+  deck.removeAttribute('aria-hidden');
   if (bio) deck.append(bio);
   if (first && !travel && document.querySelector('#page article.post')) openingNote(where.pathname);
   const choose = (key: string | null) => {

@@ -12,11 +12,11 @@ import { panorama } from './panorama.mjs';
 import { clearance, rooms } from './paths.mjs';
 import { verifyViewer } from './preview.mjs';
 
-async function review({ keys, quick, motion, stability, bearings, holograms, interface: ui, profiles, compare, out: parent }) {
+async function review({ keys, gpu, screen, graphics, quick, motion, stability, presets, bearings, holograms, interface: ui, profiles, compare, out: parent }) {
   assert(existsSync(join(site, 'index.html')), 'Build the site with pnpm build first');
   for (const key of keys) assert(existsSync(join(site, 'assets', key, 'scene.json')), 'Missing built assets for ' + key);
-  if (!quick && !ui && !stability) checkEncoder();
-  const out = prepare(parent, ui ? ['screens'] : motion || stability ? [] : undefined);
+  if (!quick && !ui && !stability && !presets) checkEncoder();
+  const out = prepare(parent, ui ? ['screens'] : motion || stability || presets ? [] : undefined);
   const width = quick ? 960 : 1920, height = quick ? 540 : 1080;
   const size = quick ? 720 : 1800, overscan = size * 1.2;
   const results = { quick, width, height, fps: quick ? null : fps, rooms: [], failures: [] };
@@ -30,22 +30,24 @@ async function review({ keys, quick, motion, stability, bearings, holograms, int
     if (!server.listening) await once(server, 'listening');
     const address = server.address();
     const origin = `http://${address.address}:${address.port}`;
-    browser = await chromium.launch({ headless: true, args: GPU_ARGS });
+    const args = gpu === 'high' ? [...GPU_ARGS, '--force-high-performance-gpu'] : GPU_ARGS;
+    browser = await chromium.launch({ headless: true, args });
     if (ui) {
       const { reviewInterface } = await import('./interface.mjs');
       await reviewInterface(browser, origin, out, { profiles, compare });
       console.log('Review', join(out, 'index.html'));
       return;
     }
-    if (stability) {
+    if (stability || presets) {
       const { stability: measure } = await import('./stability.mjs');
-      await measure(browser, origin, out, keys, compare, bearings);
-      console.log('Lighting measurements', join(out, 'stability.json'));
+      await measure(browser, origin, out, keys, compare, bearings, presets, screen);
+      console.log('Lighting measurements', join(out, presets ? 'presets.json' : 'stability.json'));
+      if (presets) console.log('Compare', join(out, 'index.html'));
       return;
     }
     if (motion) {
       const { cameraMotion } = await import('./motion.mjs');
-      await cameraMotion(browser, origin, out, keys);
+      await cameraMotion(browser, origin, out, keys, graphics);
       console.log('Half-speed clips and camera traces', out);
       return;
     }

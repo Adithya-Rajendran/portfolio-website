@@ -42,7 +42,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 46%, transparent);
   border-radius: 4px; padding: 0 9px 0 13px; background: var(--projection-glass), #07152082;
   box-shadow: inset 0 0 13px #48ceff10, 0 0 8px #2bbdff21;
-  height: 38px; transition: border-color .16s, box-shadow .16s;
+  height: 38px;
 }
 .signal:not([data-kind="door"]) .point-name::after {
   content: ""; position: absolute; inset: auto 15% -1px; height: 1px;

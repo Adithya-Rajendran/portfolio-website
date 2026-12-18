@@ -79,6 +79,19 @@ body:has(#loader.done) .arrival-bio, #transit:has(.arrival-selection:not([hidden
   letter-spacing: .1em; color: var(--am); font: 500 12px/1.2 var(--mono);
   padding-right: 13px; border-right: 1px solid #a5c3d875;
 }
+#transit .destination { z-index: 3; pointer-events: none; }
+#transit a.destination {
+  pointer-events: auto; text-decoration: none;
+}
+#transit a.destination::before { content: "←"; color: var(--cy); }
+#transit a.destination:is(:hover, :focus-visible) { color: var(--cy); }
+#transit a.destination:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+@media (max-width: 360px) {
+  #transit a.destination { gap: 7px; font-size: .86rem; }
+  #transit a.destination span:first-child { display: none; }
+}
+body:has(.arrival-pins, #transit a.destination) #loader { pointer-events: none; }
+#transit:has(.arrival-pins) { pointer-events: auto; }
 #loader {
   z-index: 5;
   display: grid;
