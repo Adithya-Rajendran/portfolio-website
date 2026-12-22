@@ -664,4 +664,25 @@ test.describe('failures', () => {
     expect(await page.evaluate(() => getComputedStyle(document.getElementById('loader')!).display)).toBe('none');
     expect(errors).toEqual([]);
   });
+
+  test('a graphics context lost while the room loads keeps the notice on an address with a section', async ({ page }, info) => {
+    desktopOnly(info.project.name);
+    const errors = pageErrors(page);
+    await page.goto('/experience/#skills', { waitUntil: 'commit' });
+    await page.waitForFunction(() => Number(document.getElementById('pct')?.textContent) > 0, undefined, { ...LONG, polling: 5 });
+    const loading = await page.locator('#scene').evaluate((canvas: HTMLCanvasElement) => {
+      const loader = document.querySelector('#loader:not(.done)');
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+      return !!loader;
+    });
+    expect(loading, 'the room still loads').toBe(true);
+    await failed(page);
+    const opened = await page.waitForFunction(() => document.documentElement.classList.contains('station'), undefined, { timeout: 8000 }).then(() => true, () => false);
+    expect(opened, 'the station opens over the notice').toBe(false);
+    const s = await plainNotice(page);
+    expect(s).toMatchObject({ mode: '', shown: true, nav: true, loader: 'none' });
+    expect(s.text).toContain('did not load');
+    await expect(page.locator('#page #skills')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

@@ -95,7 +95,11 @@ export function connect(station: Station, page: PageCalls, ask: Ask = askPerson)
   marks.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['href', 'action', 'formaction'] });
   mark();
   const agent = createAgent({ allow: (step: AgentAsk) => decide(step, location.href, ask) });
-  const unregister = hasWebMcp() ? registerTools(agent, { allow: (step: AgentAsk) => permitted(step) }) : () => {};
+  let unregister = () => {};
+  if (hasWebMcp()) {
+    try { unregister = registerTools(agent, { allow: (step: AgentAsk) => permitted(step) }); }
+    catch (e) { console.warn('The agent tools of the browser are unavailable.', e); }
+  }
   Object.assign(window, { [AGENT_GLOBAL]: agent });
   return () => {
     unregister();

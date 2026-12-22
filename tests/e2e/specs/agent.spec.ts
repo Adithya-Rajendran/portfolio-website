@@ -116,6 +116,21 @@ test('each link that leaves the site waits for a person', async ({ context }, in
   expect(errors).toEqual([]);
 });
 
+test('the station and its bridge stay when the tool interface of the browser gives no promise', async ({ context }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the bridge does not depend on the viewport');
+  test.setTimeout(300_000);
+  await context.addInitScript(() => Object.defineProperty(document, 'modelContext', { configurable: true, value: { registerTool() {} } }));
+  const errors: string[] = [];
+  const station = await openRoom(context, '/contact/', errors);
+  const page = station.page;
+  expect(await station.until(() => !!(window as any).stationAgent, undefined, 30_000), 'the bridge loads after the room is ready').toBe(true);
+  const moved = await act(page, [{ ref: 'station', action: 'enter', args: ['about'] }]);
+  expect(moved.ok, JSON.stringify(moved.error)).toBe(true);
+  expect(await station.inRoom('about'), 'the agent moves to the next room').toBe(true);
+  await expect(page.locator('#loader')).not.toHaveAttribute('data-failed');
+  expect(errors).toEqual([]);
+});
+
 test('with the switch off, none of the bridge loads', async ({ context }, info) => {
   test.skip(info.project.name !== 'desktop', 'the bridge does not depend on the viewport');
   test.setTimeout(300_000);
