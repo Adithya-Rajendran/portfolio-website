@@ -6,7 +6,10 @@ export async function unpackGLB(url: string, options: RequestInit) {
     if (response.ok && response.body) {
       const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const header = new DataView(bytes);
-      if (bytes.byteLength >= 20 && header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 && header.getUint32(8, true) === bytes.byteLength) return bytes;
+      if (bytes.byteLength < 24) return null;
+      const json = header.getUint32(12, true);
+      if (json >= 4 && json % 4 === 0 && json <= bytes.byteLength - 20 && header.getUint32(16, true) === 0x4e4f534a &&
+          header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 && header.getUint32(8, true) === bytes.byteLength) return bytes;
     }
   } catch {}
   return null;

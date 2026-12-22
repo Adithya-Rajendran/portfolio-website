@@ -465,7 +465,7 @@ export class Governor {
       const spare = !gpuOver && gpuTimed && this._recentGpu !== null && this._recentGpu < this.gpuAim;
       const keepPixels = spare && (this.tier === 0 && !this.tierPinned || stalledMs < spanMs * this.dtShare);
       if (spare) nextScale = Math.max(nextScale, Math.min(this.scale, this.cpuFloor));
-      nextScale = Math.round(nextScale * 1000) / 1000;
+      nextScale = clamp(Math.round(nextScale * 1000) / 1000, this.min, this.max);
 
       const floor = clamp(this.temporalFloor ?? .75, this.min, this.max);
       const ease = this.temporalFloor !== null && !this.scalePinned && this.fx && this.scale > floor;
@@ -524,7 +524,7 @@ export class Governor {
       if (this.upgradeCool <= 0 && !this.scalePinned && this.scale < this.max) {
         let nextScale = Math.min(this.max, this.scale * 1.07);
         if (this.max - nextScale < 0.015) nextScale = this.max;
-        nextScale = Math.round(nextScale * 1000) / 1000;
+        nextScale = clamp(Math.round(nextScale * 1000) / 1000, this.min, this.max);
         if (nextScale > this.scale + 1e-4) {
           this.scale = nextScale;
           this.upgradeCool = 2000;

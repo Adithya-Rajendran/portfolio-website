@@ -45,13 +45,13 @@ export function createTurn({ points, center, still = false }) {
       T.v = THREE.MathUtils.clamp(v, -TURN.FAST, TURN.FAST); T.lean = lean; T.mode = 'coast';
     },
     to(i, now = false) {
-      if (!(i >= 0 && i < N)) return;
+      if (!Number.isInteger(i) || i < 0 || i >= N) return;
       T.hand = false;
       if (now || still) return land(i);
       if (turn.heading() === i) return;
       Object.assign(T, { mode: 'ease', goal: i, from: T.a, v0: T.v, to: near(T.a, i), f: 0 });
     },
-    step(d) { T.hand = true; land(((closest(T.a) + d) % N + N) % N); },
+    step(d) { if (!Number.isSafeInteger(d)) return; T.hand = true; land(((closest(T.a) + d) % N + N) % N); },
     nudge(r) { turn.drag(turn.grab() + r); turn.release(0); },
     grip(camera, height) {
       const d = camera.position.distanceTo(new THREE.Vector3(Math.sin(ahead) * TURN.REACH, midY, Math.cos(ahead) * TURN.REACH).add(center));

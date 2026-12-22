@@ -134,8 +134,13 @@ export async function warmRoom(id: RoomId, text: RoomText, parts: WarmParts): Pr
     if (drone) {
       await step();
       const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), pmrem = new THREE.PMREMGenerator(renderer);
-      const env = await timed('drone', () => standIn(pmrem.fromCubemap(cube.texture))); lit.push(env); cube.dispose(); keep.retirePmrem(pmrem);
-      drone.setEnv(env);
+      try {
+        const env = await timed('drone', () => standIn(pmrem.fromCubemap(cube.texture)));
+        lit.push(env);
+        drone.setEnv(env);
+      } finally {
+        cube.dispose(); keep.retirePmrem(pmrem);
+      }
       await step();
       await build(drone.root);
     }

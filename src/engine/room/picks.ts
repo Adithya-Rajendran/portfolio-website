@@ -26,7 +26,7 @@ export function roomVolumes(info: SceneInfo, text: RoomWords, want?: string) {
   const volumes = info.drone ? (text.volumes || []).slice(0, info.drone.slots.length) : [];
   {
     const asked = info.drone && want && !volumes.some((v) => v.slug === want) && text.volumes?.find((v) => v.slug === want);
-    if (asked) volumes[volumes.length - 1] = asked;
+    if (asked && volumes.length) volumes[volumes.length - 1] = asked;
   }
   const found = text.screens.list.find((x) => x.layout === 'catalogue'), shelf: Shelf | undefined = found ? Object.assign(found, { volumes, selected: -1, rev: 0 }) : undefined;
   return { volumes, shelf };

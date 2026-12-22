@@ -1,5 +1,6 @@
 // Tests of the exterior GLB copy, the legacy download and cancellation of viewer requests.
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { afterEach, expect, test, vi } from 'vitest';
 import { readGLB } from './glb.ts';
 
@@ -28,10 +29,16 @@ test('a browser without gzip support starts with the regular model', async () =>
   expect(request).toHaveBeenCalledExactlyOnceWith(url, { signal });
 });
 
-test.each(['missing', 'truncated', 'offline'])('the viewer reads the original after a %s gzip copy', async (failure) => {
+test.each(['missing', 'truncated', 'empty chunk', 'offline'])('the viewer reads the original after a %s gzip copy', async (failure) => {
   const { signal } = new AbortController();
   const request = vi.fn(async (path: string, _options: RequestInit) => {
     if (path === url) return new Response(new Uint8Array(original));
+    if (failure === 'empty chunk') {
+      const header = Buffer.alloc(20);
+      original.copy(header, 0, 0, 8);
+      header.writeUInt32LE(20, 8);
+      return new Response(new Uint8Array(gzipSync(header)));
+    }
     if (failure === 'offline') throw new Error('offline');
     if (failure === 'missing') return new Response(null, { status: 404 });
     return new Response(new Uint8Array(packed.subarray(0, 500)));

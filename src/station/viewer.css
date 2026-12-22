@@ -22,6 +22,7 @@
   min-width: 44px; border: 1px solid transparent; background: transparent; color: var(--ink);
 }
 .viewer button:not(.icon) { padding-inline: 15px; }
+.viewer .pins button { padding-inline: 8px; }
 .viewer button[aria-pressed=true] { color: var(--cy); background: #124461; }
 .viewer :is(.tools, .viewer-toolbar) button:enabled:hover { background: #123850; color: white; }
 .viewer button:disabled { opacity: .48; cursor: default; }
@@ -64,7 +65,7 @@
 .orbital-stage canvas:focus-visible { outline-offset: -2px; }
 .pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pins button { position: absolute; inset: 0 auto auto 0; border: 1px solid color-mix(in srgb, var(--wheel) 70%, transparent); color: white; font: 500 14px/1 var(--mono);
-  background: #031223ed; pointer-events: auto; will-change: transform; min-width: 60px; padding-inline: 8px; box-shadow: 0 2px 16px #00111d55; }
+  background: #031223ed; pointer-events: auto; will-change: transform; min-width: 60px; box-shadow: 0 2px 16px #00111d55; }
 .pins button b { display: none; }
 .pins button:hover { background: var(--wheel); color: var(--night); }
 @media (min-width: 360px) and (min-height: 655px) {

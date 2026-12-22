@@ -70,8 +70,19 @@ export class RoomFrame {
     const { info, scene, tex: { renderer } } = this.p, deliver = info.drone?.deliver;
     if (!deliver) return;
     const cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.05, 100, cube), pmrem = new THREE.PMREMGenerator(renderer);
-    eye.position.copy(B(deliver)); drone.root.visible = false; eye.update(renderer, scene); drone.root.visible = true;
-    drone.setEnv((drone.lit = pmrem.fromCubemap(cube.texture)).texture); cube.dispose(); programsOf(renderer).retirePmrem(pmrem);
+    const visible = drone.root.visible, xr = renderer.xr.enabled;
+    const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    try {
+      eye.position.copy(B(deliver)); drone.root.visible = false;
+      eye.update(renderer, scene);
+      const lit = pmrem.fromCubemap(cube.texture);
+      try { drone.setEnv(lit.texture); drone.lit = lit; }
+      catch (error) { lit.dispose(); throw error; }
+    } finally {
+      drone.root.visible = visible; renderer.xr.enabled = xr;
+      renderer.setRenderTarget(target, face, mip);
+      cube.dispose(); programsOf(renderer).retirePmrem(pmrem);
+    }
   }
 
   prepass(renderer: THREE.WebGLRenderer) {
@@ -81,9 +92,15 @@ export class RoomFrame {
     c.left = c.bottom = -h; c.right = c.top = h; c.updateProjectionMatrix();
     c.position.copy(PORTAL).addScaledVector(sunNow, 60); c.up.set(1, 0, 0); c.lookAt(PORTAL); c.updateMatrixWorld();
     uSunVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-    c.layers.set(1); scene.overrideMaterial = shadow.mat;
-    renderer.autoClearColor = false; renderer.setRenderTarget(shadow.rt); renderer.render(scene, c); renderer.autoClearColor = true;
-    scene.overrideMaterial = null;
+    const material = scene.overrideMaterial, clear = renderer.autoClearColor;
+    const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+    try {
+      c.layers.set(1); scene.overrideMaterial = shadow.mat;
+      renderer.autoClearColor = false; renderer.setRenderTarget(shadow.rt); renderer.render(scene, c);
+    } finally {
+      scene.overrideMaterial = material; renderer.autoClearColor = clear;
+      renderer.setRenderTarget(target, face, mip);
+    }
   }
 
   capture(renderer: THREE.WebGLRenderer) {

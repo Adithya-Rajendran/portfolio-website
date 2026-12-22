@@ -8,7 +8,7 @@ export function bands(height: number, bytes: number, budget: number, block = 4):
   const n = Number.isInteger(per) && Number.isFinite(budget) ? Math.max(1, Math.floor(budget / per)) : blocks, out: Band[] = [];
   for (let b = 0; b < blocks; b += n) {
     const y = b * block, end = Math.min(blocks, b + n);
-    out.push({ y, rows: Math.min(height - y, n * block), from: b * per, to: end * per });
+    out.push({ y, rows: Math.min(height - y, n * block), from: b * per, to: end === blocks ? bytes : end * per });
   }
   return out;
 }

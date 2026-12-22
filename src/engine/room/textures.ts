@@ -320,7 +320,7 @@ export class RoomTextures {
     this.pending.push(this.fetchBytes(`${name}.head`).then(async (head) => {
       const small = await this.parse(head, cut);
       this.put(entry, small);
-      if (!this.save) { entry.head = head; this.later.push({ entry, tail: name }); }
+      if (!this.save && !this.disposed && !entry.dead) { entry.head = head; this.later.push({ entry, tail: name }); }
     }).catch((e: unknown) => { this.fail(`${name}.head`, e); }).then(() => this.got()));
   }
 

@@ -24,7 +24,7 @@ export function same(a: unknown, b: unknown): boolean {
   const ka = Object.keys(a), kb = Object.keys(b);
   if (ka.length !== kb.length) return false;
   const ra = a as Record<string, unknown>, rb = b as Record<string, unknown>;
-  return ka.every((k) => same(ra[k], rb[k]));
+  return ka.every((k) => Object.hasOwn(rb, k) && same(ra[k], rb[k]));
 }
 
 export function store<T>(initial: T): Store<T> {

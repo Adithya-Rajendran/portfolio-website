@@ -408,7 +408,7 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
     }
     if (signal?.aborted) { next.dispose(); busy = false; return; }
     post.temporal?.reset();
-    room = next; known.add(id); room.scene.userData.warm = warmState;
+    room = next; room.scene.userData.warm = warmState;
     room.scene.matrixWorldAutoUpdate = false; room.scene.matrixAutoUpdate = false;
     setFloors(room.floors);
     resetMode(room);
@@ -421,15 +421,24 @@ export function createStation(canvas: HTMLCanvasElement, content: Content, site:
         await bounded(built, 5000, id + ': the post and lighting builds');
         const preview = selectedModel?.();
         await warm(room, preview?.model, preview?.study);
+      } catch (e) {
+        room = null;
+        busy = false;
+        next.dispose();
+        lighting?.setRoom(null, post);
+        if (signal?.aborted) return;
+        roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
+        throw e;
       } finally {
-        if (observer.clear(roomFov)) pixelScale();
         warming = false;
+        if (observer.clear(roomFov)) pixelScale();
       }
     }
     if (signal?.aborted) {
       room.dispose(); room = null; lighting?.setRoom(null, post); busy = false;
       return;
     }
+    known.add(id);
     timer.reset();
     tour = null; view = viewTarget = SHOT; t0 = uTime.value;
     focus.f = 1; focus.arc = false;

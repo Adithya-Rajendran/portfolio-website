@@ -160,13 +160,16 @@ export function probeEnvironment(renderer: THREE.WebGLRenderer, u: Record<string
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  const before = renderer.getRenderTarget();
+  const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
   try {
     renderer.setRenderTarget(atlas);
     renderer.render(mesh, new THREE.Camera());
     return atlas;
+  } catch (error) {
+    atlas.dispose();
+    throw error;
   } finally {
-    renderer.setRenderTarget(before);
+    renderer.setRenderTarget(target, face, mip);
     geometry.dispose();
     programsOf(renderer).retire(material);
   }
@@ -204,7 +207,14 @@ export function chartReflection(center: THREE.Vector3, radius: number, mirror: P
     draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, eye: THREE.Camera){
       const k=Math.min(.62,640/mirror.size.x,440/mirror.size.y), w=Math.max(4,Math.round(mirror.size.x*k)), hpx=Math.max(4,Math.round(mirror.size.y*k));
       rt.setSize(w,hpx); reflectEye(eye,cam,h,vp);
-      const bg=scene.background,px=uPx.value; scene.background=black; uPx.value=mirror.pxPerRad.value*hpx/mirror.size.y;
-      renderer.setRenderTarget(rt); renderer.render(scene,cam); scene.background=bg; uPx.value=px;
+      const bg = scene.background, px = uPx.value;
+      const target = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+      try {
+        scene.background = black; uPx.value = mirror.pxPerRad.value*hpx/mirror.size.y;
+        renderer.setRenderTarget(rt); renderer.render(scene, cam);
+      } finally {
+        scene.background = bg; uPx.value = px;
+        renderer.setRenderTarget(target, face, mip);
+      }
     }, dispose(){rt.dispose();} };
 }
