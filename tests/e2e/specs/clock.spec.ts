@@ -6,8 +6,8 @@ import { attachErrorCollector, expect, test } from '../fixtures/site.ts';
 const long = { timeout: 120_000 };
 test.use({ actionTimeout: process.env.SOFT === '1' ? 120_000 : 45_000 });
 
-async function viewpoint(panel: Locator, at: 0 | 40 | 41 | 100) {
-  const visible = { 0: 0, 40: 31, 41: 33, 100: 100 }[at];
+async function viewpoint(panel: Locator, at: 0 | 40 | 41 | 60 | 100) {
+  const visible = { 0: 0, 40: 31, 41: 33, 60: 73, 100: 100 }[at];
   const slider = panel.getByRole('slider', { name: 'Camera position' });
   await expect(slider).toHaveAttribute('aria-valuetext', `${at}% along the arc, about ${visible}% of the clock visible`, long);
   await expect(slider).toHaveValue(String(at));
@@ -18,7 +18,7 @@ async function viewpoint(panel: Locator, at: 0 | 40 | 41 | 100) {
   await expect(panel.getByRole('status')).toContainText(at === 0 ? 'behind the barrier' : 'Only the camera moved');
   await expect.poll(() => panel.evaluate((dialog) => {
     const box = (selector: string) => dialog.querySelector(selector)!.getBoundingClientRect();
-    const controls = ['header p', 'header button', '.question', '.camera-controls'].map(box);
+    const controls = ['header p', 'header button', 'section'].map(box);
     return ['.tracked', '.tracked > div'].map(box).every((r) =>
       r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
       controls.every((c) => r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom));
@@ -136,6 +136,13 @@ test('the Object memory camera reveals the clock, resets, and opens the real exp
     await viewpoint(panel, 41);
     await slider.press('Home');
     await viewpoint(panel, 0);
+    for (let i = 0; i < 6; i++) await slider.press('PageUp');
+    for (const [width, height] of [[702, 540], [550, 423], [profile.width, profile.height]]) {
+      await test.step(`Clock in ${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        await viewpoint(panel, 60);
+      });
+    }
     await slider.press('End');
   }
   await viewpoint(panel, 100);

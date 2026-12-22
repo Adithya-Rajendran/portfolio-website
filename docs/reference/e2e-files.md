@@ -101,7 +101,7 @@ The projects `phone` and `reduced` do not use these files.
 | `tests/e2e/specs/holograms.spec.ts` | The position, keys and motion of the lists of notes and rooms. |
 | `tests/e2e/specs/interactions.spec.ts` | The open book, the reader and a click outside a dialog. |
 | `tests/e2e/specs/plan-return.spec.ts` | A click at the edge of the station page after a visit from each room or from a standard page. |
-| `tests/e2e/specs/responsive.spec.ts` | Project links, the drawing list and the six room links at different screen sizes. |
+| `tests/e2e/specs/responsive.spec.ts` | Project links, project images, the drawing list and the six room links at different screen sizes. |
 | `tests/e2e/specs/story.spec.ts` | The return from a project or a test to the article, the exhibit or the room. |
 | `tests/e2e/specs/clock.spec.ts` | The two views of the clock, the shelf images and the results of each test. |
 | `tests/e2e/specs/trials.spec.ts` | The other four examples in [the tour of Fabrication](visitor-controls.md#the-tour-in-fabrication), the marks on each model and the links to articles. |

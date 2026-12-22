@@ -84,7 +84,7 @@ body:has(#clock-test[open], #experiment[open]) :is(#hud, #angles, #inspectbar, #
 }
 @media (max-height: 540px) and (min-width: 550px) and (min-aspect-ratio: 13/10) {
   #clock-test[open] { justify-content: flex-start; gap: 5px; }
-  #clock-test section { align-self: flex-end; width: min(52%, 417px); display: block; margin: auto max(8px, env(safe-area-inset-right)) auto 0; padding: 9px; border: var(--control-edge); border-radius: 4px; }
+  #clock-test section { align-self: flex-end; width: min(52%, 417px, 70.5vw - 25vh - 18px); display: block; margin: auto max(8px, env(safe-area-inset-right)) auto 0; padding: 9px; border: var(--control-edge); border-radius: 4px; }
   #clock-test h2 { font-size: 22px; }
   #clock-test .question p { margin-top: 4px; font-size: .89rem; }
   #clock-test small { margin-top: 4px; font-size: .77rem; }

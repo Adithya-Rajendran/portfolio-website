@@ -16,7 +16,7 @@ export interface MenuProps {
   onShown: () => void;
 }
 
-const TABBABLE = 'button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])';
+const TABBABLE = ':is(button:not([disabled]):not([hidden]), a[href], [tabindex]):not([tabindex="-1"])';
 
 function beside(from: HTMLElement, inside: HTMLElement, step: 1 | -1): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el === from || (el.getClientRects().length > 0 && !inside.contains(el)));

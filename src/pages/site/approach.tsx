@@ -17,7 +17,7 @@ export const approachAlt = 'Two illuminated wheels and a central docking spine a
 export function approachPreload(): El {
   return <>
     <link rel="preload" as="image" type="image/avif" media="not all" data-cover={portrait} imagesrcset={source('zenith', 'avif', small)} imagesizes="100vw" fetchpriority="high" />
-    <link rel="preload" as="image" type="image/avif" media="not all" data-cover="(min-width: 820px)" imagesrcset={source('portal', 'avif', wide)} imagesizes={sizes} fetchpriority="high" />
+    <link rel="preload" as="image" type="image/avif" media="not all" data-cover={'not all and ' + portrait} imagesrcset={source('portal', 'avif', wide)} imagesizes={sizes} fetchpriority="high" />
   </>;
 }
 
