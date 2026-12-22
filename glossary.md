@@ -34,9 +34,11 @@ This table gives the approved technical names and technical verbs of the project
 | ASD-STE100 | name | ASD, STE100 | The standard for Simplified Technical English. |
 | assembly | name | assemblies | A group of parts that the code makes as one object. |
 | asset | name | assets | A model or a file that the site or a room uses. |
+| assumption | name | assumptions | A condition that a proof accepts without a check. |
 | atlas | name | atlases | One texture that holds the light or the images of many surfaces. |
 | Atrium | name | - | The room with the Oculus at the path `/?view=3d`. |
 | attribute | name | attributes | A name and a value that HTML gives to a part of a page. |
+| audit | name | - | The checks of the proofs with cvc5 and Ethos. |
 | availability | name | - | The part of the profile that tells if the owner can accept work. |
 | AVIF | name | - | An image format for the views of the station and its rooms. |
 | axis | name | axes | A line that a thing turns about. |
@@ -107,6 +109,7 @@ This table gives the approved technical names and technical verbs of the project
 | Chromium | name | - | The browser that most browser checks use. |
 | CI | name | - | The checks that the CI host runs on a commit. |
 | circle | name | circles | A shape with all points at the same distance from its center. |
+| claim | name | claims | A sentence about the code that a proof shows to be true. |
 | class | name | classes | A Python type of object, with its functions. |
 | cleanup | name | - | The step that removes processes and containers at the end of a run. |
 | clearance | name | clearances | The minimum distance between two parts. |
@@ -139,6 +142,7 @@ This table gives the approved technical names and technical verbs of the project
 | coordinate | name | coordinates | A number that gives the position of a point along one axis. |
 | corner | name | corners | A point where two lines of a shape touch. |
 | count | verb | counts, counted | To find the number of items. |
+| counterexample | name | counterexamples | A set of values for which a claim is false. |
 | credential | name | credentials | An item of the profile that shows a skill of the owner. |
 | crew | name | - | The persons who operate the station. |
 | cross | name | - | Only in "cross section": the shape that a plane cuts through a thing. |
@@ -147,6 +151,7 @@ This table gives the approved technical names and technical verbs of the project
 | Ctrl-C | name | - | The keys that send SIGINT to the foreground program of a terminal. |
 | cue | name | cues | The part of the display that shows a visitor which pick to select first. |
 | curiosity | name | curiosities | An item of the profile about a subject that the owner finds of value. |
+| cvc5 | name | - | The second solver of the proofs, which also writes each proof as a file. |
 | cycle | name | cycles | A path of links that comes back to its start. |
 | dark | name | - | With a small quantity of light or no light. |
 | dataset | name | datasets | One set of documents in a Sanity project. |
@@ -215,6 +220,7 @@ This table gives the approved technical names and technical verbs of the project
 | environment | name | - | The variables that a shell gives to a program. |
 | errand | name | - | The move of the drone to a book and back to the visitor. |
 | escape | verb | escapes, escaped | To change a character so that a program reads it as text. |
+| Ethos | name | - | The small program that checks the proof files of cvc5. |
 | event | name | events | A message in the browser about an action, for example a click. |
 | exclusive | name | - | Only in "exclusive lock": a lock that only one program can hold. |
 | exhibit | name | exhibits | A model in Fabrication that shows a project. |
@@ -256,6 +262,7 @@ This table gives the approved technical names and technical verbs of the project
 | font | name | fonts | A set of letters, numbers and marks with the same design. |
 | force | name | - | A push or a pull on a thing. |
 | foreground | name | - | Only in "foreground group": the process group that the keys of a terminal go to. |
+| formula | name | formulas | A claim or the effect of code in the language of a solver. |
 | fragment | name | fragments | The part of an address after the sign #, which names a place in a page. |
 | frame | name | frames | One image in the sequence of images that the engine draws. |
 | freight | name | - | Only in "freight track": a track for cargo. |
@@ -418,6 +425,7 @@ This table gives the approved technical names and technical verbs of the project
 | mouse | name | - | The pointer device of a computer. |
 | ms | name | - | A unit of time, 0.001 second. |
 | music | name | - | A sequence of sounds for a room. |
+| mutation | name | mutations | One error that the proof kit makes in a copy of the code in memory to test a claim. |
 | n | name | - | A number. |
 | NASA | name | - | The agency that made the images of Earth. |
 | nav | name | - | The list of the links to the rooms at the top of the page. |
@@ -519,8 +527,10 @@ This table gives the approved technical names and technical verbs of the project
 | profile | name | profiles | The data about the owner in `data/profile.json`. |
 | project | verb | projected | To show an image on a surface with light. |
 | projector | name | - | A device that makes a hologram. |
+| proof | name | proofs | A calculation that shows that a claim is true for all values that its assumptions permit. |
 | property | name | properties | A quality of a thing that a check can measure. |
 | protocol | name | - | A set of rules for messages between programs. |
+| prove | verb | proves, proved | To show with a proof that a claim is true. |
 | publish | verb | publishes, published | To make the site available on the internet. |
 | pull | name | - | Only in "pull request": a request on GitHub to merge one branch into a different branch. |
 | push | verb | pushes, pushed | To send commits to a different repository. |
@@ -644,6 +654,7 @@ This table gives the approved technical names and technical verbs of the project
 | software | name | - | Only in "in software": on the processor, not on the GPU. |
 | solar wing | name | solar wings | A part of the station that uses sunlight to give power. |
 | Solid | name | - | The JavaScript library that the new pages use. |
+| solver | name | solvers | A program that finds values that make a formula true, or shows that there are none. |
 | sort | verb | sorts, sorted | To put items in an order. |
 | sound | name | sounds | An effect from the `Web Audio` functions of the browser. |
 | space | name | spaces | The character between two words. |
@@ -659,6 +670,7 @@ This table gives the approved technical names and technical verbs of the project
 | stanchion | name | - | A post with a belt, to make a line for persons. |
 | stand-in | name | - | A part that a test uses in place of the correct part. |
 | star | name | - | A large body that gives light, for example the sun. |
+| statement | name | statements | One instruction in the code of a function. |
 | static | name | - | That does not change while the site runs. |
 | station | name | stations | The structure in orbit above Earth that the site shows as one place with six rooms. |
 | STE | name | - | Simplified Technical English. |
@@ -789,6 +801,7 @@ This table gives the approved technical names and technical verbs of the project
 | YAML | name | - | A text format for data. |
 | year | name | years | A period of 12 months. |
 | z | name | - | The axis that goes up. |
+| Z3 | name | - | The first solver of the proofs. |
 | zero | name | - | The number 0. |
 | ZIP | name | - | A format that keeps many files in one file. |
 | Zopfli | name | - | A tool that tests many ways to decrease the size of a gzip file. |
