@@ -13,6 +13,6 @@ export function wireKeys(station: Station, can: { keys(): boolean; back(): void 
     if (e.key === 'Escape') { if (!e.defaultPrevented) can.back(); }
     else if (e.key === 'Enter' && f?.canRead && !target?.closest('a, button, select, input, [role="button"]')) station.read();
     else if ((e.key === 'v' || e.key === 'V') && !e.altKey && !e.ctrlKey && !e.metaKey && !target?.closest('input, textarea, select, [contenteditable]')) station.setView(station.view.get() === 'close' ? 'wide' : 'close');
-    else if (!e.defaultPrevented && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
+    else if (!e.altKey && !e.ctrlKey && !e.metaKey && !target?.closest('input, textarea, select, [contenteditable]') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); station.step(e.key === 'ArrowRight' ? 1 : -1); }
   });
 }

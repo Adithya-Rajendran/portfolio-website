@@ -30,6 +30,7 @@ export async function boot(data: Promise<[Content, SiteData]>, pageLayer: Promis
   const html = document.documentElement, plain = () => !html.classList.contains('station');
   let st: Station | null = null, layer: Mounted | null = null, failed = false;
   let inflight: { id: RoomId; cancel: AbortController } | null = null;
+  canvas.addEventListener('webglcontextlost', () => { failed = true; cancelEntry(); }, { once: true });
   function fail(detail: string) {
     if (failed || document.getElementById('loader')?.dataset.failed) return;
     failed = true;

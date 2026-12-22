@@ -6,6 +6,7 @@ const blocks = 'h1, h2, h3, h4, p, li, pre, blockquote, figure, dt, dd, tr';
 const views = (article: Element) => [...article.querySelectorAll<HTMLDetailsElement>('.shelf-switch > details')];
 const line = () => Math.round(innerHeight * .36);
 const links = () => [...document.querySelectorAll<HTMLAnchorElement>('#page a[href], .story-entry a[href]')];
+const address = (link: HTMLAnchorElement) => link.href.replace('?view=read', '');
 
 function untilInput() {
   const controller = new AbortController();
@@ -30,7 +31,7 @@ export function keepPageLink(event: MouseEvent, link: HTMLAnchorElement, enterin
   const keyboard = link === document.activeElement && (!event.detail || link.matches(':focus-visible'));
   const index = keyboard ? links().indexOf(link) : -1;
   if (index >= 0) {
-    saveReading({ url: location.href, link: index, top: link.getBoundingClientRect().top, source: link.getAttribute('href')! });
+    saveReading({ url: location.href, link: index, top: link.getBoundingClientRect().top, source: address(link) });
   } else if (savedReading(location.href)) saveReading(null);
 }
 
@@ -42,7 +43,7 @@ export function resumePageLink() {
     if (controller.signal.aborted) return;
     controller.abort();
     const link = links()[place.link];
-    if (location.href !== place.url || !link || link.getAttribute('href') !== place.source ||
+    if (location.href !== place.url || !link || address(link) !== place.source ||
         document.activeElement !== document.body || !link.getClientRects().length) return;
     const rect = link.getBoundingClientRect();
     if (place.top >= 0 && place.top + rect.height <= innerHeight) {

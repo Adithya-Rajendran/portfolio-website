@@ -119,6 +119,24 @@ test('Back from a 3D example keeps the standard list and the next article in rea
   expect(await choice(page)).toBeNull();
 });
 
+test('Back returns the keyboard focus to a link that a new tab opened before', async ({ page, context, profile, siteData }) => {
+  test.skip(profile.phone, 'a phone has no keyboard');
+  const { url } = siteData.posts.at(-1)!;
+  const link = page.locator('#page .post-list a[href*="' + url + '"]');
+  await page.goto('/blog/?view=read');
+  await standard(page);
+  const opened = context.waitForEvent('page');
+  await link.click({ modifiers: ['ControlOrMeta'] });
+  await (await opened).close();
+  await link.press('Enter');
+  await expect(page).toHaveURL(url + '?view=read');
+  await standard(page);
+  await page.goBack();
+  await expect(page).toHaveURL('/blog/?view=read');
+  await standard(page);
+  await expect(link).toBeFocused();
+});
+
 test('the reader only closes its own panel and the room offers 2D view', async ({ page, siteData }) => {
   const article = siteData.projects.find((project) => project.slug === 'robot-scene-memory')!;
   await page.goto('/?view=3d');

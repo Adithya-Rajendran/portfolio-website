@@ -66,6 +66,14 @@ describe('the published portfolio', () => {
     expect(read('index.md')).not.toContain('data:image');
   });
 
+  test('one of the two orbital preloads applies at every window width', () => {
+    const root = new Tree(read('index.html')).root;
+    const portrait = root.one('picture', 'orbit-picture').list('source')[0].attrs.media;
+    const covers = root.list('link').filter((link) => link.attrs.rel === 'preload' && /\/(?:portal|zenith)-/.test(link.attrs.imagesrcset ?? ''));
+    expect(portrait).toBeTruthy();
+    expect(covers.map((link) => link.attrs['data-cover'])).toEqual([portrait, 'not all and ' + portrait]);
+  });
+
   test('HTML and Markdown share project outcomes, exhibit links and the four most recent notes', () => {
     const profile = JSON.parse(read('profile.json'));
     const projects = ['driving-detection-evaluation', 'robot-scene-memory', 'local-coding-agent-benchmarks']

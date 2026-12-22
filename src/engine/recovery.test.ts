@@ -1,6 +1,7 @@
 // Regression checks for room rendering, adaptive resolution and navigation.
 import { expect, test, vi } from 'vitest';
 import * as THREE from 'three';
+import { shadow } from '../station/surface.ts';
 import { Governor } from './governor.ts';
 import { same } from './readable.ts';
 import { bands } from './room/uploads.ts';
@@ -59,4 +60,20 @@ test.each(['bind', 'render'])('failed %s restores both offscreen passes', failur
   expect(uPx.value).toBe(px);
   expect(setRenderTarget).toHaveBeenLastCalledWith(previous, 3, 1);
   chart.dispose();
+});
+
+test('a failed exterior shadow pass retries the same pose', () => {
+  const scene = new THREE.Scene(), material = new THREE.MeshBasicMaterial();
+  scene.overrideMaterial = material;
+  const render = vi.fn().mockImplementationOnce(() => { throw Error('draw'); });
+  const setRenderTarget = vi.fn();
+  const pass = shadow({ getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+    render, setRenderTarget } as unknown as THREE.WebGLRenderer, scene, 16);
+  expect(() => pass.cast(0, 1)).toThrow('draw');
+  expect(scene.overrideMaterial).toBe(material);
+  expect(setRenderTarget).toHaveBeenLastCalledWith(null, 0, 0);
+  pass.cast(0, 1);
+  pass.cast(0, 1);
+  expect(render).toHaveBeenCalledTimes(2);
+  pass.dispose();
 });

@@ -70,7 +70,7 @@ function introduction(profile: Rec, resume: string | null, pilot: ReturnType<typ
 function selected(work: ReturnType<typeof homeSelection>['featured'][number]): El {
   return <li>
     <a href={work.url}>
-      {photo(work.image, work.alt, '(max-width: 760px) 90vw, (max-width: 1540px) 29vw, 480px')}
+      {photo(work.image, work.alt, '(max-width: 760px) 90vw, min(28vw, 513px)')}
       <h3>{work.title}{arrow('out')}</h3>
       <p>{work.result}</p>
     </a>

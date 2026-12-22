@@ -18,7 +18,7 @@ export function agentLater(station: Station, page: PageCalls, content: Content, 
     asked = true;
     stop();
     idle(() => {
-      if (!over) load().then((m) => { if (!over) drop = m.start(station, page); }, (e: unknown) => console.error('The agent bridge did not load: ' + String(e)));
+      if (!over) load().then((m) => { if (!over) drop = m.start(station, page); }).catch((e: unknown) => console.error('The agent bridge did not start: ' + String(e)));
     });
   };
   const stop = station.room.subscribe((room) => { if (room.status === 'ready') go(); });

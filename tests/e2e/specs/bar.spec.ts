@@ -307,6 +307,7 @@ test("the keys of an open menu: Escape closes it and a second Escape goes back, 
   };
   const onTrigger = () => page.evaluate(() => !!document.activeElement?.classList.contains('stops'));
   const focusedPick = () => page.evaluate(() => (window as any).__station.focused.get()?.pick ?? null);
+  const place = () => page.evaluate(() => { const at = document.activeElement as HTMLElement; return { tag: at.tagName, id: at.id, cls: at.className, text: at.textContent }; });
 
   await openMenu();
   await page.keyboard.press('ArrowRight');
@@ -320,7 +321,7 @@ test("the keys of an open menu: Escape closes it and a second Escape goes back, 
   expect(await focusedPick(), 'Left in the menu does not step the tour').toBe(door);
 
   const next = await page.evaluate(() => {
-    const all = [...document.querySelectorAll<HTMLElement>('button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => el.getClientRects().length > 0 && !el.closest('[role="menu"]'));
+    const all = [...document.querySelectorAll<HTMLElement>(':is(button:not([disabled]):not([hidden]), a[href], [tabindex]):not([tabindex="-1"])')].filter((el) => el.getClientRects().length > 0 && !el.closest('[role="menu"]'));
     const i = all.findIndex((el) => el.classList.contains('stops'));
     const at = all[i + 1] ?? all[i];
     return { tag: at.tagName, id: at.id, cls: at.className, text: at.textContent };
@@ -328,9 +329,17 @@ test("the keys of an open menu: Escape closes it and a second Escape goes back, 
   await openMenu();
   await page.keyboard.press('Tab');
   await expect(menu).toBeHidden();
-  const now = await page.evaluate(() => { const at = document.activeElement as HTMLElement; return { tag: at.tagName, id: at.id, cls: at.className, text: at.textContent }; });
-  expect(now, 'Tab closes the menu and moves the focus to the next control after its button').toEqual(next);
+  expect(await place(), 'Tab closes the menu and moves the focus to the next control after its button').toEqual(next);
   expect(await focusedPick(), 'Tab does not leave the door').toBe(door);
+
+  await trigger.focus();
+  await page.keyboard.press('Shift+Tab');
+  const previous = await place();
+  await openMenu();
+  await page.keyboard.press('Shift+Tab');
+  await expect(menu).toBeHidden();
+  expect(await place(), 'Shift and Tab move the focus to the same control from the open menu as from its button').toEqual(previous);
+  expect(await focusedPick(), 'Shift and Tab do not leave the door').toBe(door);
 
   await openMenu();
   await page.keyboard.press('Escape');

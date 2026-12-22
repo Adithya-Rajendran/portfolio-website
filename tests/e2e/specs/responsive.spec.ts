@@ -1,4 +1,4 @@
-// Short project previews, portrait drawing links and compact room navigation.
+// Short project previews, project picture sizes, portrait drawing links and compact room navigation.
 import { expect, test } from '../fixtures/site.ts';
 import { expectClearTargets, openDirectory, pressMarker, viewPath } from '../helpers/browser.ts';
 
@@ -27,6 +27,24 @@ test('project markers and shortcuts stay clear across the short screen breakpoin
     await expect(action).toHaveAttribute('href', '/portfolio/driving-detection-evaluation/?view=read');
   } finally {
     gate.resolve();
+  }
+});
+
+test('the size hint of each project picture on the home page covers its card', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one browser is enough for the layout');
+  const pictures = page.locator('.project-deck picture');
+  for (const width of [700, 761, 880, 1440, 1680, 1800, 1840, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?view=read');
+    await expect(pictures).toHaveCount(3);
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      const image = picture.locator('img');
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && /-\d+\.\w+$/.test(new URL(el.currentSrc).pathname))).toBe(true);
+      const { hint, card } = await picture.evaluate((el) => ({ hint: el.querySelector('img')!.naturalWidth, card: el.getBoundingClientRect().width }));
+      expect(hint, `the hint in a window of ${width} px`).toBeGreaterThanOrEqual(Math.floor(card));
+      expect(hint, `the hint in a window of ${width} px`).toBeLessThan(card * 1.15);
+    }
   }
 });
 

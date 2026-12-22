@@ -21,18 +21,24 @@ export function shadow(renderer: WebGLRenderer, scene: Scene, size: number) {
     uniforms: { depthField: { value: depth }, sunMatrix: { value: projection }, solar: { value: sun }, pixel: { value: 1 / size } },
     cast(angle: number, spread: number) {
       if (spin === angle && spread === extent) return;
-      spin = angle;
-      extent = spread;
+      spin = extent = NaN;
       const bound = 258 + 180 * spread;
       camera.left = camera.bottom = -bound;
       camera.right = camera.top = bound;
       camera.updateProjectionMatrix();
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      scene.overrideMaterial = material;
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      scene.overrideMaterial = null;
+      const before = scene.overrideMaterial, previous = renderer.getRenderTarget();
+      const face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel();
+      try {
+        scene.overrideMaterial = material;
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        spin = angle;
+        extent = spread;
+      } finally {
+        scene.overrideMaterial = before;
+        renderer.setRenderTarget(previous, face, mip);
+      }
     },
     dispose() {
       material.dispose();

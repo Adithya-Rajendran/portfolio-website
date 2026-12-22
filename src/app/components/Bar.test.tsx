@@ -221,6 +221,29 @@ describe('Bar', () => {
     expect(travel).toHaveBeenLastCalledWith('writing');
   });
 
+  it('leaves an open menu with Shift and Tab to the same toolbar button as a closed one', async () => {
+    const { values } = show();
+    values.focused.set(focusedOn(DOOR, { pick: 'ring', ways: [{ label: 'NAVIGATION', to: 'experience' }, { label: 'LIBRARY', to: 'writing' }] }));
+    await until(() => !!bar().querySelector('.stops') && !!document.getElementById('back'));
+    const trigger = bar().querySelector<HTMLElement>('.stops')!;
+    const leave = async (open: boolean) => {
+      trigger.focus();
+      if (open) {
+        await userEvent.keyboard('{Enter}');
+        await until(() => !!document.activeElement?.closest('[role="menu"]'));
+      }
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      await until(() => !bar().querySelector('[role="menu"]'));
+      return document.activeElement?.id;
+    };
+    for (const stop of ['back', 'prev']) {
+      expect(await leave(false)).toBe(stop);
+      expect(await leave(true)).toBe(stop);
+      await userEvent.keyboard('{ArrowRight}');
+      await ready();
+    }
+  });
+
   it('tells the Station the area it covers when it shows and changes, and nothing when it hides', async () => {
     const { values, setCovered } = show();
     values.focused.set(terminal());

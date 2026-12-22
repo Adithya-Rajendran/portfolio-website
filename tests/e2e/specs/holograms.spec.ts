@@ -145,6 +145,13 @@ test('field notes scroll without requesting a book until the visitor chooses one
   await expect(list).toBeVisible();
   await page.waitForFunction(() => !window.__station!.gliding.get());
   await anchored(page);
+  if (await list.evaluate(el => el.scrollHeight === el.clientHeight)) {
+    await expect(up).toBeHidden();
+    await expect(down).toBeHidden();
+    await page.setViewportSize({ width: profile.width, height: 540 });
+    await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(10);
+    await anchored(page);
+  }
   await expect(up).toBeDisabled();
   await expect(down).toBeEnabled();
   const scroll = () => list.evaluate((el) => el.scrollTop);

@@ -178,6 +178,29 @@ describe('the agent bridge', () => {
     expect(bridge()).toBeUndefined();
     expect(document.querySelector('[data-agent-station]')).toBe(null);
   });
+
+  const answers = { 'gives no promise': () => undefined, throws: () => { throw new DOMException('refused', 'InvalidStateError'); } };
+  for (const [answer, reply] of Object.entries(answers)) {
+    it('stays on the page when the tool interface of the browser ' + answer, async () => {
+      const registerTool = vi.fn(reply), warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      Object.defineProperty(document, 'modelContext', { configurable: true, value: { registerTool } });
+      try {
+        const { agent, enter } = await show();
+        expect(registerTool).toHaveBeenCalledTimes(1);
+        expect(warn).toHaveBeenCalledWith('The agent tools of the browser are unavailable.', expect.anything());
+        const moved = await agent.act({ steps: [{ ref: STATION_REF, action: 'enter', args: ['LIBRARY'] }] });
+        expect(moved.ok, JSON.stringify(moved.error)).toBe(true);
+        expect(enter).toHaveBeenCalledWith('library');
+        drop?.();
+        drop = null;
+        expect(bridge()).toBeUndefined();
+        expect(document.querySelector('[data-agent-station]')).toBe(null);
+      } finally {
+        Reflect.deleteProperty(document, 'modelContext');
+        warn.mockRestore();
+      }
+    });
+  }
 });
 
 describe('the switch of the agent bridge', () => {
@@ -221,6 +244,24 @@ describe('the switch of the agent bridge', () => {
     expect(bridge()).toBeTruthy();
     stop();
     expect(bridge()).toBeUndefined();
+  });
+
+  it('reports a start that fails, and leaves no rejection for the page', async () => {
+    const fake = fakeStation();
+    const { page } = fakePage(fake);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled = vi.fn((event: PromiseRejectionEvent) => event.preventDefault());
+    addEventListener('unhandledrejection', unhandled);
+    try {
+      const stop = agentLater(fake.station, page, content(true), async () => ({ start: () => { throw new Error('refused'); } }));
+      await vi.waitFor(() => expect(error).toHaveBeenCalledWith('The agent bridge did not start: Error: refused'), { timeout: 6000 });
+      await tick();
+      expect(unhandled).not.toHaveBeenCalled();
+      stop();
+    } finally {
+      removeEventListener('unhandledrejection', unhandled);
+      error.mockRestore();
+    }
   });
 
   it('loads nothing when it is stopped before the browser is idle', async () => {

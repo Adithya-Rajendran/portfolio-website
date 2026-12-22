@@ -12,7 +12,7 @@ export interface ProgressProps {
 
 export function Progress(props: ProgressProps): JSX.Element {
   return (
-    <Root class={props.class} aria-label={props.label} value={Math.round(props.fraction * 100)}>
+    <Root class={props.class} aria-label={props.label} value={props.fraction >= 1 ? 100 : Math.min(99, Math.round(props.fraction * 100))}>
       <i id={props.id} style={props.fill === 'width' ? { width: `${props.fraction * 100}%` } : { transform: `scaleX(${props.fraction})` }} />
     </Root>
   );
