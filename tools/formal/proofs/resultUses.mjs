@@ -15,14 +15,14 @@ export function resultUses(source){
   const values=source.resultEvidence;
   const entries=values.groups.find(g=>g.path===guidanceFile).entries;
   const target=entries.find(e=>e.returns.some(r=>r.site===elements.body.statements.at(-1).getStart()));
-  assert.equal(target.owner,2676);
+  assert.equal(target.owner,2678);
   const evidence=summarizeUses(groups,values,source.callEvidence,source.receiverEvidence,target.owner);
   source.useEvidence=evidence;
   return useTheory(evidence.rules);
 }
 export function lostRotation(source){
   const path='src/station/figures.ts';
-  const groups=resultInventory(source,path),entry=groups[0].entries.find(r=>r.owner===3421);
+  const groups=resultInventory(source,path),entry=groups[0].entries.find(r=>r.owner===3423);
   const [expr,bound]=mutatedResult(groups,entry,0,1);
   assert.equal(bound,2048);
   return useTheory([['presence',transfer(expr),false,false,'linked']],[4]);

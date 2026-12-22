@@ -11,7 +11,7 @@ const fixture=()=>({[VITEST]:{vi:{fn:spy}}});
 
 export function webMcp(window,reply=()=>window.Promise.resolve()){
   const tools=[];
-  window.document.modelContext={registerTool(tool,options){tools.push({tool,options});options?.signal?.addEventListener('abort',()=>{tools.splice(tools.findIndex(t=>t.tool===tool),1);});return reply(tool);}};
+  window.document.modelContext={registerTool(tool,options){const answer=reply(tool);tools.push({tool,options});options?.signal?.addEventListener('abort',()=>{tools.splice(tools.findIndex(t=>t.tool===tool),1);});return answer;}};
   return tools;
 }
 
@@ -61,6 +61,7 @@ export const exits=log=>log.filter(([k])=>['navigate','submit','open','fetch','c
 
 const plain=x=>x===undefined?'undefined':typeof x==='string'?JSON.stringify(x):typeof x==='object'&&x!==null?x.nodeType?'<'+x.localName+'>':JSON.stringify(x):String(x);
 const like=(a,b)=>{
+  if(b?.anything)return a!==null&&a!==undefined;
   if(b?.containing)return Array.isArray(a)&&b.containing.every(x=>a.some(y=>like(y,x)));
   if(Object.is(a,b))return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -80,8 +81,9 @@ export function siteTests(source,path,{url='https://station.test/',setup=()=>{}}
     };
     return {...checks(true),not:checks(false)};
   };
-  expect.arrayContaining=containing=>({containing});
-  const vitest={describe:(_,f)=>f(),it:(title,f)=>tests.push([title,f]),afterEach:f=>after.push(f),expect,vi:{fn:spy,
+  expect.arrayContaining=containing=>({containing});expect.anything=()=>({anything:true});
+  const spyOn=(owner,key)=>{const old=owner[key],f=spy((...a)=>old.apply(owner,a));f.mockRestore=()=>{owner[key]=old;};owner[key]=f;return f;};
+  const vitest={describe:(_,f)=>f(),it:(title,f)=>tests.push([title,f]),afterEach:f=>after.push(f),expect,vi:{fn:spy,spyOn,
     waitFor:f=>new w.Promise((yes,no)=>{let left=40;const again=()=>{try{f();yes();}catch(e){if(--left)w.window.setTimeout(again,20);else no(e);}};again();})}};
   const w=createWorld(source,{url,modules:{[VITEST]:vitest,[LIBRARY]:{
     render:ui=>{const host=w.document.createElement('div');w.document.body.append(host);mounted.push([w.sdk('@solidjs/web').render(ui,host),host]);},

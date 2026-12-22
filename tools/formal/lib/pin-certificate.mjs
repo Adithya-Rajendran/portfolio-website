@@ -1,4 +1,4 @@
-// Reconcile the projected positions with a captured Edge layout and derive the exact margin theorem.
+// Reconcile the projected positions with a captured browser layout and derive the exact margin theorem.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

@@ -8,8 +8,7 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const classified=['branch','expression','initializer','definition','imported','namespace','optional'];
 const other=['typed','this','asserted','suffix','unknown','nullable'];
 const accepted=[
-  '21483a85e954b3682b57393ee889adfb358627cdd9f9adfe5fce70a75b1f06d5',
-  'b36e03f37e4b4d06ecf09b1fb09e7f8c1cd21dc1501c3a355beee164dc38eab1',
+  '806da96ee274c772c6372597083fbaef71af6d374c9d8e7fc9676838fbac207b',
 ];
 export const receiverData=e=>JSON.stringify(e)+'\n';
 

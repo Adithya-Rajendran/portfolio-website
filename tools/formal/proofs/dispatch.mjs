@@ -1,6 +1,6 @@
 // Address ownership, route restoration and accepted navigation at the shell boundary.
 import assert from 'node:assert/strict';
-import { fn, local, method, call, ts } from '../lib/source.mjs';
+import { fn, local, method, call, all, ts } from '../lib/source.mjs';
 import { Flow, outcome, expression, assignment } from '../lib/control.mjs';
 import { Theory, op, eq, ne, and, or, not, implies, ite, between } from '../lib/logic.mjs';
 import { predicate, flag, num } from '../lib/translate.mjs';
@@ -158,12 +158,28 @@ function failure(source,boot){
   t.prove('A first error latches failure before requesting cancellation, preserving reading and deactivating the station',
     and(...['cancelEntry','readerPort.finishJump','keepPassage','st?.setActive'].map(k=>
       and(eq(f.did(k),run),f.once(k),implies(f.did(k),f.calls(k)[0].data.failed)))));
-  t.prove('Only a first failure with an existing entry can call its abort controller',
+  t.prove('Of all calls of fail only a first failure with an existing entry can abort that entry',
     eq(and(f.did('cancelEntry'),owner),and(run,owner)));
   t.prove('Page presence and layer availability select the corresponding fallback operations',
     and(eq(f.did('window.stationPlain'),and(run,page)),eq(f.did('coverFailure'),and(run,not(page))),
       eq(f.did('layer.fail'),and(run,layer)),eq(f.did('showFailure'),and(run,not(layer)))));
   t.cover('A loader notice can already be visible before the local failure flag is set',and(reported,not(failed)));
+  const lost=all(boot,n=>ts.isCallExpression(n)&&n.expression.getText()==='canvas.addEventListener')[0].arguments[1];
+  const g=new Flow(t,source,lost,'lost context',{failed:flag(failed)});
+  g.action=(stmt,pc,item)=>{
+    const e=expression(stmt);
+    if(ts.isBinaryExpression(e)){
+      const [name,value]=assignment(e);assert.equal(name,'failed');
+      g.set(name,g.read(value),pc);item.effect='latch failure';
+    }else{
+      assert.equal(e.getText(),'cancelEntry()');
+      g.emit('cancelEntry',pc,{failed:g.get('failed')});item.effect='cancelEntry';
+    }
+    return outcome(pc);
+  };
+  g.run('control','The handler of src/main.js hears the same event first. It shows the standard page and marks the loader as failed, or it leaves for the reading page. After that mark fail returns at once, so this handler sets the flag by itself.');
+  t.prove('A lost graphics context latches the failure and then asks for the cancellation of a pending entry, also after the page has reported the failure',
+    and(eq(g.get('failed'),'true'),eq(g.did('cancelEntry'),'true'),g.calls('cancelEntry')[0].data.failed));
   return t;
 }
 

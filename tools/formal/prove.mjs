@@ -160,8 +160,8 @@ async function run() {
     console.log('Defects caught by expected solver counterexamples',mutations.length);
   }finally{z.close();}
   const original=summary(checked.filter(t=>!t.candidate)),alternate=summary(checked.filter(t=>t.candidate));
-  assert.equal(original.defect,current.exception.outcome==='counterexample'?13:12);
-  assert.equal(original.boundary,78);
+  assert.equal(original.defect,current.exception.outcome==='counterexample'?10:9);
+  assert.equal(original.boundary,79);
   assert.equal(alternate.defect+alternate.boundary,0);
   const report={format:1,source,secondary,formalDigest,code,versions:{node:process.version,typescript:ts.version,z3:z.version},
     original,alternate,current,comparison,navigation,mutations,theories:checked};

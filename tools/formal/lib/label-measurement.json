@@ -1,6 +1,6 @@
 {
-  "channel": "msedge",
-  "browser": "159.0.4402.55",
+  "channel": "chromium-headless-shell",
+  "browser": "159.0.8154.6",
   "viewport": {
     "width": 320,
     "height": 568
@@ -102,7 +102,7 @@
     "src/content/reader.js": "bc93050994c136b4802f18f673022fc14eb86944f973b9dfcde320ef26c4416b",
     "src/content/images.ts": "f9954d41e38297d8862c4d4c01f6ec83d97ec9371272415e0af0c37c554615b7",
     "src/content/load.js": "c776d924cb03272d7a11101e4a9693a2c2d894dda715f87be8a8e99ea3fd4182",
-    "src/content/reading-place.ts": "960ef1badc59b2a986a21653bc0a4da1ae93eb871ea6fe1012b4aab0e01b1b3f",
+    "src/content/reading-place.ts": "bedba3328be616bef55086b04a5d57dade0df1a909a0f7388b743203adb79c88",
     "src/app/routes/history.ts": "e946e5bd110a29b4f38d96aac98a88a3443f101881b7c66ce0eafd992c7e1951",
     "src/tap.ts": "3999c7a286aad34164f42fa32eb5f5d76e3c5bec9612376ee38433940c0cb488",
     "public/content.json": "df90acd03505c5058d4ede18261e0f7bb04a800ddb80820aa820836ab1e5ade4"
@@ -120,5 +120,5 @@
   "html": "e4c256b0c61a24673ed02b1c1c0f5162b616e0148d27f8422c70ccc9208b0344",
   "model": "1a127404b23fbb0addba10dbd7fe464fdeaea4115f3eb2b7d64933f226239d33",
   "compressed": "010d343e14ae7c18d5e23ac963da1c18a38ba6e30c63a1596dfb66dea6d3ee2c",
-  "screenshot": "551df3131118cc3a226a6de14d1c6ea7a61b6cdf803620cc1aff66f696e131b6"
+  "screenshot": "98dcf3b16d01f0de7d2e5f0ead7d81c79dc0b6e7bedfb5ae5fd7614ae9d2fd66"
 }

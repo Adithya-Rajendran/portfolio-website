@@ -34,7 +34,7 @@ try {
     $env:ARCADIA_SITE = $testSite
     $env:ARCADIA_REF = $null
     if (-not $WorkingTree) {
-        if (-not $Ref) { $Ref = if ($alone) { '72885a1ec013a5b58dc90daa5cf8c3b7b8ce5af4' } else { git -C $testSite rev-parse HEAD } }
+        if (-not $Ref) { $Ref = if ($alone) { '9210534ad82748bee82dd7596dc4d8fae8bce504' } else { git -C $testSite rev-parse HEAD } }
         if ($Ref -notmatch '^[a-f0-9]{40}$') { throw 'Name a commit with -Ref, or use -WorkingTree.' }
         $env:ARCADIA_REF = $Ref
         $commandArguments += @('--ref', $env:ARCADIA_REF)

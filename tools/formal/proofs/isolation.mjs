@@ -60,7 +60,8 @@ export function isolation(source) {
   const enter=fn(station,'enter'),sink=local(boot,'sink'),adapter=fn(history,'stationHistory');
   track(boot,'inflight',[fn(boot,'enterRoom')]);
   track(boot,'here',[fn(boot,'go'),method(sink,'arrived')]);
-  track(boot,'failed',[boot,fn(boot,'fail')]);
+  const lost=one(boot,n=>ts.isCallExpression(n)&&n.expression.getText()==='canvas.addEventListener','listener for a lost graphics context').arguments[1];
+  track(boot,'failed',[boot,lost,fn(boot,'fail')]);
   track(boot,'silent',[fn(boot,'readPost')]);
   track(boot,'started',[boot]);
   track(boot,'write',[sink.initializer.properties.find(p=>p.name.getText()==='attach').initializer]);

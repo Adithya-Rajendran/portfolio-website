@@ -184,7 +184,7 @@ export function inlineScript(source){
   return parse('index.html',html.slice(start,html.indexOf('</script>',start))).statements[0];
 }
 
-export function visited(source,{path='/experience/',hash='',scrolled=false,article=false,broken}={}){
+export function visited(source,{path='/experience/',hash='',scrolled=false,article=false,broken,dead}={}){
   const log=[],watchers=[],listeners=[],lost=[],shellFile='src/app/shell/boot.ts',content=JSON.parse(source.read('public/content.json'));
   let name='station',entry=null,arrive,refuse,open=false,own=article;
   const html={get className(){return name;},set className(v){name=v;for(const f of watchers)f();},classList:{contains:c=>name.split(' ').includes(c)},hasAttribute:()=>false,removeAttribute(){},toggleAttribute(){}};
@@ -205,7 +205,7 @@ export function visited(source,{path='/experience/',hash='',scrolled=false,artic
     enter:(id,o)=>{log.push('enter '+id);return new x.Promise((ok,no)=>{entry={id,ok,no,signal:o.signal};});}});
   const stubs={
     'src/content/locations.ts':{exhibit(){},linkedModel(){}},'src/content/reading-place.ts':{keepPassage(){}},'src/content/site.js':{furnish(){}},'src/engine/dev.js':{DEV:false,params:()=>new URLSearchParams()},
-    'src/flight/transit.ts':{connectDoors(){},land:()=>null,openingNote(){},selectedModel(){},transit(){}},'src/engine/station.ts':{createStation:()=>station},
+    'src/flight/transit.ts':{connectDoors(){},land:()=>null,openingNote(){},selectedModel(){},transit(){}},'src/engine/station.ts':{createStation:()=>{if(!dead)return station;log.push('three.js throws');throw new TypeError("Cannot read properties of null (reading 'precision')");}},
     'src/app/reader/port.ts':{readerPort:{setFollow(){},setTitled(){},finishJump(){},scrollTo(){},jump(){},place:()=>null}},'src/app/routes/history.ts':{savedReading:()=>null,savedStop:()=>null,saveReading(){},stationHistory:()=>({get:()=>path+hash,set(){},init:()=>()=>{}})},
     'src/app/shell/input.ts':{wireInput:()=>({size(){},turning(){}})},'src/app/shell/keys.ts':{wireKeys(){}},'src/app/shell/lobby.ts':{exposeLobby(){}},'src/app/shell/opening.ts':{startRoom:()=>log.push('start')}};
   const cache={},context=createContext(globals),load=file=>{
@@ -218,13 +218,15 @@ export function visited(source,{path='/experience/',hash='',scrolled=false,artic
   const entryTree=source.tree('src/main.js'),onLoss=all(fn(entryTree,'hasWebGL2'),ts.isArrowFunction)[0];
   lost.push(run(listed(entryTree,/^(?:original|article|hasArticle)$/)+'\n('+onLoss.getText()+')',{...globals,document,stayPlain:load('src/app/shell/plain.ts').stayPlain,readHere:()=>log.push('leave for the reading page')}));
   const layer=new x.Promise((ok,no)=>{refuse=()=>no(new TypeError('no layer'));arrive=()=>ok({mount:(_,options)=>{log.push('mount');return x.mount({...options,station});}});});
-  x.step(()=>{load(shellFile).boot(x.Promise.resolve([content,{posts:article?[{url:path,title:'T'}]:[],projects:[]}]),layer,x.Promise.resolve(null)).then(()=>log.push('booted'),e=>log.push('stopped '+(e?.message??e)));});
+  const lose=()=>{for(const f of lost.splice(0))f();};
+  if(dead==='script'){x.step(lose);x.settle();}
+  x.step(()=>{load(shellFile).boot(x.Promise.resolve([content,{posts:article?[{url:path,title:'T'}]:[],projects:[]}]),layer,x.Promise.resolve(null)).then(()=>log.push('booted'),e=>log.push('stopped '+(e?.message??e)));if(dead==='data')lose();});
   x.settle();
   const did=f=>()=>{x.step(f);x.settle();};
-  return {log,errors:x.errors,layer:did(()=>arrive()),noLayer:did(()=>refuse()),take(){own=false;},read:did(()=>x.values.reader.set({state:'scanning',url:'/blog/b/'})),lose:did(()=>{for(const f of lost.splice(0))f();}),
+  return {log,errors:x.errors,layer:did(()=>arrive()),noLayer:did(()=>refuse()),take(){own=false;},read:did(()=>x.values.reader.set({state:'scanning',url:'/blog/b/'})),lose:did(lose),
     ready:did(()=>{open=true;x.values.room.set({id:entry.id,status:'ready',progress:1,label:'Lighting'});entry.ok();}),
     broken:did(()=>entry.no(new TypeError('no room data'))),
-    look:()=>({mode:name,note:!elements.nogl.hidden&&elements.page.first===elements.nogl&&!reasons[1].hidden&&reasons[0].hidden,mark:document.getElementById('loader')?.dataset.failed??'',lifted:x.look().done,way:!!elements.leave,offer:!!x.look().offer,trace:log.filter(l=>/^(?:view|read|start|go|leave|stopped)/.test(l)).join()}),
+    look:()=>({mode:name,note:!elements.nogl.hidden&&elements.page.first===elements.nogl&&!reasons[1].hidden&&reasons[0].hidden,mark:document.getElementById('loader')?.dataset.failed??'',lifted:x.look().done,way:!!elements.leave,offer:!!x.look().offer,cancelled:!!entry?.signal?.aborted,trace:log.filter(l=>/^(?:view|read|start|go|leave|stopped)/.test(l)).join()}),
     end(){x.step(()=>x.view.flush());}};
 }
 

@@ -54,7 +54,7 @@ function returnSites(tree){
   return (tree.parts??[]).flatMap(returnSites);
 }
 
-const stamp=['77e3bcbcb8596e92a1b3bccde120f89e09f990e0dda4f642f56c89e8be2ce0d2'];
+const stamp=['23fb9739d3739a709180c2e7324100ccb2d9e96f58b29798362196946a6aa71f'];
 const leafKinds=['name','parameter','JSX','external call','property','element','await','this'];
 const split=()=>({bounded:0,defined:0,nonNull:0,undefinedOnly:0,expressions:0,symbolic:0});
 

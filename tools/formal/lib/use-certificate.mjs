@@ -7,26 +7,26 @@ import { inhabited } from './inhabited.mjs';
 
 export const useData=e=>JSON.stringify(e)+'\n';
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const accepted=['3a12c67d6ef8a12c8c9f792aecad94fad51975ca50b41dc22b7f8779fb04a644'];
+const accepted=['23ab5c58223606bb47fdd7a81dcedf12efdd0d6e90794a89721ce9ccd1a95f25'];
 const bucket=()=>({linked:0,contract:0,element:0,existing:0,open:0});
 const values=mask=>Array.from({length:13},(_,k)=>k).filter(i=>(mask>>i)&1);
 
 function interfaces(targets,entries,inputs){
-  const node=targets.get(2676),handler=targets.get(792),host=targets.get(773);
+  const node=targets.get(2678),handler=targets.get(793),host=targets.get(774);
   assert.equal(node.path,'src/flight/guidance.ts');assert.equal(node.name,'node');
-  assert.equal(node.line,42);assert.equal(entries.get(2676).empty,false);
-  const [returned]=entries.get(2676).returns;
+  assert.equal(node.line,42);assert.equal(entries.get(2678).empty,false);
+  const [returned]=entries.get(2678).returns;
   assert.equal(inputs[node.path].slice(returned.start,returned.end),'el');
   assert.equal(handler.path,'src/app/shell/boot.ts');assert.equal(handler.name,'onLink');
-  assert.equal(host.path,handler.path);assert.equal(host.line,88);
-  const link=entries.get(792);
+  assert.equal(host.path,handler.path);assert.equal(host.line,89);
+  const link=entries.get(793);
   assert.equal(link.tags[1],5);assert.equal(link.empty,true);
   assert.equal(link.returns.length,5);
   for(const [i,r] of link.returns.entries())assert.equal(r.profile,[6,11,6,6,11][i]);
   const val=link.returns.map(r=>r.value);
   assert.equal(val[1],4);assert.equal(val[4],4);
   assert.equal(val[2][0],'if');
-  for(const [term,callee] of [[val[0],793],[val[2][2],793],[val[2][3],782],[val[3],704]]){
+  for(const [term,callee] of [[val[0],794],[val[2][2],794],[val[2][3],783],[val[3],704]]){
     assert.equal(term[0],'call');assert.equal(term[1],callee);assert.equal(term[2],false);
     assert.equal(entries.get(callee).tags[1],1);
     assert.equal(entries.get(callee).kind,'ordinary');
@@ -69,13 +69,13 @@ export function validateUses(evidence,catalog,inputs,valuesLedger,exits,calls,re
       }
       assert(use[0]<=prev[0]&&prev[1]<=use[1]);
       if(s.optional)assert(text.slice(site.start,site.end).includes('?.'));
-      if(callee===2676){
+      if(callee===2678){
         const kind=text.slice(site.start,site.end).match(/^node\('([a-z]+)'/);
         assert(kind&&['a','b','button','div','nav','small','span','strong'].includes(kind[1]));
         stats.tagCalls++;
       }
-      if(callee===792){
-        assert.equal(site.owner,773);
+      if(callee===793){
+        assert.equal(site.owner,774);
         assert.equal(text.slice(...use),'onLink(href) === false');stats.host++;
       }
       const produce=k=>{
@@ -124,7 +124,7 @@ export function validateUses(evidence,catalog,inputs,valuesLedger,exits,calls,re
         }
         const present=values=>values.length&&values.every(tag=>tag!==0&&tag!==1);
         const grade=receiver?.rule!==undefined?'existing':present(tags)?'linked':present(produce(2))?'contract':
-          callee===2676?'element':'open';
+          callee===2678?'element':'open';
         assert.equal(x.grade,grade);
         table[grade]++;
         if(receiver)stats.receivers[grade]++;

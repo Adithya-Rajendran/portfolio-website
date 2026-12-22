@@ -45,8 +45,8 @@ const vendor=['build/three.module.js','build/three.core.js','examples/jsm/contro
   'examples/jsm/libs/meshopt_decoder.module.js','examples/jsm/utils/BufferGeometryUtils.js'];
 for(const key of vendor)paths.set('/vendor/'+key,body(readFileSync(join(home,'node_modules/three',key)),'text/javascript'));
 
-const channel=process.env.ARCADIA_CHANNEL??'msedge';
-const browser=await chromium.launch({channel,headless:true,args:['--disable-background-networking','--disable-sync']});
+const channel=process.env.ARCADIA_CHANNEL??'msedge',flags=(process.env.ARCADIA_BROWSER_FLAGS??'').split(' ').filter(Boolean);
+const browser=await chromium.launch({channel,headless:true,args:['--disable-background-networking','--disable-sync',...flags]});
 try{
   const viewport={width:320,height:568};
   const page=await browser.newPage({viewport,deviceScaleFactor:1,offline:true,reducedMotion:'reduce'});

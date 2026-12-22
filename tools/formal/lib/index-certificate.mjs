@@ -5,7 +5,7 @@ import { validRule, boundTheory } from './index-model.mjs';
 import { inhabited } from './inhabited.mjs';
 
 const hash=data=>createHash('sha256').update(data).digest('hex');
-const accepted='4782fa181da8655cf0dc59a9cdab96729f7cb14a718a226c0d44c60eab0afd40';
+const accepted='bfeb745b54d51eac8cab15be6ab9d740b94e4b9c7fdcd76c191a584d88a69116';
 const canvas={moveTo:2,lineTo:2,rect:4,arc:5,quadraticCurveTo:4,bezierCurveTo:6,setLineDash:1,
   fillRect:4,clearRect:4,strokeRect:4,fillText:3,strokeText:3};
 const labels=['guard','loop','capture','split','allocation','block','tuple','canvas','vector','minimum','dynamic','record','unknown'];

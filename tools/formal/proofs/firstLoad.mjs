@@ -19,7 +19,7 @@ const D={
   get:'60643d8b2529c026e73e484a005f332ec8bca612a0c7fdd55c9b124ffbd2d802',rooms:'df6e9754643db910a1a1b4966ef4c6f16287d85b08c3afbe927fc7d2b1b9c643',site:'8d2df072168099c96cb734145376ad4f6544d418baa7759d89ee6f887ed72bef',index:'71a5b5f074e0a2dcd8ab589388a6bb76a6d273b89ffdbf020321b9d6c3a15b61',data:'26f86cd16f6188b94c5755fdcff9ae7bd9ae7a4ca12fd65aa1878a871b8dc220',needs:'35f902c596e8408083e81c8411bd05ac72218e1f620f307e4285b08b34ea9c6b',choose:'70c6309116a4f56a779a07814b5e24a4bb8cc23bc28c9e67c736b6e593b368b8',
   navigation:'9bb29075bff40c4172186755e4901b11e55f7f98bddf0f2424aabaa9f2b4373e',focusout:'c591a92a02ad7632899243833eb5610f53706decb61d596497efd773cd89a62f',outside:'c591a92a02ad7632899243833eb5610f53706decb61d596497efd773cd89a62f',keys:
         '4ce9f0bc000888cf4c2dbb6a87bb17a9820ab0786a4b1ae4888bce630bf1e32f',tools:'df5b4ff61df9b1971f3825156186249244bb2c9dc42df3420e5e58d2f5ae0779',hide:'a2219dfe6468f0969e42ced9eb758b107ebfffbba5588d1ec4fa9ebbae76f7f7',forward:'e64b0208ebe75e774573aa4e8f0c120515c217b43cd635f2a08055c9021a9f4b',failed:'ff9d3c44c48fa0303df7b9e1788f9c4babc85a61966748725e2649f3173ccf32',
-  photographs:'3ce6304e520c7cb5d8f9f98c263cb3afc616ea63a22a7495f15e41613cc4c34c',seen:'00b3d4b29048019bd0905f4abc921431261cc838eded5439c9ad12511f82cc35',print:'a8c05005bbb39c579658ec0d293789de05fce98182367baecea66577f695c0a9',views:'0450bb798ef3b3f93cbe23300d621127dc587432c26ec4a2da765dd907bd8f8e',line:'2e1ad760b45378286303cef27bbf6f7d3a5c7bbba5209f27ef7d16f34e4b0965',links:'685ebfa228d8a2eb71ae717b726c34bca65068681a9f78a05af70c249a500c7a',input:'e980750796efb427eddd44d090beeda6072f062138aa749b64075a5408ed9f4a',keepLink:'e5c6d598ecf4d1b979ba3d1c39f5ac179e06fea907dbfff6543f5780b7c74267',
+  photographs:'3ce6304e520c7cb5d8f9f98c263cb3afc616ea63a22a7495f15e41613cc4c34c',seen:'00b3d4b29048019bd0905f4abc921431261cc838eded5439c9ad12511f82cc35',print:'a8c05005bbb39c579658ec0d293789de05fce98182367baecea66577f695c0a9',views:'0450bb798ef3b3f93cbe23300d621127dc587432c26ec4a2da765dd907bd8f8e',line:'2e1ad760b45378286303cef27bbf6f7d3a5c7bbba5209f27ef7d16f34e4b0965',links:'685ebfa228d8a2eb71ae717b726c34bca65068681a9f78a05af70c249a500c7a',address:'ed412c1db2f6a9a47ec328fe65d4b99fa6d7fadc8a0a4585b460fae2d790b9a6',input:'e980750796efb427eddd44d090beeda6072f062138aa749b64075a5408ed9f4a',keepLink:'172ad615312650269ea847060d4caf3277f2524faced97c0faf2a732e8a76bba',
   resumeLink:'54e61522bb87f0087130f3c88d91ed6243f84a956f914d81671738be2b386ee4',linkFrame:'48a0945ed5c0d3454840775725b99ecce8975bcf9fbea46477f642a8a0eddcf0',keep:'62651ebafd90502478f34692ea624115c0594b05f31473b607cd51143917751e',resume:'8ea7476a5bfe6d6651a255923aa0726da4cb39381f06886386ab6fe363236989',move:'5468e2f54b213d8fe94cb3a8eca3d75f4a9e33bbc50d5596030f3e025639f1d3',port:'d3b94bf7f9b89c2e92227208eb3cc707871786c358209f25a82b7f792709fb76',readerImports:'09ce09b1b74af70c0e57532a523ff5fce1665484b11ebb9345a1842360d42927',placeImports:'88f7303c33df4165b525edb30d7a9e92440fcae0e0fe3dbf874046cd3bc78587',
 };
 const HOST='The browser follows its standards for events, promises, storage, addresses and layout. ';
@@ -523,7 +523,7 @@ export function linkResumeClaims(source){
   t.prove('The page waits for its link exactly after Back or Forward to an entry with a saved link',every(f,'controller resume',and(b.saved,b.back)));
   t.prove('The link is resumed at once on a complete page and at the show event otherwise, never both',and(eq(did(f,'now'),and(b.saved,b.back,b.complete)),eq(did(f,'later'),and(b.saved,b.back,not(b.complete)))));
   source.account(t,resume,'resumePageLink.resume','body',{notes:'Asks for one animation frame for its callback in every case and returns its number, which nobody uses. fst-link-run executes it.'});
-  const g=guarded(t,source,frame,'resumePageLink.frame',{'controller.signal.aborted':flag(b.touched),'location.href':truth(b.sameAddress),'place.url':num(1),link:flag(b.found),"link.getAttribute('href')":truth(b.sameSource),'place.source':num(1),
+  const g=guarded(t,source,frame,'resumePageLink.frame',{'controller.signal.aborted':flag(b.touched),'location.href':truth(b.sameAddress),'place.url':num(1),link:flag(b.found),'address(link)':truth(b.sameSource),'place.source':num(1),
     'document.activeElement':truth(b.nothingFocused),'document.body':num(1),'link.getClientRects().length':num(boxes),'place.top':real(top),'rect.height':real(height),innerHeight:real(screen)},'once find box scroll focus',D.linkFrame,HOST+'Heights are exact numbers. An element with a box is visible to the focus. ');
   const valid=and(not(b.touched),b.sameAddress,b.found,b.sameSource,b.nothingFocused,gt(boxes,'0'));
   t.prove('The focus moves exactly when no input came, nothing has the focus, and the visible link at the saved place of the saved address still has its address',eq(did(g,'focus'),valid));
@@ -531,11 +531,13 @@ export function linkResumeClaims(source){
   t.prove('The waiting ends in the first frame without an input',eq(did(g,'once'),not(b.touched)));
   source.account(t,local(tree,'links').initializer,'links','body',{notes:HOST+'It has no input. The list is the links of the page content and of the story entry in document order; fst-link-run runs it on a page with both and with other links.'});
   source.review('The links of the page',[local(tree,'links')],D.links);
+  source.account(t,local(tree,'address').initializer,'address','body',{notes:HOST+'href is the full address of the link. The first question mark before the hash starts the query. A link without a query of its own, and without this text in its hash, gets back the address that it had before src/content/reader.js added the query. A link that is written with ?view=read is saved like the same link without it. fst-link-run and fst-back run it.'});
+  source.review('The address of a link without the added reading view',[local(tree,'address')],D.address);
   return t;
 }
 
 const reading=(source,w)=>{const r=realm(source,w.globals);return {place:r.load(PLACE),history:r.load('src/app/routes/history.ts')};};
-const HERE='https://station.test/portfolio/?view=read';
+const HERE='https://station.test/portfolio/?view=read',full=href=>new URL(href,HERE).href;
 function linkPage(options={}){
   const w=page({address:HERE,html:{class:'browse'},...options}),{el}=w;
   const links=['/portfolio/a/','/portfolio/b/','/portfolio/c/?view=3d'].map((href,i)=>el('a',{href,id:'l'+i,...options.links?.[i]})),nav=el('a',{href:'/about/',id:'n'}),story=el('a',{href:'/',id:'s'}),bare=el('a',{id:'x'});
@@ -557,7 +559,7 @@ export function linkRun(source){
   const older={url:HERE,link:0,top:5,source:'/old/'},order=['s','l0','l1','l2'];
   for(const [pick,detail,ring,old] of cases(['story',0,1,2],[0,1],[false,true],[null,older])){
     const r=click({},{pick,detail,ring,old}),keys=detail===0||ring;
-    if(keys)note('kept',r.writes.length===1&&same(r.state,{own:1,arcadiaReader:{url:HERE,link:order.indexOf(r.link.id),top:r.w.at(r.link).top-1200,source:r.link.attrs.href}})&&r.writes[0].length===4&&r.writes[0][2]===''&&r.writes[0][3]===undefined);
+    if(keys)note('kept',r.writes.length===1&&same(r.state,{own:1,arcadiaReader:{url:HERE,link:order.indexOf(r.link.id),top:r.w.at(r.link).top-1200,source:full(r.link.attrs.href)}})&&r.writes[0].length===4&&r.writes[0][2]===''&&r.writes[0][3]===undefined);
     else note('forgot',r.writes.length===+!!old&&same(r.state,{own:1}));
   }
   for(const [pick,active,old] of [['nav','same',older],['nav','same',null],[1,'other',older],[1,'none',older],[1,'other',{...older,url:'https://station.test/other/'}]]){
@@ -575,11 +577,16 @@ export function linkRun(source){
     const mouse=click({},{pick:2,entering:true,address,active:'none',detail:1});
     note('entered',mouse.w.url.href===want&&mouse.writes.length===+moved&&click({},{pick:1,address,active:'none',detail:1}).w.url.href===address);
   }
-  t.prove('A link that the keyboard follows is saved with the address of the page, its place among the links of the content, its height on the screen and its own address, beside the other state of the entry',flagged(t,'kept',R.kept));
+  t.prove('A link that the keyboard follows is saved with the address of the page, its place among the links of the content, its height on the screen and its full address without the reading view, beside the other state of the entry',flagged(t,'kept',R.kept));
   t.prove('A pointer, a link outside the content and a link without the focus save nothing and forget an older link of this address only',flagged(t,'forgot',R.forgot));
   t.prove('Before the visitor enters the station the address of the page says read, with its other parts kept, and the saved link has this new address',flagged(t,'entered',R.entered));
   t.prove('A click for another tab or window, a download and any other view of the site change nothing',flagged(t,'ignored',R.ignored));
-  const saved={url:HERE,link:2,top:300,source:'/portfolio/b/'};
+  const forms=['/portfolio/b/','/portfolio/b/#part','/portfolio/c/','/portfolio/?view=3d&model=b','/portfolio/?view=3d&model=c','/','https://other.test/portfolio/b/'],{w:site}=linkPage(),address=attempt(()=>reading(source,site).place.own.address);
+  const told=forms.map(href=>{const a=site.el('a',{href}),first=attempt(()=>address(a));if(!a.search)a.search='?view=read';return [full(href),first,attempt(()=>address(a))];});
+  const written=['/portfolio/b/?view=read','/portfolio/b/?view=read#part'].map(href=>attempt(()=>address(site.el('a',{href}))));
+  t.prove('A link that is not written with the reading view is saved with its full address, the same before and after a click adds the reading view, and different links of this kind keep different addresses. One that is written with it is saved like the same link without it',
+    flagged(t,'sameAddress',told.every(([want,first,later])=>first===want&&later===want)&&new Set(told.map(x=>x[1])).size===forms.length&&same(written,[full('/portfolio/b/'),full('/portfolio/b/#part')])));
+  const saved={url:HERE,link:2,top:300,source:'https://station.test/portfolio/b/'};
   const resume=({place=saved,navigation='back_forward',ready='complete',before=()=>{},between=()=>{},focus='none',address=HERE,links={},gone=false,height=800}={})=>{
     const p=linkPage({address,state:place?{arcadiaReader:place}:null,navigation,ready,links,height}),{w}=p;
     if(focus!=='none')w.active=p.links[0];
@@ -598,7 +605,7 @@ export function linkRun(source){
   t.prove('Nothing waits or moves on a new visit, a reload or an entry without a valid saved link',flagged(t,'otherVisits',[{navigation:'navigate'},{navigation:'reload'},{navigation:null},{place:null},{place:{...saved,url:'https://station.test/portfolio/'}},{place:{...saved,link:1.5}},{place:{...saved,top:null}}].every(x=>{const r=resume(x);return idle(r)&&r.early[0]===0&&r.early[2]===0&&r.frames===0;})));
   const inputs=['pointerdown','wheel','keydown','touchstart'];
   t.prove('Any input before that frame stops it for good, before or after the page is complete',flagged(t,'inputStops',inputs.every(type=>['complete','loading'].every(ready=>idle(resume({ready,before:w=>w.fire(type,w.body)}))&&idle(resume({ready,between:w=>w.fire(type,w.body)}))))));
-  t.prove('The page stays as it is when something has the focus, the address changed, the link is hidden, missing or another one',flagged(t,'otherPage',[{focus:'other'},{between:w=>{w.url.href='https://station.test/about/';}},{gone:true},{place:{...saved,link:9}},{place:{...saved,link:-1}},{links:{1:{href:'/portfolio/new/'}}},{place:{...saved,link:1}}].every(x=>idle(resume(x)))));
+  t.prove('The page stays as it is when something has the focus, the address changed, the link is hidden, missing or another one',flagged(t,'otherPage',[{focus:'other'},{between:w=>{w.url.href='https://station.test/about/';}},{gone:true},{place:{...saved,link:9}},{place:{...saved,link:-1}},{links:{1:{href:'/portfolio/new/'}}},{links:{1:{href:'/portfolio/b/?view=3d'}}},{place:{...saved,link:1}}].every(x=>idle(resume(x)))));
   const focused=r=>same(r.moves,[['focus','l1',2]]);
   t.prove('A link that does not fit at its old height gets the focus without this scroll, and one that just fits is scrolled',
     flagged(t,'fits',focused(resume({place:{...saved,top:-1}}))&&focused(resume({place:{...saved,top:777}}))&&[0,776].every(top=>resume({place:{...saved,top}}).scroll===1500-top)));
@@ -628,21 +635,21 @@ function follower(source,make){
 }
 export function backRun(source){
   const t=new Theory('fst-back','Back after a click that changed the address of the link'),FIRST=['none','ctrlKey','shiftKey','metaKey','altKey','middle','mouse then page cache'];
-  const {visit,press,run}=follower(source,linkPage),rows=FIRST.map(first=>run(first,1)),[clean]=rows;
-  t.prove('The first click saves the address that the page gave to the link, although the click then adds the reading view to it',flagged(t,'originalSaved',clean.saved?.source==='/portfolio/b/'&&clean.after==='https://station.test/portfolio/b/?view=read'));
+  const {visit,press,run}=follower(source,linkPage),rows=FIRST.map(first=>run(first,1)),[clean]=rows,LINK=full('/portfolio/b/');
+  t.prove('A click saves the address of the link without the reading view, which the click then adds to the link',flagged(t,'originalSaved',rows.every(r=>r.saved?.source===LINK&&r.after===LINK+'?view=read')));
   t.prove('When Back loads the page again, the focus returns to the link that the keyboard followed, at its old height',flagged(t,'found',clean.focus&&clean.top===clean.height));
   const cached=visit(null,'navigate');press(cached,cached.links[1]);cached.w.log.length=0;const frames=cached.w.frames.length;
   cached.w.fire('pagehide',cached.w.window,{persisted:true});cached.w.fire('pageshow',cached.w.window,{persisted:true});cached.w.frame();
   t.prove('When the browser shows its stored copy of the page, this code moves neither the focus nor the page, so both stay where the visitor left them',flagged(t,'pageCache',frames===0&&cached.w.log.length===0&&cached.w.active===cached.links[1]&&cached.w.scroll===1200));
   const which=t.int('earlierClick');t.assume(between(which,'0',String(FIRST.length-1)));
-  const found=t.bool('linkFoundAfterBack',table(rows.map(r=>String(!!r.focus)),which,'false'));
-  t.prove('Back finds the link whenever no earlier click on the same page changed its address',implies(eq(which,'0'),found));
+  const found=t.bool('linkFoundAfterBack',table(rows.map(r=>String(!!r.focus&&r.top===r.height)),which,'false'));
+  t.prove('Back finds the link at its old height also after an earlier click opened it in another tab or window and changed its address',
+    and(found,flagged(t,'changedBefore',clean.before==='/portfolio/b/'&&rows.slice(1).every(r=>r.before===LINK+'?view=read'))));
   const calm=[{local:()=>new Store({'arcadia:view':'read'})},{session:()=>new Store({'arcadia:view':'read'})},{address:'https://station.test/portfolio/'}].map(({local,session,...more})=>
     follower(source,o=>linkPage({...o,...more,...(local&&{local:local()}),...(session&&{session:session()})}))),query=follower(source,o=>linkPage({...o,links:{1:{href:'/portfolio/?view=3d&model=b'}}}));
   t.prove('With a stored choice, and on an address without the reading view, no click changes the address of a link and Back finds it after every kind of earlier click',
     flagged(t,'calm',calm.every(f=>FIRST.every(first=>{const r=f.run(first,1);return r.after==='/portfolio/b/'&&r.focus&&r.top===r.height;}))));
-  t.prove('Back finds a link with a query of its own after every kind of earlier click',flagged(t,'ownQuery',FIRST.every(first=>query.run(first,1).saved?.source==='/portfolio/?view=3d&model=b')));
-  t.goal('After a link was opened in another tab from a reading address, a later keyboard click saves its changed address and Back does not find it',and(eq(which,'1'),not(found),flagged(t,'everyKindLoses',rows.slice(1).every(r=>!r.focus&&r.after===clean.after))),'sat','defect');
+  t.prove('Back finds a link with a query of its own after every kind of earlier click',flagged(t,'ownQuery',FIRST.every(first=>{const r=query.run(first,1);return r.saved?.source===full('/portfolio/?view=3d&model=b')&&r.focus;})));
   t.facts={rows:rows.map(({first,before,saved,focus})=>[first,before,saved?.source??null,!!focus])};
   return t;
 }

@@ -250,23 +250,6 @@ function findings(r) {
   const recorded=r.theories.filter(t=>t.results.some(g=>g.kind==='defect')).map(t=>t.id);
   const faultCard=(id,word,title,text,links)=>recorded.includes(id)?'<article class="finding">'+badge(word,'risk')+'<h3>'+h(title)+'</h3>'+
     text(r.theories.find(t=>t.id===id).facts)+'<p>'+[link('#p-'+id,'Inspect the proof'),...links].join(' · ')+'</p></article>':'';
-  const visitors=
-    faultCard('opn-loss','Seen in browsers','A lost graphics context can reopen the station over its failure page',f=>{
-      const looks=f.rows['lost after the page layer, a section, room ready'].looks;
-      return '<p>The browser can take the graphics context away while the first room loads. The page then changes to the standard page with the notice that the station did not load. On an address with a section, such as '+code('/experience/#skills')+', the station opens over this page once the room is ready, and the button “2D view” is missing.</p>'+
-        '<p class="sequence">'+looks.map(l=>l.mode!=='station'?badge(l.note?'Failure notice':'Standard page'):!l.lifted?badge('Station loads'):badge(l.way?'Station opens':'Station opens without 2D view',l.way?'':'risk')).join(' → ')+'</p>'+
-        '<p>The replay runs the real shell, page layer and start script with stand-ins for the engine. It loses the context before and after the page layer is drawn, and both runs end in the same way. On an address without a section the failure notice stays. Seen in Chromium 159 and Firefox 159.</p>';
-    },[sourceLink('src/main.js',56,61,'Lost context'),sourceLink('src/app/shell/boot.ts',372,376,'Opening of the station')])+
-    faultCard('fst-back','Seen in browsers','Back can lose the focus after a link was opened in a new tab',f=>{
-      const [clean,...others]=f.rows,lost=others.filter(row=>!row[3]);
-      return '<p>On an address with '+code('?view=read')+', a click adds this query to the link, also a click that only opens a new tab. When the keyboard follows the same link later, the page saves the changed address. After Back the link has its original address again. The two do not match, so the focus does not return to the link.</p>'+
-        '<p>The replay runs the real click and return code on a small model of a page. Without an earlier click Back finds the link. After each of '+lost.length+' kinds of earlier click, such as Ctrl, Shift or the middle button, the page saved '+code(lost[0][2])+' for a link with the address '+code(clean[2])+'. A visitor with a stored choice of the view does not meet this. Seen in Chromium 159, Firefox 159 and WebKit 27.2.</p>';
-    },[sourceLink('src/content/reader.js',25,28,'Click'),sourceLink('src/content/reading-place.ts',30,34,'Saved address'),sourceLink('src/content/reading-place.ts',44,46,'Comparison after Back')])+
-    faultCard('agt-connect','Seen with a stand-in','A failed start of the agent bridge takes the whole station down',f=>{
-      const broken=f.starts.filter(([,said])=>said.length);
-      return '<p>The bridge offers its tools to a browser that has the function '+code('registerTool')+'. When this function throws or gives no promise, the start of the bridge fails. Its loader handles a failed download but not a failed start, so the station changes to its failure page.</p>'+
-        '<p>The replay runs the real bridge and UI SDK with '+f.starts.length+' answers of the browser. A promise leaves the station open, also a refused one. The other '+broken.length+' answers, no result and an error, end the station. Chrome gives a promise from version 151. Seen in Chromium 159 and Firefox 159 with a stand-in for the function.</p>';
-    },[sourceLink('src/app/agent/later.ts',20,22,'Start of the bridge'),sourceLink('src/app/ui/Agent.tsx',98,98,'Tools of the browser')]);
   const resources='<div class="paired">'+
     faultCard('exterior-cast','Injected shadow failure','A failed depth draw can leave the wrong material on the station model',()=>
       '<p>The view from orbit stores the pose before it draws the shadow of the model. When this draw throws, the depth material stays on the scene and the depth texture stays the target. A second call with the same pose is then skipped. The proof selects this one failure. It does not show that a graphics driver causes it.</p>',
@@ -274,16 +257,16 @@ function findings(r) {
     faultCard('fx-release','No visible effect','The reading panel releases one of its meshes twice',f=>
       '<p>The reader releases the mesh of its opening effect but leaves it on the panel. The release of the room finds it again, so its geometry was released '+f.compiled.flowGeometry+' times and its material was retired '+f.compiled.flowRetired+' times. When the program library holds the material, the second time does nothing. Otherwise it repeats a plain release.</p>',
     [sourceLink('src/engine/reader3d.ts',256,256,'Release of the reader'),sourceLink('src/engine/room/index.ts',132,132,'Release of the room')])+'</div>';
-  const page=visitors+'<article class="finding"><div>'+badge(reproduction?'Reproduced in source':'Recovered',reproduction?'risk':'good')+'</div><h3>'+h(name)+'</h3>'+
+  const page='<article class="finding"><div>'+badge(reproduction?'Reproduced in source':'Recovered',reproduction?'risk':'good')+'</div><h3>'+h(name)+'</h3>'+
     '<p>The harness starts Projects, waits for model loading, navigates to Contact and throws inside the first room update during warm-up. It executes the actual shell, entry and warm-up functions with a stubbed renderer. This is fault injection, with no observed production incident.</p>'+
     (reproduction?'<p>The engine retains Projects and its busy flag. The shell attempts to land in Contact twice without loading it. The harness stops before the fourth engine call. The proposal disposes of the failed room, releases the lock and preserves active error reporting.</p>':'')+
     '<div class="traces"><div><h4>Supplied source</h4><ol>'+show(issue.trace)+'</ol></div>'+
     (candidate?'<div><h4>Proposed handler · in memory</h4><ol>'+show(candidate.trace)+'</ol></div>':'')+
     '</div><p>'+link('#p-'+(reproduction?'entry':'entry-fixed'),'Inspect the engine obligations')+'</p></article>'+
-    '<article class="finding">'+badge('Measured in Edge','risk')+'<h3>The inspector uses a button’s minimum width to place a wider label</h3>'+
+    '<article class="finding">'+badge('Measured in Chromium','risk')+'<h3>The inspector uses a button’s minimum width to place a wider label</h3>'+
     '<p>In a 320 × 568 viewport, A02 was '+measured.w+' pixels wide. Its center lay '+measured.x+' pixels from the left edge. With the computed '+measured.minimum+' minimum, the placement routine reserved seven pixels. The rendered gap was '+measured.gap+' pixels. All six buttons were still inside the screen. The finding concerns their clearance.</p>'+
-    '<p>The proof covers clipping, pairwise separation, cost and the fallback grid with the supplied sizes. The replay checked '+fmt(labels.simulation.labels)+' labels in '+fmt(labels.simulation.frames)+' projected views. It matched all six centers in this Edge '+h(labels.browser)+' capture. Other browsers and font metrics can change the actual widths.</p>'+
-    '<p>'+link('inspector.png','Edge screenshot')+' · '+link('#p-pin-width','Margin proof')+' · '+link('#p-pin-consider','Placement proof')+' · '+sourceLink('src/station/orbit.ts',304,318,'Resize callback')+' · '+sourceLink('src/station/viewer.css',20,24,'Button padding')+' · '+sourceLink('src/station/viewer.css',118,125,'Narrow layout')+'</p></article>'+
+    '<p>The proof covers clipping, pairwise separation, cost and the fallback grid with the supplied sizes. The replay checked '+fmt(labels.simulation.labels)+' labels in '+fmt(labels.simulation.frames)+' projected views. It matched all six centers in this Chromium '+h(labels.browser)+' capture. Other browsers and font metrics can change the actual widths.</p>'+
+    '<p>'+link('inspector.png','Browser screenshot')+' · '+link('#p-pin-width','Margin proof')+' · '+link('#p-pin-consider','Placement proof')+' · '+sourceLink('src/station/orbit.ts',304,318,'Resize callback')+' · '+sourceLink('src/station/viewer.css',20,24,'Button padding')+' · '+sourceLink('src/station/viewer.css',118,125,'Narrow layout')+'</p></article>'+
     '<article class="finding"><div>'+badge('Reproduced in source','risk')+'</div><h3>A pending download can overwrite a failed room status</h3>'+
     '<p>In About, the eyepiece import takes place after texture prediction and before the cleanup block for texture completion. A forced import rejection leaves a live manager. A single simulated download then finishes and the room store moves from failed back to loading.</p>'+
     '<p class="sequence">'+late.updates.map(([name,fraction])=>badge(name+' '+Math.round(100*fraction)+'%',name==='failed'?'risk':'')).join(' → ')+'</p>'+

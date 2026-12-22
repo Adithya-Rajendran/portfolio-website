@@ -322,7 +322,7 @@ function expected(kind,first,events){
     if(e==='ready'&&s.heard)go();
     if(e==='idle'&&s.queued){s.queued=false;if(!s.over){s.loading=true;log.push('load 0');}}
     if(e==='arrive'&&s.loading){s.loading=false;if(!s.over){s.running=true;log.push('start true');}}
-    if(e==='reject'&&s.loading){s.loading=false;log.push('error ["The agent bridge did not load: Error: gone"]');}
+    if(e==='reject'&&s.loading){s.loading=false;log.push('error ["The agent bridge did not start: Error: gone"]');}
     if(e==='drop'){s.over=true;s.heard=false;log.push('unsubscribe');if(s.running)log.push('stop 0');}
   }
   return log;
@@ -364,7 +364,7 @@ export function agtLater(source){
   const REASON=object('reason',{},{open:true}),failed=find(/^\(e: unknown\) =>/)??find(/console\.error/);
   const report=M.run(failed,'agentLater.failed',scopeOf({console:object('console',{error:host('error',(args,g)=>{M.emit('error',g,{args});return UNDEFINED;})}),String:host('String',([x])=>object('text of',{},{open:true,of:x}))}),[REASON],
     {notes:BODY+'String gives the text of any reason; a reason without a text form is outside the model.'});
-  t.prove('A bridge that did not load is reported on the console with its reason, and nothing else happens',and(clean(report),only(report,'error'),bool(effects(report,'error').length===1&&effects(report,'error')[0].args.length===1),shape(effects(report,'error')[0]?.args[0],v=>template(v,'The agent bridge did not load: ',x=>x.name==='text of'&&x.of===REASON))));
+  t.prove('A bridge that did not load or start is reported on the console with its reason, and nothing else happens',and(clean(report),only(report,'error'),bool(effects(report,'error').length===1&&effects(report,'error')[0].args.length===1),shape(effects(report,'error')[0]?.args[0],v=>template(v,'The agent bridge did not start: ',x=>x.name==='text of'&&x.of===REASON))));
   replayed(source,t,find(/^\(\) => \{\}$/),'agentLater.off','body','The function has an empty body, so it returns undefined and does nothing. The replays run it.');
 
   const {play}=lateMachine(source),off=['ready','loading'].flatMap(f=>['idle','timer'].flatMap(k=>[false,'true',1,null,undefined,{}].map(v=>play(k,f,['ready','idle','arrive','drop','drop'],{enabled:v}).filter(l=>!l.startsWith('*')).length)));
@@ -377,6 +377,9 @@ export function agtLater(source){
   const late=play('idle','ready',['idle','drop','arrive']),twice=play('idle','ready',['idle','arrive','drop','drop']),lost=play('idle','ready',['idle','reject','ready','idle']);
   t.prove('A bridge that arrives after the drop never starts, and a failed load is only reported',
     bool(!count_(late,'start')&&count_(lost,'error')===1&&count_(lost,'load')===1&&!count_(lost,'unhandled')&&count_(twice,'stop')===2));
+  const fallen=play('idle','ready',['idle','arrive','ready','idle','drop'],{start:()=>{throw new Error('refused');}}).filter(l=>!l.startsWith('*'));
+  t.prove('A bridge whose start throws is reported like one that did not load, is not started again, and leaves no rejection that would take the station down',
+    bool(same(fallen,['subscribe','unsubscribe','idle [{"timeout":1500}]','load 0','error ["The agent bridge did not start: Error: refused"]','unsubscribe'])));
   t.facts={events:EVENTS,sequences:2*lists.length+2*short.length,differs};
   return t;
 }
@@ -482,9 +485,10 @@ const link=(p,href)=>{const a=p.w.document.createElement('a');p.w.step(()=>{a.se
 const button=(p,label,html,run=()=>{},more)=>p.show(web=>web.createComponent(more?p.w.sdk('@ui-sdk/solid/button').Button:p.w.load('src/app/ui/Button.tsx').Button,{onClick:run,children:label,...more}),html);
 const press=(p,label,use,args=[])=>p.act([{ref:label,action:'press',args}],use);
 function startIn(source,kind){
+  let asked=0;
   const p=bridgePage(source,{mcp:true,html:'<div id="page"></div>',reply:w=>{
-    if(kind==='throws')throw new Error('not here');
-    return kind==='void'?undefined:kind==='promise'?w.Promise.resolve():w.Promise.reject(Object.assign(new Error('no'),{name:'NotAllowedError'}));
+    if(++asked===(kind==='second'?2:1)&&['throws','second'].includes(kind))throw new Error('not here');
+    return kind==='void'?undefined:kind==='refused'?w.Promise.reject(Object.assign(new Error('no'),{name:'NotAllowedError'})):w.Promise.resolve();
   }}),{w,station,fake,page}=p,boot=source.tree(BOOT),said=[];
   const fail=fn(boot,'fail'),listener=all(boot,n=>ts.isExpressionStatement(n)&&n.expression.getText().startsWith("addEventListener('unhandledrejection'"))[0];
   source.record('Failure of a promise that nobody handles '+kind,[fail,listener]);
@@ -493,9 +497,12 @@ function startIn(source,kind){
   w.window.stationPlain=why=>{said.push('reading page '+why);};
   fragment([fail,listener],[],{failed:false,document:w.document,window:w.window,addEventListener:w.window.addEventListener,console:{error:m=>{said.push('error '+m);}},st:station,layer:{fail(){said.push('page layer fails');}},
     readerPort:{finishJump(){}},cancelEntry(){},keepPassage(){},failureWords:plain.failureWords,showFailure:plain.showFailure,coverFailure:plain.coverFailure});
-  w.step(()=>{fake.values.room.set({id:'lobby',status:'ready',progress:1,label:''});w.load(LATER).agentLater(station,page,{agent:{enabled:true}});});
+  let stop;
+  w.step(()=>{fake.values.room.set({id:'lobby',status:'ready',progress:1,label:''});stop=w.load(LATER).agentLater(station,page,{agent:{enabled:true}});});
   w.advance(20);
-  return {said,errors:[...w.errors],global:'stationAgent' in w.window,left:{tools:p.tools.map(x=>x.tool.name),elements:w.document.querySelectorAll('[data-agent-station]').length}};
+  const there=()=>({global:'stationAgent' in w.window,tools:p.tools.map(x=>x.tool.name),elements:w.document.querySelectorAll('[data-agent-station]').length}),open=there();
+  w.step(()=>stop?.());w.settle();
+  return {said,errors:[...w.errors],warned:w.log.filter(([k])=>k==='warn').length,open,left:there()};
 }
 export function agtConnect(source){
   const tree=source.tree(AGENT),t=new Theory('agt-connect','The bridge marks the page before an agent can reach it, follows each new link, and takes its parts away when the page is dropped');
@@ -519,9 +526,12 @@ export function agtConnect(source){
   t.prove('Each step is decided on its own with the address of that moment and the person of this bridge',and(clean(own),only(own,'decide'),bool(own.value===VERDICT&&effects(own,'decide').length===1&&effects(own,'decide')[0].args.length===3&&[STEP,HREF,ASK].every((x,i)=>effects(own,'decide')[0].args[i]===x))));
   t.prove('A step of a browser agent must also be on the list',and(clean(caller),only(caller,'permitted'),bool(allows.length===2&&caller.value===VERDICT&&effects(caller,'permitted').length===1&&effects(caller,'permitted')[0].args.length===1&&effects(caller,'permitted')[0].args[0]===STEP)));
   replayed(source,t,node&&all(node,n=>ts.isArrowFunction(n)&&/^\(\) => \{\}$/.test(n.getText()))[0],'connect.noTools','body','The function has an empty body, so the drop of a page without browser tools has nothing to remove. The replays run it.');
-  const order=traced(t,source,node,'connect','fc51642d4632037474df89e5c05faaece619bf1784931ea54ddd8cdac6aaa981',SDK+'The replays of this theory check every argument and effect of these statements.',
-    {acts:{host:/^const host = /,size:/^host\.style\.cssText = /,append:/^document\.body\.append\(host\)/,render:/^const dispose = render\(/,mark:/^const mark = /,observer:/^const marks = new MutationObserver\(/,observe:/^marks\.observe\(/,first:/^mark\(\)/,agent:/^const agent = createAgent\(/,tools:/^const unregister = /,global:/^Object\.assign\(window/,drop:/^return \(\) => \{/}});
+  const offers=t.bool('browserOffersTools'),refuses=t.bool('registrationThrows');
+  const order=traced(t,source,node,'connect','fc51642d4632037474df89e5c05faaece619bf1784931ea54ddd8cdac6aaa981',SDK+'The replays of this theory check every argument and effect of these statements. The registration of the tools may throw.',
+    {guards:{'hasWebMcp()':offers},step:(key,f,n,pc)=>key==='tools'?f.mayThrow(n,pc,refuses,'refused registration'):undefined,acts:{host:/^const host = /,size:/^host\.style\.cssText = /,append:/^document\.body\.append\(host\)/,render:/^const dispose = render\(/,mark:/^const mark = /,observer:/^const marks = new MutationObserver\(/,observe:/^marks\.observe\(/,first:/^mark\(\)/,agent:/^const agent = createAgent\(/,none:/^let unregister = \(\) => \{\}/,tools:/^unregister = registerTools\(/,warning:/^console\.warn\(/,global:/^Object\.assign\(window/,drop:/^return \(\) => \{/}});
   t.prove('The page is watched and marked before the agent exists, and the agent is shown to the page last',order.exact());
+  t.prove('After a registration of the tools that throws the bridge warns once, and in every case it shows the agent to the page and gives the drop back',
+    and(order.exact(),eq(order.did('tools'),offers),eq(order.did('warning'),and(offers,refuses)),occurred({did:order.did},'global drop'),not(order.end?.fail??'true')));
   const drop=traced(t,source,node&&all(node.body??node,ts.isReturnStatement)[0]?.expression,'connect.drop','db4482f1ea2a7a4f20f108f6e70c5a901187d5c2f1349eed9156cb1c006674a8','The replays of this theory check the state of the page after it.',
     {acts:{tools:/^unregister\(\)/,marks:/^marks\.disconnect\(\)/,global:/^Reflect\.deleteProperty\(window, AGENT_GLOBAL\)/,component:/^dispose\(\)/,host:/^host\.remove\(\)/}});
   t.prove('The drop first takes the tools away from the browser agent, then ends the marks, the global, the component and its element',drop.exact());
@@ -572,12 +582,11 @@ export function agtConnect(source){
 
   const refused=bridgePage(source,{mcp:true,reply:w=>w.Promise.reject(Object.assign(new Error('no'),{name:'NotAllowedError'}))}).open();
   t.prove('A browser that refuses the tools does not stop the bridge',bool(!!refused.bridge()&&quiet(refused)));
-  const starts=Object.fromEntries(['promise','refused','void','throws'].map(kind=>[kind,startIn(source,kind)])),fine=x=>!x.said.length&&!x.errors.length&&x.global;
-  t.prove('The same start raises nothing when registerTool gives a promise, also a refused one',bool(fine(starts.promise)&&fine(starts.refused)));
-  const falls=[starts.void,starts.throws];
-  t.goal('A browser whose registerTool gives no promise or throws makes the start of the bridge fail, and the failed start takes the whole station down',
-    bool(falls.every(x=>!x.global&&x.errors.length===1&&same(x.said,['station off','error ERROR: '+x.errors[0].replace('unhandled ',''),'reading page load','page layer fails']))),'sat','defect');
-  t.facts={watched:names,tools,starts:Object.entries(starts).map(([k,x])=>[k,x.said,x.left])};
+  const starts=Object.fromEntries(['promise','refused','void','throws','second'].map(kind=>[kind,startIn(source,kind)])),fine=x=>!x.said.length&&!x.errors.length&&x.open.global&&x.open.elements===1&&!x.left.global&&!x.left.elements;
+  t.prove('The same start raises nothing when registerTool gives a promise, also a refused one',bool([starts.promise,starts.refused].every(x=>fine(x)&&!x.warned)&&!starts.promise.left.tools.length));
+  t.prove('A browser whose registerTool gives no promise or throws, at the first tool or at the second, keeps the station and the bridge, and the start of the bridge only warns once',bool([starts.void,starts.throws,starts.second].every(x=>fine(x)&&x.warned===1)&&!starts.throws.open.tools.length));
+  t.goal('A browser whose registerTool takes the first tool without a promise, or takes it and throws at the second, has only the read-only tool snapshot, and keeps it after the bridge is dropped',bool([starts.void,starts.second].every(x=>same(x.open.tools,['snapshot'])&&same(x.left.tools,['snapshot']))),'sat','boundary');
+  t.facts={watched:names,tools,starts:Object.entries(starts).map(([k,x])=>[k,x.said,x.warned,x.open,x.left])};
   return t;
 }
 
@@ -655,7 +664,7 @@ export function agtChain(source){
   const outcomes=[turn('Volumes','setValue','//evil.test/'),turn('Volumes','clear'),turn('Volumes','selectAll'),turn('View','setValue','b')];
   t.prove('An action outside the list is refused on both ways even when a person would say yes, and nobody is asked',bool(same(outcomes,[[true,true],[false,false],[false,false],[false,false]])&&same(chosen,[1,1])&&!list.asked.length&&!list.w.errors.length));
 
-  const policyRuns=siteTests(source,'src/app/agent/policy.test.ts'),agentRuns=siteTests(source,'src/app/ui/Agent.test.tsx'),passed=r=>!r.broken.length&&r.results.length>0&&r.results.every(([,f])=>f===null);
+  const policyRuns=siteTests(source,'src/app/agent/policy.test.ts'),agentRuns=siteTests(source,'src/app/ui/Agent.test.tsx',{setup:w=>{w.window.DOMException=DOMException;}}),passed=r=>!r.broken.length&&r.results.length>0&&r.results.every(([,f])=>f===null);
   t.prove('Every expectation of the two test files of the site holds in this page',bool(passed(policyRuns)&&passed(agentRuns)));
   t.facts={controls:CONTROLS.map(c=>[c.name,c.words]),runs:rows.length,combinations:combos.map(c=>[c.own,c.caller,c.use,c.runs]),tests:[...policyRuns.results,...agentRuns.results].map(([n,f])=>[n,f===null])};
   return t;

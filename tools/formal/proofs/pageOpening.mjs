@@ -555,7 +555,7 @@ export function openingFailures(source){
   const failedWith=(x,message)=>{const l=x.look();return !l.done&&l.failed==='true'&&l.hidden===undefined&&l.words===failureText&&!l.offer&&of(x,/^error /).join('|')==='error '+message&&of(x,/^plain /).join()==='plain load'&&x.log.indexOf('active false')>=0&&x.errors.length===0;};
   const note=(name,x,ok)=>{table[name]={ok:!!ok,log:x.log,look:x.look()};x.end();return bool(ok);};
   {const x=run('router');finish(x);t.prove('Without the router the page opens as usual with one warning, and the shell never gets a writer, so it keeps its own',note('router',x,usual(x)&&of(x,/^warn /).join()==='warn The router did not load, so the page keeps the addresses without it: no router'&&x.write===undefined&&!x.log.includes('router attached')));}
-  {const x=run('agent');finish(x);t.prove('Without the agent bridge the page opens as usual and only the console says so',note('agent bridge',x,usual(x)&&of(x,/^error /).join()==='error The agent bridge did not load: TypeError: no agent'));}
+  {const x=run('agent');finish(x);t.prove('Without the agent bridge the page opens as usual and only the console says so',note('agent bridge',x,usual(x)&&of(x,/^error /).join()==='error The agent bridge did not start: TypeError: no agent'));}
   {const x=run('progress'),loading=x.look().bar;finish(x);t.prove('Without the bar of the UI SDK the plain bar goes on and the page opens as usual, without a message',note('Progress',x,usual(x)&&loading==='progressbar'&&x.look().bar==='progressbar'&&of(x,/^(?:error|warn) /).length===0));}
   {const x=run('offer');x.call(()=>{x.mounted.offer('writing');});t.prove('Without the offer component the page says that the station did not load, turns into the plain page and shows no offer',note('Offer',x,failedWith(x,'ERROR: the offer did not load: no offer')));}
   {const x=run('reader');x.set('reader',{state:'scanning',url:'/blog/b/'});t.prove('Without the reader frame the page says that the station did not load and turns into the plain page',note('Reader',x,failedWith(x,'ERROR: the reader did not load: no reader')));}
@@ -608,21 +608,23 @@ export function openingLoss(source){
     bool(usual.every(r=>r.ok&&end(r).mode==='station'&&end(r).lifted&&end(r).way&&!end(r).note)&&usual.map(r=>end(r).trace).join(' ')==='read /experience/#skills,start start'));
   const early=windows.flatMap(([at,steps])=>places.map(([place,o])=>{const r=visit('lost '+at+', '+place,o,steps),first=r.looks[steps.indexOf('lose')];return r.ok&&standard(first)&&first.mark==='true'&&standard(end(r))&&r.log.filter(l=>l==='warn The graphics context was lost.').length===1;}));
   t.prove('A context that is lost before the first room is ready turns the page into the standard page at once, with the notice that the station did not load, a loader marked as failed and no way into the station',bool(early.every(Boolean)));
-  const after=windows.flatMap(([at,steps])=>[['no section, room ready',{},'ready'],['no section, room fails',{},'broken'],['a section, room fails',{hash:'#skills'},'broken']].map(([name,o,last])=>{const r=visit('lost '+at+', '+name,o,[...steps,last]);return r.ok&&standard(end(r));}));
-  t.prove('The standard page stays when the room fails after the loss, and on an address without a section also when the room becomes ready',bool(after.every(Boolean)));
+  const after=windows.flatMap(([at,steps])=>places.flatMap(([place,o])=>[['room ready','ready'],['room fails','broken']].map(([name,last])=>visit('lost '+at+', '+place+', '+name,o,[...steps,last]))));
+  t.prove('The standard page stays after a loss while the first room loads, on an address with and without a section, both when the room becomes ready and when it fails',bool(after.length===8&&after.every(r=>r.ok&&standard(end(r)))));
+  t.prove('The loss cancels the room that is on its way, and after it the shell reads no section, sets no view and starts neither the router nor the agent bridge',bool(after.every(r=>end(r).cancelled&&end(r).trace==='')&&usual.every(r=>!end(r).cancelled)));
+  const three=readFileSync(new URL('../node_modules/three/build/three.module.js',import.meta.url),'utf8');
+  const sooner=['script','data'].flatMap(dead=>places.map(([place,o])=>visit('lost while the '+dead+' loads, '+place,{...o,dead},['layer'])));
+  t.prove('A context that is lost before there is a station, while the start script or the room data loads, gives the same standard page with the same notice and one warning, and no room is entered. three.js throws there, because the browser gives no shader precision for a lost context, and the start ends without a word',
+    bool(sooner.length===4&&sooner.every(r=>r.ok&&standard(end(r))&&end(r).mark==='true'&&end(r).trace===''&&r.log.join()==='warn The graphics context was lost.,three.js throws,booted')&&/function getMaxPrecision\( precision \) \{\s*if \( precision === 'highp' \) \{\s*if \( gl\.getShaderPrecisionFormat\( gl\.VERTEX_SHADER, gl\.HIGH_FLOAT \)\.precision > 0 &&/.test(three)));
   const css=rules(source.read('src/styles/page.css')),scrolled=windows.map(([at,steps])=>visit('lost '+at+', scrolled',{hash:'#skills',scrolled:true},[...steps,'ready']));
   t.prove('A visitor who scrolled meanwhile keeps the standard page, and the style sheet hides everything that the page layer draws there',
     bool(scrolled.every(r=>r.ok&&standard(end(r)))&&css.some(r=>!r.media&&r.style.display==='none'&&r.selectors.includes('html:not(.station):not(.reading) :is(#app, #loader)'))));
   const open=visit('lost in an open room',{hash:'#skills'},['layer','ready','lose']),taken=visit('lost with the article in the reader',{path:'/blog/a/',article:true},['take','lose']);
   t.prove('A context that is lost in an open room gives the same standard page, and one that is lost while the article of the page lies in the reader opens the standard page of that article',
     bool(open.ok&&standard(end(open))&&end(open).mark==='true'&&taken.ok&&taken.log.includes('leave for the reading page')&&!end(taken).note));
-  const three=readFileSync(new URL('../node_modules/three/build/three.module.js',import.meta.url),'utf8'),finished=[false,true].map(software=>enteredLost(source,software));
+  const finished=[false,true].map(software=>enteredLost(source,software));
   const heard=programFiles(source).filter(([p])=>p.startsWith('src/engine/')).flatMap(([,,f])=>all(f,n=>ts.isCallExpression(n)&&n.arguments[0]&&ts.isStringLiteral(n.arguments[0])&&n.arguments[0].text.startsWith('webglcontext')).map(n=>n.getText()));
-  t.prove('The engine does not end the start of a room after a loss: its own listener only clears its queues, a loaded room is still reported as ready with and without the warm-up of a software renderer, and three.js asks the browser to restore the context',
+  t.prove('The engine itself does not end the start of a room after a loss, so the shell has to: its own listener only clears its queues, a loaded room is still reported as ready with and without the warm-up of a software renderer, and three.js asks the browser to restore the context',
     bool(finished.every(r=>r.ok)&&heard.join()==="canvas.addEventListener('webglcontextlost', () => { queue.lost(); timer.lost(); })"&&/function onContextLost\( event \) \{\s*event\.preventDefault\(\);/.test(three)));
-  const back=windows.map(([at,steps])=>visit('lost '+at+', a section, room ready',{hash:'#skills'},[...steps,'ready']));
-  t.goal('After a context loss during the start, before or after the page layer is drawn, the page says that the station did not load, but on an address with a section the shell opens the station anyway once the room is ready, without the button that leads back',
-    bool(back.every(r=>r.ok&&standard(r.looks[1])&&end(r).mode==='station'&&end(r).lifted&&end(r).note&&!end(r).way&&end(r).trace==='view wide,read /experience/#skills,start')),'sat','defect');
   t.facts={rows,finished};
   return t;
 }

@@ -5,10 +5,10 @@ import { receiverInventory, requiredRule } from '../lib/receivers.mjs';
 import { receiverTheory } from '../lib/receiver-model.mjs';
 
 export const protectedUses=[
-  ['src/engine/station.ts',62,'use',129,true],
-  ['src/content/navigation.ts',12,'open',12],
-  ['src/content/navigation.ts',22,'querySelectorAll',56],
-  ['src/engine/room/index.ts',57,'throwIfAborted',97],
+  ['src/engine/station.ts',62,'use',128,true],
+  ['src/content/navigation.ts',12,'open',11],
+  ['src/content/navigation.ts',22,'querySelectorAll',55],
+  ['src/engine/room/index.ts',57,'throwIfAborted',96],
   ['src/engine/governor.ts',27,'getItem',1],
 ];
 

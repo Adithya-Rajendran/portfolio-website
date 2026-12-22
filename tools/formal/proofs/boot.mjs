@@ -28,7 +28,7 @@ export function boot(source){
     'station.turn':flag(turn),unturn:flag(bound),'busy()':flag(busy),started:flag(false),'station.reads(route().read)':flag(read),
     touched:flag(touched),scrollY:num(ite(top,0,80)),
   });
-  const guards=[];
+  const guards=[],modes=[];
   f.guard=e=>{guards.push(e);return f.test(e);};
   const early=local(root,'early').initializer;
   f.action=(n,pc,row)=>{
@@ -94,19 +94,26 @@ export function boot(source){
     if(ts.isVoidExpression(e))e=e.expression;
     assert(ts.isCallExpression(e));const name=e.expression.getText();
     if(name==='addEventListener')mark('on '+e.arguments[0].getText());
-    else if(name==='stayPlain'){
+    else if(name==='canvas.addEventListener'){
+      assert.equal(e.arguments[0].getText()+' '+e.arguments[2].getText(),"'webglcontextlost' { once: true }");mark('on lost context');
+    }else if(name==='stayPlain'){
       const arg=e.arguments[0].getText();
       mark(arg.includes('library index')?'unknown article':arg.includes('WebGL2')?'no station':'no layer',{failed:f.get('failed')});
-    }else if(name==='setMode'||name==='stepIn'||name==='offer().then')mark(name);
+    }else if(name==='setMode'){
+      modes.push(e.arguments[0]);mark(name);
+    }else if(name==='stepIn'||name==='offer().then')mark(name);
     else {assert(orders.has(name),'Unknown boot effect '+name);mark(name);}
     return outcome(pc);
   };
-  const result=f.run('control','Top-level boot statements and every early exit. The four input types have the same handler. DOM state, connection, UI mode, mount result and failure flags are sampled at their respective phases. Data, creation, offer and entry exceptions are modeled. Synchronous UI and fallback operations otherwise return normally.');
-  source.review('Station boot orchestration',[root],'a76a1e5fb79c5edff32d4c25cb39f01b9a6de9f71d16d30794c47d490edb26ea',[...guards,early]);
+  const result=f.run('control','Top-level boot statements and every early exit. The four input types have the same handler. DOM state, connection, UI mode, mount result and failure flags are sampled at their respective phases, so the claims also hold for a page that is plain without a failure. During the start of a shipped page only a lost graphics context gives a plain page, and it also sets the failure flag. Data, creation, offer and entry exceptions are modeled. Synchronous UI and fallback operations otherwise return normally.');
+  source.review('Station boot orchestration',[root],'9e96f0d63751f9d422554849c7b9c626bd296b267cc140f717d5a1727f80933b',[...guards,early,...modes]);
   const bad=and(blog,article,not(listed)),ready=and(not(dataError),not(bad)),create=and(ready,not(createError));
   const earlyStart=and(create,not(and(plain0,save0))),wire=and(create,layer),request=and(wire,plain1,save1);
   const join=and(wire,not(and(request,offerError))),done=and(join,not(enterError),not(atEnd));
   const abort=and(create,not(layer)),d=key=>f.did(key);
+  const place=k=>f.effects.findIndex(e=>e.name===k),ears=['on lost context',"on 'error'","on 'unhandledrejection'"];
+  t.prove('Before its first wait every start listens for a lost graphics context, for errors and for refused promises',
+    and(...ears.map(k=>eq(d(k),'true')),String(ears.every(k=>place(k)<place('data')))));
   t.prove('A visible article missing from the library index exits to the plain page before station creation',
     and(eq(d('unknown article'),and(not(dataError),bad)),eq(d('create'),ready),eq(d('furnish'),ready)));
   t.prove('Only the explicit 3D query keeps the mode flag and index paths request a history replacement',
@@ -129,9 +136,9 @@ export function boot(source){
       not(and(d('late start'),d('early start'))),implies(join,f.calls('join entry')[0].data.started)));
   t.prove('The shell exposes its lobby and starts the room only after a fulfilled live entry',
     and(eq(d('exposeLobby'),done),eq(d('startRoom'),done)));
-  t.prove('Automatic entry requires an untouched readable page near its top, otherwise a manual offer is made',
+  t.prove('Automatic entry requires an untouched readable page near its top, otherwise a manual offer is made, and a page with nothing to read stays the standard page',
     and(eq(d('stepIn'),and(done,plain2,read,not(touched),top)),eq(d('offer().then'),and(done,plain2,read,or(touched,not(top)))),
-      eq(d('setMode'),and(done,plain2,not(read)))));
+      eq(d('setMode'),and(done,plain2,not(read))),String(modes.length===1&&modes[0].getText()==="''")));
   t.prove('Only rejected data, an awaited manual offer or an awaited entry can escape this boot model',
     eq(result.fail,or(dataError,and(abort,earlyStart,enterError),and(request,offerError),and(join,enterError))));
   t.cover('A mounted layer can fail before an early entry finishes',and(wire,earlyStart,atMount,d('join entry')));
