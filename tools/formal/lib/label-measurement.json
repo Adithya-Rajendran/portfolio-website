@@ -1,0 +1,124 @@
+{
+  "channel": "chromium-headless-shell",
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "measurements": {
+    "width": 320,
+    "height": 326.40625,
+    "dpr": 1,
+    "fonts": [
+      [
+        "Space Grotesk",
+        "loaded"
+      ],
+      [
+        "IBM Plex Mono",
+        "loaded"
+      ]
+    ],
+    "pins": [
+      {
+        "id": "A01",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 243,
+        "y": 29,
+        "gap": 216.1953125
+      },
+      {
+        "id": "A02",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 31,
+        "y": 235,
+        "gap": 4.1953125
+      },
+      {
+        "id": "A03",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 265,
+        "y": 262,
+        "gap": 238.1953125
+      },
+      {
+        "id": "B01",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 280,
+        "y": 104,
+        "gap": 253.1953125
+      },
+      {
+        "id": "B02",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 41,
+        "y": 51,
+        "gap": 14.1953125
+      },
+      {
+        "id": "B03",
+        "minimum": "48px",
+        "padding": "15px",
+        "w": 53.609375,
+        "h": 44,
+        "x": 113,
+        "y": 296,
+        "gap": 86.1953125
+      }
+    ]
+  },
+  "inputs": {
+    "src/styles/tokens.css":
+        "1fd10a23b60b863872f7af0d76fa8e0e8e37e03b924ffb7efe1d3229c4d7adf0",
+    "src/styles/reader-nav.css": "3cf57a691d37d9d7596cb34ad88edc56df31d70bea3bae1d3e8d9fdb68eeee6e",
+    "src/styles/keys.css":
+        "0825b9b5dcb96d1c51a52e05d345811adc7740daf6b67bb5fcbd4abaedc8058f",
+    "src/station/viewer.css": "96738c7a3e48b8b7273ea35d5ad5c08d34490169512d275c62a11abb6fa57051",
+    "src/station/guide.css": "3a5624a6489002119cb90657ecb10f0e0380538d6386d9cd6a3d59f048af4580",
+    "src/station/main.ts": "300d597c9edb9793bd2161f1f4ca279c87561e3f97a9ec7715c5df5a51d8d39d",
+    "src/station/figures.ts": "5dc2c9cb8571f985bceda63ecaea50d2f1196587d5729db6710b79aefb7202df",
+    "src/station/orbit.ts": "3e7ab7bff7cfea348319f0cebe76387a0c6fc44119f36727b14bf4aa2ede0e8d",
+    "src/station/surface.ts": "5282a7877d2b8084f2dbdced719aab0b17e678842685a1f3f6b58fb08fab0aee",
+    "src/station/layoutPins.ts": "ff2fcfa8e6026045e85b1f049c5ed0bd8c89c1ea0c03bd71f8018efd48d3ad0a",
+    "src/station/drawings.ts": "b36b6f410f9ec10f84c8ad43db47e09ef5d148d7736e5f8feef1cd17cc9b8fbc",
+    "src/glb.ts": "68bc6eb695a6a0e3b6ee224a7d199978579000d2cbb37c548d69bb611e0e5cfd",
+    "src/content/locations.ts": "a2f1846988215dc5066ba6b971f98b52338e0a0e8ddf5b17530d5db9a87917d6",
+    "src/content/navigation.ts": "76e5037a9c856a43206e8f4281cbacf69e066e0847107b5e078cf95e6c5570ff",
+    "src/content/reader.js": "bc93050994c136b4802f18f673022fc14eb86944f973b9dfcde320ef26c4416b",
+    "src/content/images.ts": "f9954d41e38297d8862c4d4c01f6ec83d97ec9371272415e0af0c37c554615b7",
+    "src/content/load.js": "c776d924cb03272d7a11101e4a9693a2c2d894dda715f87be8a8e99ea3fd4182",
+    "src/content/reading-place.ts": "bedba3328be616bef55086b04a5d57dade0df1a909a0f7388b743203adb79c88",
+    "src/app/routes/history.ts": "e946e5bd110a29b4f38d96aac98a88a3443f101881b7c66ce0eafd992c7e1951",
+    "src/tap.ts": "3999c7a286aad34164f42fa32eb5f5d76e3c5bec9612376ee38433940c0cb488",
+    "public/content.json": "df90acd03505c5058d4ede18261e0f7bb04a800ddb80820aa820836ab1e5ade4"
+  },
+  "resources": {
+    "@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
+    "three/build/three.core.js": "03fb6e9fa08628385a9096948593251ae473239c7039496d7c280cba73d84631",
+    "three/build/three.module.js": "1bb0b770bac5da2b59b21aa5fff4c547eeb864d4e408e4c36fbc6ced1dce0e9e",
+    "three/examples/jsm/controls/OrbitControls.js": "e1cdf5833c6e0aa095bd1a4f67dffe68f35677a992e1fb26fe374b5b759ce267",
+    "three/examples/jsm/libs/meshopt_decoder.module.js": "784315b6959c85459eab77f51776158cc381d7e7d77b919ff7c4935f088a7c5c",
+    "three/examples/jsm/loaders/GLTFLoader.js": "a2d45c28c56774cc789b99154e914c34db3197f9ea2b89fee27600cc2509b14f",
+    "three/examples/jsm/utils/BufferGeometryUtils.js": "fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751"
+  },
+  "html": "e4c256b0c61a24673ed02b1c1c0f5162b616e0148d27f8422c70ccc9208b0344",
+  "model": "1a127404b23fbb0addba10dbd7fe464fdeaea4115f3eb2b7d64933f226239d33",
+  "compressed": "010d343e14ae7c18d5e23ac963da1c18a38ba6e30c63a1596dfb66dea6d3ee2c",
+  "screenshot": "98dcf3b16d01f0de7d2e5f0ead7d81c79dc0b6e7bedfb5ae5fd7614ae9d2fd66"
+}

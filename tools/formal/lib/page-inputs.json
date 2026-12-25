@@ -1,0 +1,1268 @@
+{
+  "files": {
+    "tools/site_data.py": "591ba7cd08a7fd95d3f71699e9432de08c0416a0e4f6091480080adc6dc28af2",
+    "tools/content.py": "840f1366055ab4cbe4236554f4fdd260d5282487d9763746bcc7ef8b3029040f",
+    "data/profile.json": "cbd1516d5b7a80943018c0dc47b713d0b452ba7dba1b0f9d7736c5d068fd3845",
+    "data/posts/hidden-or-gone.md": "67478bdf60dd5d20b0fa19bd5a892456f494f88b39e04238a05b29aeb190bc2a",
+    "data/posts/dgx-spark-unified-memory-oom-hardening.md": "85fd91fd0de9e3fee7ed1a66d7d3506fc89f3a03676cdf47d29b765f42ca2987",
+    "data/posts/my-homelab.md": "39ad0a349ebbbf711408ddfce5b7a7d8b19e3c51b109cc94a9f0a8c85a279246",
+    "data/posts/running-gui-apps-in-lxc-containers.md": "8ee9b4ec7a798d1b0472d59a10b1df6737bcc8d0baa56e854ae6bc3566b326cb",
+    "data/posts/kubernetes-on-the-nvidia-dgx-spark.md": "8790eaff087d3510436ec1c4b7a71aac8a7ee73e1c310e36fe1b7bdda8ad3aa0",
+    "data/projects/gmail-spam-filter.md": "dbaa5a8001e63ba838d40ab2db5d2d47da5464d2cad5dc172fa3e59e81376141",
+    "data/projects/homelab.md": "de5e08d21ef39181edb6a79c66cd6b2112c67ec8b1ee06764c6dc21e9dde5671",
+    "data/projects/kubernetes-cluster.md": "41247427bf6f12891487a6eccccd5151f544441d22eabf15755311c9bc016379",
+    "data/projects/personal-website.md": "8d0dc6e1e45c417083d20e1327659f7736c95b09463c70de1a96971080340632",
+    "data/projects/driving-detection-evaluation.md": "fb617cd2e46e2f606c7b3fa40f1083af4e58dcd024896a99de344062bbe81e34",
+    "data/projects/robot-scene-memory.md": "464829ecc66ee4d3319799908f22951d737ed55257170398b93c2abc3580b42d",
+    "data/projects/local-coding-agent-benchmarks.md": "0b1c44c068b9c00100da388e796f20bc897407b88d313779be648d15254d1dae",
+    "data/projects/gb10-memory-guard.md": "1166242072422e4a90343fcc74ad9854be9708901921b74729e8ef448f174533",
+    "data/projects/juju-agent-mcps.md": "c9cc9aecd3a770186b911498c96fcc43624ab1eb767f152310109771517814b8",
+    "data/projects/agentbox.md": "02daf5c28d696d5b50567bf9acd4311a878ca0a16a52a9bfa28c4a03f0d7bf6d"
+  },
+  "payload": {
+    "posts": [
+      {
+        "title": "Would you erase the box?",
+        "description": "I hid a box behind a panel, then removed it. The images matched pixel for pixel. The model told me the box was gone both times.",
+        "published": "2026-12-15",
+        "tags": [
+          "robotics",
+          "perception",
+          "simulation"
+        ],
+        "takeaways": [
+          "In 88 pairs of MuJoCo images, the pixels matched even though the object was present in only one image.",
+          "An extra camera alignment check prevented 12 false deletions in one test. It also missed 15 more real removals."
+        ],
+        "changelog": [],
+        "projects": [
+          "robot-scene-memory"
+        ],
+        "revised": null,
+        "image": "2b282f1f2ef3c0cf906652e2a26d56a5dd33a104-1200x630.jpg",
+        "image_alt": "Would you erase the box? A field note on robot perception by Adithya Rajendran.",
+        "next": "dgx-spark-unified-memory-oom-hardening",
+        "next_reason": "Another decision with a cost on both sides. When should I stop a model load to keep a machine reachable?",
+        "slug": "hidden-or-gone",
+        "body": "My first clue was a chess clock. I could see it in ten photos of my shelf. The detector missed it in all ten.\n\nThat was a problem with the detector. A book on the same shelf gave me a harder problem. When the book covered another object, my code sometimes decided I’d taken that object away. What could a better detector have seen through the book?\n\n## Change one thing\n\nFor my robotics project at San José State, I built a way to ask that question in simulation. I could put the camera back in the same place, keep the obstruction still and change just one thing.\n\nFind the box inside the yellow outline on the left. In the middle image, a panel hides it. In the last image, I removed the box and left the panel alone.\n\n![A gelatin box sits on a simulated shelf. The next two views show the same panel, once with the box behind it and once without.](../assets/images/81809825c41b9b497a2ec74db8e9e70b6ffa7db2-2032x1160.png \"MuJoCo shelf PAM01, camera stop P5. The two return views match at every pixel.\")\n\nThe figure uses YCB object models by Berk Calli and colleagues from the BOP collection of YCB-Video models ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).\n\nI gave Qwen3.5-9B the reference image, the location of the box and **one** return view at a time. It said “removed” twice. That answer was right once. In the other case, a robot following that advice would forget a box that was still on the shelf.\n\nTwo methods that compared the geometry of the images answered “unknown” both times. I’d rather have the robot ask for another look here.\n\n## Count both kinds of mistakes\n\nI ran 1,280 checks across 16 layouts in MuJoCo and Isaac Sim. I found 88 pairs of identical return images in MuJoCo. I found none in Isaac Sim.\n\nThe easy explanation for a false deletion is that something blocked the camera. That explanation failed for 47 of Qwen’s 51 false deletions. The whole target was visible. With a different model, STILL, all 36 false deletions involved a partly or completely hidden target.\n\nI needed to check the two models separately. A rule that helps one can miss the other’s failure entirely.\n\n## What zero cost me\n\nI tested a rule on new camera views of eight shelf layouts. Before I let STILL report a removal, I checked whether the two camera views lined up. If the alignment check failed, I kept the object in memory.\n\nIn the first set of 192 views, the target stayed in place 96 times. I removed it for the other 96. Without the check, STILL erased 12 objects it should have kept. With the check, it erased **zero**.\n\nThat zero was expensive. The check cut the number of real removals it found from 66 to 51. A simpler method that aligns a flat surface, called a homography, found 53 and made no false deletions.\n\nOn a second set of views, the same check cut false deletions from six to two. It also cut real removals found from 44 to 35 out of 64.\n\n## What I’d ask the robot to do\n\nIf the camera can’t see behind the panel, keep the last known location and mark it as uncertain. Move to a viewpoint that exposes that part of the shelf. Then check again.\n\nThat last step is a proposal. I tested decisions on recorded images. I haven’t shown that a mobile robot can pick a good next view or get there in time.\n\nThe [report (PDF)](../assets/files/85d46a673fd24df204dd3a747ca90e479da75b49.pdf) describes the setup. You can check the [identical pairs](https://github.com/Adithya-Rajendran/cmpe249-active-verification/blob/561bbbf7c17a7658a0355c507715c4d5d0d687b2/paper/evidence/still-exact-pairs.csv) and the [counts for both sets of camera views](https://github.com/Adithya-Rajendran/cmpe249-active-verification/blob/561bbbf7c17a7658a0355c507715c4d5d0d687b2/paper/evidence/retests/level-shelf/counts.csv).\n",
+        "words": 561,
+        "minutes": 3
+      },
+      {
+        "title": "Keeping my ASUS GX10 reachable under memory pressure",
+        "description": "Three model loads cost me three power cycles. I traced what Linux could see, why SSH stopped responding and when my guard should stop a Docker workload.",
+        "published": "2026-10-21",
+        "tags": [
+          "homelab",
+          "infrastructure",
+          "gpu",
+          "linux",
+          "memory",
+          "gb10"
+        ],
+        "takeaways": [
+          "In one incident, available memory reached zero while swap was still 81% free. My earlyoom settings required both to run low.",
+          "I now check how fast memory falls as well as how much is left. That gives the host time to recover, but it can also stop a load too early.",
+          "The stress tests used an older 4 GiB threshold. The current 3 GiB setting still needs the same test."
+        ],
+        "changelog": [
+          {
+            "date": "2026-12-14",
+            "kind": "update",
+            "note": "Added a sequence for comparing memory readings. Separated the earlier stress tests from the current settings and moved the recovery risks ahead of the examples."
+          },
+          {
+            "date": "2026-10-25",
+            "kind": "correction",
+            "note": "Corrected memory-estimate and Linux-setting explanations, Docker and dry-run behavior, and an inconsistent numerical example; distinguished current defaults from earlier stress tests."
+          }
+        ],
+        "projects": [
+          "homelab",
+          "gb10-memory-guard"
+        ],
+        "revised": "2026-12-14",
+        "image": "76bc367d04d33ffd82584e49dca6f21ab644c53e-1200x630.jpg",
+        "image_alt": "Keeping my ASUS GX10 reachable under memory pressure. An engineering note by Adithya Rajendran.",
+        "next": "kubernetes-on-the-nvidia-dgx-spark",
+        "next_reason": "I also use the GX10 for Kubernetes experiments. Here’s what GPU time-slicing changes and why the Docker guard can’t help those pods.",
+        "slug": "dgx-spark-unified-memory-oom-hardening",
+        "body": "One line in my July logs still looks strange to me. Available memory had hit zero. I still had almost 13 GiB of free swap. I couldn’t get in over SSH to stop the model I’d started loading.\n\nI lost access to my ASUS Ascent GX10 three times in July 2026. Each outage lasted 35 to 65 minutes and ended with a power cycle. After the third one, I wanted a way to stop a model load while the machine could still do something about it.\n\nThe GX10 uses NVIDIA’s GB10, the same chip as the DGX Spark. The CPU and GPU share a pool of physical memory. When I budget for a model, I also have to leave room for the operating system, including the SSH session I’ll need if I get the estimate wrong.\n\n## What happened in July\n\nOn July 1, I started Qwen3.5-122B-A10B (NVFP4) in vLLM with `--gpu-memory-utilization 0.85`. About ten minutes into the load, the kernel logged roughly 920 copies of this message in a minute.\n\n```text\nNVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] ... _memdescAllocInternal(pMemDesc) @ mem_desc.c:1336\n```\n\nThe journal went quiet for 39 minutes. I tried the same model again that afternoon and lost the machine again. On July 7, Nemotron-3-Super-120B did the same thing with `--gpu-memory-utilization 0.70`.\n\nOne detail helped me piece the timeline together. While the journal was silent, rsyslog had kept some of the kernel’s hung-task reports in `/var/log/kern.log`. If your system keeps both logs, compare their timestamps before you assume the kernel stopped.\n\nThe reports fit a possible reclaim livelock. The kernel kept trying to free memory while ordinary services made no progress. I can’t prove the full sequence from the surviving logs. I had `panic=0`, `hung_task_panic=0` and no watchdog to restart the machine.\n\n## Why nothing stepped in\n\nThe kernel’s out-of-memory killer did run. It picked processes including `wireplumber`, `pipewire` and `dbus-daemon`. The model server survived. In the task dump, `VLLM::EngineCor` showed about 32 MB of resident memory. That number told me very little about the effect of loading a 122-billion-parameter model on this machine.\n\nBy July 7, I had installed earlyoom. Here are two of its readings, one minute apart.\n\n```text\n17:20:21 earlyoom: mem avail: 11054 of 124546 MiB ( 8.88%), swap free: 13294 of 16383 MiB (81.14%)\n17:21:21 earlyoom: mem avail:     0 of 124546 MiB ( 0.00%), swap free: 13233 of 16383 MiB (80.77%)\n```\n\nIn 60 seconds, available memory fell from 11,054 MiB to zero. My settings, `-m 15 -s 5`, required available memory to fall below 15% **and** free swap to fall below 5%. With 80.77% of swap still free, earlyoom had no reason to intervene.\n\nThe SSH daemon was alive, too. Its `oom_score_adj` was already −1000. New logins spent more than two minutes waiting for memory in uninterruptible sleep. Protecting the daemon from the OOM killer solved only part of the problem.\n\n## Where the memory went\n\nThis is part of the July 1 out-of-memory (OOM) report.\n\n```text\nactive_anon:28827 inactive_anon:1132 active_file:803 inactive_file:909 shmem:30076\nslab_unreclaimable:402640 free:149983      Free swap = 11559468kB / 16777212kB\nNode 0 Normal free:41640kB min:44924kB ... all_unreclaimable\n```\n\nThe units matter. The first line counts pages. Fields marked `kB` use a different unit. At 4 KiB per page, the anonymous, file, shared-memory and unreclaimable slab counts shown here add up to about 1.8 GiB.\n\nThe Normal zone was below its minimum, and the kernel reported `all_unreclaimable`. The excerpt doesn’t account for all of RAM. Subtracting those few fields from the total would give me no reliable estimate of what the NVIDIA driver held.\n\n### How much memory a model actually gets\n\nI start with the number Linux reports as `MemTotal`, about 121.6 GiB on this GX10. I used the boot log and `/proc/iomem` to account for roughly 6.5 GiB outside that total.\n\n- The firmware never hands about 0.37 GiB to Linux.\n- The firmware reserves another 3.55 GiB. The largest block is 2.56 GiB. Its only label is `reserved`.\n- The `struct page` array takes 2.10 GiB, at 64 bytes for each 4 KiB page.\n- The kernel image and other early allocations take about 0.45 GiB.\n\nThose numbers vary by installation. Even on this one, the size of the model file tells me very little about the peak. Loading weights, profiling, repacking them and allocating the key-value (KV) cache all take memory. The vLLM budget uses GPU-visible memory. The host has to live in that same space.\n\n## When MemAvailable overstates usable headroom\n\nAn October vLLM run gave me a stranger pair of readings. The machine was struggling to respond, yet Linux estimated that more than 100 GiB was available.\n\n```text\nMemAvailable: 111.5 GiB\nMemFree:        7.0 GiB\n```\n\nLow `MemFree` is common on a machine with a busy cache. What caught my eye was `KReclaimable`. It had grown to around 100 GB as the workload grew. Linux counts some reclaimable memory toward `MemAvailable`. I couldn’t count on getting those pages back quickly enough to keep SSH responsive.\n\n### Check the counters together\n\n1. With the machine idle, save the output of the command below.\n2. Repeat the check while the model loads.\n3. Take another reading when the model serves requests.\n4. After the process exits, take a final reading.\n\n```bash\ngrep -E 'MemFree|MemAvailable|KReclaimable|SReclaimable' /proc/meminfo\n```\n\nFor each reading, compare the counters with memory pressure and SSH response time. Use values from the same snapshot for each calculation. Convert the values to the same unit before you subtract them.\n\nHere’s the estimate I used in [gb10-memguard](https://github.com/Adithya-Rajendran/gb10-hardening). The guard works in bytes.\n\n```text\nTrueAvailable = MemAvailable - KReclaimable + SReclaimable\n```\n\n`KReclaimable` includes `SReclaimable`. Adding the latter back removes only the non-slab portion from my estimate. I called the result `TrueAvailable` in the code. In hindsight, the name gives it more certainty than it deserves.\n\nThe [kernel’s estimate](https://github.com/torvalds/linux/blob/master/mm/show_mem.c) already discounts some reclaimable memory. My shortcut can subtract memory the kernel could recover. The result can even go negative. I use it to decide when to intervene on this machine.\n\n### What changed with the inference engine\n\nAfter some vLLM runs, `KReclaimable` stayed high until I wrote to `/proc/sys/vm/drop_caches`. I saw a sharp drop after that write. I don’t know how much the kernel would have recovered on its own.\n\nWith llama.cpp on October 19, `KReclaimable` stayed near 0.3 GiB while the server ran. Memory use showed up in the ordinary used count. The big increase came **after** exit. I still don’t know why the two engines behaved differently.\n\n## The guard\n\nI wrote a small Python daemon with the standard library. It aims to read `/proc/meminfo` every 100 ms. Each sample gives it an estimate of the memory left and the rate at which that estimate is falling.\n\nThe guard can stop a Docker workload and discard its unsaved work. Its fallback can select an unrelated container. Even with `MEMGUARD_DRY_RUN=1`, startup cleanup can still drop system caches. If you only need to observe the host, use the read-only counter check above.\n\nThese are the defaults in [commit af4cd3c](https://github.com/Adithya-Rajendran/gb10-hardening/tree/af4cd3caf53e48e32f82af1ef0d43d0e61b563ef).\n\n- **Fast drop.** If headroom falls faster than 2 GiB/s, the guard projects it 0.5 seconds ahead. If the estimate falls below 3 GiB in that interval, it sends SIGKILL.\n- **Hard limit.** Below 3 GiB, the guard sends SIGKILL immediately.\n- **Sustained pressure.** After a total of 2 seconds below 8 GiB in one episode, the guard sends SIGTERM. If the process remains and the episode continues for another 10 seconds, it sends SIGKILL.\n\n### Why a rate rule\n\nDuring KV cache allocation, I measured drops of 17 to 41 GiB/s. My early guard kept about 20 GiB in reserve just to survive that burst. That cost me roughly a sixth of the machine even when the workload had settled.\n\nI switched to looking half a second ahead. At 17 GiB/s, that gives a trigger point of about 11.5 GiB. At 41 GiB/s, it moves to about 23.5 GiB. A steady workload can use more of the machine. A fast load that would have finished with 6 GiB left can still get cut off early.\n\nI saw headroom fall another 0.6 GiB after one stop and 14.6 GiB after another. It can take seconds for the kernel or driver to release allocations. Half a second is my compromise, and either of those numbers could change with a different workload.\n\n### Why the slow rule has hysteresis\n\nI replayed two and a half days of readings. The estimate crossed the 8 GiB threshold 116 times. Each trip back across the line used to reset the timers.\n\nNow the guard counts time below 8 GiB until headroom reaches at least 9 GiB and the fast-drop rule clears. That gap between the thresholds is the hysteresis. Those 116 crossings became nine episodes.\n\nClean exits after SIGTERM took 0.5 to 7.6 seconds in my logs. That’s where the 10-second wait came from.\n\n### How the guard chooses a container\n\nAn early version asked Docker to stop the workload. During one test, the API call timed out after three seconds. The exception took down the guard. By the time systemd had restarted it twice, my headroom estimate was negative.\n\nThe guard now reads `/proc` and looks under `/sys/fs/cgroup/system.slice/docker-*.scope`. It looks for `vllm`, `llama-server` or `ollama` in a command line. I added the last two after the first matcher missed a llama.cpp server on October 19.\n\nIf several containers match, the guard uses the most recent scope modification time. It can’t tell which container used the most GPU memory. For a hard limit or fast drop with no match, it looks for the largest sum of resident memory in a Docker scope. That sum must reach 8 GiB. Shared pages can count more than once.\n\nThe guard sends SIGTERM to processes in the scope. For SIGKILL, it writes to `cgroup.kill`.\n\n```python\ndef kill_scope(scope, sig):\n    if sig == \"KILL\":\n        with open(os.path.join(scope, \"cgroup.kill\"), \"w\") as f:\n            f.write(\"1\")  # request SIGKILL for the cgroup and descendants\n```\n\nOnly then does it ask Docker for a readable name. That lookup can still delay the next check by three seconds. If a target remains after 20 seconds and headroom is still below 3 GiB, the guard tries the next one.\n\n### Cleaning up after a kill\n\nI once dropped caches three seconds after a stop. The vLLM process took about ten seconds to exit. I’d cleaned up before it was done.\n\nThe guard now waits for the scope’s process list to empty, up to 60 seconds. A separate check runs every five seconds. It can also drop caches when non-slab `KReclaimable` exceeds 8 GiB and the matcher finds no inference container.\n\nThe matcher can miss work outside Docker. Dropping caches affects the whole host and can increase I/O. The [kernel documentation](https://docs.kernel.org/admin-guide/sysctl/vm.html#drop-caches) explains that cost.\n\n### Keeping the guard itself alive\n\nAt startup, the guard tries `mlockall()` and records the result. The service uses `OOMScoreAdjust=-1000`, `Nice=-10` and automatic restarts.\n\nThe guard writes its decisions to a file with `fsync`, to the journal and, when available, to `/dev/kmsg`. It logs one CSV sample per second in normal use and about five per second during a drop, a stall or a low-memory episode. A slow disk can still delay the loop.\n\n## What the tests established\n\nThe first thing I wanted to know was whether I could log back in. In an early comparison, a new SSH session opened almost immediately with the guard. Without it, the same check took about 50 seconds. I didn’t record a precise time for the faster login.\n\nThe [test summaries](https://github.com/Adithya-Rajendran/gb10-hardening) describe three runs.\n\n- **82 GB overcommit test.** The guard intervened at 19.4 GiB. Headroom fell to 18.8 GiB and recovered in four seconds.\n- **95 GB overcommit test.** Headroom reached 3.6 GiB. The machine recovered without a power cycle.\n- **75 GB model.** The model served requests for 4.1 hours. Headroom stayed between 12 and 21 GiB. The guard never intervened.\n\n### Scope and tested versions\n\nThe repository records Ubuntu with kernel `7.0.0-1019-nvidia`, driver `595.99.02`, systemd, cgroup v2 and Docker. The July machine used driver `595.71.05`. By October, both the driver and vLLM had changed, and earlyoom saw a much larger process footprint. I can’t attribute that change to either one alone.\n\nThe successful stress tests used a **4 GiB hard limit** and **1 GiB for `min_free_kbytes`**. The current values are **3 GiB** and **256 MiB**. I haven’t run the same sequence with those settings. The repository contains summaries, but the full traces aren’t public.\n\n## The other layers\n\nI also wanted SSH to start quickly and logs to survive a reboot. These are excerpts from the numbered sections of `apply.sh` for my host. They change system behavior, and the optional recovery settings can interrupt all workloads.\n\n### sshd\n\nUbuntu used socket activation on this machine. I kept `ssh.service` running so a new connection wouldn’t also have to start the daemon. I used this systemd configuration for SSH and journald.\n\n```text\n[Service]\nOOMScoreAdjust=-1000\nMemoryMin=256M\nCPUWeight=1000\nIOWeight=1000\n```\n\n`MemoryMin` protects memory that a service uses, up to its effective limit. It sets aside no extra memory for the next login. Parent limits and other protected services affect the result.\n\n`CPUWeight` and `IOWeight` change how the controllers divide resources under load. Neither can release a blocked allocation. I also gave `user.slice` best-effort protection with `MemoryLow=1G`. The [systemd reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html) describes those controls.\n\n### Kernel settings\n\n```text\nvm.min_free_kbytes = 262144\nvm.watermark_boost_factor = 0\nkernel.sysrq = 1\nkernel.hung_task_timeout_secs = 120\nkernel.hung_task_warnings = -1\n```\n\n`min_free_kbytes` affects the free-memory thresholds in each zone. I raised it from about 45 MB to 1 GiB, then lowered it to 256 MiB to recover some capacity. It doesn’t create a separate pool of emergency RAM.\n\nI disabled the extra reclaim boost for fragmentation. Normal reclaim still runs. The SysRq setting controls keyboard functions. Administrative writes to `/proc/sysrq-trigger` have separate rules. I used the kernel references for [VM controls](https://docs.kernel.org/admin-guide/sysctl/vm.html) and [SysRq](https://docs.kernel.org/admin-guide/sysrq.html).\n\n### earlyoom as a backstop\n\n```text\n-r 60 -m 5,3 -s 100,100 -g --prefer '^(vllm|VLLM::.*|llama-server|ollama)$'\n```\n\nThe swap settings remove the low-swap requirement that kept earlyoom waiting in July. The memory thresholds request SIGTERM below 5% and SIGKILL below 3%. The installer also has an avoid list.\n\nearlyoom uses `MemAvailable`. My guard uses the estimate above. You can’t tell which one will act first just by comparing the thresholds.\n\n### Automatic recovery\n\n**This option can reboot the host and lose the current run.** I accept that risk for unattended benchmarks. With `--auto-recover`, the installer sets these kernel options.\n\n```text\nkernel.hung_task_panic = 1\nkernel.softlockup_panic = 1\nkernel.panic_on_oops = 1\nkernel.panic = 20\n```\n\nThe installer also sets `RuntimeWatchdogSec=60s`. The [systemd watchdog](https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html#RuntimeWatchdogSec=) needs a working watchdog device. It can reset the machine if systemd stops servicing it. A stall can still leave systemd responsive enough to service the watchdog.\n\n### Logs and background services\n\nI set a five-second sync interval for the persistent journal and a 2 GB limit. A stalled disk can still lose the last entries. The optional `--trim` setting disables DGX Dashboard services that took about 380 MiB on my machine. It leaves `fwupd` and `snapd` running.\n\n## The SSH client side\n\nMy client used to give up after about 45 seconds without a reply. With multiplexing, that took every session on the shared connection down at once. I changed the client to wait for 12 missed replies at 15-second intervals.\n\n```text\nHost gx10\n  ServerAliveInterval 15\n  ServerAliveCountMax 12\n  ControlMaster auto\n  ControlPath ~/.ssh/cm-%r@%h:%p\n  ControlPersist 24h\n```\n\nOn this machine, interactive sessions run under `user.slice`. A benchmark started there can consume the memory I wanted for a login. To keep the benchmark outside that slice, run it as a system service. Specify the user and working directory. A user service stays in the same hierarchy.\n\n## Caveats\n\nThe guard can act only on the Docker scopes it scans. It misses native servers, VMs, rootless Docker and MicroK8s pods. A stable workload that stays below 8 GiB can also trip the slow rule.\n\nThe optional `MEMGUARD_SOFT_NEEDS_PSI=1` setting adds a memory pressure check to the slow rule. If the guard cannot read the pressure data, it uses the plain slow rule. The hard limit and rate check stay the same. I’ve left the option off while I collect a baseline.\n\nMy next test is the 95 GB case with the current settings. I want to put the configuration, CSV trace, action log and time to a fresh SSH login side by side. That last measurement is the one I wish I’d taken properly the first time.\n",
+        "words": 2541,
+        "minutes": 13
+      },
+      {
+        "title": "A Homelab Built to Be Rebuilt",
+        "description": "If I erase all three OpenStack machines tonight, what still works in the morning? That question put three Raspberry Pis and an old Dell at the center of my lab.",
+        "published": "2026-03-30",
+        "tags": [
+          "homelab",
+          "infrastructure"
+        ],
+        "takeaways": [
+          "Three Raspberry Pis run MAAS and Landscape Server. An old Dell hosts the tools that deploy OpenStack.",
+          "Each mini PC has separate links for management and Ceph replication. A switch port once kept a whole machine from booting over the network.",
+          "My files and GPU experiments live outside the cloud I rebuild. I still need to time a full recovery."
+        ],
+        "changelog": [
+          {
+            "date": "2026-12-14",
+            "kind": "correction",
+            "note": "Clarified that Landscape Server runs on the Raspberry Pi cluster alongside MAAS."
+          },
+          {
+            "date": "2026-10-25",
+            "kind": "correction",
+            "note": "Corrected the ASUS GX10 hardware name, dated the older Jetson snapshot, scoped the 195.1 W reading, and separated rebuildability from backup and availability claims."
+          }
+        ],
+        "projects": [
+          "homelab"
+        ],
+        "revised": "2026-12-14",
+        "image": "d65e1fb3cb04d6c50f7e8a5ef364e1fda2f91e77-1200x630.jpg",
+        "image_alt": "A Homelab Built to Be Rebuilt. An engineering note by Adithya Rajendran.",
+        "next": "kubernetes-on-the-nvidia-dgx-spark",
+        "next_reason": "The GX10 stays up when I rebuild OpenStack. Here’s how I share its GPU between experiments.",
+        "slug": "my-homelab",
+        "body": "The most useful machine in my OpenStack lab might be the old Dell Inspiron I had gathering dust. It doesn’t run any of my OpenStack workloads. That’s exactly why I can wipe all three of my mini PCs and still have a machine to put the cloud back together.\n\nI bought the Minisforum MS-01s to try different cluster designs. After a few rounds of installing Ubuntu on three machines, I was spending too much time at the rack. I wanted to start the next experiment from my desk.\n\n## The bootstrap problem\n\nMAAS (Metal as a Service) can install an operating system over the network. Where do you put MAAS if you plan to erase every machine it manages?\n\nI already had two Raspberry Pi 5s from some automation and AI HAT+ experiments. I added a third and made those the only machines in the chain that I install by hand.\n\n![Server rack with three Minisforum MS-01 systems and an ASUS Ascent GX10.](../assets/images/05754647a9226f0938def18645edaef5169c8aec-3000x4000.jpg \"The three MS-01s and the GX10. I’m leaving the cables at the bottom of the photo as evidence that I rarely have to touch the rack.\")\n\n## Tier 0 · The Raspberry Pis\n\nThe Pis run Ubuntu Core and MicroCloud. MicroCloud gives me a three-node LXD cluster where I run MAAS, Landscape Server and a few other services. One system container even runs Docker.\n\nMAAS spends most of its time waiting for me to ask for another machine. A few watts per Pi is a good trade for keeping it available through a rebuild. Landscape can still manage the machines as they come back.\n\nThe cluster can lose one Pi and keep its quorum. I still have to plan for the loss of each service on that Pi.\n\n## Tier 1 · The Dell Inspiron\n\nI start with the Dell. It boots over the network with PXE. MAAS checks the hardware and installs Ubuntu. The Dell hosts my Juju controller and a small governor VM.\n\nThat puts the tools I need for a deployment one step outside the cloud. Once they’re running, I can move on to the three MS-01s.\n\n## Tier 2 · The MS-01s\n\nEach MS-01 has 14 cores, 20 threads, 64 GB of RAM and two 1 TB NVMe drives. I run the OpenStack control plane, compute services and Ceph storage across all three. With Intel AMT, I can get to the console remotely, even during a reinstall.\n\nThe network ports sold me on these machines. Each one has two 10 GbE SFP+ ports and two 2.5 GbE ports. I use a 10 GbE link for Ceph replication and the 2.5 GbE links for management traffic, including PXE. Household traffic stays on a separate network. I’d like everyone else in the house to keep their internet connection while I’m experimenting.\n\nIf one of the three Ceph monitors fails, the other two still have a majority. Whether my data survives a disk or node failure also depends on the number of replicas and where Ceph puts them.\n\n## When a machine sees DHCP but gets no address\n\nOne machine could see DHCP traffic during commissioning, yet it never got a lease. An old switch setting had left the port in access mode. The switch was dropping the tagged frames.\n\nAnother time, Ceph traffic took a detour through the gateway. Latency went from 0.4 ms to 7 ms. Both problems looked more complicated from inside the cluster than they did from the switch.\n\nHere’s the order I use now.\n\n1. If a machine fails to boot over the network, check the VLAN on its switch port.\n2. Compare the port’s tagging mode with the frames the machine sends.\n3. Check that the machine gets a lease on the management network.\n4. If replication is slow, check the route to the other Ceph node. In my lab, that traffic stays on the replication VLAN.\n\n## What stays up during a rebuild\n\n![Self-built NAS in a Jonsbo case.](../assets/images/a5a321dbfca127ff884382a400c39cd812aa6f0d-2992x2992.jpg \"My self-built NAS, inspired by an LTT video about the case.\")\n\nMy 12 TB NAS holds personal files, media and backups. I can erase Ceph without erasing the copies on the NAS. To find out how useful those copies are, I need to restore from them and measure how long it takes.\n\nMy ASUS Ascent GX10 also sits outside OpenStack. It runs [MicroK8s and the NVIDIA GPU Operator](/blog/kubernetes-on-the-nvidia-dgx-spark/). I mount a share from the NAS over NFS so my experiments have somewhere to keep their data.\n\n![NVIDIA Jetson Nano on a shelf.](../assets/images/b70060c0abca9a0239f186395795e2e8fb2538cb-3000x4000.jpg \"The older Jetson Nano in the March 2026 lab snapshot.\")\n\nThat’s the original Jetson Nano from my March 2026 notes. I’d tried using it for a smart home project, and by March it was idle. I used a different board, a Jetson Orin Nano, for the [driving detection study](/portfolio/driving-detection-evaluation/). My [scene memory pilot](/portfolio/robot-scene-memory/) started with a much smaller question about what a camera can reliably tell me about a shelf.\n\n## What I still need to measure\n\nThe cloud runs my experiments, COS dashboards and test instances of PostgreSQL and MySQL. I call this my “production” lab, which is a generous name for a collection of machines in a closet. I haven’t set an availability target.\n\nFor the next rebuild, I want to start a timer when I erase the x86 machines. I’ll record each manual step and which services stay up. The time I care about is when I can start a new VM and use it again.\n\n## Two hundred watts\n\n![Power meter reading 195.1 W.](../assets/images/adc6edf20d6de769336598518359c1a1fb9719bd-2388x2984.jpg \"The rack drew 195.1 W when I took this photo.\")\n\nThat reading includes the switches, the Pis, the OpenStack machines and the GPU tier. The CPUs weren’t under a full benchmark load. To work out what the rack costs me to run, I’d need a longer trace that includes both the quiet hours and the experiments.\n",
+        "words": 879,
+        "minutes": 5
+      },
+      {
+        "title": "Running GUI apps in LXD containers",
+        "description": "I wanted an app in an Ubuntu container to open a window on my usual desktop. Here’s the LXD profile I use and how I check each display connection.",
+        "published": "2026-03-26",
+        "tags": [
+          "homelab",
+          "containers",
+          "linux"
+        ],
+        "takeaways": [
+          "Two LXD proxies connect the container to my Wayland and Xwayland sockets. The GPU device handles rendering.",
+          "Check the user IDs, GPU group and display paths before you create the profile.",
+          "I use this setup for tools I trust. The container can connect to my desktop, and other users in it can reach the display sockets."
+        ],
+        "changelog": [
+          {
+            "date": "2026-12-14",
+            "kind": "update",
+            "note": "Moved the permissions and display checks ahead of the profile. Added checks for the first login and kept the downloadable YAML unchanged."
+          },
+          {
+            "date": "2026-10-25",
+            "kind": "correction",
+            "note": "Added a downloadable profile, documented the missing host-version record, and explained container-side 0777 socket permissions. The profile is unchanged; no new compatibility test is claimed."
+          }
+        ],
+        "projects": [
+          "homelab"
+        ],
+        "revised": "2026-12-14",
+        "image": "d5e5152a4f2bc658be68828b859db0fc6bc5e8ec-1200x630.jpg",
+        "image_alt": "Running GUI apps in LXD containers. An engineering note by Adithya Rajendran.",
+        "next": "my-homelab",
+        "next_reason": "I use LXD elsewhere in the rack, too. Three Raspberry Pis keep my provisioning tools running while I rebuild the cloud.",
+        "slug": "running-gui-apps-in-lxc-containers",
+        "body": "I wanted Antigravity to open next to my other windows. I also wanted to be able to throw away its entire development environment without picking through the packages on my desktop.\n\nI could put the application in an LXD container easily enough. Getting a window out of it was the interesting part.\n\n## How the window gets to my desktop\n\nOn my desktop, a Wayland application talks to the compositor through a Unix socket. An application that uses X11 talks to Xwayland through a different socket. Neither path exists in a new container.\n\nI could have run a second desktop over VNC or RDP. SSH forwarding would have covered X11. What I wanted was one desktop with both kinds of windows.\n\nI use an LXD `proxy` device for each display connection. The application connects to a socket in the container. LXD relays that connection to the host. This lets me share the two connections without mounting my whole runtime directory.\n\n## Before you use the profile\n\n**Use this profile only in a trusted, single-user container.** The display connections let applications interact with the host desktop. X11 clients can sometimes see or affect other windows. The profile also gives applications access to the GPU.\n\nThe two sockets in `/mnt` use mode `0777`. Other users who can reach that directory can connect to them. The private permissions on `/run/user/1000` do not restrict access through `/mnt`.\n\n### Environment assumptions\n\nI used an Ubuntu 24.04 container. My original notes don’t include the host OS, LXD version, compositor or driver version. Record those details if you try this on a different desktop.\n\nOn the **host**, run these checks from a terminal in the desktop session.\n\n```bash\nid\nprintf '%s\\n' \"$XDG_RUNTIME_DIR\" \"$WAYLAND_DISPLAY\" \"$DISPLAY\"\nls -l \"$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY\" /tmp/.X11-unix/\n```\n\nCompare the output with the values in my profile.\n\n- My desktop user has UID 1000 and GID 1000. These are the host credentials for the proxies.\n- Wayland uses `/run/user/1000/wayland-0`.\n- Xwayland uses display `:1`. Its socket is `/tmp/.X11-unix/X1`.\n\nIn the **container image**, check the UID of `ubuntu` and the group IDs for `video` and `render`. My example uses UID 1000 and GPU group ID 44. The GPU group belongs to the container. It can differ from the host group.\n\nIf your values differ, update the paths and IDs in the profile before you create it. Keep the names in the script, the proxy devices and the login environment consistent.\n\n## The profile\n\n[Download gui-lxd-profile.yaml](../assets/files/8b46b93f83223a11d762796f2775bb697b0a94ce.yaml). I’ve included the same file here so you can see what runs on the first boot.\n\n```yaml\nconfig:\n  security.nesting: \"true\"\n  cloud-init.user-data: |\n    #cloud-config\n    package_update: true\n    packages:\n      # Desktop integration and session management\n      - dbus-user-session\n      - xdg-utils\n      - x11-utils\n      # Core graphics and hardware acceleration drivers\n      - libgl1\n      - libgl1-mesa-dri\n      - libegl1\n      - mesa-vulkan-drivers\n      # Wayland rendering base\n      - libwayland-egl1\n      # Base typography (prevents invisible text in headless containers)\n      - fontconfig\n      - fonts-liberation\n      - fonts-ubuntu\n    write_files:\n      - path: /usr/local/bin/setup-gui-sockets.sh\n        permissions: \"0755\"\n        content: |\n          #!/bin/bash\n          uid=1000\n          gid=\"$(getent passwd ${uid} | cut -d: -f4)\"\n          run_dir=\"/run/user/${uid}\"\n          tmp_dir=\"/tmp/.X11-unix\"\n          mkdir -p \"${run_dir}\" && chmod 700 \"${run_dir}\" && chown ${uid}:${gid} \"${run_dir}\"\n          mkdir -p \"${tmp_dir}\" && chmod 1777 \"${tmp_dir}\"\n          if [ -S /mnt/wayland-0 ] && [ ! -e \"${run_dir}/wayland-0\" ]; then\n            ln -s /mnt/wayland-0 \"${run_dir}/wayland-0\"\n          fi\n          if [ -S /mnt/X1 ] && [ ! -e \"${tmp_dir}/X1\" ]; then\n            ln -s /mnt/X1 \"${tmp_dir}/X1\"\n          fi\n      - path: /etc/systemd/system/setup-gui-sockets.service\n        content: |\n          [Unit]\n          Description=Link GUI sockets from /mnt to runtime dirs\n          After=local-fs.target\n          [Service]\n          Type=oneshot\n          ExecStart=/usr/local/bin/setup-gui-sockets.sh\n          [Install]\n          WantedBy=multi-user.target\n      - path: /home/ubuntu/.profile\n        append: true\n        owner: \"ubuntu:ubuntu\"\n        defer: true\n        content: |\n          export WAYLAND_DISPLAY=wayland-0\n          export XDG_SESSION_TYPE=wayland\n          export QT_QPA_PLATFORM=wayland\n          export DISPLAY=:1\n          export XDG_RUNTIME_DIR=/run/user/1000\n    runcmd:\n      - systemctl daemon-reload\n      - systemctl enable --now setup-gui-sockets.service\n      - usermod -a -G video,render ubuntu\ndescription: GUI applications with host display integration\ndevices:\n  gpu:\n    type: gpu\n    gid: 44\n  wayland_socket:\n    type: proxy\n    bind: container\n    connect: unix:/run/user/1000/wayland-0\n    listen: unix:/mnt/wayland-0\n    security.uid: \"1000\"\n    security.gid: \"1000\"\n    mode: \"0777\"\n  xwayland_socket:\n    type: proxy\n    bind: container\n    connect: unix:/tmp/.X11-unix/X1\n    listen: unix:/mnt/X1\n    security.uid: \"1000\"\n    security.gid: \"1000\"\n    mode: \"0777\"\n```\n\n## How it works\n\n### Devices\n\nThe `listen` path is where the application connects inside the container. The `connect` path is the socket on the host. I provide both display paths because an Electron app can fall back to X11 in a Wayland session.\n\nIf the proxy reports `EACCES`, check `security.uid` and `security.gid` against the desktop user’s IDs. Those options specify the proxy’s credentials. The socket has separate ownership and permission settings. The [LXD proxy reference](https://canonical.com/lxd/docs/latest/reference/devices_proxy/) describes both sets of options.\n\n### Packages\n\nI use cloud-init to install the Mesa graphics libraries, D-Bus utilities and fonts. The GPU device gives the container access to hardware. The application still needs the right libraries to use it.\n\nIf you use an NVIDIA GPU, check the runtime requirements for your LXD version. My Mesa package list alone does not supply the NVIDIA runtime.\n\n### The socket setup script\n\nLXD puts the sockets in `/mnt`. Most applications look for them elsewhere. At boot, a systemd service creates the runtime directories and links each socket to the path the application expects.\n\nThe script sets the mode of `/run/user/1000` to `0700`. Only the owner can enter that directory. If a window never appears, I check the links before I change any graphics settings.\n\n### Environment variables\n\nThe login shell reads `.profile`. On my machine, `WAYLAND_DISPLAY` selects `wayland-0` inside `XDG_RUNTIME_DIR`. For an X11 client, `DISPLAY=:1` selects `X1`. I also set `QT_QPA_PLATFORM=wayland` for Qt applications.\n\n## Using the profile\n\nOn the **host**, save your copy as `gui.yaml`. Create the profile.\n\n```bash\nlxc profile create gui < gui.yaml\n```\n\nLaunch the container with both profiles. The default profile supplies the usual network and storage devices in my setup.\n\n```bash\nlxc launch ubuntu:24.04 ai-dev --profile default --profile gui\n```\n\nWait for cloud-init to finish.\n\n```bash\nlxc exec ai-dev -- cloud-init status --wait\n```\n\nIf cloud-init reports an error, correct it before you continue. Open a login shell as `ubuntu`.\n\n```bash\nlxc exec ai-dev -- su --login ubuntu\n```\n\nInside the **container**, check the two links. If you changed the socket names, use your names in these commands.\n\n```bash\nls -l \"$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY\" /tmp/.X11-unix/X1\nxdpyinfo | head\n```\n\nMy links point to `/mnt/wayland-0` and `/mnt/X1`. The `xdpyinfo` output identifies the X display. It checks only the X11 connection.\n\nInstall your application in the container. Start it as `ubuntu`. Check that the window appears on the host desktop.\n\n## Caveats\n\nI left audio out of this profile. Clipboard behavior also depends on the compositor and the display protocol. If you need the clipboard, test it with the application you plan to use.\n\nThe part I like is how ordinary the finished setup looks. The window sits next to the rest of my work. When I’m done with the experiment, all its packages are still in the container.\n",
+        "words": 819,
+        "minutes": 5
+      },
+      {
+        "title": "Sharing the ASUS GX10 GPU with MicroK8s",
+        "description": "I wanted to run a notebook and an inference server on the same ASUS GX10. Here’s how I set up MicroK8s and checked what Kubernetes could actually schedule.",
+        "published": "2026-03-06",
+        "tags": [
+          "homelab",
+          "infrastructure",
+          "containers",
+          "gpu",
+          "kubernetes"
+        ],
+        "takeaways": [
+          "MicroK8s has its own image store. An image in Docker can still be missing when a pod starts.",
+          "Four scheduling slots share one GPU and one memory pool. A busy pod can still affect the others.",
+          "I kept the versions from my March setup. In October I checked the sample image manifest without repeating the installation."
+        ],
+        "changelog": [
+          {
+            "date": "2026-12-14",
+            "kind": "update",
+            "note": "Separated the setup, verification and rollback steps. The version numbers and sample output come from the earlier notes."
+          },
+          {
+            "date": "2026-10-25",
+            "kind": "correction",
+            "note": "Corrected the hardware name to ASUS Ascent GX10, documented version limits and Arm64 image availability, and clarified time-slicing and the Docker-only scope of the separate memory guard."
+          }
+        ],
+        "projects": [
+          "homelab"
+        ],
+        "revised": "2026-12-14",
+        "image": "f7262ad111d71cc3ac48d2bd2b7d837facf01770-1200x630.jpg",
+        "image_alt": "Sharing the ASUS GX10 GPU with MicroK8s. An engineering note by Adithya Rajendran.",
+        "next": "dgx-spark-unified-memory-oom-hardening",
+        "next_reason": "What happens when the GPU takes memory that SSH needs? My investigation covers three outages on this machine and the guard I built for Docker.",
+        "slug": "kubernetes-on-the-nvidia-dgx-spark",
+        "body": "Here’s what I wanted from a single GPU. I could leave an inference server running and still try an idea in a notebook. My ASUS Ascent GX10 has one GPU. If the server’s pod requested that GPU, Kubernetes had nothing left to offer the notebook.\n\nThe fix was to change what Kubernetes could schedule. The catch was that I could give four pods access to the GPU long before I knew whether all four would fit in memory.\n\n## Version and validation scope\n\nMy GX10 uses NVIDIA’s GB10 chip, the same platform as the DGX Spark. I ran Docker alongside MicroK8s on a single Arm64 machine.\n\nThese are my March 2026 notes. I used MicroK8s `1.32/stable` and NVIDIA GPU Operator `v25.10.1`. I didn’t record the host driver version or the exact test date. In October I checked the documentation and the CUDA image manifest. I haven’t repeated the full installation with those versions.\n\nBefore you use the commands, check that the host driver detects the GPU. The installation below leaves the host driver in place.\n\n## Installing MicroK8s\n\nInstall MicroK8s on the GX10. Wait for the cluster to start.\n\n```bash\nsudo snap install microk8s --classic --channel=1.32/stable\nsudo microk8s status --wait-ready\n```\n\nAdd your account to the `microk8s` group. Start a shell with that group. Check the node status.\n\n```bash\nsudo usermod -aG microk8s $USER\nnewgrp microk8s\nmicrok8s kubectl get nodes\n```\n\nWhen the node shows `Ready`, enable the three add-ons.\n\n```bash\nmicrok8s enable dns\nmicrok8s enable hostpath-storage\nmicrok8s enable helm3\n```\n\nI use two aliases in the rest of this post. Set them in the current Bash session.\n\n```bash\nalias kubectl='microk8s kubectl'\nalias helm='microk8s helm3'\n```\n\n## Docker and MicroK8s use separate image stores\n\nThis is the first place I look when a pod can’t find an image that I can see in `docker images`. MicroK8s runs its own containerd. A Docker pull puts the image in Docker’s store.\n\nIf you use a registry, you can skip the import. For a local build, check that the image supports `linux/arm64`. Replace `myimage:latest` with your local tag. Import the image into MicroK8s.\n\n```bash\ndocker tag myimage:latest myimage:local\ndocker save myimage:local | microk8s ctr images import -\n```\n\nIn the pod specification, set `image` to `myimage:local`. Set `imagePullPolicy` to `Never`. On a larger cluster, repeat the import on each node that can run the pod.\n\n## Installing the NVIDIA GPU Operator\n\nThe operator configures the container toolkit and the device plugin. On my machine the host already manages the NVIDIA driver. That’s why the command sets `driver.enabled=false`.\n\n### Add the NVIDIA Helm repository\n\nAdd the repository. Refresh its index. Check that the list contains `nvidia`.\n\n```bash\nhelm repo add nvidia https://helm.ngc.nvidia.com/nvidia\nhelm repo update nvidia\nhelm repo list | grep nvidia\n```\n\n### Install the GPU Operator\n\nMicroK8s runs as a snap. The operator needs the configuration template, the live configuration and the socket for that instance of containerd. Before you run the command, check the three paths under `/var/snap/microk8s/`. A different Kubernetes installation can put them elsewhere.\n\n```bash\nhelm install gpu-operator -n gpu-operator --create-namespace \\\n  nvidia/gpu-operator \\\n  --version=v25.10.1 \\\n  --set driver.enabled=false \\\n  --set toolkit.enabled=true \\\n  --set toolkit.env[0].name=CONTAINERD_CONFIG \\\n  --set toolkit.env[0].value=/var/snap/microk8s/current/args/containerd-template.toml \\\n  --set toolkit.env[1].name=CONTAINERD_SOCKET \\\n  --set toolkit.env[1].value=/var/snap/microk8s/common/run/containerd.sock \\\n  --set toolkit.env[2].name=RUNTIME_CONFIG_SOURCE \\\n  --set-string toolkit.env[2].value=file=/var/snap/microk8s/current/args/containerd.toml\n```\n\nCheck the operator pods.\n\n```bash\nkubectl get pods -n gpu-operator\n```\n\nIf a pod reports `CrashLoopBackOff` with a socket error, compare `CONTAINERD_SOCKET` with the socket on the host.\n\n### Verify GPU access\n\nI use the CUDA vector addition sample for a simple check. On October 25, 2026, the manifest for this tag listed both `linux/arm64` and `linux/amd64`. Running the sample tells you whether the pod can use the GPU on your machine.\n\nSave this pod specification as `cuda-test.yaml`.\n\n```yaml\n# cuda-test.yaml\napiVersion: v1\nkind: Pod\nmetadata:\n  name: cuda-vectoradd\nspec:\n  restartPolicy: OnFailure\n  runtimeClassName: nvidia\n  containers:\n  - name: cuda-vectoradd\n    image: \"nvcr.io/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0-ubuntu22.04\"\n    resources:\n      limits:\n        nvidia.com/gpu: 1\n```\n\nCreate the pod. Check its status.\n\n```bash\nkubectl apply -f cuda-test.yaml\nkubectl get pod cuda-vectoradd\n```\n\nIf the pod stays in `Pending`, check the events with `kubectl describe pod cuda-vectoradd`. When the pod completes, read the log.\n\n```bash\nkubectl logs cuda-vectoradd\n```\n\nLook for `Test PASSED`. This is the [example output from NVIDIA](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/getting-started.html). The [sample catalog](https://catalog.ngc.nvidia.com/orgs/nvidia/k8s/containers/cuda-sample) lists the image tags.\n\n```text\n[Vector addition of 50000 elements]\nCopy input data from the host memory to the CUDA device\nCUDA kernel launch with 196 blocks of 256 threads\nCopy output data from the CUDA device to the host memory\nTest PASSED\nDone\n```\n\nDelete the test pod.\n\n```bash\nkubectl delete -f cuda-test.yaml\n```\n\n## GPU time-slicing on one GPU\n\nWith time-slicing, the NVIDIA device plugin advertises several slots for the same GPU. The workloads take turns on the hardware. They share the GX10’s 128 GB of unified memory with each other and with the host. A fault in one workload can affect the others.\n\nI chose four slots for my lab. There’s no 32 GB partition waiting for each pod. Before you change the policy, check which workloads use the GPU. Schedule the plugin restart for a time when you can interrupt them.\n\n### Step 1 · Create the time-slicing ConfigMap\n\nSet `replicas` to the number of slots you want to advertise.\n\n```bash\ncat <<'EOF' | kubectl apply -n gpu-operator -f -\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: time-slicing-config\ndata:\n  any: |-\n    version: v1\n    flags:\n      migStrategy: none\n    sharing:\n      timeSlicing:\n        resources:\n        - name: nvidia.com/gpu\n          replicas: 4\nEOF\n```\n\n### Step 2 · Patch the ClusterPolicy\n\nPoint the device plugin at the `any` entry in the ConfigMap.\n\n```bash\nkubectl patch clusterpolicy/cluster-policy -n gpu-operator --type merge -p \\\n  '{\"spec\":{\"devicePlugin\":{\"config\":{\"name\":\"time-slicing-config\",\"default\":\"any\"}}}}'\n```\n\n### Step 3 · Restart the device plugin\n\nDelete the plugin pod. The DaemonSet creates its replacement.\n\n```bash\nkubectl delete pod -n gpu-operator -l app=nvidia-device-plugin-daemonset\n```\n\n### Step 4 · Verify\n\nWait 30 to 60 seconds. Check the labels and GPU count on the node.\n\n```bash\nkubectl describe node | grep nvidia.com/gpu\n```\n\nFor four replicas, I expect these values.\n\n```text\nnvidia.com/gpu.replicas=4\nnvidia.com/gpu.sharing-strategy=time-slicing\nnvidia.com/gpu.product=NVIDIA-GB10-SHARED\nnvidia.com/gpu:     4\nnvidia.com/gpu:     4\n```\n\nThe sharing strategy should be `time-slicing`. Capacity and allocatable resources should each show four slots. Each of my pods still requests `nvidia.com/gpu: 1`.\n\n### Adjusting or disabling time-slicing\n\nChoose one of the following options.\n\n**Change the number of slots.** Edit `replicas` in the ConfigMap. Save the file. Restart the device plugin.\n\n```bash\nkubectl edit configmap time-slicing-config -n gpu-operator\nkubectl delete pod -n gpu-operator -l app=nvidia-device-plugin-daemonset\n```\n\n**Return to exclusive access.** For the policy above, clear the reference to the ConfigMap. Remove that ConfigMap. Restart the plugin.\n\n```bash\nkubectl patch clusterpolicy/cluster-policy -n gpu-operator --type merge -p \\\n  '{\"spec\":{\"devicePlugin\":{\"config\":{\"name\":\"\",\"default\":\"\"}}}}'\nkubectl delete configmap time-slicing-config -n gpu-operator\nkubectl delete pod -n gpu-operator -l app=nvidia-device-plugin-daemonset\n```\n\nAfter either change, repeat the node check in step 4. With exclusive access, the GX10 should advertise one GPU again.\n\n## Memory pressure still belongs to the host\n\nFour slots let Kubernetes schedule a notebook and an inference server together. The next question is what happens when both load a model at the same time. I care most about that brief peak, because it can leave the host too little memory to answer an SSH connection.\n\nI wrote about [three times I lost access to this GX10](/blog/dgx-spark-unified-memory-oom-hardening/). The guard I built for that problem looks for Docker workloads. It cannot stop the MicroK8s pods in this post.\n",
+        "words": 880,
+        "minutes": 5
+      }
+    ],
+    "projects": [
+      {
+        "title": "Gmail filter with an experimental spam classifier",
+        "name": "Gmail spam filter",
+        "summary": "A spam classifier scored 99.55% on one test and still flagged 15 legitimate messages. My Gmail tool shows a report by default and leaves labeling up to the user.",
+        "order": 1,
+        "status": "completed",
+        "status_note": "I revised the training pipeline in October 2026. The saved accuracy result is from the August 2025 notebook.",
+        "types": [
+          "software"
+        ],
+        "technologies": [
+          "Python",
+          "Gmail API",
+          "scikit-learn",
+          "TF-IDF",
+          "Logistic regression",
+          "ComplementNB",
+          "Docker"
+        ],
+        "role": "Original filter with a student team in 2022, classifier and evaluation in 2025–26",
+        "started": "2022-12-01",
+        "ended": "2026-10-03",
+        "date_precision": "month",
+        "dates_approximate": false,
+        "featured": null,
+        "quiet": null,
+        "cover": "6fe542e74604f9d619cf2856d74d17a377efd37b-1536x1024.webp",
+        "cover_alt": "A wooden mail-sorting cabinet; a robotic gripper pulls one orange envelope from its slot.",
+        "cover_caption": "Illustration",
+        "problem": null,
+        "approach": null,
+        "outcome": null,
+        "highlights": [
+          "Built a Dockerized Gmail API filter with a student team in 2022.",
+          "Added a text classifier and compared models across six public email sources.",
+          "Used a validation set to choose a threshold for the desired precision."
+        ],
+        "lessons": [
+          "A random split can put mail from the same source in both training and testing. A new inbox can look quite different.",
+          "For an inbox, I want to count the legitimate messages a filter would hide."
+        ],
+        "next_steps": [
+          "Publish the notebook outputs, the hashes for each split and the threshold selection method. Include examples of false positives."
+        ],
+        "parameters": [
+          {
+            "label": "Current data sources",
+            "value": "6 public email corpora"
+          },
+          {
+            "label": "Current split",
+            "value": "60 / 20 / 20"
+          },
+          {
+            "label": "Default action",
+            "value": "Report only"
+          }
+        ],
+        "results": [
+          {
+            "metric": "2025 CEAS-08 MLP accuracy",
+            "value": "99.55%",
+            "note": "Historical run: 7,831 held-out messages; one unseeded stratified split, no baseline. Not current or live-inbox performance."
+          },
+          {
+            "metric": "2025 legitimate mail flagged",
+            "value": "15 / 3,462",
+            "note": "False positives in that same saved CEAS-08 test split."
+          },
+          {
+            "metric": "2025 spam missed",
+            "value": "20 / 4,369",
+            "note": "False negatives in that same saved CEAS-08 test split."
+          }
+        ],
+        "links": [
+          {
+            "label": "Current repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/Gmail-Filter",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "gmail-spam-filter",
+        "body": "## From sender rules to a classifier\n\nIn December 2022, my team built a filter that checked the sender against a blocklist. I later added a classifier to answer a different question. Could the text of a message tell me enough to flag spam from a sender I’d never seen?\n\n## October 2026 evaluation pipeline\n\nI combined six public email sources and removed exact duplicates. I stratified the messages by source and label and split them into training (60%), validation (20%) and test (20%) sets. I fixed the random seed so I could repeat the split.\n\nI used TF-IDF to turn each message into a vector of word weights. The notebook compares logistic regression with ComplementNB and includes an optional multilayer perceptron (MLP). I choose the decision threshold on the validation set.\n\nThe README reports results on a random split and on a source kept out of training. The revised notebook has no saved output cells. I also want to verify that the held-out source played no part in choosing the threshold.\n\n## The August 2025 result\n\nThe [saved 2025 notebook](https://github.com/Adithya-Rajendran/Gmail-Filter/blob/2e90bf4ae9b13ec3474ce5df1015ad3256795001/train-model.ipynb) records a TF-IDF model with 5,000 terms and an MLP with hidden layers of 100 and 50 units. I used a stratified 80/20 split of CEAS-08 without a fixed random seed.\n\nOf the 7,831 test messages, 35 went into the wrong group. The classifier flagged 15 legitimate messages and missed 20 spam messages.\n\nThat works out to 99.55% accuracy for that split. It tells me very little about how many important emails I’d have to rescue from my own inbox today.\n\n## Evidence sources\n\n[2025 notebook with saved results](https://github.com/Adithya-Rajendran/Gmail-Filter/blob/2e90bf4ae9b13ec3474ce5df1015ad3256795001/train-model.ipynb)\n\n[October 2026 training pipeline](https://github.com/Adithya-Rajendran/Gmail-Filter/blob/8d255114c5369e50a63d66cee5c5b8dcc825d972/train-model.ipynb)\n",
+        "words": 272
+      },
+      {
+        "title": "Rebuildable OpenStack homelab",
+        "name": "Homelab",
+        "summary": "I built an OpenStack cloud I can erase without losing the tools I need to reinstall it. The first three machines in the chain are Raspberry Pis.",
+        "order": 2,
+        "status": "active",
+        "status_note": null,
+        "types": [
+          "infrastructure"
+        ],
+        "technologies": [
+          "MAAS",
+          "Ubuntu Core",
+          "MicroCloud (LXD)",
+          "Landscape",
+          "Juju",
+          "Canonical OpenStack",
+          "Ceph",
+          "VLANs",
+          "PXE"
+        ],
+        "role": "I designed the network, assembled the lab and run all seven machines.",
+        "started": "2022-01-01",
+        "ended": null,
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": null,
+        "quiet": null,
+        "cover": null,
+        "cover_alt": null,
+        "cover_caption": null,
+        "problem": "The machines I wanted to reinstall also needed a provisioning service. Where could I run it so it would survive every rebuild?",
+        "approach": "I run MAAS and Landscape Server on three Raspberry Pi 5s with Ubuntu Core and MicroCloud. MAAS installs Ubuntu over the network on a Dell Inspiron and three Minisforum MS-01s. The Dell hosts the Juju controller.",
+        "outcome": "I can reinstall the x86 machines over PXE while the provisioning services stay on the Pis. My NAS sits outside Ceph, so rebuilding OpenStack leaves my personal files in place.",
+        "highlights": [
+          "Distributed the OpenStack control plane, compute and Ceph across three MS-01s.",
+          "Separated management and storage traffic with VLANs. I configured link aggregation and jumbo frames on the paths that needed them.",
+          "Kept the GPU server and NAS independent of the OpenStack deployment."
+        ],
+        "lessons": [
+          "A switch port in the wrong mode can stop MAAS from commissioning a machine.",
+          "When Ceph traffic took the gateway, latency went from 0.4 ms to 7 ms. Checking the route explained the jump."
+        ],
+        "next_steps": [
+          "Time a complete rebuild. Record each manual step and which services stay available.",
+          "Test recovery after the loss of one node. Verify a restore from the NAS separately."
+        ],
+        "parameters": [],
+        "results": [],
+        "links": [
+          {
+            "label": "A Homelab Built to Be Rebuilt",
+            "kind": "article",
+            "url": null,
+            "post": "my-homelab",
+            "project": null,
+            "file": null
+          },
+          {
+            "label": "GB10 memory-pressure notes",
+            "kind": "article",
+            "url": null,
+            "post": "dgx-spark-unified-memory-oom-hardening",
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "homelab",
+        "body": "## What stays outside OpenStack\n\nThe NAS holds 12 TB of storage. The ASUS Ascent GX10 uses an NFS share on it for experiments. Both machines have work to do while I rebuild the cloud.\n\nOn the GX10 I use [MicroK8s to share one GPU](/blog/kubernetes-on-the-nvidia-dgx-spark/). A separate [memory guard](/portfolio/gb10-memory-guard/) can stop Docker workloads on the same host. Its scope ends at Docker.\n\n## Related infrastructure experiments\n\n[My Talos configuration](https://github.com/Adithya-Rajendran/homelab-talos) describes a separate three-node Kubernetes lab on Proxmox. I use OpenTofu, talhelper and Cilium. Argo CD keeps the services inside the cluster in sync with Git. An operator still runs cluster upgrades.\n\n[The OpenStack field note](/blog/my-homelab/) follows the rebuild from the first Pi to the last mini PC. It also covers the switch configuration that cost me a DHCP lease.\n",
+        "words": 127
+      },
+      {
+        "title": "Kubernetes cluster with NFS and OIDC",
+        "name": "Kubernetes cluster",
+        "summary": "I built a three-node Kubernetes cluster at home to test who could sign in and where applications kept their data.",
+        "order": 3,
+        "status": "completed",
+        "status_note": null,
+        "types": [
+          "infrastructure"
+        ],
+        "technologies": [
+          "Kubernetes",
+          "NFS",
+          "Okta OIDC"
+        ],
+        "role": "Built and configured the cluster in my homelab",
+        "started": "2024-01-01",
+        "ended": "2025-12-31",
+        "date_precision": "year",
+        "dates_approximate": true,
+        "featured": null,
+        "quiet": true,
+        "cover": "d7a7285e833b459e195bf5eb5cff66de0ca12aba-1536x1024.webp",
+        "cover_alt": "Three small black computers in a row on a dark shelf, linked by orange cables.",
+        "cover_caption": "Illustration",
+        "problem": null,
+        "approach": null,
+        "outcome": null,
+        "highlights": [
+          "Connected Kubernetes to Okta with OpenID Connect (OIDC).",
+          "Configured access controls and persistent storage on a network file system (NFS)."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "Nodes",
+            "value": "3"
+          },
+          {
+            "label": "Identity",
+            "value": "Okta OIDC"
+          },
+          {
+            "label": "Persistent storage",
+            "value": "NFS"
+          }
+        ],
+        "results": [],
+        "links": [],
+        "slug": "kubernetes-cluster",
+        "body": "The cluster gave me two separate questions to work through. How does Kubernetes recognize a user who signs in through Okta? Where does an application find its files after a pod moves to a different node?\n\nI used OIDC for the first part and NFS for the second. The identity provider handles sign-in. The storage lives outside the individual pods.\n\nMy records cover the configuration. To assess CIS Level 1 compliance, I would need a scan tied to that version of the cluster. To measure downtime, I would need to monitor requests during an upgrade.\n",
+        "words": 95
+      },
+      {
+        "title": "Arcadia Station, a portfolio in orbit",
+        "name": "Arcadia Station",
+        "summary": "I built an orbital robotics lab for my portfolio. The six rooms, station model and 30 drawings share a set of dimensions. You can test the design by taking a solar wing offline.",
+        "order": 4,
+        "status": "active",
+        "status_note": null,
+        "types": [
+          "software"
+        ],
+        "technologies": [
+          "Blender",
+          "Cycles",
+          "Python",
+          "Three.js",
+          "TypeScript",
+          "Solid",
+          "Cloudflare Workers"
+        ],
+        "role": "I set the design brief, directed the 3D build and tested the site. I used AI to develop the models, code and drawings.",
+        "started": null,
+        "ended": null,
+        "date_precision": null,
+        "dates_approximate": null,
+        "featured": null,
+        "quiet": null,
+        "cover": null,
+        "cover_alt": null,
+        "cover_caption": null,
+        "problem": "Could the view from a room agree with the drawing of that room? I wanted to be able to follow a detail all the way from an orbit calculation to a window.",
+        "approach": "I sized the wheels for roughly one g at the floor. I built each room inside a pressure module and cut the plans directly from the 3D geometry.",
+        "outcome": "Each exhibit opens a project or a field note at its own address. The same text, figures and links work with JavaScript off.",
+        "highlights": [
+          "The laboratory has six pressure modules, two rotors and a stationary docking spine.",
+          "The design package includes a STEP assembly, editable DXF plans and sections, and the inputs behind the calculations.",
+          "Blender Cycles bakes the room lighting. The browser can stream sharper textures as frame time and bandwidth allow."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "Design study",
+            "value": "Revision A"
+          },
+          {
+            "label": "Deck radius",
+            "value": "224 m"
+          },
+          {
+            "label": "Spin rate",
+            "value": "2 rpm"
+          },
+          {
+            "label": "Drawing set",
+            "value": "19 + 11 sheets"
+          }
+        ],
+        "results": [],
+        "links": [
+          {
+            "label": "GitHub repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/portfolio-website",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "personal-website",
+        "body": "## Start with the floor\n\nAt two revolutions per minute, a floor 224 meters from the axis moves at nearly 47 meters per second. At rest on that floor you’d weigh about as much as you do on Earth. Take a lift inward and your apparent weight falls. Dock at the center and the visiting ship can stay still relative to the station spine.\n\nThe difficult part is crossing from the stationary spine to a rotating spoke. [Drawing AR-103](/station/#ar-103) shows my proposed transfer car. It seals, accelerates and locks onto a hatch in the turning drum. One open question is how to retrieve the car if it loses power between hatches.\n\n## Find room for a crew\n\nThe Atrium has space for a projection table, a rover and two galleries. Where do 48 people sleep? I put 47 berths on the crew decks and one in the Observation Lounge. A separate service deck gives technicians access to the equipment racks.\n\nThe [11 crew and service drawings](/station/#habitat) show where those decks fit. Follow a route between the two lifts. On the main floor you walk around the table. One level down, you can go straight through.\n\n## Look twice at the view\n\nStand in the Atrium and look straight through the round window. Now look at [the pressure module in section](/station/#ar-105). There’s a lift shaft in the way.\n\nThe window is a display. It uses cameras on the hull to keep the horizon steady as the Atrium turns. I enlarged the Moon and adjusted the simulated sunlight for each room.\n\nAt 717 km, Earth spans [128° from limb to limb](/station/#ar-301). That angle also sets the longest eclipse in the model.\n\n## Lose a solar wing\n\nOpen [the power and cooling controls](/station/#systems). Set “Extra compute” to 100 kW. Select “Lose a solar wing”.\n\nThe remaining three wings can run the lab in sunlight. Include the time in Earth’s shadow, though, and the station falls about 44 kWh short each orbit. How much of the experiment can you keep running?\n\n## Bring the experiments aboard\n\nIn the Fabrication Bay, the rover opens my [driving detection study](/portfolio/driving-detection-evaluation/). Across the aisle, a robot arm holds a camera over three books and a chess clock. My [scene-memory pilot](/portfolio/robot-scene-memory/) used one fixed camera. The arm illustrates the next experiment. Can a better viewpoint distinguish a hidden object from a missing one?\n\nAbove the integration stand, a crane carries Arcadia at one hundredth scale. A 482 m wheel becomes 4.82 m across. The miniature, the [exterior model](/station/) and the assembly drawings all read the same dimensions.\n\n## Watch the robots work\n\nLook to the left of the station model. A scissor lift raises a calibration target. Watch the rover’s camera turn to meet it. The first time I tried that shot on a narrow screen, the lift got in the way. I sampled the camera paths at six aspect ratios and moved the lift to a spot where both cameras could see the target.\n\nThe smallest clearance I had to check was up on the Atrium balcony. The cleaner needs to reach the glass, pull its blade back past a post, then reach the next pane. I sampled the motion 15 times a second to check the gap. In the Library, the same test checks whether a scanner can reach all 36 labels on the card catalogue.\n\n## Make the trip optional\n\nIn the Library, a drone brings a book to the table. Open it to read [how I kept a GPU server reachable](/blog/dgx-spark-unified-memory-oom-hardening/). While your phone loads the room, it shows a path-traced image from the same viewpoint. You can start reading right away.\n\nIf you leave 3D partway through an article, the standard page opens at the section you were reading. It stays in that view until you choose 3D again. I publish each entry as HTML, Markdown and structured data from the same source.\n\nThe [verification register](/station/#ar-305) lists the tests still needed. The [design assumptions and calculations](/station/#systems) explain the estimates. Arcadia is an independent concept study developed with AI assistance. The drawings illustrate the idea and have no flight approval.\n",
+        "words": 678
+      },
+      {
+        "title": "Evaluating detectors on driving scenes",
+        "name": "Driving detection study",
+        "summary": "Which version of YOLO26m did better on KITTI? The answer flipped when I let a box keep more than one label. Average precision rose from 26.20 to 27.80.",
+        "order": 5,
+        "status": "completed",
+        "status_note": "Completed CMPE 249 course study, October 2026.",
+        "types": [
+          "research",
+          "software"
+        ],
+        "technologies": [
+          "Python",
+          "PyTorch",
+          "Ultralytics",
+          "pycocotools",
+          "TensorRT",
+          "Jetson Orin Nano"
+        ],
+        "role": "I wrote the evaluator, ran the comparisons and measured latency on a Jetson Orin Nano.",
+        "started": "2026-01-01",
+        "ended": "2026-01-01",
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": 1,
+        "quiet": null,
+        "cover": "24224f397bb32cf609f4c2a7b4520d12ec46eb3c-2160x1440.png",
+        "cover_alt": "Multi-label NMS improves AP by 1.60 points over single-label NMS and 0.90 over the NMS-free head, with paired 95% bootstrap intervals.",
+        "cover_caption": "YOLO26m, KITTI validation, 640 px, four classes. Paired 95% bootstrap intervals, 300 image-level resamples.",
+        "problem": "I wanted to know whether the difference came from the detector or from the way I turned its predictions into boxes.",
+        "approach": "I built one evaluator for the datasets, mapped the class names and handled regions the benchmark ignores. I ran both heads on the same images, then timed inference on a Jetson Orin Nano.",
+        "outcome": "On 3,769 KITTI frames, single-label NMS trailed the NMS-free head by 0.70 AP. Multi-label NMS led it by 0.90 AP.",
+        "highlights": [
+          "Kept the YOLO26m checkpoint, 640 px input and four mapped classes fixed.",
+          "Estimated the uncertainty in each difference with 300 paired resamples of the images.",
+          "Compared results on COCO, KITTI and nuImages. I measured inference time separately on an 8 GB Jetson Orin Nano."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "KITTI validation frames",
+            "value": "3,769"
+          },
+          {
+            "label": "nuImages sample",
+            "value": "3,000 frames"
+          },
+          {
+            "label": "Inference hardware",
+            "value": "Jetson Orin Nano 8 GB"
+          }
+        ],
+        "results": [
+          {
+            "metric": "Multi-label vs single-label NMS",
+            "value": "+1.60 AP points",
+            "note": "YOLO26m, KITTI val, 640 px, four mapped classes; paired bootstrap 95% CI +1.29 to +1.93, 300 resamples."
+          },
+          {
+            "metric": "Multi-label NMS vs NMS-free",
+            "value": "+0.90 AP points",
+            "note": "Same KITTI protocol; paired bootstrap 95% CI +0.57 to +1.15, 300 resamples. Speed is evaluated separately."
+          }
+        ],
+        "links": [
+          {
+            "label": "Read report (PDF)",
+            "kind": "paper",
+            "url": null,
+            "post": null,
+            "project": null,
+            "file": "fc41d42d9b66390887e20ff239a1361e55975238.pdf"
+          },
+          {
+            "label": "Evaluation code and artifacts",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/HW1-2D-Detection",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "driving-detection-evaluation",
+        "body": "## What I changed\n\nThe detector can give one box a score for several classes. With single-label non-maximum suppression (NMS), only the highest-scoring class for that box survives the first cut. Multi-label NMS lets more than one class through.\n\nI changed that setting and ran the same images through the evaluator again. The gain was 1.60 points of average precision (AP). That was enough to change which head came out ahead, without changing the trained weights.\n\n## What ran faster on the Jetson\n\nOn the Orin Nano, YOLO26m's NMS-free head took **15.6 ms** per frame at the median. The single-label NMS head took **18.0 ms**. Of the 2.4 ms gap, 1.9 ms came from post-processing.\n\nI timed 500 KITTI frames with TensorRT FP16, one image per batch. I used a 640 px input and a confidence threshold of 0.25.\n\nI haven’t timed multi-label NMS yet. That’s the comparison I’d want before I chose a configuration for a vehicle. How much time does it cost to keep the extra labels?\n\n## Scope of the result\n\nThis result covers four mapped KITTI classes at one input size. The full study also looks at resolution, fine-tuning, gaps in the annotations and transfer from COCO to KITTI and nuImages. Some fine-tuning comparisons use only one run. The vision-language model (VLM) and the detectors differ in both size and pretraining.\n\nTable IX in the October 23 report gives the latency breakdown. I used the GX10 for VLM training and accuracy evaluation. The repository credits the course’s ngdet tutorial and contains my evaluation harness.\n\n## Evidence sources\n\n[Report source and figures](https://github.com/Adithya-Rajendran/HW1-2D-Detection/tree/6e6a020c8556d4ca0e3de06a1d6f5de9f1ed46d6/paper)\n\n[Paired statistical comparisons](https://github.com/Adithya-Rajendran/HW1-2D-Detection/tree/6e6a020c8556d4ca0e3de06a1d6f5de9f1ed46d6/results/paired)\n",
+        "words": 264
+      },
+      {
+        "title": "When should a robot look again?",
+        "name": "Robot scene-memory pilot",
+        "summary": "The detector missed the clock in all ten images where it was visible. I built a verifier that compares each new image with a reference view of the shelf.",
+        "order": 6,
+        "status": "active",
+        "status_note": "The shelf photos come from one fixed Raspberry Pi camera. I ran a separate study on 16 simulated layouts. The moving arm is an illustration.",
+        "types": [
+          "research",
+          "hardware",
+          "software"
+        ],
+        "technologies": [
+          "Python",
+          "NumPy",
+          "OpenCV",
+          "YOLO-World",
+          "DINOv2",
+          "Raspberry Pi",
+          "MuJoCo",
+          "Isaac Sim"
+        ],
+        "role": "Solo project. I built the camera rig, wrote the verifier and designed the simulation study.",
+        "started": "2026-09-08",
+        "ended": null,
+        "date_precision": "month",
+        "dates_approximate": false,
+        "featured": 2,
+        "quiet": null,
+        "cover": "12840419b409b9b20e54683e668a4d2a76e26f67-1536x864.jpg",
+        "cover_alt": "Four shelf views showing a reference, two occlusions, and a removed chess clock.",
+        "cover_caption": "One reference and three of the 12 test photos. I kept the Raspberry Pi camera and the lighting fixed.",
+        "problem": "A robot remembers a clock on a shelf. Its detector comes back empty. Did someone take the clock, hide it behind a book or leave it in plain sight?",
+        "approach": "I compare each image with a reference photo. I check that the camera views line up, that the image is sharp enough and that nothing new blocks the object.",
+        "outcome": null,
+        "highlights": [
+          "Built a Raspberry Pi camera rig and software to capture and compare images offline.",
+          "Tested four objects in each of 12 photos. I traced every wrong answer to the image that caused it.",
+          "Ran 1,280 checks across 16 simulated layouts. I measured both false deletions and missed removals."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [],
+        "results": [],
+        "links": [
+          {
+            "label": "Read the scene-memory report (PDF)",
+            "kind": "paper",
+            "url": null,
+            "post": null,
+            "project": null,
+            "file": "85d46a673fd24df204dd3a747ca90e479da75b49.pdf"
+          },
+          {
+            "label": "Project repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/cmpe249-active-verification",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "robot-scene-memory",
+        "body": "## What the first pilot changed\n\nI took one reference photo and 12 test photos. YOLO-World missed the clock in every test photo where it was visible. My verifier compared each view with the reference and recognized the clock in all ten.\n\nMy verifier made three mistakes in 48 decisions. Twice, a book hid an object and the verifier called it removed. The detector had missed the book, so the obstruction score was zero. The third time, I really had removed the clock. A neighboring object moved too, which threw off the sharpness check. The verifier answered “unknown.”\n\nI added a second way to spot an obstruction. I compare patches in the new image with the reference to find material that wasn't there before. I also mask changed pixels before measuring sharpness.\n\nThat took the score from 45/48 to 48/48 on the same photos. Each photograph contributes four decisions, one per object. The score tells me I fixed those examples. I still need a fresh shelf arrangement to measure how well the changes generalize.\n\nThe public pilot notes show examples and explain the changes. Raw captures and the full analysis table are currently local.\n\n## What the camera could never see\n\nI ran the next experiment in MuJoCo and Isaac Sim. For each pair of return views, I kept the camera and the obstruction fixed. I changed whether the object was still there.\n\nIn 88 MuJoCo pairs, the two return images matched down to the last pixel. For one shelf, Qwen told me the box was gone in both images. Two geometric methods declined to decide.\n\nIn a separate test on new shelf views, I added an alignment check before STILL could delete an object. It prevented 12 false deletions. It also missed 15 removals the model had caught before. The same rule still made two false deletions on the replication set.\n\n[See the two images and what each method decided.](/blog/hidden-or-gone/)\n\n## What I still need to measure\n\nThe camera arm in the Fabrication Bay lets you try a different viewpoint. I haven’t tested that motion on a real robot. I want to compare a fixed sequence of views with a method that chooses a view from the shelf geometry. I’ll give both the same number of chances to look.\n\n## Evidence sources\n\n[Report revision with both shelf tests on GitHub](https://github.com/Adithya-Rajendran/cmpe249-active-verification/blob/561bbbf7c17a7658a0355c507715c4d5d0d687b2/paper/Rajendran-counterfactual-scene-memory.pdf)\n\n[First real pilot notes](https://github.com/Adithya-Rajendran/cmpe249-active-verification/tree/ab4d7131d334b0675a5443256af75a14feae5a4f/notes/2026-10-17-first-real-pilot.md)\n\n[Experiment protocol](https://github.com/Adithya-Rajendran/cmpe249-active-verification/tree/ab4d7131d334b0675a5443256af75a14feae5a4f/docs/EXPERIMENT_PLAN.md)\n",
+        "words": 393
+      },
+      {
+        "title": "Local coding agents: task success and resource use",
+        "name": "Local coding-agent benchmarks",
+        "summary": "I gave seven local coding setups the same 18 tasks on one GX10. The fastest solved 8. Flash-Next 4-bit solved 13. Median time per task rose from 4.3 to 8.7 minutes.",
+        "order": 7,
+        "status": "active",
+        "status_note": "I published the data on October 25, 2026. Some code needed to rerun the tests is still missing.",
+        "types": [
+          "research",
+          "software"
+        ],
+        "technologies": [
+          "Python",
+          "Docker Sandboxes",
+          "vLLM",
+          "llama.cpp",
+          "Ollama",
+          "NVIDIA GB10"
+        ],
+        "role": "I designed the benchmark, ran all seven setups and checked each patch against the tests.",
+        "started": "2026-01-01",
+        "ended": null,
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": 3,
+        "quiet": null,
+        "cover": "098eccdc6efeb653e079afec9c050554ce6eb959-1036x650.png",
+        "cover_alt": "Scatter plot of resolved coding tasks out of eighteen against median task time.",
+        "cover_caption": "Each dot represents one setup. Most tasks had one attempt per setup.",
+        "problem": "If I have one machine and a queue of bugs, which setup gives me the most useful work for the time it takes?",
+        "approach": "I graded each patch with tests and kept the failed attempts in the results. I recorded elapsed time, GPU energy and memory use for each setup, including runs with agents working in parallel.",
+        "outcome": null,
+        "highlights": [
+          "Published the task definitions, individual attempts, server configurations and measurements.",
+          "Compared seven setups on 18 tasks from recent pull requests and 11 tasks from SWE-bench Pro.",
+          "Recorded how little free memory remained during each run so I could compare setups on the same 128 GB machine."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "Hardware",
+            "value": "ASUS GX10 · GB10"
+          },
+          {
+            "label": "Unified memory",
+            "value": "128 GB"
+          },
+          {
+            "label": "Task sets",
+            "value": "18 fresh PR / 11 Pro"
+          }
+        ],
+        "results": [
+          {
+            "metric": "Fresh-PR tasks resolved",
+            "value": "8–13 / 18",
+            "note": "Range across seven configurations in the Oct 25 snapshot. Small, mostly single-attempt samples; not a general leaderboard."
+          },
+          {
+            "metric": "SWE-bench Pro subset",
+            "value": "2–7 / 11",
+            "note": "Same snapshot; errors count as unresolved. This is an 11-task subset, not the full benchmark."
+          }
+        ],
+        "links": [
+          {
+            "label": "Benchmark repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/dgx-spark-benchmarks",
+            "post": null,
+            "project": null,
+            "file": null
+          },
+          {
+            "label": "Released dataset v0.3.0",
+            "kind": "dataset",
+            "url": "https://doi.org/10.5281/zenodo.23539595",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "local-coding-agent-benchmarks",
+        "body": "## What the record supports\n\nThe quickest setup left ten tasks unresolved. Two slower setups left five. The table lets me compare the tradeoff I actually face when I start a job on the GX10.\n\nI count an error as an unresolved task. The energy figures come from the GPU sensor. They leave out the rest of the machine. When attempts overlap, I use the whole run to avoid counting the same energy twice.\n\nThe serving engine, model settings and quantization change between setups. These results compare the combinations. They can’t tell me how much of the difference comes from a model’s weights alone.\n\n## Limits and next run\n\nMost tasks had one attempt per setup. A couple of different outcomes could change the order. I used recently merged pull requests, but I can’t rule out overlap with training data.\n\nThe report and data are public. To make a full rerun possible, I still need to release parts of the code that ran the tasks. Then I want to repeat the close comparisons.\n\n## Evidence sources\n\n[Study report](https://github.com/Adithya-Rajendran/dgx-spark-benchmarks/tree/f69a046e4b43c5f477f42e59debdbe3aca20edd7/report/REPORT.md)\n\n[Versioned data snapshot](https://github.com/Adithya-Rajendran/dgx-spark-benchmarks/tree/f69a046e4b43c5f477f42e59debdbe3aca20edd7/data)\n",
+        "words": 178
+      },
+      {
+        "title": "A memory-pressure guard for GB10 Docker workloads",
+        "name": "GB10 memory guard",
+        "summary": "Three model loads left my ASUS GX10 unreachable over SSH. I built a guard that estimates how much memory the host has left and how fast a Docker workload is using it.",
+        "order": 8,
+        "status": "active",
+        "status_note": "The host recovered in two tests with the earlier settings. I still need to repeat them with the current settings.",
+        "types": [
+          "infrastructure",
+          "software"
+        ],
+        "technologies": [
+          "Python",
+          "Linux",
+          "systemd",
+          "cgroup v2",
+          "Docker",
+          "NVIDIA GB10"
+        ],
+        "role": "Failure analysis, guard implementation, and documentation",
+        "started": "2026-01-01",
+        "ended": null,
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": null,
+        "quiet": null,
+        "cover": null,
+        "cover_alt": null,
+        "cover_caption": null,
+        "problem": null,
+        "approach": null,
+        "outcome": null,
+        "highlights": [
+          "I set a target of ten samples per second for the Linux memory counters.",
+          "The guard uses the rate of change to estimate how much memory will remain in half a second.",
+          "The log records the Docker scope, the intervention and the readings around it."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "Current soft threshold",
+            "value": "8 GiB"
+          },
+          {
+            "label": "Current hard threshold",
+            "value": "3 GiB"
+          },
+          {
+            "label": "Covered runtime",
+            "value": "Docker scopes"
+          }
+        ],
+        "results": [],
+        "links": [
+          {
+            "label": "Guard implementation",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/gb10-hardening",
+            "post": null,
+            "project": null,
+            "file": null
+          },
+          {
+            "label": "Memory-pressure investigation",
+            "kind": "article",
+            "url": null,
+            "post": "dgx-spark-unified-memory-oom-hardening",
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "gb10-memory-guard",
+        "body": "## The intervention\n\nI measured memory use rising by 17 to 41 GiB per second as vLLM allocated its cache. The host can keep losing memory for seconds after I stop a process. Waiting until the last few gigabytes are gone can be too late.\n\nMy guard checks the rate of change as well as the amount left. If it projects a drop below the hard limit within half a second, it can stop the workload early. That buys time for the host at the cost of sometimes stopping a load that would have fit.\n\n## What remains untested\n\nIn the 95 GB stress test, the host recovered after the estimate fell to 3.6 GiB. I used a 4 GiB hard limit and a 1 GiB setting for `min_free_kbytes`. The current defaults are 3 GiB and 256 MiB. The full traces are still private.\n\nThe guard looks for Docker scopes. It cannot stop native processes, rootless Docker workloads or MicroK8s pods. Its fallback can select an unrelated container. Even in dry-run mode, startup cleanup can drop host caches.\n",
+        "words": 176
+      },
+      {
+        "title": "Juju tools with server-enforced limits",
+        "name": "Juju agent MCP servers",
+        "summary": "In early trials, a model sometimes followed a dry run with a live request. I built three MCP servers for Juju and put the permission checks in the server that can change a deployment.",
+        "order": 9,
+        "status": "completed",
+        "status_note": "The May 2026 trials used an earlier backend. The current implementation and its test fixture are public.",
+        "types": [
+          "software",
+          "infrastructure"
+        ],
+        "technologies": [
+          "Python",
+          "MCP",
+          "python-libjuju",
+          "Juju",
+          "Prometheus",
+          "pytest"
+        ],
+        "role": "Server implementation, policy design, and evaluation",
+        "started": "2026-01-01",
+        "ended": "2026-01-01",
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": null,
+        "quiet": null,
+        "cover": null,
+        "cover_alt": null,
+        "cover_caption": null,
+        "problem": null,
+        "approach": null,
+        "outcome": null,
+        "highlights": [
+          "Separated Juju operations from documentation lookup and metrics.",
+          "Limited changes to named applications, allowed configuration keys and a range of unit counts.",
+          "Built a test controller with TLS and logged requests so I could check what the server allowed."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "MCP servers",
+            "value": "3"
+          },
+          {
+            "label": "Controller interface",
+            "value": "python-libjuju"
+          },
+          {
+            "label": "Test fixture",
+            "value": "In-process TLS server"
+          }
+        ],
+        "results": [],
+        "links": [
+          {
+            "label": "Project repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/juju-agent-mcps",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "juju-agent-mcps",
+        "body": "## Why the checks are in the server\n\nA model could describe a dry run correctly and still ask Juju to make a change. In other trials, a model tried to combine several permitted calls into an action I had ruled out. Reading the final answer alone would have missed both behaviors.\n\nI put the checks at the point where the server receives each request. The operations server can force a dry run, reject a target or limit a scale change. It uses python-libjuju. I also built an in-process TLS controller so I could test the policy without a live deployment.\n\n## Evaluation limits\n\nIn May 2026 I ran each prompt once. Some trials used a fixture and others used a live cluster. Those runs helped me decide which checks to build. The current backend came later.\n\nThe policy still permits some changes within limits. The HTTP transport needs authentication before use beyond the local machine. An operator still has to decide whether a permitted change makes sense.\n\n## Evidence sources\n\n[Evaluation findings](https://github.com/Adithya-Rajendran/juju-agent-mcps/tree/7923390de074af49f5276f10f70fb3e4e72a5ac3/eval/FINDINGS.md)\n\n[Mutation policy implementation](https://github.com/Adithya-Rajendran/juju-agent-mcps/tree/7923390de074af49f5276f10f70fb3e4e72a5ac3/juju_ops/tools/mutate.py)\n",
+        "words": 173
+      },
+      {
+        "title": "Agentbox: local agent work as a reviewable branch",
+        "name": "Agentbox",
+        "summary": "I give a coding agent a fresh checkout. Agentbox returns a Git branch, a diff and a report so I can review the work before it reaches my working tree.",
+        "order": 10,
+        "status": "active",
+        "status_note": "The runner and automated checks are public. The isolation design still needs independent testing.",
+        "types": [
+          "software",
+          "infrastructure"
+        ],
+        "technologies": [
+          "Python",
+          "Docker",
+          "MCP",
+          "gVisor",
+          "vLLM",
+          "Ollama",
+          "Git"
+        ],
+        "role": "Runner, launcher boundaries, and result-collection workflow",
+        "started": "2026-01-01",
+        "ended": null,
+        "date_precision": "year",
+        "dates_approximate": false,
+        "featured": null,
+        "quiet": null,
+        "cover": null,
+        "cover_alt": null,
+        "cover_caption": null,
+        "problem": null,
+        "approach": null,
+        "outcome": null,
+        "highlights": [
+          "Each task starts with a copy of one repository.",
+          "The agent has a read-only root filesystem, no network interface and a model gateway for the task.",
+          "A separate Git directory holds the patch for review."
+        ],
+        "lessons": [],
+        "next_steps": [],
+        "parameters": [
+          {
+            "label": "Result",
+            "value": "Reviewable Git branch"
+          },
+          {
+            "label": "Agent network",
+            "value": "No network interface"
+          },
+          {
+            "label": "Optional isolation",
+            "value": "gVisor"
+          }
+        ],
+        "results": [],
+        "links": [
+          {
+            "label": "Project repository",
+            "kind": "repo",
+            "url": "https://github.com/Adithya-Rajendran/agentbox",
+            "post": null,
+            "project": null,
+            "file": null
+          }
+        ],
+        "slug": "agentbox",
+        "body": "## How a task comes back\n\nThe part I wanted to get right was the handoff. When the agent finishes, I want to inspect its changes with the Git tools I already use.\n\nI built a launcher that gives the agent a scratch checkout in a container. The launcher drops capabilities and limits model access to the task. A separate Git directory collects the changes without running hooks from the agent’s checkout. I can run checks against the resulting branch.\n\n## The trust boundary\n\nThe launcher and model gateway are trusted parts of the system. The optional gVisor runtime takes effect only when it’s installed and selected.\n\nThe public tests exercise the workflow. I still review each patch, and I haven’t established how well the container would hold up against a hostile workload.\n\n## Evidence sources\n\n[Launcher implementation](https://github.com/Adithya-Rajendran/agentbox/tree/951e3771780f2dbb7ccf8d56c2b16dddee257cc4/agentbox/launcher.py)\n",
+        "words": 135
+      }
+    ],
+    "profile": {
+      "name": "Adithya Rajendran",
+      "headline": "Multidisciplinary engineer",
+      "tagline": "I build private clouds and teach robots when to take a second look.",
+      "introduction": "I study robot perception at San José State University. Before SJSU, I led private cloud deployments for customers at Canonical.",
+      "bio": "There’s a chess clock on the shelf in my camera experiment. In one set of photos, my detector missed it every time it was in view. If a robot had to find that clock, what should it do next?\n\nThat’s one of the questions I’m working on during my M.S. in Engineering at San José State University. I built a Raspberry Pi camera rig to study how a robot can use an earlier view of a room. I also test how much a detector’s score changes when I change the way I evaluate it.\n\nAt Canonical, I led private cloud deployments with OpenStack, Kubernetes and Ceph. When a deployment stalled, I had to trace the problem across applications, Linux and the network, then explain to the customer what we could test next.\n\nI started out in the Slug Security Club at UC Santa Cruz. I still keep a lab at home where I can take a cloud apart, reproduce a failure and put it back together.\n\nI’d like to build robots that can keep track of the spaces they share with people. Space exploration interests me for the same reason. How does a robot decide where to look when nobody can walk over and point out what it missed?",
+      "work_summary": "I’m a multidisciplinary engineer working across infrastructure and intelligent robotics. I led private cloud deployments at Canonical. At San José State, I study how robots remember objects they can no longer see.",
+      "location": "San José, California",
+      "seo_description": "Adithya Rajendran is a multidisciplinary engineer working in cloud infrastructure and intelligent robotics. Explore his projects and field notes in a 3D station.",
+      "writing_description": "I write about robot perception, GPU memory and running a private cloud at home. Each field note starts with something I couldn’t explain.",
+      "projects_intro": "I build perception software for robots and the infrastructure to test it. Try an experiment, then dig into the measurements behind it.",
+      "contact_intro": "What are you working on?",
+      "contact_invitation": "I’d like to hear from teams working on robot perception, object memory or reliable ML systems.",
+      "focus_areas": [
+        "Robotic perception",
+        "Spatial memory",
+        "Reliable ML systems"
+      ],
+      "featured_post": "my-homelab",
+      "resume": "e70b01e95fdcf9f4e5d8ad06a0e32b28f62060c2.pdf",
+      "availability": {
+        "status": "open",
+        "cta": "Write about a role",
+        "seeking": [
+          "Summer 2027 internships",
+          "Full-time opportunities in 2028"
+        ],
+        "updated_at": "2026-09-29"
+      },
+      "contact_routes": {
+        "consulting": {
+          "title": "Consulting",
+          "prompt": "What do you need help building or reviewing? When do you need it?"
+        },
+        "hello": {
+          "title": "Hello",
+          "prompt": "Send a question, an idea or a correction to something I wrote."
+        },
+        "hiring": {
+          "title": "Internships & roles",
+          "prompt": "Tell me about the team, the work, the location and the dates. A link to the posting helps."
+        },
+        "research": {
+          "title": "Research & collaboration",
+          "prompt": "What question are you trying to answer? I’d love to hear what you’ve tried and where I could help."
+        }
+      },
+      "credentials": [
+        {
+          "title": "AWS Certified Solutions Architect – Associate",
+          "issuer": "AWS",
+          "issued_on": "2023-09-01",
+          "expires_on": "2026-09-01",
+          "lifetime": false,
+          "verification_url": "https://www.credly.com/badges/80207866-2bf2-41a0-8c92-991295e79063/",
+          "badge": "ceb88ce338a7bfc4ab9d0c9562fbc2a34c2cc6ae-340x340.png",
+          "badge_alt": "AWS Certified Solutions Architect – Associate Badge"
+        },
+        {
+          "title": "CompTIA Security+",
+          "issuer": "CompTIA",
+          "issued_on": "2022-08-01",
+          "expires_on": "2025-08-01",
+          "lifetime": false,
+          "verification_url": "https://www.credly.com/badges/78c2780d-63dc-4c2b-a6df-72138c469271",
+          "badge": "27bdcd5732178c9ee24330686cff57fa9d1cff5f-340x340.png",
+          "badge_alt": "CompTIA Security+ ce Certification Badge"
+        },
+        {
+          "title": "MTA: Security Fundamentals",
+          "issuer": "Microsoft",
+          "issued_on": "2018-05-01",
+          "expires_on": null,
+          "lifetime": true,
+          "verification_url": "https://www.credly.com/badges/b0889cff-2fbc-46c0-b16e-f631fefb024b",
+          "badge": "a87503a344b9f29d5f43ecfb3d2250d3802be215-352x352.png",
+          "badge_alt": "MTA: Security Fundamentals - Certified Badge"
+        }
+      ],
+      "skill_groups": [
+        {
+          "title": "Programming",
+          "skills": [
+            "Python",
+            "Bash",
+            "TypeScript",
+            "SQL",
+            "Git"
+          ]
+        },
+        {
+          "title": "ML and evaluation",
+          "skills": [
+            "PyTorch",
+            "scikit-learn",
+            "NumPy",
+            "pandas",
+            "OpenCV",
+            "TensorRT"
+          ]
+        },
+        {
+          "title": "Infrastructure",
+          "skills": [
+            "Linux",
+            "Docker",
+            "Kubernetes",
+            "OpenStack",
+            "Ceph",
+            "LXD",
+            "MAAS",
+            "Terraform"
+          ]
+        },
+        {
+          "title": "Networking and security",
+          "skills": [
+            "VLANs",
+            "PXE",
+            "OIDC",
+            "Auth0",
+            "MITRE ATT&CK",
+            "CIS / DISA STIG tailoring"
+          ]
+        }
+      ],
+      "social_links": [
+        {
+          "label": "LinkedIn",
+          "url": "https://www.linkedin.com/in/adithya-rajendran"
+        },
+        {
+          "label": "GitHub",
+          "url": "https://github.com/Adithya-Rajendran"
+        },
+        {
+          "label": "Credly",
+          "url": "https://www.credly.com/users/adithya-rajendran"
+        }
+      ],
+      "contact_links": [
+        "LinkedIn",
+        "GitHub"
+      ],
+      "current_curiosities": [
+        {
+          "title": "When does a second look help a robot?",
+          "note": "I found 88 pairs of simulated images that look identical with and without the object. Now I want to know which camera position would settle the question.",
+          "project": "robot-scene-memory"
+        },
+        {
+          "title": "How should robots track objects that people move, borrow, and return?",
+          "note": "If someone borrows a tool, the empty spot on the shelf is only part of the story. What should a robot remember until the tool comes back?",
+          "project": null
+        },
+        {
+          "title": "When should a robot ask a person instead of continuing to search?",
+          "note": "Checking the next shelf takes time. So does interrupting a person. I’m interested in how a robot could weigh those costs.",
+          "project": null
+        }
+      ],
+      "curiosities_updated_at": "2026-12-15",
+      "talks_and_papers": [
+        {
+          "title": "Flip One Object: A Counterfactual Audit of When Scene-Memory Verifiers Erase Real Objects",
+          "kind": "report",
+          "date": "2026-12-15",
+          "authors": "Adithya Rajendran",
+          "venue": "San José State University · CMPE 249 solo project",
+          "abstract": "I changed whether an object was still on a shelf and held the rest of the scene fixed. In 88 pairs of simulated images, the pixels matched exactly. I tested when four methods would erase an object that was still there.",
+          "project": "robot-scene-memory",
+          "links": [
+            {
+              "label": "Read the scene-memory report (PDF)",
+              "kind": "paper",
+              "url": null,
+              "post": null,
+              "project": null,
+              "file": "85d46a673fd24df204dd3a747ca90e479da75b49.pdf"
+            }
+          ]
+        },
+        {
+          "title": "One Flag and Two Gaps: What Zero-Shot COCO-to-Driving Detection Results Hide",
+          "kind": "report",
+          "date": "2026-10-23",
+          "authors": "Adithya Rajendran",
+          "venue": "San José State University · CMPE 249 course report",
+          "abstract": "CMPE 249 course study of evaluation settings, transfer across driving datasets, and inference latency. Includes paired comparisons, failure cases, and the limits of the fine-tuning experiments.",
+          "project": "driving-detection-evaluation",
+          "links": [
+            {
+              "label": "Read report (PDF)",
+              "kind": "paper",
+              "url": null,
+              "post": null,
+              "project": null,
+              "file": "fc41d42d9b66390887e20ff239a1361e55975238.pdf"
+            },
+            {
+              "label": "Report source and figures",
+              "kind": "paper",
+              "url": "https://github.com/Adithya-Rajendran/HW1-2D-Detection/tree/6e6a020c8556d4ca0e3de06a1d6f5de9f1ed46d6/paper",
+              "post": null,
+              "project": null,
+              "file": null
+            },
+            {
+              "label": "Evaluation repository",
+              "kind": "repo",
+              "url": "https://github.com/Adithya-Rajendran/HW1-2D-Detection",
+              "post": null,
+              "project": null,
+              "file": null
+            }
+          ]
+        }
+      ],
+      "timeline": [
+        {
+          "id": "sjsu-2026",
+          "kind": "education",
+          "organization": "San José State University",
+          "org_short": "SJSU",
+          "title": "M.S. Engineering (Interdisciplinary)",
+          "employment": null,
+          "location": null,
+          "summary": "I study robot perception. For my solo scene-memory project, I built a Raspberry Pi camera rig and tested four ways to decide whether an object was gone. My simulation covered 16 layouts.",
+          "start_date": "2026-08-01",
+          "start_precision": null,
+          "end_date": null,
+          "end_precision": null,
+          "expected_end_year": 2028,
+          "is_current": true,
+          "highlights": [],
+          "logo": null,
+          "logo_alt": null
+        },
+        {
+          "id": "canonical-2024",
+          "kind": "work",
+          "organization": "Canonical Ltd. (Ubuntu)",
+          "org_short": "Canonical",
+          "title": "Field Software Engineer I (promoted from Associate Field Engineer after the first year)",
+          "employment": "full-time",
+          "location": "Remote",
+          "summary": "I led private cloud deployments from the first architecture discussion through installation and troubleshooting. On a multi-site rollout of MAAS, Canonical’s bare-metal provisioning system, I kept sites moving in parallel when work at others was blocked.",
+          "start_date": "2024-05-01",
+          "start_precision": null,
+          "end_date": "2026-07-01",
+          "end_precision": null,
+          "expected_end_year": null,
+          "is_current": false,
+          "highlights": [
+            "Deployed OpenStack, Kubernetes and Ceph across multiple racks, including clusters with erasure-coded storage.",
+            "Led a working session with the customer to teach their team how to deploy machines with MAAS.",
+            "Traced failures across Linux kernels, applications, network links and switch configurations. I fixed bugs and documented their causes.",
+            "Automated deployments and operations with Python, Terraform and Bash. I wrote CIS and DISA STIG tailoring files and mapped controls to fleet management tools.",
+            "Led technical presales, built OpenStack and MicroCloud demos for customers, drafted statements of work and mentored new field engineers.",
+            "Demonstrated products to Forrester and Gartner analysts. I co-presented SQL Server on Ubuntu with Microsoft at PASS Data Community Summit 2024."
+          ],
+          "logo": "a005c7a111c8b681ac58093d9102134ac731fcc3-512x512.webp",
+          "logo_alt": "Canonical Ltd.’s Logo"
+        },
+        {
+          "id": "tcr-2023",
+          "kind": "work",
+          "organization": "Technical Consulting & Research, Inc. (TCR)",
+          "org_short": "TCR",
+          "title": "Cybersecurity Analyst Intern",
+          "employment": "internship",
+          "location": "Fremont, CA",
+          "summary": null,
+          "start_date": "2023-12-01",
+          "start_precision": null,
+          "end_date": "2024-05-01",
+          "end_precision": null,
+          "expected_end_year": null,
+          "is_current": null,
+          "highlights": [
+            "Compared cloud configurations with compliance requirements and documented the gaps.",
+            "Used MITRE ATT&CK to structure threat modeling and prioritize remediation.",
+            "Built Python automation and JavaScript demonstrations to reduce repetitive work and explain compliance requirements.",
+            "Implemented authentication and authorization with Auth0. I applied least-privilege access and separated networks.",
+            "Presented “Navigating AI Risks for Small Businesses” at IGNITE and Bucknell University conferences. I used reports and visualizations to explain the findings."
+          ],
+          "logo": "96d13f0f07ebb4d8a1e215b6b079cf06171af1e9-512x512.webp",
+          "logo_alt": "Checkered Shield"
+        },
+        {
+          "id": "ucsc-2019",
+          "kind": "education",
+          "organization": "University of California, Santa Cruz",
+          "org_short": "UCSC",
+          "title": "B.S. Computer Science",
+          "employment": null,
+          "location": "Santa Cruz, CA",
+          "summary": null,
+          "start_date": "2019-01-01",
+          "start_precision": "year",
+          "end_date": "2023-06-01",
+          "end_precision": "year",
+          "expected_end_year": null,
+          "is_current": null,
+          "highlights": [
+            "Explored network security and ethical hacking through the Slug Security Club’s workshops and competitions.",
+            "I studied Computer Systems and C, Cryptography, Advanced Computer Networking, Principles of System Design, Artificial Intelligence and Natural Language Processing."
+          ],
+          "logo": "e605c26acb5f3e4542e669e7f1e9f6a2729dab80-512x512.webp",
+          "logo_alt": "Graduation Cap"
+        }
+      ]
+    }
+  }
+}

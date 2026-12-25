@@ -43,6 +43,7 @@ This reference gives the directories of the repository and the files that the si
 | `data/` | The content of the portfolio. See [the content sources](content-sources.md). |
 | `tools/` | The tools that pack the rooms, make the pages and run the checks. |
 | `tools/qa360/` | The checks of the six rooms and the images for local review. |
+| `tools/formal/` | The proofs of the site code. |
 | `tools/migrate/` | `f1-layout.sh`, which moved the files of the site from `public/` to `src/`, and `f1-map.txt`, the list of the paths before and after the move. |
 | `tests/e2e/` | The Playwright tests. |
 | `docs/` | The documentation pages and the data files that the review pages read. |

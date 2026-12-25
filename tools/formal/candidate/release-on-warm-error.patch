@@ -1,0 +1,18 @@
+diff --git a/src/engine/station.ts b/src/engine/station.ts
+--- a/src/engine/station.ts
++++ b/src/engine/station.ts
+@@ -421,6 +421,14 @@
+         await bounded(built, 5000, id + ': the post and lighting builds');
+         const preview = selectedModel?.();
+         await warm(room, preview?.model, preview?.study);
++      } catch (e) {
++        room = null;
++        busy = false;
++        next.dispose();
++        lighting?.setRoom(null, post);
++        if (signal?.aborted) return;
++        roomState.set({ id: null, status: 'failed', progress: roomState.get().progress, label, error: String((e as Error)?.message ?? e) });
++        throw e;
+       } finally {
+         if (observer.clear(roomFov)) pixelScale();
+         warming = false;
