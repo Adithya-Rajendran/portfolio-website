@@ -420,6 +420,8 @@ class Profile(unittest.TestCase):
             (put('contact_links')(['LinkedIn', 'LinkedIn']), '`contact_links[1]`'),
             (put('featured_post')('no-such-post'), '`featured_post`'),
             (put('featured_post')('../posts/my-homelab'), '`featured_post`'),
+            (put('resume')('../resume/' + self.good['resume']), '`resume`'),
+            (put('resume')('8b46b93f83223a11d762796f2775bb697b0a94ce.yaml'), '`resume`'),
             (put('resume')('missing.pdf'), '`resume`'),
             (put('resume')('../files/e70b01e95fdcf9f4e5d8ad06a0e32b28f62060c2.pdf'), '`resume`'),
             (put('current_curiosities', 0, 'project')('no-such-project'), '`current_curiosities[0].project`'),

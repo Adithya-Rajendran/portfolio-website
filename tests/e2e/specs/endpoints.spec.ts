@@ -1,6 +1,8 @@
 // End-to-end spec for the static endpoints
 import type { APIRequestContext, APIResponse } from '@playwright/test';
-import { SITE as published } from '../../../src/pages/site/paths.ts';
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { ROOT, SITE as published } from '../../../src/pages/site/paths.ts';
 import { expect, test } from '../fixtures/site.ts';
 
 const SITE = process.env.SITE || published;
@@ -135,6 +137,9 @@ test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match',
   expect(cv, 'llms.txt has a résumé link').toBeTruthy();
   const cvRes = await getEndpoint(request, localPath(cv!), /^application\/pdf/, 'résumé');
   const cvBuf = await cvRes.body();
+  const build = process.env.SITE_DIR || join(ROOT, 'dist');
+  const expected = readFileSync(join(build, 'resume', basename(localPath(cv!))));
+  expect(cvBuf.equals(expected), 'served résumé matches the built PDF').toBe(true);
   expect(cvBuf.subarray(0, 5).toString().startsWith('%PDF-'), 'résumé starts with %PDF-').toBe(true);
 
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => unxml(m[1]));
@@ -171,6 +176,7 @@ test('endpoints: feed, sitemap, llms, robots, resume, and JSON contracts match',
 
   assertShape(portfolio, { v: 'string', projects: [PROJECT_SHAPE] }, 'portfolio/index.json');
   assertShape(profile, PROFILE_SHAPE, 'profile.json');
+  expect(profile.resume).toBe(localPath(cv!));
 
   for (const doc of [portfolio, profile]) {
     expect(doc.v, 'version hash is 8 hex chars').toMatch(/^[0-9a-f]{8}$/);

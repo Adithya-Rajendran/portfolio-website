@@ -1,5 +1,5 @@
 // The files beside the pages: the RSS feed, the sitemap, llms.txt, the redirects and the résumé
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bootLayers } from '../../content/experiments.ts';
 import { study } from '../../content/locations.ts';
@@ -53,7 +53,7 @@ function projectUrl(project: Rec): string {
 
 function isFile(path: string): boolean {
   try {
-    return statSync(path).isFile();
+    return lstatSync(path).isFile();
   } catch {
     return false;
   }
@@ -62,18 +62,19 @@ function isFile(path: string): boolean {
 export function resume(profile: Rec): [string, Buffer] | null {
   const key = profile.resume;
   if (!key) return null;
-  if (!/^[0-9a-f]{40}\.[a-z0-9]+$/.test(key)) throw new ContentError('profile.json: resume ' + pyRepr(key) + ' is not <sha1>.<ext>');
-  const name = fileNames().get(key);
-  const path = join(DATA, 'assets', 'files', key);
-  if (!name || !isFile(path)) throw new ContentError('profile.json: the résumé ' + key + ' is not in data/assets/files/ (and files.json)');
+  if (typeof key !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]*\.pdf$/.test(key)) {
+    throw new ContentError('profile.json: resume must be a PDF file name without a folder');
+  }
+  const archived = /^[0-9a-f]{40}\.pdf$/.test(key);
+  const name = archived ? fileNames().get(key) : key;
+  const path = archived ? join(DATA, 'assets', 'files', key) : join(DATA, 'resume', key);
+  if (!name || !isFile(path)) throw new ContentError('profile.json: missing résumé ' + key);
   if (name.includes('/') || name.includes('\\') || name.startsWith('.') || !name.toLowerCase().endsWith('.pdf')) {
     throw new ContentError('profile.json: the résumé ' + key + ' has an unusable original name: ' + name);
   }
-  return [name, readFileSync(path)];
-}
-
-function pyRepr(s: string): string {
-  return s.includes("'") && !s.includes('"') ? '"' + s + '"' : "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  const pdf = readFileSync(path);
+  if (pdf.toString('ascii', 0, 5) !== '%PDF-') throw new ContentError('profile.json: invalid PDF ' + key);
+  return [name, pdf];
 }
 
 export function articleHtml(post: Rec, slugs: Set<string>): string {

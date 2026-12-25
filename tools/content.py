@@ -339,6 +339,16 @@ def _file(v):
     return v
 
 
+def _resume(v):
+    if not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*\.pdf', v):
+        raise ValueError('must be a PDF file name with no folder')
+    if re.fullmatch(r'[0-9a-f]{40}\.pdf', v):
+        return _file(v)
+    if not _plain_file(os.path.join(DATA, 'resume'), v):
+        raise ValueError(f'no such file in data/resume/: {v}')
+    return v
+
+
 def _post(v):
     if not isinstance(v, str) or not SLUG.match(v) or not os.path.isfile(os.path.join(DATA, 'posts', v + '.md')):
         raise ValueError(f'there is no data/posts/{v}.md')
@@ -521,7 +531,7 @@ def _profile_check():
         'name': _req(_line), 'headline': _req(_line), 'tagline': _req(_line), 'introduction': _req(_line), 'bio': _req(_text),
         'work_summary': _req(_line), 'location': _req(_line), 'seo_description': _req(_line), 'writing_description': _req(_line),
         'projects_intro': _req(_line), 'contact_intro': _req(_line), 'contact_invitation': _req(_line),
-        'focus_areas': _opt(_lst(_line)), 'featured_post': _opt(_post), 'resume': _opt(_file),
+        'focus_areas': _opt(_lst(_line)), 'featured_post': _opt(_post), 'resume': _opt(_resume),
         'availability': _req(_rec({'status': _req(_word), 'cta': _req(_line), 'seeking': _opt(_lst(_line)), 'updated_at': _opt(_date)})),
         'contact_routes': _req(_routes),
         'credentials': _opt(_lst(_rec({'title': _req(_line), 'issuer': _req(_line), 'issued_on': _req(_date), 'expires_on': _opt(_date),

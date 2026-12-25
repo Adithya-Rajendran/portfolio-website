@@ -19,6 +19,7 @@ This reference gives the files of the content and the parser that reads them.
 | `data/posts/<slug>.md` | One post | [The post file](post-file.md) |
 | `data/projects/<slug>.md` | One project | [The project file](project-file.md) |
 | `data/profile.json` | The profile | [The profile file](profile-file.md) |
+| `data/resume/` | The current résumé | The PDF file name is the public file name. |
 | `data/assets/images/` | The images that the posts, the projects and the profile use | The file name is `<sha1>-<w>x<h>.<ext>`. |
 | `data/assets/files/` | The files that the posts, the projects and the profile use | The file name is `<sha1>.<ext>`. `data/assets/files.json` gives the original name of each file. |
 

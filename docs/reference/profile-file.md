@@ -28,7 +28,7 @@ This reference gives the format of the profile, `data/profile.json`.
 | `bio` | string with paragraphs | Necessary |
 | `focus_areas` | list of strings | Not necessary |
 | `featured_post` | slug of a post | Not necessary |
-| `resume` | file name of a PDF | Not necessary. The page generator writes `/resume/<file>.pdf` from it. |
+| `resume` | file name of a PDF | Not necessary. The file in `data/resume/` keeps its name at `/resume/<file>.pdf`. The archive uses `data/assets/files/<sha1>.pdf`. |
 | `availability` | record | Necessary. See below. |
 | `contact_routes` | record: route id to `{title, prompt}`, with two necessary strings | Necessary, not empty. The profile keeps it, but `/contact/` does not show it. |
 | `credentials` | list of records | Not necessary. See below. |

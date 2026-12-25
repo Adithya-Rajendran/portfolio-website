@@ -6,7 +6,7 @@ import { loadData } from './build.ts';
 import type { Rec } from './data.ts';
 import { listing } from './data.ts';
 import { ContentError } from './errors.ts';
-import { absolute, buildExtras, esc } from './extras.tsx';
+import { absolute, buildExtras, esc, resume } from './extras.tsx';
 import { fileNames } from './markdown.ts';
 import { DATA, ROOT, SHELL, SITE } from './paths.ts';
 import type { Node } from './testing.ts';
@@ -228,12 +228,24 @@ describe('Extras', () => {
   });
 
   test('test_resume_is_the_file_the_profile_points_to', () => {
-    const m = /^([0-9a-f]{40})\.pdf$/.exec(profile.resume)!;
-    const name = fileNames().get(m[1] + '.pdf')!;
+    const name = profile.resume;
     expect(readdirSync(join(one, 'resume'))).toEqual([name]);
     const got = readFileSync(join(one, 'resume', name));
-    expect(got.equals(readFileSync(join(DATA, 'assets', 'files', m[1] + '.pdf')))).toBe(true);
-    expect(got.subarray(0, 4).toString()).toBe('%PDF');
+    expect(got.equals(readFileSync(join(DATA, 'resume', name)))).toBe(true);
+    expect(got.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  test('archived profiles still use the original file name and bytes', () => {
+    const archived = JSON.parse(readFileSync(join(ROOT, 'tools/testdata/site/profile.json'), 'utf8'));
+    const [name, pdf] = resume(archived)!;
+    expect(name).toBe(fileNames().get(archived.resume));
+    expect(pdf.equals(readFileSync(join(DATA, 'assets', 'files', archived.resume)))).toBe(true);
+  });
+
+  test('a résumé cannot refer to another directory or a different file type', () => {
+    for (const key of ['../resume/' + profile.resume, '..\\resume\\' + profile.resume, 'profile.json', 'missing.pdf']) {
+      expect(() => resume({ resume: key })).toThrow(ContentError);
+    }
   });
 
   test('test_stale_resume_is_removed', () => {
