@@ -156,11 +156,16 @@ test('field notes scroll without requesting a book until the visitor chooses one
   await expect(down).toBeEnabled();
   const scroll = () => list.evaluate((el) => el.scrollTop);
   if (profile.phone) await lift(page);
-  else { await list.hover(); await page.mouse.wheel(0, 145); }
+  else {
+    await list.hover();
+    const halfPage = await list.evaluate((el) => Math.floor(el.clientHeight / 2));
+    await page.mouse.wheel(0, halfPage);
+  }
   await expect.poll(scroll).toBeGreaterThan(10);
   await expect(up).toBeEnabled();
   await up.click();
   await expect.poll(scroll).toBe(0);
+  await expect(up).toBeDisabled();
   const positions = await list.evaluate(async (el) => {
     const after: number[] = [];
     const move = () => after.push(el.scrollTop);
